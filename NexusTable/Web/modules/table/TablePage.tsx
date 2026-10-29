@@ -462,20 +462,25 @@ function ClueShelf({ atTable }: { atTable?: MysteryAtTable }) {
   );
 }
 
-const KEY_CHOICES = ["Backquote", "KeyT", "KeyV", "CapsLock", "Mouse3", "Mouse4"];
+const KEY_CHOICES = ["Shift", "Alt", "Control", "Backquote", "KeyT", "KeyV", "CapsLock", "Mouse3", "Mouse4"];
 
-/** Shows push-to-talk: the key, whether you're talking to the Gamemaster, and its settings. */
+/** Shows push-to-talk: the keys, whether you're speaking to the Gamemaster or dictating a note, and their settings. */
 function PushToTalkBar() {
   const gm = useGamemasterActions();
-  const { talking, settings, save } = usePushToTalk({ onStart: () => void gm.startTurn(), onEnd: () => void gm.endTurn() });
+  const { active, talking, settings, save } = usePushToTalk({
+    onStart: (mode) => void (mode === "note" ? gm.startNote() : gm.startTurn()),
+    onEnd: () => void gm.endTurn(),
+  });
+  const hold = settings.toggle ? "Press" : "Hold";
   return (
     <Box className={styles.ptt}>
       <Group gap={6} wrap="nowrap" className="nx-panel" px="md" py={6} style={talking ? { borderColor: "var(--nx-blood-bright)", boxShadow: "0 0 24px rgba(177,54,40,0.6)" } : undefined}>
         <IconMicrophone size={16} color={talking ? "var(--nx-blood-bright)" : "var(--nx-sepia)"} />
         <Text component="div" fz="sm" c={talking ? "var(--nx-parchment)" : "var(--nx-parchment-2)"}>
-          {talking ? "Speaking to the Gamemaster…" : (
+          {active === "talk" ? "Speaking to the Gamemaster…" : active === "note" ? "Dictating a note for the log…" : (
             <>
-              {settings.toggle ? "Press" : "Hold"} <Badge size="sm" variant="outline" color="gold">{keyLabel(settings.key)}</Badge> to speak to the Gamemaster
+              {hold} <Badge size="sm" variant="outline" color="gold">{keyLabel(settings.key)}</Badge> to speak to the Gamemaster,{" "}
+              <Badge size="sm" variant="outline" color="gold">{keyLabel(settings.noteKey)}</Badge> to log what happened
               {!gm.present && <Text span c="var(--nx-sepia)" fz="xs"> (not at the table yet)</Text>}
             </>
           )}
@@ -492,6 +497,13 @@ function PushToTalkBar() {
                 value={settings.key}
                 data={KEY_CHOICES.map((k) => ({ value: k, label: keyLabel(k) }))}
                 onChange={(v) => v && save({ ...settings, key: v })}
+              />
+              <Select
+                size="xs"
+                label="Note key (logged, not answered)"
+                value={settings.noteKey}
+                data={KEY_CHOICES.filter((k) => k !== settings.key).map((k) => ({ value: k, label: keyLabel(k) }))}
+                onChange={(v) => v && save({ ...settings, noteKey: v })}
               />
               <Switch size="xs" label="Toggle instead of hold" checked={settings.toggle} onChange={(e) => save({ ...settings, toggle: e.currentTarget.checked })} />
               <Text fz={11} c="dimmed">Works while this tab has focus. Table talk is never sent to the Gamemaster.</Text>

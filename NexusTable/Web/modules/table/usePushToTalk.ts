@@ -2,26 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTablePresence } from "@/common/client/signalr/useTable";
+import { DEFAULTS, isKey, keyLabel, modeFor, MODIFIERS, type PushToTalkSettings, type TalkMode } from "./talkKeys";
 
-const SETTINGS_KEY = "nexus.pushToTalk";
+export type { PushToTalkSettings, TalkMode };
 
-export interface PushToTalkSettings {
-  /** KeyboardEvent.code, e.g. "Backquote", or "Mouse3"/"Mouse4" for the mouse side buttons. */
-  key: string;
-  /** Toggle instead of hold. */
-  toggle: boolean;
-}
+// v2: the talk key became Shift and the note key arrived; settings saved under the old key would keep the old talk key.
+const SETTINGS_KEY = "nexus.pushToTalk.v2";
 
-const DEFAULTS: PushToTalkSettings = { key: "Backquote", toggle: false };
-
-export function keyLabel(code: string) {
-  if (code === "Backquote") return "§ / `";
-  if (code === "Mouse3") return "Mouse back";
-  if (code === "Mouse4") return "Mouse forward";
-  if (code.startsWith("Key")) return code.slice(3);
-  if (code.startsWith("Digit")) return code.slice(5);
-  return code;
-}
+export { isKey, keyLabel, modeFor };
 
 function load(): PushToTalkSettings {
   try {
@@ -38,47 +26,60 @@ function isTyping(target: EventTarget | null) {
 }
 
 /**
- * Talking to the Gamemaster: hold the key (or press it once in toggle mode). Only while this tab has focus,
- * a browser limit. The table sees who is talking (hub); onStart/onEnd open and close the Gamemaster's turn in
- * the call (LiveKit RPC), so only this speech reaches it.
+ * Talking to the Gamemaster: hold the talk key (or press it once in toggle mode) to speak to it, or the note key to
+ * dictate a note it logs without answering. Only while this tab has focus, a browser limit. The table sees who is
+ * talking (hub); onStart/onEnd open and close the Gamemaster's turn in the call (LiveKit RPC), so only this speech
+ * reaches it.
  */
-export function usePushToTalk(handlers?: { onStart?: () => void; onEnd?: () => void }) {
+export function usePushToTalk(handlers?: { onStart?: (mode: TalkMode) => void; onEnd?: (mode: TalkMode) => void }) {
   const { setPushToTalk } = useTablePresence();
   const [settings, setSettings] = useState<PushToTalkSettings>(DEFAULTS);
-  const [talking, setTalking] = useState(false);
-  const talkingRef = useRef(false);
+  const [active, setActive] = useState<TalkMode>();
+  const activeRef = useRef<TalkMode | undefined>(undefined);
   const handlersRef = useRef(handlers);
   handlersRef.current = handlers;
 
   useEffect(() => setSettings(load()), []);
 
-  const set = useCallback((active: boolean) => {
-    if (talkingRef.current === active) return;
-    talkingRef.current = active;
-    setTalking(active);
-    setPushToTalk(active);
-    if (active) handlersRef.current?.onStart?.();
-    else handlersRef.current?.onEnd?.();
+  const set = useCallback((mode: TalkMode | undefined) => {
+    const previous = activeRef.current;
+    if (previous === mode) return;
+    activeRef.current = mode;
+    setActive(mode);
+    setPushToTalk(Boolean(mode));
+    if (previous) handlersRef.current?.onEnd?.(previous);
+    if (mode) handlersRef.current?.onStart?.(mode);
   }, [setPushToTalk]);
 
   useEffect(() => {
-    const matches = (code: string) => code === settings.key;
     const down = (code: string, event: Event) => {
-      if (!matches(code)) return;
+      const mode = modeFor(settings, code);
+      if (!mode) {
+        // Another key while a modifier is held is a shortcut (Shift+Tab, Alt+Tab), not speech.
+        const modifier = MODIFIERS.some((m) => isKey(m, code));
+        if (!settings.toggle && activeRef.current && !modifier) set(undefined);
+        return;
+      }
       event.preventDefault();
-      if (settings.toggle) set(!talkingRef.current);
-      else set(true);
+      // One at a time: the other key does nothing while one is held.
+      if (activeRef.current && activeRef.current !== mode) return;
+      if (settings.toggle) set(activeRef.current ? undefined : mode);
+      else set(mode);
     };
-    const up = (code: string) => {
-      if (matches(code) && !settings.toggle) set(false);
+    const up = (code: string, event: Event) => {
+      const mode = modeFor(settings, code);
+      if (!mode) return;
+      // Letting go of Alt alone would otherwise move focus to the browser's menu.
+      event.preventDefault();
+      if (!settings.toggle && activeRef.current === mode) set(undefined);
     };
 
     const onKeyDown = (e: KeyboardEvent) => !e.repeat && !isTyping(e.target) && down(e.code, e);
-    const onKeyUp = (e: KeyboardEvent) => up(e.code);
+    const onKeyUp = (e: KeyboardEvent) => up(e.code, e);
     const onMouseDown = (e: MouseEvent) => e.button >= 3 && down(`Mouse${e.button}`, e);
-    const onMouseUp = (e: MouseEvent) => e.button >= 3 && up(`Mouse${e.button}`);
+    const onMouseUp = (e: MouseEvent) => e.button >= 3 && up(`Mouse${e.button}`, e);
     // Letting go outside the tab never fires keyup: stop talking when the tab loses focus.
-    const onBlur = () => !settings.toggle && set(false);
+    const onBlur = () => !settings.toggle && set(undefined);
 
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
@@ -95,7 +96,7 @@ export function usePushToTalk(handlers?: { onStart?: () => void; onEnd?: () => v
   }, [settings, set]);
 
   // Leaving the table while talking.
-  useEffect(() => () => set(false), [set]);
+  useEffect(() => () => set(undefined), [set]);
 
   const save = useCallback((next: PushToTalkSettings) => {
     setSettings(next);
@@ -106,5 +107,5 @@ export function usePushToTalk(handlers?: { onStart?: () => void; onEnd?: () => v
     }
   }, []);
 
-  return { talking, settings, save, setTalking: set };
+  return { active, talking: Boolean(active), settings, save };
 }
