@@ -64,6 +64,12 @@ AGENT_NAME = os.getenv("NEXUS_AGENT_NAME", "nexus-gm")
 NARRATOR_VOICE = os.getenv("NEXUS_NARRATOR_VOICE", "JBFqnCBsd6RMkjVDRZzb")
 NPC_VOICE = os.getenv("NEXUS_NPC_VOICE", "N2lVS1w4EtoT3dr4eOWO")
 TTS_MODEL = os.getenv("NEXUS_TTS_MODEL", "eleven_flash_v2_5")
+# The narrator tells a tale at the fire: a little slower than reading speed, and looser, so its pace and pitch move from
+# one sentence to the next. ElevenLabs takes speeds from 0.7 to 1.2; stability runs from 0 (lively) to 1 (even).
+NARRATOR_SPEED = float(os.getenv("NEXUS_NARRATOR_SPEED", "0.85"))
+NARRATOR_STABILITY = float(os.getenv("NEXUS_NARRATOR_STABILITY", "0.4"))
+NPC_SPEED = float(os.getenv("NEXUS_NPC_SPEED", "1.0"))
+NPC_STABILITY = float(os.getenv("NEXUS_NPC_STABILITY", "0.5"))
 
 ROLL_TOPIC = "nexus.roll"
 NOTE_TOPIC = "nexus.note"
@@ -85,6 +91,16 @@ ATTR_LATENCY = "nexus.gm.latencyMs"  # release of the talk key -> first audio, l
 ATTR_NUDGE = "nexus.gm.nudge"  # "on" or "off": the Gamemaster moves the world after a silence
 # How long the table must be quiet before a nudge; off until the host turns it on.
 NUDGE_AFTER_S = float(os.getenv("NEXUS_NUDGE_AFTER", "180"))
+
+
+def voice(voice_id: str, speed: float, stability: float) -> elevenlabs.TTS:
+    """An ElevenLabs voice at the given speed and stability, kept inside the ranges ElevenLabs accepts."""
+    settings = elevenlabs.VoiceSettings(
+        stability=min(1.0, max(0.0, stability)),
+        similarity_boost=0.75,
+        speed=min(1.2, max(0.7, speed)),
+    )
+    return elevenlabs.TTS(voice_id=voice_id, model=TTS_MODEL, voice_settings=settings)
 
 
 def _metadata(participant: rtc.RemoteParticipant | None) -> dict[str, Any]:
@@ -115,8 +131,8 @@ class Gamemaster(Agent):
         # When the talk key went down, on the session clock: what is said is placed there, not when the words landed.
         self.turn_at = 0.0
         self.on_spoken: Any = None  # (speaker, text, mode, at) -> None, set once the session is up
-        self.narrator_tts = elevenlabs.TTS(voice_id=NARRATOR_VOICE, model=TTS_MODEL)
-        self.npc_tts = elevenlabs.TTS(voice_id=NPC_VOICE, model=TTS_MODEL)
+        self.narrator_tts = voice(NARRATOR_VOICE, NARRATOR_SPEED, NARRATOR_STABILITY)
+        self.npc_tts = voice(NPC_VOICE, NPC_SPEED, NPC_STABILITY)
 
     async def on_user_turn_completed(self, turn_ctx: llm.ChatContext, new_message: llm.ChatMessage) -> None:
         text = (new_message.text_content or "").strip()
@@ -235,7 +251,7 @@ async def gamemaster(ctx: agents.JobContext) -> None:
         stt=deepgram.STT(model="nova-3", language="en", keyterm=speech_keyterms(table)),
         # The pipeline needs an LLM object; replies come from Gamemaster.llm_node (Anthropic SDK, nexus_gm/claude.py).
         llm=anthropic_plugin.LLM(model=MODEL),
-        tts=elevenlabs.TTS(voice_id=NARRATOR_VOICE, model=TTS_MODEL),
+        tts=voice(NARRATOR_VOICE, NARRATOR_SPEED, NARRATOR_STABILITY),
         # Push-to-talk: the agent only listens between start_turn and end_turn.
         turn_handling=TurnHandlingOptions(turn_detection="manual"),
     )

@@ -95,7 +95,7 @@ Design: [DESIGN.md](DESIGN.md). How to run: [README.md](README.md).
 - **Push-to-talk turns.** The `start_turn` and `end_turn` RPCs, sent from the web app, decide what it hears. The rest of the time its audio input is off, so table talk never reaches Claude.
 - **Speech to text.** Deepgram nova-3, with the character names boosted. Each turn is prefixed with who is speaking.
 - **Claude.** Through the Anthropic SDK: `claude-sonnet-5-5` since 2026-10-25 (was Haiku), streaming, thinking off and low effort. The rules, the table brief and the session's state are prompt-cached. A refusal is answered with a line in the fiction.
-- **Voices.** The reply streams to ElevenLabs (`eleven_flash_v2_5`) in two voices: the narrator, and a shared NPC voice for `<npc name="...">` lines.
+- **Voices.** The reply streams to ElevenLabs (`eleven_flash_v2_5`) in two voices: the narrator, and a shared NPC voice for `<npc name="...">` lines. The narrator speaks at 0.85 speed and tells the tale rather than reading it (2026-11-30: a slower, looser voice, and speaking rules for a told tale; not yet heard at the table).
 - **Rolls.** The agent reads each roll back from the API before narrating it.
 - **Host controls.** Pause, resume, repeat the last reply, recap, leave.
 - **Latency.** It publishes the time from releasing the talk key to its first audio.

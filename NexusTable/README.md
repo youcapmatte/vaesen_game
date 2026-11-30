@@ -166,7 +166,7 @@ The agent reads the full table, dark secrets included, from `GET /api/agent/tabl
    3. Hold the talk key and speak; let go to hear the answer.
    4. Read the latency badge on the Gamemaster's seat (target: about 1 s).
 
-Voices default to two ElevenLabs premade voices. Set `NEXUS_NARRATOR_VOICE` and `NEXUS_NPC_VOICE` to the ones you like.
+Voices default to two ElevenLabs premade voices. Set `NEXUS_NARRATOR_VOICE` and `NEXUS_NPC_VOICE` to the ones you like. The narrator speaks a little slower than the voice's own pace and with more life in it (`NEXUS_NARRATOR_SPEED` 0.85, `NEXUS_NARRATOR_STABILITY` 0.4); the NPC voice has its own pair.
 
 ## Docker images
 
