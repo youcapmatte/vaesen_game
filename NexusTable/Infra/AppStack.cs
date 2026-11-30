@@ -235,7 +235,7 @@ public sealed class AppStack : Stack
             agentEnvironment["NEXUS_NPC_VOICE"] = settings.NpcVoice;
         }
 
-        AddService("Agent", "nexus-gm", cpu: 512, memoryMiB: 1024, ContainerImage.FromAsset(Path.Combine(nexusRoot, "GmAgent")), port: null, agentEnvironment, new Dictionary<string, EcsSecret>
+        AddService("Agent", "nexus-gm", cpu: 1024, memoryMiB: 2048, ContainerImage.FromAsset(Path.Combine(nexusRoot, "GmAgent")), port: null, agentEnvironment, new Dictionary<string, EcsSecret>
         {
             ["LIVEKIT_URL"] = EcsSecret.FromSecretsManager(keys, "LIVEKIT_URL"),
             ["LIVEKIT_API_KEY"] = EcsSecret.FromSecretsManager(keys, "LIVEKIT_API_KEY"),

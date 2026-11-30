@@ -36,6 +36,7 @@ from livekit.agents import (  # noqa: E402
     ModelSettings,
     TurnHandlingOptions,
     llm,
+    room_io,
 )
 from livekit.agents.llm import StopResponse  # noqa: E402
 from livekit.plugins import anthropic as anthropic_plugin  # noqa: E402
@@ -256,7 +257,10 @@ async def gamemaster(ctx: agents.JobContext) -> None:
         turn_handling=TurnHandlingOptions(turn_detection="manual"),
     )
     gm = Gamemaster(model)
-    await session.start(room=ctx.room, agent=gm)
+    # The transcript goes to the table as it is written, not paced word by word to the voice: pacing it measures the
+    # speaking rate of the audio on the agent's loop, and on a small container that work made the voice stutter.
+    room_options = room_io.RoomOptions(text_output=room_io.TextOutputOptions(sync_transcription=False))
+    await session.start(room=ctx.room, agent=gm, room_options=room_options)
     session.input.set_audio_enabled(False)
 
     local = ctx.room.local_participant
