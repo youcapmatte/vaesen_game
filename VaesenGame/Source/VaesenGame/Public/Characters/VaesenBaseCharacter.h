@@ -28,6 +28,26 @@ public:
 	AVaesenBaseCharacter();
 
 	virtual void PostInitializeComponents() override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	/**
+	 * Which NPC this is: the name of its file in NpcDirector/npcs (e.g. "caretaker"); empty for players' characters.
+	 * An NPC hears and answers the players near it (UVaesenNpcSubsystem, Docs/NPC-Dialogue.md). Replicated, so each
+	 * client can play the NPC's voice from it.
+	 */
+	const FString& GetNpcId() const { return NpcId; }
+	bool IsNpc() const { return !NpcId.IsEmpty(); }
+	void SetNpcId(const FString& InNpcId) { NpcId = InNpcId; }
+
+	/**
+	 * Server: this NPC, called Speaker, now says Text (a sentence), which every client near enough to hear it shows
+	 * as a subtitle. An empty Text means it was cut off. Called by UVaesenNpcSubsystem as the director reports it.
+	 */
+	UFUNCTION(NetMulticast, Reliable)
+	void MulticastSay(const FString& Speaker, const FString& Text);
+
+	/** How far away an NPC hears what players say (cm). */
+	float GetHearingRadius() const { return HearingRadius; }
 
 	USkeletalMeshComponent* GetTorsoMesh() const { return GetMesh(); }
 	USkeletalMeshComponent* GetHeadMesh() const { return HeadMesh; }
@@ -85,6 +105,12 @@ protected:
 	/** What the character wears and holds. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Equipment")
 	TObjectPtr<UVaesenEquipmentComponent> Equipment;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Replicated, Category = "NPC")
+	FString NpcId;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "NPC", meta = (ClampMin = "0", Units = "cm"))
+	float HearingRadius = 800.0f;
 
 private:
 	USkeletalMeshComponent* CreateBodyPart(FName Name);

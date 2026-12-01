@@ -44,3 +44,8 @@ Thumbs.db
 
 # Per-machine script settings (GameLift Anywhere fleet, compute name, ...)
 Scripts/Config.local.bat
+
+# LiveKit C++ SDK and what is built from it; Scripts/SetupVoice.bat fetches and builds them
+VaesenGame/Plugins/VaesenVoice/Source/ThirdParty/LiveKit/sdk/
+VaesenGame/Plugins/VaesenVoice/Source/ThirdParty/LiveKit/build/
+VaesenGame/Plugins/VaesenVoice/Source/ThirdParty/LiveKit/Win64/

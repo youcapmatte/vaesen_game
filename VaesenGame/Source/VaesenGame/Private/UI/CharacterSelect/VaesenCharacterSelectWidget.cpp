@@ -11,6 +11,7 @@
 #include "Core/VaesenSessionSubsystem.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
+#include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/PackageName.h"
 #include "Online/VaesenApiSubsystem.h"
@@ -348,6 +349,30 @@ void UVaesenCharacterSelectWidget::ShowRoster(const TArray<FVaesenRosterEntry>& 
 
 	PreviewSelected();
 	UpdateButtons();
+	TryDevAutoPlay();
+}
+
+// Once per run, not per screen: a client thrown back to character select must stay there, not try again forever.
+bool UVaesenCharacterSelectWidget::bDevAutoPlayDone = false;
+
+void UVaesenCharacterSelectWidget::TryDevAutoPlay()
+{
+	FString Name;
+	if (bDevAutoPlayDone || !PlayerComboBox || !FParse::Value(FCommandLine::Get(), TEXT("DevCharacter="), Name) || Name.IsEmpty())
+	{
+		return;
+	}
+
+	const int32 Index = Roster.IndexOfByPredicate([&Name](const FVaesenRosterEntry& Entry) { return Entry.Character.Name.Equals(Name, ESearchCase::IgnoreCase); });
+	if (Index == INDEX_NONE || !CanPlay(Roster[Index]))
+	{
+		return;
+	}
+
+	bDevAutoPlayDone = true;
+	UE_LOG(LogVaesenApi, Log, TEXT("-DevCharacter=%s: playing it"), *Name);
+	PlayerComboBox->SetSelectedIndex(Index);
+	HandlePlayClicked();
 }
 
 FString UVaesenCharacterSelectWidget::GetRosterLabel(const FVaesenRosterEntry& Entry) const

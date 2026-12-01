@@ -101,6 +101,29 @@ struct FVaesenRosterEntry
 	bool IsFree() const { return PlayerAccountId.IsEmpty(); }
 };
 
+/** What's needed to join the voice room of the instance the character is in (POST /api/voice/join). */
+USTRUCT()
+struct FVaesenVoiceJoinResponse
+{
+	GENERATED_BODY()
+
+	/** The LiveKit server. */
+	UPROPERTY()
+	FString Url;
+
+	/** Lets this player into Room as Identity, and nowhere else. */
+	UPROPERTY()
+	FString Token;
+
+	/** The instance's name, e.g. "gyllencreutz-guild-{guid}". */
+	UPROPERTY()
+	FString Room;
+
+	/** The character's id; other clients find the character to play the voice from by it. */
+	UPROPERTY()
+	FString Identity;
+};
+
 /** Answer to entering the world (POST /api/sessions/enter). */
 USTRUCT()
 struct FVaesenEnterWorldResponse

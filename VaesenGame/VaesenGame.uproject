@@ -66,6 +66,10 @@
 		{
 			"Name": "RigLogic",
 			"Enabled": true
+		},
+		{
+			"Name": "VaesenVoice",
+			"Enabled": true
 		}
 	]
 }

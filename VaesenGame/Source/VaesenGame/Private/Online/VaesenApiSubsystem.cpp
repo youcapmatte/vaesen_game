@@ -487,6 +487,26 @@ void UVaesenApiSubsystem::EnterWorld(const FString& CharacterId, FEnterWorldCall
 	Request->ProcessRequest();
 }
 
+void UVaesenApiSubsystem::JoinVoice(const FString& CharacterId, FVoiceJoinCallback OnComplete)
+{
+	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("characterId"), CharacterId);
+	const auto Request = CreateRequest(TEXT("POST"), TEXT("/api/voice/join"));
+	Request->SetContentAsString(VaesenApiEnvelope::ToJson(Body));
+	Request->OnProcessRequestComplete().BindWeakLambda(this,
+		[OnComplete = MoveTemp(OnComplete)](FHttpRequestPtr Req, FHttpResponsePtr Response, bool bConnected)
+		{
+			FVaesenVoiceJoinResponse Join;
+			FString Error = GetError(Req, Response, bConnected);
+			if (Error.IsEmpty())
+			{
+				VaesenApiEnvelope::ReadObject(Response->GetContentAsString(), Join, Error);
+			}
+			OnComplete(Error.IsEmpty(), Join, Error);
+		});
+	Request->ProcessRequest();
+}
+
 void UVaesenApiSubsystem::RequestCharacterToken(const FVaesenCharacter& Character, FResultCallback OnComplete)
 {
 	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();

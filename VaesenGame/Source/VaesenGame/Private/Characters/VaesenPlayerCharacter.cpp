@@ -362,6 +362,14 @@ void AVaesenPlayerCharacter::ApplyCharacterAppearance()
 	}
 }
 
+void AVaesenPlayerCharacter::ApplyGeneratedAppearance(uint32 Seed)
+{
+	if (HasAuthority())
+	{
+		Appearance->SetAppearance(MakeFallbackAppearance(Seed));
+	}
+}
+
 FVaesenAppearance AVaesenPlayerCharacter::MakeFallbackAppearance(uint32 Seed)
 {
 	const UDataTable* const Presets = UVaesenSettings::Get()->AppearancePresets.LoadSynchronous();

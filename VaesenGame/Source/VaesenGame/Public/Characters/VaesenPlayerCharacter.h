@@ -52,6 +52,9 @@ public:
 	 */
 	void ApplyCharacterAppearance();
 
+	/** Server: gives the character a made-up look, the same one every time for the same seed. For NPCs. */
+	void ApplyGeneratedAppearance(uint32 Seed);
+
 	/** A generated look for a character that has none (made before the creator, or editor play): same seed, same look. */
 	static FVaesenAppearance MakeFallbackAppearance(uint32 Seed);
 
