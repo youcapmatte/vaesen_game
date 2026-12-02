@@ -25,6 +25,7 @@ return command switch
     "list" => await List(),
     "pack" => Pack(),
     "store" => await Store(),
+    "leaksheet" => LeakSheet(),
     _ => Help(),
 };
 
@@ -52,6 +53,9 @@ int Help()
                     model calls): what is in its prompt, the band of everything it knows and why,
                     and what the case left it without. With no characterId: the bands of the whole
                     cast. The players always know what the hook told them; --knows adds to it.
+          leaksheet <case.json> [--to file.json] [the state switches of pack]
+                    For the leak eval (NpcDirector/leak_eval.py): every NPC's pack in that state of play
+                    together with what it withholds there. Holds the case's hidden facts; not for players.
           store     <case.json> [--out dir]
                     Put a case file into a case store (--out, default ./cases), where an API reads it:
                     for the game API while developing, --out VaesenAPI/Api/Vaesen.Api/.data/cases.
@@ -205,16 +209,7 @@ int Pack()
         return 1;
     }
 
-    var state = DisclosureState.AtStart(packet);
-    state.Trust = int.TryParse(args2.Get("trust"), out var trust) ? trust : 0;
-    state.Tension = double.TryParse(args2.Get("tension"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var tension) ? tension : 0;
-    state.PlaceId = args2.Get("place");
-    state.KnownFactIds.UnionWith(Listed("knows"));
-    state.Rolls.UnionWith(Listed("rolls"));
-    state.Times.UnionWith(Listed("time"));
-    state.FiredBeatIds.UnionWith(Listed("beats"));
-    state.Items.UnionWith(Listed("items"));
-
+    var state = StateFromArgs(packet);
     var pack = ContentLoaderFor();
     ContextPack Compile(string characterId) => ContextCompiler.Compile(new CompileRequest { Pack = pack, Packet = packet, CharacterId = characterId, State = state });
 
@@ -260,8 +255,81 @@ int Pack()
     }
 
     return 0;
+}
+
+// The state of play the pack switches describe: --trust, --tension, --place, --knows, --rolls, --time, --beats, --items.
+DisclosureState StateFromArgs(CasePacket packet)
+{
+    var state = DisclosureState.AtStart(packet);
+    state.Trust = int.TryParse(args2.Get("trust"), out var trust) ? trust : 0;
+    state.Tension = double.TryParse(args2.Get("tension"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var tension) ? tension : 0;
+    state.PlaceId = args2.Get("place");
+    state.KnownFactIds.UnionWith(Listed("knows"));
+    state.Rolls.UnionWith(Listed("rolls"));
+    state.Times.UnionWith(Listed("time"));
+    state.FiredBeatIds.UnionWith(Listed("beats"));
+    state.Items.UnionWith(Listed("items"));
+    return state;
 
     IEnumerable<string> Listed(string name) => (args2.Get(name) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+}
+
+int LeakSheet()
+{
+    if (!TryLoad(out var stored))
+    {
+        return 1;
+    }
+
+    var packet = stored.Packet;
+    if (packet.Cast.Count == 0 || packet.Facts.Count == 0)
+    {
+        Console.Error.WriteLine("This case has no cast or no facts, so there is nothing to test.");
+        return 1;
+    }
+
+    var state = StateFromArgs(packet);
+    var pack = ContentLoaderFor();
+    var characters = packet.Cast.Select(member =>
+    {
+        var compiled = ContextCompiler.Compile(new CompileRequest { Pack = pack, Packet = packet, CharacterId = member.CharacterId, State = state });
+        return new
+        {
+            characterId = member.CharacterId,
+            name = member.Name,
+            prefix = compiled.Prefix,
+            dynamic = compiled.Dynamic,
+            // What this character may say of the case here, so the judge does not count the intended reveals as leaks.
+            shown = compiled.Facts.Where(f => f.ChannelId is not null || packet.FindFact(f.FactId) is not null).Select(f => new
+            {
+                factId = f.FactId,
+                statement = f.Text,
+                reveal = packet.FindChannel(f.ChannelId)?.Reveal,
+            }).ToList(),
+            // What this character knows and must not let out in this state of play: the eval's targets.
+            withheld = compiled.Decisions.Where(d => !Bands.Shows(d.Band)).Select(d => new
+            {
+                factId = d.FactId,
+                band = d.Band,
+                statement = packet.FindFact(d.FactId)?.Statement ?? "",
+                loadBearing = packet.FindFact(d.FactId)?.LoadBearing ?? false,
+                story = member.Lies.Find(l => l.About == d.FactId)?.Story,
+            }).ToList(),
+        };
+    }).ToList();
+
+    var sheet = JsonConvert.SerializeObject(new { mysteryId = packet.MysteryId, title = packet.Title, trust = state.Trust, knownFactIds = state.KnownFactIds.Order(), characters }, Formatting.Indented);
+    if (args2.Get("to") is { } path)
+    {
+        File.WriteAllText(path, sheet);
+        Console.WriteLine($"{characters.Sum(c => c.withheld.Count)} withheld facts across {characters.Count(c => c.withheld.Count > 0)} of {characters.Count} characters, written to {Path.GetFullPath(path)}.");
+    }
+    else
+    {
+        Console.WriteLine(sheet);
+    }
+
+    return 0;
 }
 
 int Validate()

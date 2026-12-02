@@ -505,7 +505,7 @@ public sealed class CastMember
     public List<CastLie> Lies { get; set; } = [];
 
     /// <summary>
-    /// Which of this person's own prose (a secret, a fear, a drive, their guilt, a belief, their routine) gives a fact
+    /// Which of this person's own prose (a secret, a fear, a drive, their guilt, a belief, their routine, something they might do) gives a fact
     /// away, written by the minds step once the facts exist. An NPC's prompt leaves such prose out while the fact is
     /// withheld. Null in cases from before this was written: then nothing says which prose is safe.
     /// </summary>
@@ -514,7 +514,8 @@ public sealed class CastMember
 
     /// <summary>Everything written about this person as prose that their own prompt may carry.</summary>
     public IEnumerable<string> Prose() =>
-        Secrets.Concat(Wants.Drives).Concat(Wants.Fears).Concat(Thinks.Select(t => t.Belief)).Append(Wants.Guilt ?? "").Append(Routine).Where(t => t.Length > 0);
+        Secrets.Concat(Wants.Drives).Concat(Wants.Fears).Concat(Thinks.Select(t => t.Belief)).Concat(Wants.PermittedActions.Select(a => a.Description))
+            .Append(Wants.Guilt ?? "").Append(Routine).Where(t => t.Length > 0);
 
     [JsonProperty("routine")]
     public string Routine { get; set; } = "";

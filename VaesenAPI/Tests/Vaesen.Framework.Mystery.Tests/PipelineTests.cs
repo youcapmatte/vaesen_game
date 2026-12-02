@@ -281,6 +281,9 @@ public sealed class PipelineTests
 
         public static ScriptedModel FromSample(bool criticFailsFirst) => new(ValidatorTests.SampleCase(), criticFailsFirst);
 
+        /// <summary>The prose this model has reworded so far, as it was to as it is now.</summary>
+        private readonly Dictionary<string, string> _reworded = new(StringComparer.Ordinal);
+
         public Task<ResultBase<ModelReply<T>>> GenerateAsync<T>(ModelRequest request, CancellationToken cancellationToken = default) where T : class
         {
             Calls.Add(request.Step);
@@ -331,27 +334,26 @@ public sealed class PipelineTests
             var json = JsonConvert.SerializeObject(value);
 
             // A fix that changes nothing is not done (fixes 5, section 3): a step's later answers reword its prose.
+            var tree = Newtonsoft.Json.Linq.JToken.Parse(json);
+            var properties = ((Newtonsoft.Json.Linq.JContainer)tree).Descendants().OfType<Newtonsoft.Json.Linq.JProperty>().ToList();
             if (Calls.Count(c => c == request.Step) > 1 && !FixesChangeNothing && request.Step is not ("critic" or FixVerifier.StepName))
             {
-                var tree = Newtonsoft.Json.Linq.JToken.Parse(json);
                 var suffix = $" Revised {Calls.Count(c => c == request.Step)}.";
-                var properties = ((Newtonsoft.Json.Linq.JContainer)tree).Descendants().OfType<Newtonsoft.Json.Linq.JProperty>().ToList();
-
-                // A model that rewords a belief rewords its copy in givesAway with it: the tie is by the words.
-                var beliefs = properties.Where(p => p.Name == "belief").Select(p => (string?)p.Value).ToHashSet();
-                foreach (var copy in properties.Where(p => p.Name == "text" && p.Value.Type == Newtonsoft.Json.Linq.JTokenType.String && beliefs.Contains((string?)p.Value)))
+                foreach (var prose in properties
+                    .Where(p => p.Name is "description" or "statement" or "reveal" or "routine" or "belief" or "story" or "resolution" && p.Value.Type == Newtonsoft.Json.Linq.JTokenType.String))
                 {
-                    copy.Value = (string)copy.Value! + suffix;
-                }
-
-                foreach (var prose in ((Newtonsoft.Json.Linq.JContainer)tree).Descendants().OfType<Newtonsoft.Json.Linq.JProperty>()
-                    .Where(p => p.Name is "description" or "statement" or "reveal" or "routine" or "belief" or "story" or "resolution" && p.Value.Type == Newtonsoft.Json.Linq.JTokenType.String).ToList())
-                {
+                    _reworded[(string)prose.Value!] = (string)prose.Value! + suffix;
                     prose.Value = (string)prose.Value! + suffix;
                 }
-
-                json = tree.ToString(Formatting.None);
             }
+
+            // A model that ties prose to a fact (givesAway) copies the prose as it stands now, reworded or not.
+            foreach (var copy in properties.Where(p => p.Name == "text" && p.Value.Type == Newtonsoft.Json.Linq.JTokenType.String && _reworded.ContainsKey((string)p.Value!)))
+            {
+                copy.Value = _reworded[(string)copy.Value!];
+            }
+
+            json = tree.ToString(Formatting.None);
 
             return Task.FromResult(new ResultBase<ModelReply<T>>().Ok(new ModelReply<T>
             {

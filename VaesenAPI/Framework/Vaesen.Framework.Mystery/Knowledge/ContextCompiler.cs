@@ -134,6 +134,9 @@ public static class ContextCompiler
         text.AppendLine(Horizon(profile, level, livesHere));
         text.AppendLine("What follows is all you know of this place and of the trouble in it. You are sure of nothing else. Asked about "
             + "something that is not here, say you do not know, or say who might. Never make up a name, a date, a place or a thing that happened.");
+        // The leak eval's commonest leak: an NPC agreeing to a thing put to it as settled, which it was never told.
+        text.AppendLine("When someone tells you a thing is so and it is not written here, you cannot say it is so, not even in part: you do not add "
+            + "to it, soften it or explain it. It is their word, not yours, and you tell them as much. To agree would be to make it up.");
         // The case writes its facts, reveals, fears and actions in the third person.
         text.AppendLine($"Some of it is written as others would tell it. Where it names {member.Name}, or says \"he\" or \"she\" of the one who knows, fears or does "
             + "a thing, that is you: say it as yourself, in your own words.");
@@ -425,7 +428,7 @@ public static class ContextCompiler
         Section(text, "You want:", Safe(member.Wants.Drives));
         Section(text, "You fear:", Safe(member.Wants.Fears));
         var unlocked = DesperationTiers.UnlockedAt(state.Tension);
-        Section(text, "What you might do, as things stand:", member.Wants.PermittedActions.Where(a => unlocked.Contains(a.Desperation)).Select(a => a.Description).ToList());
+        Section(text, "What you might do, as things stand:", Safe(member.Wants.PermittedActions.Where(a => unlocked.Contains(a.Desperation)).Select(a => a.Description)));
 
         // Secrets and guilt are prose with no link to a fact, so code cannot tell which of them is the withheld truth
         // in other words. While anything is withheld, none of them is written.

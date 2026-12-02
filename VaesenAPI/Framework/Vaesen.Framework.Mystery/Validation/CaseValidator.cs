@@ -713,7 +713,7 @@ public sealed partial class CaseValidator : ICoherenceValidator
                     if (!prose.Contains(link.Text))
                     {
                         Error(IssueCodes.UnknownReference, $"cast:{member.CharacterId}", $"givesAway names prose {member.Name} does not have: \"{link.Text}\".",
-                            "Copy a secret, fear, drive, guilt, belief or routine of theirs word for word, or drop the entry.");
+                            "Copy a secret, fear, drive, guilt, belief, routine or action description of theirs word for word, or drop the entry.");
                     }
                     else if (link.FactIds.Count == 0)
                     {
