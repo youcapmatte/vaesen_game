@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Vaesen.Framework.Mystery.Ai;
 using Vaesen.Framework.Mystery.Data;
+using Vaesen.Framework.Mystery.Knowledge;
 using Vaesen.Framework.Mystery.Validation;
 
 namespace Vaesen.Framework.Mystery.Services;
@@ -24,6 +25,7 @@ public static class MysteryServiceExtensions
         services.TryAddSingleton<ICoherenceValidator, CaseValidator>();
         services.TryAddSingleton<IMysteryGenerator, MysteryGenerator>();
         services.TryAddSingleton<ContentGenerator>();
+        services.TryAddSingleton<NpcContextService>();
         return services;
     }
 }

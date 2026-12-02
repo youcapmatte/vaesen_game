@@ -57,7 +57,7 @@ public sealed class FixesSevenTests
     [Fact]
     public void The_ownership_table_is_read_from_the_steps_schemas()
     {
-        Assert.True(CriticRouting.MindParts.SetEquals(["knows", "thinks", "lies"]));
+        Assert.True(CriticRouting.MindParts.SetEquals(["knows", "thinks", "lies", "givesAway"]));
         Assert.Contains("cast.knows", CriticRouting.Owns[MindsStep.StepName]);
         Assert.Contains("channels", CriticRouting.Owns[MindsStep.StepName]);
         Assert.Contains("cast.identity", CriticRouting.Owns[HumansStep.StepName]);

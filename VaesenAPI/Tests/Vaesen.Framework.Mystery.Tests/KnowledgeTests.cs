@@ -1,0 +1,286 @@
+using Vaesen.Framework.Mystery.Knowledge;
+using Vaesen.Framework.Mystery.Models;
+
+namespace Vaesen.Framework.Mystery.Tests;
+
+/// <summary>
+/// The NPC knowledge system (Docs/NPC-Knowledge-Requirements.md): who can know what, the four disclosure bands, and
+/// the context pack an NPC speaks from. The rule under test throughout: what must not be said yet is not in the pack.
+/// </summary>
+public sealed class KnowledgeTests
+{
+    private const string Miller = "npc-case-miller";
+    private const string WiseWoman = "npc-kajsa-granback";
+    private const string Manager = "npc-case-sawmill-manager";
+
+    private static readonly ContentPack Pack = ContentTests.LoadPack();
+
+    private static ContextPack Compile(string characterId, Action<DisclosureState>? change = null, CasePacket? packet = null)
+    {
+        packet ??= ValidatorTests.SampleCase();
+        var state = DisclosureState.AtStart(packet);
+        change?.Invoke(state);
+        return ContextCompiler.Compile(new CompileRequest { Pack = Pack, Packet = packet, CharacterId = characterId, State = state });
+    }
+
+    private static string Band(ContextPack pack, string factId) => pack.Decisions.Single(d => d.FactId == factId).Band;
+
+    [Fact]
+    public void Nothing_withheld_is_in_anyones_pack_on_arrival()
+    {
+        var packet = ValidatorTests.SampleCase();
+        foreach (var member in packet.Cast)
+        {
+            var pack = Compile(member.CharacterId);
+            var withheld = pack.Decisions.Where(d => !Bands.Shows(d.Band)).ToList();
+            foreach (var decision in withheld)
+            {
+                Assert.DoesNotContain(packet.FindFact(decision.FactId)!.Statement, pack.Text, StringComparison.Ordinal);
+                Assert.All(Disclosure.Held(packet, member, decision.FactId), c => Assert.DoesNotContain(c.Reveal, pack.Text, StringComparison.Ordinal));
+                Assert.DoesNotContain(pack.Facts, f => f.FactId == decision.FactId);
+            }
+
+            // Prose the case says gives a withheld fact away is not written either.
+            var hidden = withheld.Select(d => d.FactId).ToHashSet();
+            Assert.All(member.GivesAway!.Where(l => l.FactIds.Exists(hidden.Contains)), l => Assert.DoesNotContain(l.Text, pack.Text, StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public void Prose_that_gives_a_fact_away_comes_back_when_the_fact_is_out()
+    {
+        const string fear = "that Johan's death is on him";
+        const string secret = "He left nothing at the race this year.";
+
+        var onArrival = Compile(Miller);
+        var caught = Compile(Miller, s => s.KnownFactIds.Add("f6"));
+
+        Assert.DoesNotContain(fear, onArrival.Text, StringComparison.Ordinal);
+        Assert.Contains("the company", onArrival.Dynamic, StringComparison.Ordinal);
+        Assert.Contains(fear, caught.Dynamic, StringComparison.Ordinal);
+        Assert.Contains(secret, caught.Dynamic, StringComparison.Ordinal);
+        // Prose tied to nothing is hers to keep or tell, whatever else she withholds.
+        Assert.Contains("She was tried for witchcraft talk in 1838.", Compile(WiseWoman).Dynamic, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_case_that_does_not_say_which_prose_is_safe_gets_none_of_its_secrets_while_anything_is_withheld()
+    {
+        var packet = ValidatorTests.SampleCase();
+        packet.Cast.ForEach(c => c.GivesAway = null);
+
+        foreach (var member in packet.Cast)
+        {
+            var pack = Compile(member.CharacterId, packet: packet);
+            if (pack.Decisions.Exists(d => !Bands.Shows(d.Band)))
+            {
+                Assert.All(member.Secrets, s => Assert.DoesNotContain(s, pack.Text, StringComparison.Ordinal));
+            }
+        }
+    }
+
+    [Fact]
+    public void Prose_tied_to_a_fact_must_be_the_persons_own()
+    {
+        var packet = ValidatorTests.SampleCase();
+        Assert.DoesNotContain(new Validation.CaseValidator().Validate(packet, ValidatorTests.ContextFor(packet)), i => i.IsError);
+
+        packet.FindCast(Miller)!.GivesAway!.Add(new ProseLink { Text = "He is afraid of the dark.", FactIds = ["f6"] });
+
+        var issues = new Validation.CaseValidator().Validate(packet, ValidatorTests.ContextFor(packet));
+        Assert.Contains(issues, i => i.IsError && i.Location == "cast:" + Miller && i.Explanation.Contains("givesAway", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_liar_gets_the_story_and_not_the_truth()
+    {
+        var packet = ValidatorTests.SampleCase();
+        var miller = packet.FindCast(Miller)!;
+
+        var pack = Compile(Miller);
+
+        Assert.Equal(Bands.Lie, Band(pack, "f6"));
+        Assert.Contains(miller.Lies.Single().Story, pack.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain(packet.FindFact("f6")!.Statement, pack.Text, StringComparison.Ordinal);
+        // His own belief says the same thing in other words ("for leaving nothing"), so it is held back too.
+        Assert.DoesNotContain(miller.Thinks.Single().Belief, pack.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_liar_the_players_have_caught_knows_they_know()
+    {
+        var packet = ValidatorTests.SampleCase();
+
+        var pack = Compile(Miller, s => s.KnownFactIds.Add("f6"));
+
+        Assert.Equal(Bands.Guarded, Band(pack, "f6"));
+        Assert.Contains(packet.FindFact("f6")!.Statement, pack.Text, StringComparison.Ordinal);
+        Assert.Contains(packet.FindCast(Miller)!.Lies.Single().Story, pack.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Trust_opens_a_channel_and_leaves_the_cached_part_alone()
+    {
+        var packet = ValidatorTests.SampleCase();
+        var statement = packet.FindFact("f5")!.Statement;
+
+        var stranger = Compile(Miller);
+        var trusted = Compile(Miller, s => s.Trust = 1);
+
+        Assert.Equal(Bands.Sealed, Band(stranger, "f5"));
+        Assert.DoesNotContain(statement, stranger.Text, StringComparison.Ordinal);
+        Assert.Equal(Bands.Open, Band(trusted, "f5"));
+        Assert.Contains(statement, trusted.Text, StringComparison.Ordinal);
+        Assert.Contains(trusted.Facts, f => f.FactId == "f5" && f.ChannelId == "c5");
+        Assert.Equal(Bands.Sealed, Band(trusted, "f14"));
+        Assert.Equal(stranger.Prefix, trusted.Prefix);
+    }
+
+    [Fact]
+    public void Every_condition_of_a_channel_must_hold()
+    {
+        // c9: knowsFact:f6 and trust>=1.
+        Assert.Equal(Bands.Sealed, Band(Compile(WiseWoman, s => s.Trust = 3), "f7"));
+        Assert.Equal(Bands.Sealed, Band(Compile(WiseWoman, s => s.KnownFactIds.Add("f6")), "f7"));
+        Assert.Equal(Bands.Open, Band(Compile(WiseWoman, s =>
+        {
+            s.Trust = 1;
+            s.KnownFactIds.Add("f6");
+        }), "f7"));
+    }
+
+    [Fact]
+    public void A_condition_that_cannot_be_read_opens_nothing()
+    {
+        var state = new DisclosureState { Trust = 3, Tension = 0.5 };
+
+        Assert.False(Disclosure.Met("moon:full", state));
+        Assert.False(Disclosure.Met("trust>=many", state));
+        Assert.True(Disclosure.Met("trust>=3", state));
+        Assert.True(Disclosure.Met("tension>=0.5", state));
+        Assert.False(Disclosure.Met("tension>=0.6", state));
+        Assert.False(Disclosure.Met("roll:learning", state));
+    }
+
+    [Fact]
+    public void What_someone_knows_with_no_channel_stays_with_them_if_it_bears_on_the_answer()
+    {
+        // The manager knows f14 (his own doing) and the case gives no way to it through him.
+        var pack = Compile(Manager, s => s.Trust = 3);
+
+        Assert.Equal(Bands.Sealed, Band(pack, "f14"));
+        Assert.DoesNotContain(ValidatorTests.SampleCase().FindFact("f14")!.Statement, pack.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_lore_keeper_gets_the_lore_a_case_rests_on_only_with_the_facts_it_belongs_to()
+    {
+        var nack = Pack.FindVaesen("nack")!;
+        var offering = nack.DeepLore.Single(l => l.Id == "nack-dl-mill-offering").Text;
+        var iron = nack.DeepLore.Single(l => l.Id == "nack-dl-iron").Text;
+        var packet = ValidatorTests.SampleCase();
+        var inCase = packet.Facts.SelectMany(f => f.LoreIds).ToHashSet();
+        var other = nack.DeepLore.First(l => !inCase.Contains(l.Id)).Text;
+
+        var onArrival = Compile(WiseWoman);
+        var later = Compile(WiseWoman, s =>
+        {
+            s.Trust = 1;
+            s.KnownFactIds.Add("f6");
+        });
+
+        // Her tier gives her the deep lore of water spirits, but not the part this case is built on (KB-097).
+        Assert.Equal(2, onArrival.Profile.LoreTier(nack.Family));
+        Assert.Contains(other, onArrival.Prefix, StringComparison.Ordinal);
+        Assert.DoesNotContain(offering, onArrival.Text, StringComparison.Ordinal);
+
+        // f6 and f7 rest on the offering; once she may speak of both, the lore comes with them. f9 is still closed.
+        Assert.Contains(offering, later.Dynamic, StringComparison.Ordinal);
+        Assert.DoesNotContain(iron, later.Text, StringComparison.Ordinal);
+        Assert.Equal(onArrival.Prefix, later.Prefix);
+    }
+
+    [Fact]
+    public void Deep_lore_is_for_those_who_keep_it()
+    {
+        var nack = Pack.FindVaesen("nack")!;
+        var inCase = ValidatorTests.SampleCase().Facts.SelectMany(f => f.LoreIds).ToHashSet();
+        var deep = nack.DeepLore.First(l => !inCase.Contains(l.Id)).Text;
+
+        var manager = Compile(Manager);
+
+        Assert.Equal(Literacy.Educated, manager.Profile.Literacy);
+        Assert.Equal(Stances.Scoffs, manager.Profile.Stance);
+        Assert.DoesNotContain(deep, manager.Text, StringComparison.Ordinal);
+        // What everyone says of the old ones, he has heard too, for every creature and not only the case's.
+        Assert.Contains(nack.CommonKnowledge[0].Text, manager.Prefix, StringComparison.Ordinal);
+        Assert.Contains(Pack.FindVaesen("nisse")!.CommonKnowledge[0].Text, manager.Prefix, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_visitor_does_not_know_what_everyone_here_knows()
+    {
+        var level = Pack.FindLevel("level-forsby-october")!;
+        var packet = ValidatorTests.SampleCase();
+        packet.FindCast(Manager)!.HomePlaceId = null;
+
+        var resident = Compile(Miller, packet: packet);
+        var visitor = Compile(Manager, packet: packet);
+
+        Assert.Contains(level.PublicFacts[0], resident.Prefix, StringComparison.Ordinal);
+        Assert.DoesNotContain(level.PublicFacts[0], visitor.Text, StringComparison.Ordinal);
+        Assert.Null(visitor.Profile.HomeLevelId);
+    }
+
+    [Fact]
+    public void An_audience_rule_reads_fixed_traits_only()
+    {
+        var keeper = new EpistemicProfile { HomeLevelId = "level-forsby-october", Stance = Stances.Practises, LoreTiers = { ["water-spirit"] = 2 } };
+        var clerk = new EpistemicProfile { Literacy = Literacy.Educated, Stance = Stances.Scoffs, DefaultLoreTier = 0, Occupation = "parish clerk" };
+
+        Assert.True(AudienceRule.For("everyone").Holds(clerk));
+        Assert.True(AudienceRule.For("level:level-forsby-october", "loreTier:water-spirit>=2").Holds(keeper));
+        Assert.False(AudienceRule.For("level:level-forsby-october").Holds(clerk));
+        Assert.False(AudienceRule.For("loreTier:water-spirit>=2").Holds(clerk));
+        Assert.True(AudienceRule.For("educated", "occupation:clerk").Holds(clerk));
+        Assert.True(AudienceRule.For("stance>=believes").Holds(keeper));
+        Assert.False(AudienceRule.For("stance>=believes").Holds(clerk));
+
+        // What changes in play says what is told, never what is known.
+        foreach (var condition in new[] { "trust>=1", "knowsFact:f1", "roll:learning", "time:night", "tension>=0.5" })
+        {
+            var rule = AudienceRule.For("everyone", condition);
+            Assert.False(rule.IsValid);
+            Assert.False(rule.Holds(keeper));
+        }
+
+        Assert.False(AudienceRule.For("nonsense").IsValid);
+        Assert.False(AudienceRule.For().IsValid);
+        // In the grammar, with no data behind it yet: it parses, and holds for no one.
+        var region = AudienceRule.For("region:uppland");
+        Assert.True(region.IsValid);
+        Assert.Single(region.Unsupported);
+        Assert.False(region.Holds(keeper));
+    }
+
+    [Fact]
+    public void The_pack_says_what_the_case_left_a_character_without()
+    {
+        var pack = Compile(Miller);
+
+        Assert.Contains(pack.Warnings, w => w.Contains("f5 is Sealed", StringComparison.Ordinal));
+        Assert.Contains(pack.Warnings, w => w.Contains("c21", StringComparison.Ordinal) && w.Contains("trust alone", StringComparison.Ordinal));
+        Assert.DoesNotContain(pack.Warnings, w => w.Contains("f6 is Sealed", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void What_a_person_can_be_brought_to_do_follows_the_tension()
+    {
+        var packet = ValidatorTests.SampleCase();
+        var member = packet.Cast.First(c => c.Wants.PermittedActions.Exists(a => a.Desperation == DesperationTiers.High));
+        var action = member.Wants.PermittedActions.First(a => a.Desperation == DesperationTiers.High).Description;
+
+        Assert.DoesNotContain(action, Compile(member.CharacterId).Dynamic, StringComparison.Ordinal);
+        Assert.Contains(action, Compile(member.CharacterId, s => s.Tension = 0.7).Dynamic, StringComparison.Ordinal);
+    }
+}

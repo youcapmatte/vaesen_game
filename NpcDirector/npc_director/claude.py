@@ -45,7 +45,7 @@ class NpcModel:
             model=MODEL,
             max_tokens=MAX_TOKENS,
             # Who the NPC is doesn't change between replies: cached.
-            system=[{"type": "text", "text": mind.system_prompt(), "cache_control": {"type": "ephemeral"}}],
+            system=mind.system_blocks(),
             messages=mind.messages(),
             output_config={"effort": "low"},
             **extra,

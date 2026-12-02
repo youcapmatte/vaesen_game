@@ -700,6 +700,26 @@ public sealed partial class CaseValidator : ICoherenceValidator
                 {
                     Fact(lie.About, $"cast:{member.CharacterId}");
                 }
+
+                // Prose tied to the facts it gives away: the tie is by the prose itself, so it has to be found.
+                var prose = member.Prose().ToHashSet(StringComparer.Ordinal);
+                foreach (var link in member.GivesAway ?? [])
+                {
+                    foreach (var factId in link.FactIds)
+                    {
+                        Fact(factId, $"cast:{member.CharacterId}");
+                    }
+
+                    if (!prose.Contains(link.Text))
+                    {
+                        Error(IssueCodes.UnknownReference, $"cast:{member.CharacterId}", $"givesAway names prose {member.Name} does not have: \"{link.Text}\".",
+                            "Copy a secret, fear, drive, guilt, belief or routine of theirs word for word, or drop the entry.");
+                    }
+                    else if (link.FactIds.Count == 0)
+                    {
+                        Error(IssueCodes.UnknownReference, $"cast:{member.CharacterId}", $"givesAway lists \"{link.Text}\" with no fact.", "Name the facts it gives away, or drop the entry.");
+                    }
+                }
             }
 
             if (!packet.Channels.Exists(c => c.Kind == ChannelKinds.KnowledgeGated))

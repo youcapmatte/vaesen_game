@@ -481,6 +481,7 @@ public sealed class HumansStep(IMysteryModel model, ICoherenceValidator validato
             Knows = minds.TryGetValue(c.CharacterId, out var mind) ? mind.Knows : [],
             Thinks = mind?.Thinks ?? [],
             Lies = mind?.Lies ?? [],
+            GivesAway = mind?.GivesAway,
         }).ToList();
     }
 
@@ -725,7 +726,7 @@ public sealed class MindsStep(IMysteryModel model, ICoherenceValidator validator
         {
             if (!copy.Minds.Exists(m => m.CharacterId == id) && draft.Packet.FindCast(id) is { } member)
             {
-                copy.Minds.Add(new CastMind { CharacterId = id, Knows = [.. member.Knows], Thinks = [.. member.Thinks], Lies = [.. member.Lies] });
+                copy.Minds.Add(new CastMind { CharacterId = id, Knows = [.. member.Knows], Thinks = [.. member.Thinks], Lies = [.. member.Lies], GivesAway = [.. member.GivesAway ?? []] });
             }
         }
     }
@@ -738,6 +739,7 @@ public sealed class MindsStep(IMysteryModel model, ICoherenceValidator validator
             member.Knows = [];
             member.Thinks = [];
             member.Lies = [];
+            member.GivesAway = [];
         }
 
         foreach (var mind in output.Minds)
@@ -752,6 +754,7 @@ public sealed class MindsStep(IMysteryModel model, ICoherenceValidator validator
             member.Knows = mind.Knows;
             member.Thinks = mind.Thinks;
             member.Lies = mind.Lies;
+            member.GivesAway = mind.GivesAway;
         }
 
         packet.Channels = output.Channels;

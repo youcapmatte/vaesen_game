@@ -4,6 +4,7 @@ using Newtonsoft.Json;
 using Vaesen.Framework.Mystery;
 using Vaesen.Framework.Mystery.Data;
 using Vaesen.Framework.Mystery.Generation;
+using Vaesen.Framework.Mystery.Knowledge;
 using Vaesen.Framework.Mystery.Models;
 using Vaesen.Framework.Mystery.Services;
 using Vaesen.Framework.Mystery.Validation;
@@ -22,6 +23,8 @@ return command switch
     "report" => Report(),
     "discard" => await Discard(),
     "list" => await List(),
+    "pack" => Pack(),
+    "store" => await Store(),
     _ => Help(),
 };
 
@@ -43,6 +46,15 @@ int Help()
                     a level's people are kept in its world. --return goes back to a level on purpose.
           validate  <case.json>   Run the structural checks on a case packet.
           report    <case.json>   Write the Markdown report of a case packet to stdout.
+          pack      <case.json> [characterId] [--trust 0-3] [--knows f1,f2] [--rolls skill,skill]
+                    [--time night,sunday] [--place placeId] [--beats b1,b2] [--items "a key"] [--tension 0.5]
+                    The context pack an NPC of the case would speak from in that state of play (no
+                    model calls): what is in its prompt, the band of everything it knows and why,
+                    and what the case left it without. With no characterId: the bands of the whole
+                    cast. The players always know what the hook told them; --knows adds to it.
+          store     <case.json> [--out dir]
+                    Put a case file into a case store (--out, default ./cases), where an API reads it:
+                    for the game API while developing, --out VaesenAPI/Api/Vaesen.Api/.data/cases.
           list      [--society id] [--out dir]
                     The Society's cases in --out, those that need review first, with their open
                     blocking issues.
@@ -162,6 +174,94 @@ async Task<int> Generate()
     }
 
     return failures == 0 ? 0 : 1;
+}
+
+async Task<int> Store()
+{
+    if (!TryLoad(out var stored))
+    {
+        return 1;
+    }
+
+    using var services = Services();
+    var saved = await services.GetRequiredService<ICasePacketStore>().SaveAsync(stored);
+    Console.WriteLine(saved.Success
+        ? $"Stored {stored.Packet.MysteryId} for {stored.Packet.SocietyId} in {Path.GetFullPath(args2.Get("out") ?? "cases")}."
+        : saved.ErrorMessage);
+    return saved.Success ? 0 : 1;
+}
+
+int Pack()
+{
+    if (!TryLoad(out var stored))
+    {
+        return 1;
+    }
+
+    var packet = stored.Packet;
+    if (packet.Cast.Count == 0 || packet.Facts.Count == 0)
+    {
+        Console.Error.WriteLine("This case has no cast or no facts (a generation that stopped early?), so there is nothing to compile.");
+        return 1;
+    }
+
+    var state = DisclosureState.AtStart(packet);
+    state.Trust = int.TryParse(args2.Get("trust"), out var trust) ? trust : 0;
+    state.Tension = double.TryParse(args2.Get("tension"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var tension) ? tension : 0;
+    state.PlaceId = args2.Get("place");
+    state.KnownFactIds.UnionWith(Listed("knows"));
+    state.Rolls.UnionWith(Listed("rolls"));
+    state.Times.UnionWith(Listed("time"));
+    state.FiredBeatIds.UnionWith(Listed("beats"));
+    state.Items.UnionWith(Listed("items"));
+
+    var pack = ContentLoaderFor();
+    ContextPack Compile(string characterId) => ContextCompiler.Compile(new CompileRequest { Pack = pack, Packet = packet, CharacterId = characterId, State = state });
+
+    if (args2.Positional.ElementAtOrDefault(2) is not { } id)
+    {
+        foreach (var member in packet.Cast)
+        {
+            var compiled = Compile(member.CharacterId);
+            Console.WriteLine($"{member.CharacterId}  {member.Name}  (about {compiled.ApproxTokens} tokens)");
+            foreach (var decision in compiled.Decisions)
+            {
+                Console.WriteLine($"  {decision.FactId,-4} {decision.Band,-8} {decision.Reason}");
+            }
+
+            foreach (var warning in compiled.Warnings)
+            {
+                Console.WriteLine($"  ! {warning}");
+            }
+        }
+
+        return 0;
+    }
+
+    if (packet.FindCast(id) is null)
+    {
+        Console.Error.WriteLine($"'{id}' is not in the cast. The cast: {string.Join(", ", packet.Cast.Select(c => c.CharacterId))}");
+        return 1;
+    }
+
+    var result = Compile(id);
+    Console.WriteLine(result.Text);
+    Console.WriteLine("---- not part of the prompt ----");
+    Console.WriteLine($"About {result.ApproxTokens} tokens ({result.Prefix.Length / 4} in the part that can be cached). Profile: reads '{result.Profile.Literacy}', stance '{result.Profile.Stance}', lore tier {result.Profile.DefaultLoreTier}"
+        + string.Concat(result.Profile.LoreTiers.Select(t => $", {t.Key} {t.Value}")) + ".");
+    foreach (var decision in result.Decisions)
+    {
+        Console.WriteLine($"{decision.FactId,-4} {decision.Band,-8} {decision.Reason}");
+    }
+
+    foreach (var warning in result.Warnings)
+    {
+        Console.WriteLine($"! {warning}");
+    }
+
+    return 0;
+
+    IEnumerable<string> Listed(string name) => (args2.Get(name) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }
 
 int Validate()

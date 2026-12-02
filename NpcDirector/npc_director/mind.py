@@ -14,6 +14,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from npc_director.knowledge import Pack
 from npc_director.persona import Persona
 
 # The moods a reply can be spoken in. Claude picks one per reply (or changes within it); voice.py turns it into how
@@ -102,6 +103,8 @@ class Mind:
     requests: list[Request] = field(default_factory=list)
     # When each person was last within earshot.
     seen: dict[str, float] = field(default_factory=dict)
+    # For an NPC of a case: what it knows and may say now, from the mystery engine.
+    pack: Pack | None = None
 
     def is_addressed(self, speaker_id: str, text: str, *, looking: bool, alone: bool) -> bool:
         """Whether a line was said to the NPC. Cheap signals only; Claude can still decline with [silent]."""
@@ -246,7 +249,19 @@ class Mind:
         return [line for line in self.lines if line.kind == "say"]
 
     def system_prompt(self) -> str:
-        return build_system_prompt(self.persona)
+        return "\n\n".join(block["text"] for block in self.system_blocks())
+
+    def system_blocks(self) -> list[dict]:
+        """
+        The system prompt as Messages API blocks. What never changes while the NPC stands there is one cached block;
+        for an NPC of a case, what follows the state of play comes after it, uncached.
+        """
+        if self.pack is None:
+            return [{"type": "text", "text": build_system_prompt(self.persona), "cache_control": {"type": "ephemeral"}}]
+        return [
+            {"type": "text", "text": build_system_prompt(self.persona, self.pack), "cache_control": {"type": "ephemeral"}},
+            {"type": "text", "text": self.pack.dynamic.strip()},
+        ]
 
     def messages(self) -> list[dict]:
         """
@@ -282,18 +297,21 @@ class Mind:
         return messages
 
 
-def build_system_prompt(persona: Persona) -> str:
+def build_system_prompt(persona: Persona, pack: Pack | None = None) -> str:
+    """
+    The part of the prompt that does not change between replies. With a pack, who the NPC is and what it knows comes
+    from the pack alone: the character file's own persona, knows and secrets are not written.
+    """
     parts = [
         f"You are {persona.name}, a person in the Mythic North: Scandinavia in the 19th century, where the old "
         "creatures of folklore, the vaesen, are real but seen by few. You are speaking aloud with people standing "
         "near you. Everything you write is spoken by a voice actor, word for word.",
-        "",
-        "# Who you are",
-        persona.persona.strip(),
     ]
-    if persona.knows:
+    if pack is None:
+        parts += ["", "# Who you are", persona.persona.strip()]
+    if pack is None and persona.knows:
         parts += ["", "# What you know", *[f"- {item}" for item in persona.knows]]
-    if persona.secrets:
+    if pack is None and persona.secrets:
         parts += [
             "",
             "# What you keep to yourself",
@@ -338,6 +356,9 @@ def build_system_prompt(persona: Persona) -> str:
     ]
     if persona.speech:
         parts += ["", "# How you speak", persona.speech.strip()]
+    if pack is not None:
+        # Last, so the rules above are the same text for every NPC and the pack follows them.
+        parts += ["", pack.prefix.strip()]
     return "\n".join(parts)
 
 

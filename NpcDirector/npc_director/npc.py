@@ -27,10 +27,11 @@ import aiohttp
 from livekit import api, rtc
 from livekit.plugins import elevenlabs
 
-from npc_director import attempts, voice
+from npc_director import attempts, rules, voice
 from npc_director.attempts import Assessment, Attempts
 from npc_director.claude import NpcModel
 from npc_director.config import Config
+from npc_director.knowledge import Knowledge, PlayState, trust_from_attitude
 from npc_director.mind import REFUSE_SECONDS, Holding, Mind, ReplyParser, SentenceBuffer
 from npc_director.persona import Persona
 from npc_director.rules import Modifiers, RuleSet, VaesenRules
@@ -114,6 +115,9 @@ class NpcSession:
         self._model = model
         self._rules: RuleSet = rules or VaesenRules()
         self._rng = rng or random.Random()
+        # For an NPC of a case: where its context pack comes from, and the checks each person has passed with it.
+        self._knowledge = Knowledge(http, config.api_url, config.api_token) if persona.case is not None else None
+        self._rolls: dict[str, set[str]] = {}
         self._room = rtc.Room()
         self._tts = elevenlabs.TTS(
             voice_id=persona.voice.voice_id,
@@ -367,6 +371,10 @@ class NpcSession:
         abilities = [self._listeners[one].abilities if one in self._listeners else {} for one in arguing]
         check = self._rules.attempt(attempt.kind, abilities, modifiers)
         attempt.result = check.degree
+        if check.degree in (rules.SUCCESS, rules.STRONG):
+            # A passed check is a fact of the conversation: the engine may open what was waiting for it.
+            skill = getattr(self._rules, "SKILLS", {}).get(attempt.kind, ("manipulation",))[0]
+            self._rolls.setdefault(identity, set()).add(skill)
         self.mind.note(attempts.instruction(name, attempt.kind, attempt.ask, check.degree))
         self.mind.shift_attitude(identity, attempts.attitude_change(attempt.kind, check.degree))
         attempts_log.info(
@@ -375,6 +383,31 @@ class NpcSession:
                 ensure_ascii=False,
             )
         )
+
+    # ---- What it knows
+
+    def play_state(self, identity: str | None) -> PlayState:
+        """The state of play with this person, as the engine reads it."""
+        if identity is None:
+            return PlayState()
+        return PlayState(trust=trust_from_attitude(self.mind.attitude_to(identity)), rolls=frozenset(self._rolls.get(identity, ())))
+
+    async def take_pack(self, identity: str | None = None) -> bool:
+        """
+        Gets the pack for speaking with this person and gives it to the mind. True if the NPC may speak: it has a
+        pack, or it is not an NPC of a case. A pack already fetched for the same state of play is reused.
+        """
+        if self._knowledge is None or self.persona.case is None:
+            return True
+        pack = await self._knowledge.pack(self.persona.case, self.play_state(identity))
+        if pack is None:
+            return False
+        self.mind.pack = pack
+        return True
+
+    def keyterms(self) -> list[str]:
+        """Names and words speech-to-text should expect around this NPC."""
+        return list(dict.fromkeys([*self.persona.speech_keyterms(), *(self.mind.pack.keywords if self.mind.pack else ())]))
 
     # ---- Doing things
 
@@ -474,6 +507,10 @@ class NpcSession:
                 if assessed is not None:
                     self._take_assessment(to, name, text, assessed)
             self.state = "thinking"
+            if not await self.take_pack(to):
+                # An NPC of a case says only what the engine has given it. With nothing given, it says nothing.
+                logger.error("%s has no context pack and stays silent", self.persona.name)
+                return
             sentences = SentenceBuffer()
             # What the NPC does, in the order its reply said it, waiting for the sentence it belongs to.
             doing: list[tuple[str, str]] = []

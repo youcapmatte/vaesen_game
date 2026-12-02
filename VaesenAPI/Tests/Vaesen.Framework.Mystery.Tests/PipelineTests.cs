@@ -334,10 +334,20 @@ public sealed class PipelineTests
             if (Calls.Count(c => c == request.Step) > 1 && !FixesChangeNothing && request.Step is not ("critic" or FixVerifier.StepName))
             {
                 var tree = Newtonsoft.Json.Linq.JToken.Parse(json);
+                var suffix = $" Revised {Calls.Count(c => c == request.Step)}.";
+                var properties = ((Newtonsoft.Json.Linq.JContainer)tree).Descendants().OfType<Newtonsoft.Json.Linq.JProperty>().ToList();
+
+                // A model that rewords a belief rewords its copy in givesAway with it: the tie is by the words.
+                var beliefs = properties.Where(p => p.Name == "belief").Select(p => (string?)p.Value).ToHashSet();
+                foreach (var copy in properties.Where(p => p.Name == "text" && p.Value.Type == Newtonsoft.Json.Linq.JTokenType.String && beliefs.Contains((string?)p.Value)))
+                {
+                    copy.Value = (string)copy.Value! + suffix;
+                }
+
                 foreach (var prose in ((Newtonsoft.Json.Linq.JContainer)tree).Descendants().OfType<Newtonsoft.Json.Linq.JProperty>()
                     .Where(p => p.Name is "description" or "statement" or "reveal" or "routine" or "belief" or "story" or "resolution" && p.Value.Type == Newtonsoft.Json.Linq.JTokenType.String).ToList())
                 {
-                    prose.Value = (string)prose.Value! + $" Revised {Calls.Count(c => c == request.Step)}.";
+                    prose.Value = (string)prose.Value! + suffix;
                 }
 
                 json = tree.ToString(Formatting.None);
@@ -479,7 +489,7 @@ public sealed class PipelineTests
             _mindsCalls++;
             var output = new MindsOutput
             {
-                Minds = sample.Cast.Select(c => new CastMind { CharacterId = c.CharacterId, Knows = c.Knows, Thinks = c.Thinks, Lies = c.Lies }).ToList(),
+                Minds = sample.Cast.Select(c => new CastMind { CharacterId = c.CharacterId, Knows = c.Knows, Thinks = c.Thinks, Lies = c.Lies, GivesAway = c.GivesAway ?? [] }).ToList(),
                 Channels = sample.Channels.ToList(),
             };
 

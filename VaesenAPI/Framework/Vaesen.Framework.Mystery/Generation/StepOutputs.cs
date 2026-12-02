@@ -263,6 +263,10 @@ public sealed class CastMind
 
     [JsonProperty("lies")]
     public List<CastLie> Lies { get; set; } = [];
+
+    /// <summary>The person's own prose that gives a fact away (see <see cref="CastMember.GivesAway"/>).</summary>
+    [JsonProperty("givesAway")]
+    public List<ProseLink> GivesAway { get; set; } = [];
 }
 
 /// <summary>Sub-step 6c, the arc: beats, the climax and the resolution levers. The engine sets the fact weights.</summary>

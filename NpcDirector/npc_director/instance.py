@@ -98,6 +98,8 @@ class Instance:
         await self._connect()
         session = NpcSession(persona, self.room_name, self._config, self._http, self._model)
         await session.start()
+        # On waking, before anyone speaks: the pack for a stranger, so the names of the case are expected in speech.
+        await session.take_pack()
         self.npcs[persona.id] = session
         self._expect_words()
         return session
@@ -146,7 +148,7 @@ class Instance:
 
     def _expect_words(self) -> None:
         """Speech-to-text is told the names and words of every NPC here. Applies to players heard from now on."""
-        keyterms = list(dict.fromkeys(term for session in self.npcs.values() for term in session.persona.speech_keyterms()))
+        keyterms = list(dict.fromkeys(term for session in self.npcs.values() for term in session.keyterms()))
         self._stt = deepgram.STT(
             model="nova-3",
             language=self._config.language,

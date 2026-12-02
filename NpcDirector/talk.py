@@ -3,6 +3,11 @@ Talk to an NPC by typing, without the game or any voice: for writing and tuning 
 
     uv run talk.py caretaker
 
+An NPC of a case (a "case" entry in its file) speaks from the mystery engine's context pack, so the game API must be
+running; a number after the name sets how far it trusts you (0 to 3):
+
+    uv run talk.py miller 1
+
 Needs only ANTHROPIC_API_KEY (.env.local). What you type is said to the NPC by a player called "You"; start a line
 with "-" to say it to someone else instead, so the NPC only overhears it. The mood of each reply is shown in brackets.
 """
@@ -12,22 +17,32 @@ from __future__ import annotations
 import asyncio
 import sys
 
+import aiohttp
 from dotenv import load_dotenv
 
 load_dotenv(".env.local")
 
 from npc_director.claude import NpcModel  # noqa: E402
 from npc_director.config import load_config  # noqa: E402
+from npc_director.knowledge import Knowledge, PlayState  # noqa: E402
 from npc_director.mind import Mind, ReplyParser  # noqa: E402
 from npc_director.persona import load_persona  # noqa: E402
 
 
-async def main(npc_id: str) -> int:
-    persona = load_persona(load_config().npcs_folder, npc_id)
+async def main(npc_id: str, trust: int = 0) -> int:
+    config = load_config()
+    persona = load_persona(config.npcs_folder, npc_id)
     if persona is None:
         print(f"No NPC file for '{npc_id}'.", file=sys.stderr)
         return 1
     mind = Mind(persona)
+    if persona.case is not None:
+        async with aiohttp.ClientSession() as http:
+            mind.pack = await Knowledge(http, config.api_url, config.api_token).pack(persona.case, PlayState(trust=trust))
+        if mind.pack is None:
+            print(f"No context pack for '{npc_id}' from {config.api_url}. Is the game API running, and is the case in its store?", file=sys.stderr)
+            return 1
+        print(f"Speaking from the pack at trust {trust}; it may tell: {', '.join(fact[0] for fact in mind.pack.facts) or 'nothing of the case'}.")
     model = NpcModel()
     print(f"{persona.name} is listening. Empty line to leave.\n")
 
@@ -60,4 +75,4 @@ async def main(npc_id: str) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(asyncio.run(main(sys.argv[1] if len(sys.argv) > 1 else "caretaker")))
+    sys.exit(asyncio.run(main(sys.argv[1] if len(sys.argv) > 1 else "caretaker", int(sys.argv[2]) if len(sys.argv) > 2 else 0)))

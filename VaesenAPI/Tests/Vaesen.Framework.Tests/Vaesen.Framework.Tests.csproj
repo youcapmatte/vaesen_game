@@ -25,4 +25,8 @@
     <ProjectReference Include="..\..\Api\Vaesen.Api\Vaesen.Api.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\Vaesen.Framework.Mystery.Tests\Fixtures\sample-case-forsby.json" Link="Fixtures\sample-case-forsby.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

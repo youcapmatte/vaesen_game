@@ -10,6 +10,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from npc_director.knowledge import CaseRef
+
 _ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 
 
@@ -50,6 +52,9 @@ class Persona:
     forwardness: float = 0.5
     # How they start out feeling about a stranger from the Society, -2 (hostile) to 2 (devoted).
     attitude: int = 0
+    # The cast member of a case this NPC is. With one, who they are and what they know comes from the mystery
+    # engine's context pack, and persona, knows and secrets above are not used.
+    case: CaseRef | None = None
 
     def keyword_words(self) -> frozenset[str]:
         return frozenset(word.lower() for keyword in self.keywords for word in keyword.split())
@@ -76,10 +81,11 @@ def load_persona(folder: Path, npc_id: str) -> Persona | None:
         return None
     data = json.loads(path.read_text(encoding="utf-8"))
     voice = data.get("voice") or {}
+    case = data.get("case")
     return Persona(
         id=npc_id,
         name=data["name"],
-        persona=data["persona"],
+        persona=data.get("persona", "") if case else data["persona"],
         voice=Voice(
             voice_id=voice["voiceId"],
             stability=float(voice.get("stability", 0.5)),
@@ -97,4 +103,5 @@ def load_persona(folder: Path, npc_id: str) -> Persona | None:
         keywords=tuple(data.get("keywords", ())),
         forwardness=max(0.0, min(1.0, float(data.get("forwardness", 0.5)))),
         attitude=max(-2, min(2, int(data.get("attitude", 0)))),
+        case=CaseRef(case["societyId"], case["mysteryId"], case["characterId"]) if case else None,
     )

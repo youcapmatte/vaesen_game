@@ -504,6 +504,18 @@ public sealed class CastMember
     [JsonProperty("lies")]
     public List<CastLie> Lies { get; set; } = [];
 
+    /// <summary>
+    /// Which of this person's own prose (a secret, a fear, a drive, their guilt, a belief, their routine) gives a fact
+    /// away, written by the minds step once the facts exist. An NPC's prompt leaves such prose out while the fact is
+    /// withheld. Null in cases from before this was written: then nothing says which prose is safe.
+    /// </summary>
+    [JsonProperty("givesAway", NullValueHandling = NullValueHandling.Ignore)]
+    public List<ProseLink>? GivesAway { get; set; }
+
+    /// <summary>Everything written about this person as prose that their own prompt may carry.</summary>
+    public IEnumerable<string> Prose() =>
+        Secrets.Concat(Wants.Drives).Concat(Wants.Fears).Concat(Thinks.Select(t => t.Belief)).Append(Wants.Guilt ?? "").Append(Routine).Where(t => t.Length > 0);
+
     [JsonProperty("routine")]
     public string Routine { get; set; } = "";
 
@@ -747,11 +759,24 @@ public sealed class CastLie
     public string Story { get; set; } = "";
 }
 
+/// <summary>One piece of a person's prose and the facts someone hearing it would learn or guess.</summary>
+public sealed class ProseLink
+{
+    /// <summary>The prose, word for word as it stands in the person's record.</summary>
+    [JsonProperty("text")]
+    public string Text { get; set; } = "";
+
+    [IdsOf(IdKinds.Fact)]
+    [JsonProperty("factIds")]
+    public List<string> FactIds { get; set; } = [];
+}
+
 public sealed class CastRelationship
 {
     [JsonProperty("characterId")]
     public string CharacterId { get; set; } = "";
 
+    /// <summary>What the other person is to this one, from this one's side: "his wife", "her brother", "owes him money".</summary>
     [JsonProperty("nature")]
     public string Nature { get; set; } = "";
 

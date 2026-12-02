@@ -66,3 +66,6 @@ NexusTable/Infra/secrets.*.json
 VaesenGame/Plugins/VaesenVoice/Source/ThirdParty/LiveKit/sdk/
 VaesenGame/Plugins/VaesenVoice/Source/ThirdParty/LiveKit/build/
 VaesenGame/Plugins/VaesenVoice/Source/ThirdParty/LiveKit/Win64/
+
+# Cases and worlds the game API keeps on disk while developing
+VaesenAPI/**/.data/

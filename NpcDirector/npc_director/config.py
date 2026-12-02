@@ -26,6 +26,10 @@ class Config:
     npcs_folder: Path
     language: str
     tts_model: str
+    # The game API, which says what an NPC of a case knows (npc_director/knowledge.py). The token is only needed
+    # outside development, where the API asks for game-server credentials.
+    api_url: str = "http://127.0.0.1:5230"
+    api_token: str = ""
 
     def missing(self) -> list[str]:
         """The services the director can't work without, that have no key."""
@@ -50,4 +54,6 @@ def load_config() -> Config:
         npcs_folder=Path(os.getenv("NPC_FOLDER", str(here / "npcs"))),
         language=os.getenv("NPC_LANGUAGE", "en"),
         tts_model=os.getenv("NPC_TTS_MODEL", "eleven_flash_v2_5"),
+        api_url=os.getenv("VAESEN_API_URL", "http://127.0.0.1:5230"),
+        api_token=os.getenv("VAESEN_API_TOKEN", ""),
     )
