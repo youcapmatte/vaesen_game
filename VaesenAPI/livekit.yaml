@@ -1,0 +1,12 @@
+# The local LiveKit server for in-game voice (docker-compose.yml). Development only.
+port: 7880
+rtc:
+  tcp_port: 7881
+  # One UDP port for all media, so Docker needs to publish just this one.
+  udp_port: 7882
+  use_external_ip: false
+# The key the API signs voice tokens with: Voice:ApiKey / Voice:ApiSecret in appsettings.Development.json.
+keys:
+  vaesen-dev: vaesen-local-livekit-secret-not-a-secret
+logging:
+  level: info

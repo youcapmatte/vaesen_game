@@ -12,6 +12,7 @@
 .vscode/
 .idea/
 VaesenGame/*.sln
+VaesenGame/*.slnx
 *.suo
 *.opensdf
 *.sdf
@@ -60,3 +61,8 @@ NexusTable/Infra/cdk.out/
 NexusTable/Infra/cdk.context.json
 NexusTable/Infra/secrets.*.json
 !NexusTable/Infra/secrets.example.json
+
+# LiveKit C++ SDK and what is built from it; Scripts/SetupVoice.bat fetches and builds them
+VaesenGame/Plugins/VaesenVoice/Source/ThirdParty/LiveKit/sdk/
+VaesenGame/Plugins/VaesenVoice/Source/ThirdParty/LiveKit/build/
+VaesenGame/Plugins/VaesenVoice/Source/ThirdParty/LiveKit/Win64/

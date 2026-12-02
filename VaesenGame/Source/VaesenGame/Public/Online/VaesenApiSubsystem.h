@@ -31,6 +31,7 @@ public:
 	using FNameTakenCallback = TFunction<void(bool bSuccess, bool bTaken, const FString& Error)>;
 	using FResultCallback = TFunction<void(bool bSuccess, const FString& Error)>;
 	using FEnterWorldCallback = TFunction<void(bool bSuccess, const FVaesenEnterWorldResponse& Response, const FString& Error)>;
+	using FVoiceJoinCallback = TFunction<void(bool bSuccess, const FVaesenVoiceJoinResponse& Response, const FString& Error)>;
 	using FProgressCallback = TFunction<void(const FText& Message)>;
 
 	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
@@ -69,6 +70,10 @@ public:
 	/** Creates a character in the guild, made by the signed-in account (POST /api/guilds/{guildId}/characters). */
 	void CreateCharacter(const FString& GuildId, const FString& FirstName, const FString& LastName, const FString& Class, FCharacterCallback OnComplete);
 
+	/** The same, with the character creator's appearance (sent when set; the API checks it against the allowed presets). */
+	void CreateCharacter(const FString& GuildId, const FString& FirstName, const FString& LastName, const FString& Class,
+		const FVaesenAppearance& Appearance, FCharacterCallback OnComplete);
+
 	/**
 	 * Plays a character: assigns it to the signed-in account in its guild, then gets the account's play token for it
 	 * (development login for now). On success the session holds the character and token.
@@ -80,6 +85,12 @@ public:
 	 * guild's hub (POST /api/sessions/enter). Status "starting" means ask again shortly.
 	 */
 	void EnterWorld(const FString& CharacterId, FEnterWorldCallback OnComplete);
+
+	/**
+	 * Asks for the voice room of the instance the character is in (POST /api/voice/join). Fails if the character
+	 * isn't in a world, or the API has no voice server set up.
+	 */
+	void JoinVoice(const FString& CharacterId, FVoiceJoinCallback OnComplete);
 
 	/** Cancels a pending login and clears the session. */
 	void Logout();

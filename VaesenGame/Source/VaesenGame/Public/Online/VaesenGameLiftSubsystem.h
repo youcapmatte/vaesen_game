@@ -52,6 +52,12 @@ public:
 	/** Id of the world this process hosts (game property "worldId"), empty until a game session starts. */
 	const FString& GetWorldId() const { return WorldId; }
 
+	/**
+	 * The game session's name, e.g. "gyllencreutz-guild-{guid}": what the API calls this instance, and so the name of
+	 * its voice room. Empty until a game session starts, and always without GameLift.
+	 */
+	const FString& GetGameSessionName() const { return GameSessionName; }
+
 	/** Called from PreLogin. Reserves the player's slot with GameLift; fills OutError when the player must be rejected. */
 	bool AcceptPlayerSession(const FString& PlayerSessionId, FString& OutError);
 
@@ -62,6 +68,7 @@ private:
 	EVaesenGameLiftMode Mode = EVaesenGameLiftMode::Local;
 	bool bGameSessionActive = false;
 	FString GameSessionId;
+	FString GameSessionName;
 	FString WorldId;
 	FString PendingMap;
 	FDelegateHandle PostLoadMapHandle;

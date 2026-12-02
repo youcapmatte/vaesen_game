@@ -29,6 +29,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Vaesen.Mystery.CaseLab", "T
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Vaesen.Mystery.ContentTool", "Tools\Vaesen.Mystery.ContentTool\Vaesen.Mystery.ContentTool.csproj", "{0A97A1EB-FE4A-434C-925B-8901AA795321}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Vaesen.Framework.Voice", "Framework\Vaesen.Framework.Voice\Vaesen.Framework.Voice.csproj", "{CBB84C1E-E3BE-4181-8ED7-2668AFD2027F}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -147,6 +149,18 @@ Global
 		{0A97A1EB-FE4A-434C-925B-8901AA795321}.Release|x64.Build.0 = Release|Any CPU
 		{0A97A1EB-FE4A-434C-925B-8901AA795321}.Release|x86.ActiveCfg = Release|Any CPU
 		{0A97A1EB-FE4A-434C-925B-8901AA795321}.Release|x86.Build.0 = Release|Any CPU
+		{CBB84C1E-E3BE-4181-8ED7-2668AFD2027F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CBB84C1E-E3BE-4181-8ED7-2668AFD2027F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CBB84C1E-E3BE-4181-8ED7-2668AFD2027F}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{CBB84C1E-E3BE-4181-8ED7-2668AFD2027F}.Debug|x64.Build.0 = Debug|Any CPU
+		{CBB84C1E-E3BE-4181-8ED7-2668AFD2027F}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{CBB84C1E-E3BE-4181-8ED7-2668AFD2027F}.Debug|x86.Build.0 = Debug|Any CPU
+		{CBB84C1E-E3BE-4181-8ED7-2668AFD2027F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CBB84C1E-E3BE-4181-8ED7-2668AFD2027F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CBB84C1E-E3BE-4181-8ED7-2668AFD2027F}.Release|x64.ActiveCfg = Release|Any CPU
+		{CBB84C1E-E3BE-4181-8ED7-2668AFD2027F}.Release|x64.Build.0 = Release|Any CPU
+		{CBB84C1E-E3BE-4181-8ED7-2668AFD2027F}.Release|x86.ActiveCfg = Release|Any CPU
+		{CBB84C1E-E3BE-4181-8ED7-2668AFD2027F}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -161,5 +175,6 @@ Global
 		{70098673-6EF9-4550-8928-E50F87D7B158} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{979A353F-5544-4522-BB20-7AE5B29D7242} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
 		{0A97A1EB-FE4A-434C-925B-8901AA795321} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
+		{CBB84C1E-E3BE-4181-8ED7-2668AFD2027F} = {9A0CCAB9-4303-13B4-2371-F1B97FF5B728}
 	EndGlobalSection
 EndGlobal

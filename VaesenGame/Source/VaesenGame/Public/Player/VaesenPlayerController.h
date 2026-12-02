@@ -4,6 +4,7 @@
 #include "GameFramework/PlayerController.h"
 #include "VaesenPlayerController.generated.h"
 
+class SVaesenSubtitles;
 class UInputMappingContext;
 class UVaesenInventoryComponent;
 class UVaesenInventoryScreenWidget;
@@ -33,17 +34,45 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Inventory")
 	bool IsInventoryOpen() const;
 
+	/**
+	 * Shows what Speaker (an NPC called Name) is saying as a subtitle, if this player is near enough to hear it.
+	 * An empty Text takes the speaker's subtitle away. Local controllers only.
+	 */
+	void ShowSubtitle(const AActor* Speaker, const FString& Name, const FString& Text);
+
+	/**
+	 * Server to this player alone: something their character noticed about an NPC and the others did not (it is
+	 * lying, it is afraid). Shown like a subtitle, without a speaker.
+	 */
+	UFUNCTION(Client, Reliable)
+	void ClientNotice(const FString& Text);
+
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+	/**
+	 * Joins the voice room of the instance this client just entered (Docs/NPC-Dialogue.md), and from then on joins it
+	 * again whenever voice is found off: the voice server or the API may have been away for a while.
+	 */
+	void JoinVoice();
 
 	/** Gameplay input mapping; assign in the Blueprint subclass (e.g. IMC_Default). */
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputMappingContext> DefaultMappingContext;
 
 private:
+	/** Looks every VoiceRetryInterval whether voice is off, and joins again if so. */
+	FTimerHandle VoiceRetryTimer;
 	UPROPERTY(Transient)
 	TObjectPtr<UVaesenInventoryScreenWidget> InventoryScreen;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UVaesenQuickBarWidget> QuickBar;
+
+	/** Subtitles for what NPCs say, on the viewport from the first one shown. */
+	TSharedPtr<SVaesenSubtitles> Subtitles;
+
+	/** The subtitles, put on the viewport if they aren't yet. Null without a viewport. */
+	SVaesenSubtitles* GetSubtitles();
 };

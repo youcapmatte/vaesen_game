@@ -6,17 +6,24 @@ using Vaesen.Framework.Common.Services;
 using Vaesen.Framework.Core.Middleware;
 using Vaesen.Framework.Core.Services;
 using Vaesen.Framework.GameLift.Services;
+using Vaesen.Framework.Voice.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// The appearance presets the game offers ("Characters:Appearance"), exported from the game's DT_AppearancePresets.
+// Optional: without it the API uses its placeholder defaults (AppearanceOptions).
+builder.Configuration.AddJsonFile("appearance-presets.json", optional: true, reloadOnChange: false);
 
 builder.Services.AddControllers()
     .AddNewtonsoftJson()
     .AddApplicationPart(typeof(Vaesen.Framework.Common.Api.AccountController).Assembly)
-    .AddApplicationPart(typeof(Vaesen.Framework.GameLift.Api.SessionController).Assembly);
+    .AddApplicationPart(typeof(Vaesen.Framework.GameLift.Api.SessionController).Assembly)
+    .AddApplicationPart(typeof(Vaesen.Framework.Voice.Api.VoiceController).Assembly);
 
 builder.Services.AddCoreServices(builder.Configuration, builder.Environment);
 builder.Services.AddCommonServices(builder.Configuration);
 builder.Services.AddGameLiftServices(builder.Configuration);
+builder.Services.AddVoiceServices(builder.Configuration);
 
 if (builder.Environment.IsDevelopment())
 {
