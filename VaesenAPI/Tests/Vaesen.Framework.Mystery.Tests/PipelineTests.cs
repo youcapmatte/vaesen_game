@@ -491,7 +491,7 @@ public sealed class PipelineTests
             _mindsCalls++;
             var output = new MindsOutput
             {
-                Minds = sample.Cast.Select(c => new CastMind { CharacterId = c.CharacterId, Knows = c.Knows, Thinks = c.Thinks, Lies = c.Lies, GivesAway = c.GivesAway ?? [] }).ToList(),
+                Minds = sample.Cast.Select(c => new CastMind { CharacterId = c.CharacterId, Knows = c.Knows, Thinks = c.Thinks, Lies = c.Lies, GivesAway = c.GivesAway ?? [], Deflections = c.Deflections ?? [] }).ToList(),
                 Channels = sample.Channels.ToList(),
             };
 

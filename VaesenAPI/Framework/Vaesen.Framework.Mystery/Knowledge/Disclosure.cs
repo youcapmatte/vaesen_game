@@ -148,10 +148,40 @@ public static class Disclosure
     /// <summary>Whether a fact is part of the trail: telling it early would change what the players can work out.</summary>
     public static bool Matters(CaseFact fact) => fact.LoadBearing || fact.Giveaway || fact.DeepLore || fact.PointsTo != FactPointsTo.Neutral;
 
-    /// <summary>A channel a load-bearing fact opens through on trust alone (KB-092a).</summary>
-    public static bool TrustAlone(CaseChannel channel) =>
-        channel.Access.Item is not { Length: > 0 } && channel.Access.Requires.Count > 0
-        && channel.Access.Requires.TrueForAll(r => AccessRequirement.Parse(r)?.Kind == AccessRequirement.Trust);
+    /// <summary>
+    /// A channel that asks for trust and for nothing the players must do or find (KB-092a): no roll, no known fact, no
+    /// item, no beat. Trust can be had by being pleasant for long enough, so it may not open a load-bearing fact alone.
+    /// </summary>
+    public static bool TrustAlone(CaseChannel channel)
+    {
+        var parsed = channel.Access.Requires.Select(AccessRequirement.Parse).ToList();
+        return channel.Access.Item is not { Length: > 0 }
+            && parsed.Exists(r => r is { Kind: AccessRequirement.Trust, Threshold: > 0 })
+            && !parsed.Exists(r => r?.Kind is AccessRequirement.Roll or AccessRequirement.KnowsFact or AccessRequirement.Item or AccessRequirement.AfterBeat);
+    }
+
+    /// <summary>What the players know before they speak to anyone: what the hook states, and the opening events.</summary>
+    public static HashSet<string> OpeningFacts(CasePacket packet) =>
+        packet.Hook.AssertedFactIds.Concat(packet.Truth.Escalation.Where(e => e.Opening).SelectMany(e => e.FactIds)).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Whether this person can be asked about the fact while having nothing to say of it (KB-092b): there is a state of
+    /// play in which it is Sealed. Not so when they lie about it, when the players know it from the start, or when a
+    /// channel of theirs for it is open from the start.
+    /// </summary>
+    public static bool MayBeSealed(CasePacket packet, CastMember member, CaseFact fact)
+    {
+        var opening = OpeningFacts(packet);
+        if (opening.Contains(fact.Id) || member.Lies.Exists(l => l.About == fact.Id))
+        {
+            return false;
+        }
+
+        bool Free(string requirement) => AccessRequirement.Parse(requirement) is { } r
+            && (r is { Kind: AccessRequirement.Trust, Threshold: <= 0 } || (r.Kind == AccessRequirement.KnowsFact && opening.Contains(r.Value)));
+        var held = Held(packet, member, fact.Id);
+        return !held.Exists(c => c.Access.Item is not { Length: > 0 } && c.Access.Requires.TrueForAll(Free)) && (held.Count > 0 || Matters(fact));
+    }
 
     private static string Conditions(CaseChannel channel)
     {

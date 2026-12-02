@@ -56,16 +56,17 @@ public sealed class NpcContextTests : IAsyncLifetime
     [Fact]
     public async Task The_director_gets_what_the_character_may_say_and_nothing_else()
     {
-        var dam = _packet.FindFact("f5")!.Statement;
+        // The miller tells what Wester said to him (f14) to someone he trusts who knows about the offering (f6).
+        var said = _packet.FindFact("f14")!.Statement;
 
         var stranger = (await (await Ask(Miller, State())).ReadResultAsync<NpcContext>()).Result!;
-        var trusted = (await (await Ask(Miller, State(trust: 1))).ReadResultAsync<NpcContext>()).Result!;
+        var trusted = (await (await Ask(Miller, State(2, "f1", "f2", "f3", "f6"))).ReadResultAsync<NpcContext>()).Result!;
 
         Assert.Equal("Per Holm", stranger.Name);
-        Assert.DoesNotContain(dam, stranger.Prefix + stranger.Dynamic, StringComparison.Ordinal);
-        Assert.DoesNotContain(stranger.Facts, f => f.FactId == "f5");
-        Assert.Contains(dam, trusted.Dynamic, StringComparison.Ordinal);
-        Assert.Contains(trusted.Facts, f => f.FactId == "f5" && f.Band == Bands.Open);
+        Assert.DoesNotContain(said, stranger.Prefix + stranger.Dynamic, StringComparison.Ordinal);
+        Assert.DoesNotContain(stranger.Facts, f => f.FactId == "f14");
+        Assert.Contains(said, trusted.Dynamic, StringComparison.Ordinal);
+        Assert.Contains(trusted.Facts, f => f.FactId == "f14" && f.Band == Bands.Open);
         // The part to cache is the same whatever the state of play.
         Assert.Equal(stranger.Prefix, trusted.Prefix);
         Assert.Contains("Per Holm", stranger.SttKeywords);

@@ -512,6 +512,13 @@ public sealed class CastMember
     [JsonProperty("givesAway", NullValueHandling = NullValueHandling.Ignore)]
     public List<ProseLink>? GivesAway { get; set; }
 
+    /// <summary>
+    /// What this person says when the talk comes to a fact they keep back and have no cover story for (KB-092b), written
+    /// by the minds step. Null in cases from before this was written: then they have nothing to say and may invent.
+    /// </summary>
+    [JsonProperty("deflections", NullValueHandling = NullValueHandling.Ignore)]
+    public List<CastDeflection>? Deflections { get; set; }
+
     /// <summary>Everything written about this person as prose that their own prompt may carry.</summary>
     public IEnumerable<string> Prose() =>
         Secrets.Concat(Wants.Drives).Concat(Wants.Fears).Concat(Thinks.Select(t => t.Belief)).Concat(Wants.PermittedActions.Select(a => a.Description))
@@ -758,6 +765,26 @@ public sealed class CastLie
 
     [JsonProperty("story")]
     public string Story { get; set; } = "";
+}
+
+/// <summary>
+/// How a person turns the talk aside from a fact they keep back. Unlike a lie it is something they could truthfully
+/// say, and it neither states nor denies the fact: both parts are in their prompt while the fact is not.
+/// </summary>
+public sealed class CastDeflection
+{
+    /// <summary>The fact they keep back.</summary>
+    [IdsOf(IdKinds.Fact)]
+    [JsonProperty("about")]
+    public string About { get; set; } = "";
+
+    /// <summary>What a question about it would be about, in words that do not give the fact away ("the dam", "this year's offering").</summary>
+    [JsonProperty("topic")]
+    public string Topic { get; set; } = "";
+
+    /// <summary>What they answer.</summary>
+    [JsonProperty("says")]
+    public string Says { get; set; } = "";
 }
 
 /// <summary>One piece of a person's prose and the facts someone hearing it would learn or guess.</summary>

@@ -13,7 +13,7 @@ namespace Vaesen.Framework.Mystery.Knowledge;
 /// routine) is left out when it could carry one of them.
 ///
 /// Not here yet: per-turn lore lookup (pack section 10), memories and history with the investigators (sections 5 and
-/// 6, which need the knowledge writer), token budgets, and tells for Sealed facts, which the case does not write.
+/// 6, which need the knowledge writer) and token budgets.
 /// </summary>
 public static class ContextCompiler
 {
@@ -54,7 +54,7 @@ public static class ContextCompiler
         var prefix = Prefix(request, member, identity, instance, definition, level, livesHere, profile, everWithheld, warnings);
         var dynamic = Dynamic(request.Pack, packet, member, state, profile, decisions, withheldNow, facts, warnings);
 
-        foreach (var decision in decisions.Where(d => d.Band == Bands.Sealed))
+        foreach (var decision in decisions.Where(d => d.Band == Bands.Sealed && Deflection(member, d.FactId) is null))
         {
             warnings.Add($"{decision.FactId} is Sealed with no cover story or deflection: asked about it, {member.Name} has nothing to say and may invent (KB-092b).");
         }
@@ -345,6 +345,7 @@ public static class ContextCompiler
         var open = new List<string>();
         var guarded = new List<string>();
         var stories = new List<string>();
+        var asides = new List<string>();
         foreach (var decision in decisions)
         {
             var fact = packet.FindFact(decision.FactId);
@@ -374,6 +375,10 @@ public static class ContextCompiler
                 case Bands.Lie when lie is not null:
                     stories.Add(lie.Story);
                     break;
+                case Bands.Sealed when Deflection(member, fact.Id) is { } aside:
+                    // The fact itself stays out: only what the talk would be about, and what they answer.
+                    asides.Add($"{aside.Topic.TrimEnd('.', ':')}: {aside.Says}");
+                    break;
             }
         }
 
@@ -381,7 +386,8 @@ public static class ContextCompiler
         Section(text, "You will speak of these if they come up:", open);
         Section(text, "These you do not offer. You speak of them only if pressed by someone you have reason to answer:", guarded);
         Section(text, "This is your account, and you hold to it:", stories);
-        if (open.Count + guarded.Count + stories.Count == 0)
+        Section(text, "When the talk comes to one of these, this is all you say of it, in your own words. You add nothing to it, however you are asked:", asides);
+        if (open.Count + guarded.Count + stories.Count + asides.Count == 0)
         {
             text.AppendLine("Nothing you would tell a stranger.");
         }
@@ -506,6 +512,9 @@ public static class ContextCompiler
 
         return families.Distinct(StringComparer.Ordinal).ToList();
     }
+
+    private static CastDeflection? Deflection(CastMember member, string factId) =>
+        member.Deflections?.Find(d => d.About == factId && d.Topic is { Length: > 0 } && d.Says is { Length: > 0 });
 
     private static string Learned(CasePacket packet, CastKnowledge known)
     {

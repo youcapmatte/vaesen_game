@@ -57,7 +57,7 @@ public sealed class FixesSevenTests
     [Fact]
     public void The_ownership_table_is_read_from_the_steps_schemas()
     {
-        Assert.True(CriticRouting.MindParts.SetEquals(["knows", "thinks", "lies", "givesAway"]));
+        Assert.True(CriticRouting.MindParts.SetEquals(["knows", "thinks", "lies", "givesAway", "deflections"]));
         Assert.Contains("cast.knows", CriticRouting.Owns[MindsStep.StepName]);
         Assert.Contains("channels", CriticRouting.Owns[MindsStep.StepName]);
         Assert.Contains("cast.identity", CriticRouting.Owns[HumansStep.StepName]);
@@ -136,14 +136,14 @@ public sealed class FixesSevenTests
     public void A_requirement_replaces_a_weaker_one_of_its_kind_and_one_can_be_removed()
     {
         var draft = Draft();
-        Assert.Contains("trust>=1", draft.Packet.FindChannel("c5")!.Access.Requires);
+        Assert.Contains("trust>=1", draft.Packet.FindChannel("c7")!.Access.Requires);
 
-        var stronger = TextReplacements.Edit(draft, new ListEdit { Op = ListEditOps.AddRequirement, Target = "channels[id=c5]", Value = "trust>=2" });
+        var stronger = TextReplacements.Edit(draft, new ListEdit { Op = ListEditOps.AddRequirement, Target = "channels[id=c7]", Value = "trust>=2" });
         var bare = TextReplacements.Edit(draft, new ListEdit { Op = ListEditOps.AddRequirement, Target = "c1", Value = "knowsFact:f2" });
         var removed = TextReplacements.Edit(draft, new ListEdit { Op = ListEditOps.RemoveFrom, Target = "channels[id=c2].access.requires", Value = "time:night" });
 
         Assert.True(stronger.Ok, stronger.ToString());
-        Assert.Equal(["trust>=2"], draft.Packet.FindChannel("c5")!.Access.Requires.Where(r => r.StartsWith("trust", StringComparison.Ordinal)));
+        Assert.Equal(["trust>=2"], draft.Packet.FindChannel("c7")!.Access.Requires.Where(r => r.StartsWith("trust", StringComparison.Ordinal)));
         Assert.True(bare.Ok, bare.ToString());
         Assert.Contains("knowsFact:f2", draft.Packet.FindChannel("c1")!.Access.Requires);
         Assert.True(removed.Ok, removed.ToString());

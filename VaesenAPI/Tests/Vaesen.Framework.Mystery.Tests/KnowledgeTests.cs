@@ -119,21 +119,91 @@ public sealed class KnowledgeTests
     }
 
     [Fact]
-    public void Trust_opens_a_channel_and_leaves_the_cached_part_alone()
+    public void A_channel_opens_when_its_conditions_hold_and_leaves_the_cached_part_alone()
     {
+        // c21: trust>=2 and knowsFact:f6.
         var packet = ValidatorTests.SampleCase();
-        var statement = packet.FindFact("f5")!.Statement;
+        var statement = packet.FindFact("f14")!.Statement;
 
         var stranger = Compile(Miller);
-        var trusted = Compile(Miller, s => s.Trust = 1);
+        var trusted = Compile(Miller, s => s.Trust = 3);
+        var earned = Compile(Miller, s =>
+        {
+            s.Trust = 2;
+            s.KnownFactIds.Add("f6");
+        });
 
-        Assert.Equal(Bands.Sealed, Band(stranger, "f5"));
+        Assert.Equal(Bands.Sealed, Band(stranger, "f14"));
         Assert.DoesNotContain(statement, stranger.Text, StringComparison.Ordinal);
-        Assert.Equal(Bands.Open, Band(trusted, "f5"));
-        Assert.Contains(statement, trusted.Text, StringComparison.Ordinal);
-        Assert.Contains(trusted.Facts, f => f.FactId == "f5" && f.ChannelId == "c5");
         Assert.Equal(Bands.Sealed, Band(trusted, "f14"));
-        Assert.Equal(stranger.Prefix, trusted.Prefix);
+        Assert.Equal(Bands.Open, Band(earned, "f14"));
+        Assert.Contains(statement, earned.Text, StringComparison.Ordinal);
+        Assert.Contains(earned.Facts, f => f.FactId == "f14" && f.ChannelId == "c21");
+        Assert.Equal(stranger.Prefix, earned.Prefix);
+        // What anyone can see from his door he tells a stranger.
+        Assert.Equal(Bands.Open, Band(stranger, "f5"));
+    }
+
+    [Fact]
+    public void Someone_keeping_a_fact_back_has_something_to_say_of_it_and_not_the_fact()
+    {
+        var packet = ValidatorTests.SampleCase();
+        var aside = packet.FindCast(Miller)!.Deflections!.Single(d => d.About == "f14");
+
+        var stranger = Compile(Miller);
+        var earned = Compile(Miller, s =>
+        {
+            s.Trust = 2;
+            s.KnownFactIds.Add("f6");
+        });
+
+        Assert.Contains(aside.Topic, stranger.Dynamic, StringComparison.Ordinal);
+        Assert.Contains(aside.Says, stranger.Dynamic, StringComparison.Ordinal);
+        Assert.DoesNotContain(packet.FindFact("f14")!.Statement, stranger.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain(stranger.Warnings, w => w.Contains("is Sealed", StringComparison.Ordinal));
+        // Once he may tell it, the way round it is gone.
+        Assert.DoesNotContain(aside.Says, earned.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_case_must_give_everyone_something_to_say_of_what_they_keep_back()
+    {
+        var validator = new Validation.CaseValidator();
+        List<CoherenceIssue> Check(Action<CasePacket> change)
+        {
+            var packet = ValidatorTests.SampleCase();
+            change(packet);
+            return validator.Validate(packet, ValidatorTests.ContextFor(packet)).Where(i => i.Location == "cast:" + Miller).ToList();
+        }
+
+        // Written without one: rejected, naming the fact.
+        Assert.Contains(Check(p => p.FindCast(Miller)!.Deflections!.Clear()), i => i.IsError && i.Explanation.Contains("f14", StringComparison.Ordinal));
+        // A case from before deflections existed is told, not rejected.
+        var old = Check(p => p.Cast.ForEach(c => c.Deflections = null));
+        Assert.Contains(old, i => !i.IsError && i.Explanation.Contains("f14", StringComparison.Ordinal));
+        Assert.DoesNotContain(old, i => i.IsError);
+        // A deflection that tells the fact is no deflection.
+        Assert.Contains(Check(p => p.FindCast(Miller)!.Deflections![0].Says = p.FindFact("f14")!.Statement), i => i.IsError && i.Explanation.Contains("tells it", StringComparison.Ordinal));
+        // The fact he lies about, the one he tells freely and the ones the hook states need none.
+        Assert.All(new[] { "f1", "f5", "f6" }, id => Assert.False(Disclosure.MayBeSealed(ValidatorTests.SampleCase(), ValidatorTests.SampleCase().FindCast(Miller)!, ValidatorTests.SampleCase().FindFact(id)!)));
+    }
+
+    [Fact]
+    public void Trust_alone_never_opens_a_load_bearing_fact()
+    {
+        var packet = ValidatorTests.SampleCase();
+        packet.FindChannel("c21")!.Access.Requires = ["trust>=2"];
+        packet.FindChannel("c20")!.Access.Requires = ["trust>=1"];
+
+        var issues = new Validation.CaseValidator().Validate(packet, ValidatorTests.ContextFor(packet));
+
+        Assert.Contains(issues, i => i.IsError && i.Location == "channel:c21" && i.Explanation.Contains("trust alone", StringComparison.Ordinal));
+        // c20 tells a fact the case can be solved without: trust is enough for that.
+        Assert.DoesNotContain(issues, i => i.Location == "channel:c20" && i.Explanation.Contains("trust alone", StringComparison.Ordinal));
+        Assert.True(Disclosure.TrustAlone(new CaseChannel { Access = new ChannelAccess { Requires = ["trust>=1", "time:night"] } }));
+        Assert.False(Disclosure.TrustAlone(new CaseChannel { Access = new ChannelAccess { Requires = ["trust>=1", "roll:manipulation"] } }));
+        Assert.False(Disclosure.TrustAlone(new CaseChannel { Access = new ChannelAccess { Requires = ["trust>=0"] } }));
+        Assert.False(Disclosure.TrustAlone(new CaseChannel { Access = new ChannelAccess { Requires = ["trust>=1"], Item = "the clerk's key" } }));
     }
 
     [Fact]
@@ -266,9 +336,14 @@ public sealed class KnowledgeTests
     [Fact]
     public void The_pack_says_what_the_case_left_a_character_without()
     {
-        var pack = Compile(Miller);
+        // A case from before deflections and the trust rule.
+        var packet = ValidatorTests.SampleCase();
+        packet.Cast.ForEach(c => c.Deflections = null);
+        packet.FindChannel("c21")!.Access.Requires = ["trust>=2"];
 
-        Assert.Contains(pack.Warnings, w => w.Contains("f5 is Sealed", StringComparison.Ordinal));
+        var pack = Compile(Miller, packet: packet);
+
+        Assert.Contains(pack.Warnings, w => w.Contains("f14 is Sealed", StringComparison.Ordinal));
         Assert.Contains(pack.Warnings, w => w.Contains("c21", StringComparison.Ordinal) && w.Contains("trust alone", StringComparison.Ordinal));
         Assert.DoesNotContain(pack.Warnings, w => w.Contains("f6 is Sealed", StringComparison.Ordinal));
     }

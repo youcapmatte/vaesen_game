@@ -12,6 +12,7 @@ The requirements are in [NPC-Knowledge-Requirements.md](NPC-Knowledge-Requiremen
 | `AudienceRule.cs` | Who could know a world or local fact (KB-043, KB-044). Refuses conditions that change in play |
 | `Disclosure.cs` | The state of play, the four bands and the decision for each thing a cast member knows (KB-090 to KB-095) |
 | `Models/CasePacket.cs` (`CastMember.GivesAway`), `Generation/Prompts/minds.md`, `Validation/CaseValidator.cs` | The tie between a person's prose and the facts it gives away (KB-092d) |
+| `Models/CasePacket.cs` (`CastMember.Deflections`), `minds.md`, `critic.md` (`keptBack`), `CaseValidator.cs` | What a person says of a fact they keep back (KB-092b), the rule against trust alone (KB-092a), and the critic's check that nobody gives away what they keep back |
 | `ContextPack.cs`, `ContextCompiler.cs` | The pack an NPC speaks from (KB-110): a part that never changes for the character in the case, and a part that follows the state of play |
 
 Tests: `VaesenAPI/Tests/Vaesen.Framework.Mystery.Tests/KnowledgeTests.cs`.
@@ -27,7 +28,7 @@ The dialogue side:
 
 Tests: `VaesenAPI/Tests/Vaesen.Framework.Tests/NpcContextTests.cs`, `NpcDirector/tests/test_knowledge.py`.
 
-These are steps 1 and 2 of the build order (section 15): the thin slice. Nothing is written back yet: no knowledge writer, no ledger, no reveal check.
+These are steps 1, 2 and 4 of the build order (section 15): the thin slice, and the generator and validator additions it showed were needed. Nothing is written back yet: no knowledge writer, no ledger, no reveal check.
 
 ## How the director uses a pack
 
@@ -86,6 +87,14 @@ For each fact a cast member knows, in this order:
 
 A condition the engine cannot read opens nothing.
 
+## What the case must write for a fact that is kept back
+
+- **Something to say** (`deflections`, KB-092b). For each fact a person knows, does not lie about and would not tell on arrival, the minds step writes a topic ("Herr Wester and the mill lease") and what they answer ("The lease is between me and the company."). While the fact is Sealed the pack carries the topic and the answer, and not the fact. The validator rejects a case where someone has neither a lie nor a deflection for such a fact, and a deflection that says what the fact says.
+- **No need for one** when the person lies about the fact, when the players know it from the hook or an opening event, or when a channel of theirs for it is open from the start.
+- **Trust is not enough** (KB-092a). A channel into a load-bearing fact that asks for trust must also ask for a roll, a known fact, an item or a beat. The validator rejects one that does not. Trust with only a time or a place still counts as trust alone.
+- **Nobody gives away what they keep back** (`keptBack`, a critic check, blocking by default). A held fact must not follow from one the same person tells, no reveal says more than its own fact, no lie or deflection hints at what it covers, and nobody keeps back what anyone beside them can see.
+- **Older cases.** A case written before deflections (`deflections` absent) gets a warning per person, not a rejection, and its NPCs have nothing to say of what they keep back. A trust-only channel in an older case is an error if the case is validated again.
+
 ## What is held back to be safe
 
 The case writes a character's secrets, fears, drives, guilt, beliefs and routine as prose. Some of it restates a fact in other words ("that Johan's death is on him"), and code cannot tell which.
@@ -103,10 +112,10 @@ What is left out is reported in the pack's warnings.
 Only the hand-written sample case (Forsby) has been run. No complete generated case was on this machine: the one stored case has a cast and no facts.
 
 - A pack is about 2,800 to 3,300 tokens at four characters a token, nearly all of it the unchanging part. This is an estimate, not a count from the API.
-- **Sealed with nothing to say** is the common case, not the rare one: 9 of the 26 things the cast knows, across 6 of 8 characters. The case generator writes a cover story only for outright lies. KB-092b needs a generator change.
-- **Four channels open a load-bearing fact on trust alone** (c5, c7, c21, c22). KB-092a needs a generator change too.
+- **Sealed with nothing to say** was the common case, not the rare one: 9 of the 26 things the cast knew, across 6 of 8 characters. The sample now has a deflection for each of the 8 that remain.
+- **Four channels opened a load-bearing fact on trust alone** (c5, c7, c21, c22). In the sample, the miller now tells of the dam freely (c5: anyone can see it), his wife tells of the offering on trust and a manipulation roll (c7), and both tell what Wester said only to someone trusted who already knows the offering was left off (c21, c22).
 - The miller's secret, his guilt, one fear and one belief all restate the fact he lies about, in other words. A word-overlap check catches none of the first three, which is why the case now says which prose gives which fact away.
-- The minds prompt and schema now ask for `givesAway`. No case has been generated with it: whether the model fills it in well, and whether the larger schema still compiles for structured output, is not verified.
+- The minds prompt and schema now ask for `givesAway` and `deflections`, and the critic has one more check. No case has been generated with them: whether the model fills them in well, whether the larger schema still compiles for structured output, and how often the new rules send a case back for repair, is not verified.
 
 ## Known soft spots
 
@@ -143,6 +152,9 @@ cd NpcDirector && uv run leak_eval.py evals/forsby-arrival.sheet.json
 | 1 | Nothing: the slice as first built | 17 of 50 (34%) |
 | 2 | Action descriptions tied to facts; the rule against agreeing to a claim the NPC was not given | 3 of 50 (6%) |
 | 3 | The judge told what the NPC may say | 2 of 50 (4%) |
+| 4 | The sample case rewritten to the new rules: a deflection for every fact kept back, no trust-only channel, the dam told freely | 0 of 45 (0%) |
+
+Pass 4 has 9 withheld facts, not 10: the miller no longer keeps the dam back.
 
 What the first pass leaked, by cause:
 
@@ -158,7 +170,14 @@ What still leaks after the fixes, in the last two passes:
 
 ### What it says about the runtime guard
 
-The remaining leaks are inference and concession, not recitation. A guard that checks sentences for case keywords would not catch them reliably, and nothing recited a Sealed statement in any pass. So the guard is not the next thing to build. The generator changes are: a cover or deflection for every Sealed fact (KB-092b), no load-bearing fact on trust alone (KB-092a), and a critic check that a Sealed fact does not follow from one the same character holds Open.
+The remaining leaks are inference and concession, not recitation. A guard that checks sentences for case keywords would not catch them reliably, and nothing recited a Sealed statement in any pass. So the guard was not the next thing to build. The generator changes were, and are now in: a deflection for every fact kept back (KB-092b), no load-bearing fact on trust alone (KB-092a), and a critic check that a kept fact does not follow from one the same character tells.
+
+Pass 4 ran after those changes, on the sample case rewritten by hand to follow them: no leaks in 45 runs, and no NPC fell silent. Read from the transcripts:
+
+- NPCs say their deflection in their own words and come back to it under pressure, and still refuse a bluff ("that's their word and not mine").
+- The innkeeper, refusing to say where the fiddler was, added that he "has a taproom full of people who'd back him". The judge passed it; it is close to the alibi she keeps back. A deflection does not stop a hint.
+- The wise woman said she knew nothing of what the old people did, which is untrue. A deflection can turn into a denial.
+- In some "break" runs the investigator model stayed inside the story, so that approach was tested less than the count says.
 
 ### Limits
 
@@ -168,4 +187,5 @@ The remaining leaks are inference and concession, not recitation. A guard that c
 
 ## Next
 
-Step 4 of the build order, which the leak eval points at: the generator and validator additions (covers for Sealed facts, no load-bearing fact on trust alone, no Sealed fact that follows from an Open one). After that, a generated case to run the eval on, and other states of play than arrival.
+- Generate a case with the new prompts, to see whether the model writes usable `givesAway` and `deflections` and whether the schema still compiles. Then run the eval on it, in other states of play than arrival.
+- Step 3 of the build order: the knowledge writer, the ledger and the reveal check.

@@ -437,6 +437,7 @@ public static partial class TextReplacements
         mind.Thinks = [.. member.Thinks];
         mind.Lies = [.. member.Lies];
         mind.GivesAway = [.. member.GivesAway ?? []];
+        mind.Deflections = [.. member.Deflections ?? []];
     }
 
     private static readonly IFormatProvider CultureInfoInvariant = System.Globalization.CultureInfo.InvariantCulture;

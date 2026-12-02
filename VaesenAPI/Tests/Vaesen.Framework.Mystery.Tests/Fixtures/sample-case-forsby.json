@@ -77,9 +77,9 @@
     { "id": "c2", "factId": "f4", "kind": "event", "sourceCharacterId": null, "placeId": "inn", "affordanceId": "inn-guest-room-1", "access": { "requires": [ "time:night" ] }, "reveal": "Late at night a slow tune drifts up from somewhere along the rapids." },
     { "id": "c3", "factId": "f5", "kind": "trace", "sourceCharacterId": null, "placeId": "mill", "affordanceId": "mill-waterwheel", "access": { "requires": [ "roll:inspection" ] }, "reveal": "The race runs a hand lower than the moss line on its stones; the water has been taken from it recently." },
     { "id": "c4", "factId": "f5", "kind": "document", "sourceCharacterId": null, "placeId": "sawmill", "affordanceId": "sawmill-counting-house-desk-drawer", "access": { "requires": [ "roll:stealth" ] }, "reveal": "A contract dated August for a log dam 'to raise the pond and take the whole river to the saw'." },
-    { "id": "c5", "factId": "f5", "kind": "testimony", "sourceCharacterId": "npc-case-miller", "placeId": null, "affordanceId": null, "access": { "requires": [ "trust>=1" ] }, "reveal": "Holm says the race has run thin since the company put up its dam, and the wheel was slow even before it started stopping." },
+    { "id": "c5", "factId": "f5", "kind": "testimony", "sourceCharacterId": "npc-case-miller", "placeId": null, "affordanceId": null, "access": { "requires": [] }, "reveal": "Holm says the race has run thin since the company put up its dam, and the wheel was slow even before it started stopping." },
     { "id": "c6", "factId": "f6", "kind": "knowledgeGated", "sourceCharacterId": "npc-kajsa-granback", "placeId": null, "affordanceId": null, "access": { "requires": [ "knowsFact:f1" ] }, "reveal": "Old Tyra asks whether Holm left the coin and the cake at the race this year, as his father always did, and says a mill that forgets its due gets its wheel stopped." },
-    { "id": "c7", "factId": "f6", "kind": "testimony", "sourceCharacterId": "npc-case-miller-wife", "placeId": null, "affordanceId": null, "access": { "requires": [ "trust>=1" ] }, "reveal": "Signe admits that Per left nothing at the race this autumn, for the first time since they married." },
+    { "id": "c7", "factId": "f6", "kind": "testimony", "sourceCharacterId": "npc-case-miller-wife", "placeId": null, "affordanceId": null, "access": { "requires": [ "trust>=1", "roll:manipulation" ] }, "reveal": "Signe admits that Per left nothing at the race this autumn, for the first time since they married." },
     { "id": "c8", "factId": "f6", "kind": "trace", "sourceCharacterId": null, "placeId": "mill", "affordanceId": "mill-waterwheel", "access": { "requires": [ "roll:investigation" ] }, "reveal": "On a ledge under the race, a row of rusted coins from past years, and a bare place where this year's should be." },
     { "id": "c9", "factId": "f7", "kind": "knowledgeGated", "sourceCharacterId": "npc-kajsa-granback", "placeId": null, "affordanceId": null, "access": { "requires": [ "knowsFact:f6", "trust>=1" ] }, "reveal": "Tyra says it is the one in the falls that is owed, the fiddler under the water, and that it keeps the drowned who are never found." },
     { "id": "c10", "factId": "f7", "kind": "document", "sourceCharacterId": null, "placeId": "church", "affordanceId": "church-sacristy-chest", "access": { "requires": [ "knowsFact:f6", "roll:learning" ] }, "reveal": "A 1791 note in the parish chest: the miller fined for 'sacrificing to the fosskarl at the race', with the old miller's own plea that the wheel stops if he does not." },
@@ -93,8 +93,8 @@
     { "id": "c18", "factId": "f12", "kind": "document", "sourceCharacterId": null, "placeId": "inn", "affordanceId": "inn-office-desk-drawer", "access": { "requires": [ "knowsFact:f11", "roll:investigation" ] }, "reveal": "The inn's book for the tenth: 'dance in the taproom, Lars Spelman paid two riksdaler, closed past two'." },
     { "id": "c19", "factId": "f13", "kind": "document", "sourceCharacterId": null, "placeId": "inn", "affordanceId": "inn-guest-room-1-chest", "access": { "requires": [ "knowsFact:f11" ] }, "reveal": "Letters from an Uppsala music master, thanking Lars for his summer's fees and praising his progress." },
     { "id": "c20", "factId": "f13", "kind": "testimony", "sourceCharacterId": "npc-case-fiddler", "placeId": null, "affordanceId": null, "access": { "requires": [ "knowsFact:f11", "trust>=1" ] }, "reveal": "Lars, stung, says he spent every coin he had on a master in Uppsala all summer and practised till his fingers bled." },
-    { "id": "c21", "factId": "f14", "kind": "testimony", "sourceCharacterId": "npc-case-miller", "placeId": null, "affordanceId": null, "access": { "requires": [ "trust>=2" ] }, "reveal": "Holm, ashamed, says Wester laughed at the offering in front of the men and said a company tenant who keeps heathen customs keeps no lease." },
-    { "id": "c22", "factId": "f14", "kind": "testimony", "sourceCharacterId": "npc-case-miller-wife", "placeId": null, "affordanceId": null, "access": { "requires": [ "trust>=2" ] }, "reveal": "Signe says it was Wester's doing: he shamed Per into leaving nothing, and Per has not slept since." },
+    { "id": "c21", "factId": "f14", "kind": "testimony", "sourceCharacterId": "npc-case-miller", "placeId": null, "affordanceId": null, "access": { "requires": [ "trust>=2", "knowsFact:f6" ] }, "reveal": "Holm, ashamed, says Wester laughed at the offering in front of the men and said a company tenant who keeps heathen customs keeps no lease." },
+    { "id": "c22", "factId": "f14", "kind": "testimony", "sourceCharacterId": "npc-case-miller-wife", "placeId": null, "affordanceId": null, "access": { "requires": [ "trust>=2", "knowsFact:f6" ] }, "reveal": "Signe says it was Wester's doing: he shamed Per into leaving nothing, and Per has not slept since." },
     { "id": "c23", "factId": "f14", "kind": "document", "sourceCharacterId": null, "placeId": "mill", "affordanceId": "mill-counting-house-desk-drawer", "access": { "requires": [ "roll:investigation" ] }, "reveal": "A note from Wester to Holm: 'The company expects its tenants to be modern men. Superstition at the race will be remembered at Michaelmas.'" },
     { "id": "c24", "factId": "f15", "kind": "testimony", "sourceCharacterId": "npc-smithy-smith", "placeId": null, "affordanceId": null, "access": { "requires": [] }, "reveal": "The smith says nobody below the falls has had a decent catch since the leaves turned." },
     { "id": "c25", "factId": "f5", "kind": "testimony", "sourceCharacterId": "npc-case-sawmill-manager", "placeId": null, "affordanceId": null, "access": { "requires": [ "knowsFact:f1" ] }, "reveal": "Wester says proudly that the new dam gives the saw the whole river now, and the old mill can grind with what is left." },
@@ -111,7 +111,7 @@
       "thinks": [ { "belief": "Lars the fiddler sold Johan to the falls for his music.", "true": false } ],
       "wants": { "drives": [ "to have her brother buried", "to be believed" ], "fears": [ "losing her place for spreading stories" ], "guilt": "She quarrelled with Johan the day he died.", "exposureBelief": 0.1, "permittedActions": [ { "id": "anna-plead", "desperation": "medium", "description": "Begs the Society to drag the pond.", "effects": [] } ] },
       "secrets": [ "She quarrelled with Johan about his drinking the day he died." ], "lies": [],
-      "givesAway": [],
+      "givesAway": [], "deflections": [],
       "routine": "Milking at five, the farm kitchen all day, church on Sunday.", "voiceNotes": "Quick, low, apologetic; says 'begging your pardon' often.", "relationships": [ { "characterId": "npc-case-fiddler", "nature": "suspects him", "sentiment": -2 } ]
     },
     {
@@ -122,7 +122,7 @@
       "thinks": [ { "belief": "The river is punishing him for leaving nothing.", "true": true } ],
       "wants": { "drives": [ "to keep the lease", "to have the wheel turn" ], "fears": [ "the company", "that Johan's death is on him" ], "guilt": "He thinks he killed Johan by leaving nothing.", "exposureBelief": 0.4, "permittedActions": [ { "id": "holm-deflect", "desperation": "low", "description": "Blames the dam and nothing else.", "effects": [] }, { "id": "holm-confess", "desperation": "high", "description": "Confesses the broken offering to the vicar.", "effects": [ "emits f6" ] } ] },
       "secrets": [ "He left nothing at the race this year." ], "lies": [ { "about": "f6", "story": "That he made the offering as always." } ],
-      "givesAway": [ { "text": "He left nothing at the race this year.", "factIds": ["f6"] }, { "text": "that Johan's death is on him", "factIds": ["f6"] }, { "text": "He thinks he killed Johan by leaving nothing.", "factIds": ["f6"] }, { "text": "The river is punishing him for leaving nothing.", "factIds": ["f6"] }, { "text": "Blames the dam and nothing else.", "factIds": ["f5"] } ],
+      "givesAway": [ { "text": "He left nothing at the race this year.", "factIds": ["f6"] }, { "text": "that Johan's death is on him", "factIds": ["f6"] }, { "text": "He thinks he killed Johan by leaving nothing.", "factIds": ["f6"] }, { "text": "The river is punishing him for leaving nothing.", "factIds": ["f6"] }, { "text": "Blames the dam and nothing else.", "factIds": ["f5"] } ], "deflections": [ { "about": "f14", "topic": "Herr Wester and the mill lease", "says": "The lease is between me and the company. I have nothing to say of Herr Wester." } ],
       "routine": "At the mill from dawn; drinks alone in the counting house after dark.", "voiceNotes": "Slow, heavy, answers questions with questions.", "relationships": [ { "characterId": "npc-case-sawmill-manager", "nature": "his landlord's man", "sentiment": -2 }, { "characterId": "npc-case-miller-wife", "nature": "his wife", "sentiment": 2 } ]
     },
     {
@@ -133,7 +133,7 @@
       "thinks": [ { "belief": "Wester is to blame for all of it.", "true": false } ],
       "wants": { "drives": [ "to protect Per" ], "fears": [ "losing the mill" ], "guilt": null, "exposureBelief": 0.2, "permittedActions": [ { "id": "brita-plead", "desperation": "medium", "description": "Pleads with the Society not to tell the company.", "effects": [] } ] },
       "secrets": [], "lies": [],
-      "givesAway": [ { "text": "Wester is to blame for all of it.", "factIds": ["f14"] } ],
+      "givesAway": [ { "text": "Wester is to blame for all of it.", "factIds": ["f14"] } ], "deflections": [ { "about": "f6", "topic": "this year's offering at the race", "says": "That is Per's to answer, not mine." }, { "about": "f14", "topic": "Herr Wester and the mill lease", "says": "We are the company's tenants. I do not talk about the company's men." } ],
       "routine": "Mill house kitchen; visits Tyra at Granbacken on Thursdays.", "voiceNotes": "Sharp and fast, protective.", "relationships": [ { "characterId": "npc-kajsa-granback", "nature": "visits her", "sentiment": 2 } ]
     },
     {
@@ -144,7 +144,7 @@
       "thinks": [ { "belief": "The young people deserve what they get for laughing.", "true": false } ],
       "wants": { "drives": [ "that the old ways be kept" ], "fears": [ "being called a witch again" ], "guilt": null, "exposureBelief": 0.0, "permittedActions": [ { "id": "kajsa-silence", "desperation": "low", "description": "Pretends to be deaf to gentlefolk.", "effects": [] } ] },
       "secrets": [ "She was tried for witchcraft talk in 1838." ], "lies": [],
-      "givesAway": [],
+      "givesAway": [], "deflections": [ { "about": "f7", "topic": "what it is that stops the wheel", "says": "Old women's talk has cost me dear before. I say nothing of that to strangers." }, { "about": "f9", "topic": "how the trouble at the mill could be ended", "says": "Know first what you are dealing with. Then come and ask me." } ],
       "routine": "Sits at her door when it is dry; sees no one but Signe.", "voiceNotes": "Riddling, dialect-heavy, laughs at her own jokes.", "relationships": []
     },
     {
@@ -155,7 +155,7 @@
       "thinks": [ { "belief": "Holm stops his own wheel to get the rent lowered.", "true": false } ],
       "wants": { "drives": [ "to make the saw pay", "to be seen as a modern man" ], "fears": [ "the company's directors" ], "guilt": null, "exposureBelief": 0.3, "permittedActions": [ { "id": "wester-hide", "desperation": "medium", "description": "Has the dam papers taken from the office.", "effects": [ "closes c4", "emits f16" ] } ] },
       "secrets": [ "The dam was built without the county's permit." ], "lies": [],
-      "givesAway": [ { "text": "The dam was built without the county's permit.", "factIds": ["f5"] } ],
+      "givesAway": [ { "text": "The dam was built without the county's permit.", "factIds": ["f5"] } ], "deflections": [ { "about": "f14", "topic": "his dealings with the miller", "says": "My dealings with the company's tenants are the company's affair." } ],
       "routine": "The saw by day, the inn's best room in the evening.", "voiceNotes": "Brisk, superior, quotes newspapers.", "relationships": []
     },
     {
@@ -166,7 +166,7 @@
       "thinks": [ { "belief": "The village wants someone to blame and he will do.", "true": true } ],
       "wants": { "drives": [ "to be a real musician" ], "fears": [ "a mob" ], "guilt": null, "exposureBelief": 0.6, "permittedActions": [ { "id": "lars-flee", "desperation": "high", "description": "Leaves for Uppsala by night.", "effects": [] } ] },
       "secrets": [], "lies": [],
-      "givesAway": [],
+      "givesAway": [], "deflections": [ { "about": "f13", "topic": "how he came to play so well", "says": "A man can practise, can he not? I owe nobody an account of it." } ],
       "routine": "Labours at the saw by day and plays at the inn at night.", "voiceNotes": "Proud and touchy, then suddenly funny.", "relationships": [ { "characterId": "npc-case-maid", "nature": "was courting her once", "sentiment": 1 } ]
     },
     {
@@ -175,7 +175,7 @@
       "homePlaceId": "inn",
       "knows": [ { "factId": "f4", "source": "witnessed", "when": "this month" }, { "factId": "f11", "source": "witnessed", "when": "this autumn" }, { "factId": "f12", "source": "witnessed", "when": "the tenth" } ],
       "thinks": [], "wants": { "drives": [ "a full taproom" ], "fears": [], "guilt": null, "exposureBelief": 0.0, "permittedActions": [] },
-      "secrets": [], "lies": [], "givesAway": [],
+      "secrets": [], "lies": [], "givesAway": [], "deflections": [ { "about": "f12", "topic": "where Lars was the night Johan went missing", "says": "That is for Lars to tell. I will not have my guests talked about." } ],
       "routine": "The taproom from noon.", "voiceNotes": "Loud and kind.", "relationships": []
     },
     {
@@ -184,7 +184,7 @@
       "homePlaceId": "smithy",
       "knows": [ { "factId": "f2", "source": "witnessed", "when": "twelve days ago" }, { "factId": "f10", "source": "witnessed", "when": "often" }, { "factId": "f11", "source": "witnessed", "when": "this autumn" }, { "factId": "f15", "source": "witnessed", "when": "this autumn" } ],
       "thinks": [], "wants": { "drives": [ "a quiet drink" ], "fears": [], "guilt": null, "exposureBelief": 0.0, "permittedActions": [] },
-      "secrets": [], "lies": [], "givesAway": [],
+      "secrets": [], "lies": [], "givesAway": [], "deflections": [],
       "routine": "The forge until dark, then the taproom.", "voiceNotes": "Gruff, few words.", "relationships": []
     }
   ],

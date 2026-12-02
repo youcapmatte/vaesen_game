@@ -720,6 +720,15 @@ public sealed partial class CaseValidator : ICoherenceValidator
                         Error(IssueCodes.UnknownReference, $"cast:{member.CharacterId}", $"givesAway lists \"{link.Text}\" with no fact.", "Name the facts it gives away, or drop the entry.");
                     }
                 }
+
+                CheckCovers(member);
+            }
+
+            // Trust is had by being pleasant for long enough, so it never opens a load-bearing fact alone (KB-092a).
+            foreach (var channel in packet.Channels.Where(c => Knowledge.Disclosure.TrustAlone(c) && packet.FindFact(c.FactId) is { LoadBearing: true }))
+            {
+                Error(IssueCodes.FairPlay, $"channel:{channel.Id}", $"Channel {channel.Id} opens the load-bearing fact {channel.FactId} on trust alone.",
+                    "Keep the trust and add something the players must do or find: a roll (roll:manipulation), a fact they must already know (knowsFact:<id>) or an item.");
             }
 
             if (!packet.Channels.Exists(c => c.Kind == ChannelKinds.KnowledgeGated))
@@ -738,6 +747,58 @@ public sealed partial class CaseValidator : ICoherenceValidator
                             "A giveaway tell can be found straight away in an identity case; gate it behind other discoveries.");
                     }
                 }
+            }
+        }
+
+        /// <summary>
+        /// Everyone has something to say of what they keep back (KB-092b): a lie, or a deflection. Asked about a fact
+        /// that is not in their prompt at all, an NPC invents, and the invention becomes a false clue.
+        /// </summary>
+        private void CheckCovers(CastMember member)
+        {
+            var at = $"cast:{member.CharacterId}";
+            foreach (var aside in member.Deflections ?? [])
+            {
+                Fact(aside.About, at);
+                if (packet.FindFact(aside.About) is not { } fact)
+                {
+                    continue;
+                }
+
+                if (string.IsNullOrWhiteSpace(aside.Topic) || string.IsNullOrWhiteSpace(aside.Says))
+                {
+                    Error(IssueCodes.Schema, at, $"{member.Name}'s deflection for {fact.Id} needs a topic and what they say.");
+                }
+                else if (NameRules.SaysTheSame(aside.Says, fact.Statement) || NameRules.SaysTheSame(aside.Topic, fact.Statement))
+                {
+                    Error(IssueCodes.FairPlay, at, $"{member.Name}'s deflection for {fact.Id} says what the fact says, so it tells it.",
+                        $"Name the topic without the fact, and have {member.Name} turn the question aside without stating or denying {fact.Id}.");
+                }
+
+                if (member.Lies.Exists(l => l.About == fact.Id))
+                {
+                    Warn(IssueCodes.Provenance, at, $"{member.Name} has both a lie and a deflection for {fact.Id}: the lie is what they say.", "Drop the deflection.");
+                }
+            }
+
+            var bare = member.Knows.Select(k => packet.FindFact(k.FactId)).OfType<CaseFact>()
+                .Where(f => Knowledge.Disclosure.MayBeSealed(packet, member, f) && !(member.Deflections?.Exists(d => d.About == f.Id) ?? false))
+                .Select(f => f.Id).Distinct(StringComparer.Ordinal).ToList();
+            if (bare.Count == 0)
+            {
+                return;
+            }
+
+            // A case from before deflections were written has none for anyone: said once per person, not rejected.
+            var text = $"{member.Name} keeps back {string.Join(", ", bare)} with nothing to say when asked about it.";
+            var fix = $"Give {member.Name} a deflection for each (the topic, and what they answer without stating or denying the fact), or a lie if they would tell a false story.";
+            if (member.Deflections is null)
+            {
+                Warn(IssueCodes.FairPlay, at, text, fix);
+            }
+            else
+            {
+                Error(IssueCodes.FairPlay, at, text, fix);
             }
         }
 

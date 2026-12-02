@@ -267,6 +267,10 @@ public sealed class CastMind
     /// <summary>The person's own prose that gives a fact away (see <see cref="CastMember.GivesAway"/>).</summary>
     [JsonProperty("givesAway")]
     public List<ProseLink> GivesAway { get; set; } = [];
+
+    /// <summary>What the person says of a fact they keep back without a lie (see <see cref="CastMember.Deflections"/>).</summary>
+    [JsonProperty("deflections")]
+    public List<CastDeflection> Deflections { get; set; } = [];
 }
 
 /// <summary>Sub-step 6c, the arc: beats, the climax and the resolution levers. The engine sets the fact weights.</summary>
@@ -471,6 +475,12 @@ public static class CriticChecks
     public const string Scenes = "scenes";
 
     /// <summary>
+    /// Nobody gives away what they keep back: a held fact does not follow from one the same person tells, and no lie or
+    /// deflection hints at what it covers (KB-092b; the leak eval's remaining leaks).
+    /// </summary>
+    public const string KeptBack = "keptBack";
+
+    /// <summary>
     /// The case does not retell one of the Society's earlier cases (review of case 09, problem 5). Never patched: a
     /// retold plot is the whole design, so it goes to a person.
     /// </summary>
@@ -482,9 +492,9 @@ public static class CriticChecks
     /// </summary>
     public static readonly IReadOnlySet<string> BlockingByDefault = new HashSet<string>(StringComparer.Ordinal)
     {
-        Hook, NpcRecords, MindsAgree, WorldConsistency, Timeline, FairClues, Solves, Scenes, NonTrivial, KnowledgeGate, Novelty,
+        Hook, NpcRecords, MindsAgree, WorldConsistency, Timeline, FairClues, Solves, Scenes, NonTrivial, KnowledgeGate, Novelty, KeptBack,
     };
 
     public static readonly IReadOnlyList<string> All =
-        [DeepLoreTrail, NonTrivial, KnowledgeGate, HumansFromConflict, DifficultyOnFocus, Hook, FairClues, HonestRedHerrings, Solves, WorldConsistency, Timeline, Mechanisms, ActsToPlan, Leverage, MindsAgree, NpcRecords, Scenes, Novelty];
+        [DeepLoreTrail, NonTrivial, KnowledgeGate, HumansFromConflict, DifficultyOnFocus, Hook, FairClues, HonestRedHerrings, Solves, WorldConsistency, Timeline, Mechanisms, ActsToPlan, Leverage, MindsAgree, NpcRecords, Scenes, KeptBack, Novelty];
 }
