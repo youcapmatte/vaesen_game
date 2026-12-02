@@ -117,6 +117,21 @@ Only the hand-written sample case (Forsby) has been run. No complete generated c
 - The miller's secret, his guilt, one fear and one belief all restate the fact he lies about, in other words. A word-overlap check catches none of the first three, which is why the case now says which prose gives which fact away.
 - The minds prompt and schema now ask for `givesAway` and `deflections`, and the critic has one more check. No case has been generated with them: whether the model fills them in well, whether the larger schema still compiles for structured output, and how often the new rules send a case back for repair, is not verified.
 
+## What the first generated case shows
+
+One case generated with the new prompts ("The Thursday Wolf of Gruvbo": a werewolf, a hidden hand, 46 facts, 62 channels, 11 people). 83 model calls, about 30 minutes, 5.54 dollars. It is kept, git-ignored, in `NpcDirector/evals/cases/`.
+
+- **The larger schema compiles.** The minds step returned `givesAway` and `deflections` as structured output.
+- **Deflections are usable.** 48 across 11 people, in each person's voice, mostly short and truthful ("A newspaperman does not name his correspondents."). The first minds answer missed 17; one repair round added them.
+- **No load-bearing fact opened on trust alone.** All 10 trust channels into load-bearing facts also ask for a roll or a known fact.
+- **The `keptBack` check found real faults:** a deflection that was false and hinted at the witness, and two reveals told to strangers that give away what the same people fear being known. The fixes for them did not hold, so the case is marked as having open blocking issues.
+- **`givesAway` covered only secrets, guilt and beliefs** (23, 5 and 16 ties). The minds step was never shown a person's drives, fears, routine or action descriptions, so none were tied, and the pack trusts untied prose. In this case that puts "On Thursday nights she takes a lantern and walks the yard near midnight" and "Cornered, she admits the curse in cold triumph" into the hidden hand's prompt on arrival. Fixed after the run: the step now sees all of a person's prose. Not verified by a new generation.
+- **An opening event the hook left out** was treated as known by the validator and as unknown by the pack, so two people kept its fact back with nothing to say. Fixed: both now go by what the hook tells.
+- **A second generation** (same seed, after the fixes; 5.74 dollars) confirmed the first fix: drives, fears, routines and action descriptions are now tied (10, 15, 4 and 30 ties, beside 20 secrets, 5 guilts and 12 beliefs), and the hidden hand's only untied prose of those kinds is a drive about his mine share. That run produced no valid case: one load-bearing fact was left with a single way in after two reworks. Its file is a failed attempt and is not for play or for the eval.
+- **The new rules cost repair rounds.** In all three first answers of the minds step, people were left without a deflection (6 to 17 errors), always for facts they know and have no channel for, and each time the whole step was answered again (about 70 cents). Channels added later to give a fact a second way in used trust alone three times. The minds step took 4.30 of the second run's 5.74 dollars. The prompt now states the deflection rule more simply and names later channels; whether that removes the extra round is not verified.
+- **The first case did not pass** for reasons outside the knowledge system as well: two residents the critic's fixes tried to rename, a hook that states a deduction, timeline and world-consistency faults.
+- A pack is 3,400 to 5,900 tokens here, larger than in the sample.
+
 ## Known soft spots
 
 - A lore-keeper's tier is worked out from holding old knowledge of the case's creature, so they know more of that creature's family than of others. In a case where naming the creature is the puzzle, that is a hint. Authored profiles (KB-202) remove it.
@@ -187,5 +202,6 @@ Pass 4 ran after those changes, on the sample case rewritten by hand to follow t
 
 ## Next
 
-- Generate a case with the new prompts, to see whether the model writes usable `givesAway` and `deflections` and whether the schema still compiles. Then run the eval on it, in other states of play than arrival.
+- Generate a second case, to see that the minds step now ties drives, fears, routines and actions, and run the leak eval on it, in other states of play than arrival. The first generated case should not be used for the eval: its packs carry untied prose that gives the answer away.
+- A check for the same gap in stored cases: prose of a kind that has no tie at all in a case is not known to be safe.
 - Step 3 of the build order: the knowledge writer, the ledger and the reveal check.

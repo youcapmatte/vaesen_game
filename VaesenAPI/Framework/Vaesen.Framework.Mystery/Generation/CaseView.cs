@@ -24,7 +24,8 @@ public static class CaseView
             facts = p.Facts,
             decoys = p.Decoys,
             offstagePeople = p.OffstagePeople,
-            cast = Cast(p, withSecrets: true),
+            // Everything written about each person as prose: the step ties it to the facts it gives away (givesAway).
+            cast = Cast(p, withSecrets: true, withActions: true, withProse: true),
         },
         ArcStep.StepName => new
         {
@@ -61,7 +62,7 @@ public static class CaseView
         p.Truth.Escalation.Select(e => new { e.Id, e.Description, e.When, e.PlaceId, e.Opening, e.FactIds });
 
     /// <summary>Who the people are, without the voice notes, routines and pressure actions later steps do not use.</summary>
-    private static object Cast(CasePacket p, bool withSecrets, bool withActions = false) => p.Cast.Select(c => new
+    private static object Cast(CasePacket p, bool withSecrets, bool withActions = false, bool withProse = false) => p.Cast.Select(c => new
     {
         c.CharacterId,
         c.Name,
@@ -74,6 +75,9 @@ public static class CaseView
         occupation = c.Identity?.Occupation,
         secrets = withSecrets ? c.Secrets : null,
         guilt = withSecrets ? c.Wants.Guilt : null,
+        drives = withProse ? c.Wants.Drives : null,
+        fears = withProse ? c.Wants.Fears : null,
+        routine = withProse ? c.Routine : null,
         permittedActions = withActions ? c.Wants.PermittedActions.Select(a => new { a.Id, a.Desperation, a.Description }) : null,
     });
 

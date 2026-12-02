@@ -33,7 +33,7 @@ public sealed class DisclosureState
     public double Tension { get; set; }
 
     /// <summary>The state when the Society arrives: the players know what the hook told them, and nothing else.</summary>
-    public static DisclosureState AtStart(CasePacket packet) => new() { KnownFactIds = new HashSet<string>(packet.Hook.AssertedFactIds, StringComparer.Ordinal) };
+    public static DisclosureState AtStart(CasePacket packet) => new() { KnownFactIds = Disclosure.OpeningFacts(packet) };
 }
 
 /// <summary>How a character holds one thing they know, at this moment (KB-091).</summary>
@@ -160,9 +160,18 @@ public static class Disclosure
             && !parsed.Exists(r => r?.Kind is AccessRequirement.Roll or AccessRequirement.KnowsFact or AccessRequirement.Item or AccessRequirement.AfterBeat);
     }
 
-    /// <summary>What the players know before they speak to anyone: what the hook states, and the opening events.</summary>
-    public static HashSet<string> OpeningFacts(CasePacket packet) =>
-        packet.Hook.AssertedFactIds.Concat(packet.Truth.Escalation.Where(e => e.Opening).SelectMany(e => e.FactIds)).ToHashSet(StringComparer.Ordinal);
+    /// <summary>
+    /// What the players know before they speak to anyone: what the hook states, and the events it tells of. An opening
+    /// event the hook leaves out is not known. Before the hook is written, the events marked as opening stand in for it.
+    /// </summary>
+    public static HashSet<string> OpeningFacts(CasePacket packet)
+    {
+        var hook = packet.Hook;
+        var written = hook.AssertedFactIds.Count > 0 || hook.OpeningEventIds.Count > 0;
+        return hook.AssertedFactIds
+            .Concat(packet.Truth.Escalation.Where(e => written ? hook.OpeningEventIds.Contains(e.Id) : e.Opening).SelectMany(e => e.FactIds))
+            .ToHashSet(StringComparer.Ordinal);
+    }
 
     /// <summary>
     /// Whether this person can be asked about the fact while having nothing to say of it (KB-092b): there is a state of
