@@ -15,7 +15,11 @@
 #include "Player/VaesenPlayerState.h"
 #include "UI/Inventory/VaesenInventoryScreenWidget.h"
 #include "UI/Inventory/VaesenQuickBarWidget.h"
+#include "UI/Notes/SVaesenNotes.h"
 #include "UI/Subtitles/SVaesenSubtitles.h"
+#include "Npc/VaesenNpcBehaviourSubsystem.h"
+#include "InputCoreTypes.h"
+#include "Components/InputComponent.h"
 #include "VaesenVoiceSubsystem.h"
 
 namespace
@@ -185,6 +189,78 @@ void AVaesenPlayerController::ClientNotice_Implementation(const FString& Text)
 		// No speaker: it is the player's own impression, and each new one replaces the last.
 		Shown->Say(TEXT("notice"), FString(), Text);
 	}
+}
+
+void AVaesenPlayerController::SetupInputComponent()
+{
+	Super::SetupInputComponent();
+	if (InputComponent)
+	{
+		// A plain key binding, so the notes need no input asset: J for journal.
+		InputComponent->BindKey(EKeys::J, IE_Pressed, this, &AVaesenPlayerController::Notes);
+	}
+}
+
+void AVaesenPlayerController::Notes()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	const ULocalPlayer* const LocalPlayer = GetLocalPlayer();
+	if (NotesShown)
+	{
+		if (LocalPlayer && LocalPlayer->ViewportClient)
+		{
+			LocalPlayer->ViewportClient->RemoveViewportWidgetContent(NotesShown.ToSharedRef());
+		}
+		NotesShown.Reset();
+		return;
+	}
+
+	// Asked on the next frame, from the game's own tick. (A call made while an editor script is running is always run
+	// locally by the engine, and would never reach the server.)
+	GetWorldTimerManager().SetTimerForNextTick(this, &AVaesenPlayerController::ServerAskNotes);
+}
+
+void AVaesenPlayerController::ServerAskNotes_Implementation()
+{
+	UWorld* const World = GetWorld();
+	if (World->GetTimeSeconds() - NotesAskedAt < 1.0)
+	{
+		return;
+	}
+
+	NotesAskedAt = World->GetTimeSeconds();
+	UVaesenNpcBehaviourSubsystem* const Behaviour = World->GetSubsystem<UVaesenNpcBehaviourSubsystem>();
+	if (!Behaviour || !Behaviour->FetchNotes([WeakThis = TWeakObjectPtr<AVaesenPlayerController>(this)](const FString& Title, const TArray<FString>& Lines)
+	{
+		if (AVaesenPlayerController* const This = WeakThis.Get())
+		{
+			This->ClientShowNotes(Title, Lines);
+		}
+	}))
+	{
+		ClientShowNotes(TEXT("Case notes"), { TEXT("There is no case in this place.") });
+	}
+}
+
+void AVaesenPlayerController::ClientShowNotes_Implementation(const FString& Title, const TArray<FString>& Lines)
+{
+	const ULocalPlayer* const LocalPlayer = GetLocalPlayer();
+	if (!LocalPlayer || !LocalPlayer->ViewportClient)
+	{
+		return;
+	}
+
+	if (NotesShown)
+	{
+		LocalPlayer->ViewportClient->RemoveViewportWidgetContent(NotesShown.ToSharedRef());
+	}
+
+	NotesShown = SNew(SVaesenNotes).Title(Title).Lines(Lines);
+	LocalPlayer->ViewportClient->AddViewportWidgetContent(NotesShown.ToSharedRef(), SubtitleZOrder + 1);
 }
 
 SVaesenSubtitles* AVaesenPlayerController::GetSubtitles()

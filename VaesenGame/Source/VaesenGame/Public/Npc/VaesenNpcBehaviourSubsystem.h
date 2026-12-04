@@ -60,6 +60,12 @@ public:
 	/** The in-world time as the server last worked it out: minutes since midnight, and the weekday. */
 	bool GetClock(double& OutMinute, FString& OutWeekday) const;
 
+	/**
+	 * Server: the players' notes for this map's case, from the engine. False when the map has no case; otherwise
+	 * OnDone is called once with the case's title and one line per thing learned (or with what went wrong).
+	 */
+	bool FetchNotes(TFunction<void(const FString& Title, const TArray<FString>& Lines)> OnDone);
+
 	/** One line per NPC: where it is going and why, for the log and the debug overlay. */
 	TArray<FString> Describe() const;
 

@@ -47,8 +47,22 @@ public:
 	UFUNCTION(Client, Reliable)
 	void ClientNotice(const FString& Text);
 
+	/**
+	 * Opens or closes the case notes: what the players have learned in the case of this world so far. Bound to J, and
+	 * "Notes" in the console. The server fetches them from the engine's ledger; the client only shows them.
+	 */
+	UFUNCTION(Exec)
+	void Notes();
+
+	UFUNCTION(Server, Reliable)
+	void ServerAskNotes();
+
+	UFUNCTION(Client, Reliable)
+	void ClientShowNotes(const FString& Title, const TArray<FString>& Lines);
+
 protected:
 	virtual void BeginPlay() override;
+	virtual void SetupInputComponent() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	/**
@@ -72,6 +86,12 @@ private:
 
 	/** Subtitles for what NPCs say, on the viewport from the first one shown. */
 	TSharedPtr<SVaesenSubtitles> Subtitles;
+
+	/** The case notes while they are open. */
+	TSharedPtr<class SVaesenNotes> NotesShown;
+
+	/** When this player last asked for the notes (server, world seconds): one ask a second is plenty. */
+	double NotesAskedAt = -10.0;
 
 	/** The subtitles, put on the viewport if they aren't yet. Null without a viewport. */
 	SVaesenSubtitles* GetSubtitles();

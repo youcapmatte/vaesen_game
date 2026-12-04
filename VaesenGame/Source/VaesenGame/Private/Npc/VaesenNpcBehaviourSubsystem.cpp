@@ -735,6 +735,44 @@ void UVaesenNpcBehaviourSubsystem::AskForClue(AVaesenPlayerController& Player, c
 	Request->ProcessRequest();
 }
 
+bool UVaesenNpcBehaviourSubsystem::FetchNotes(TFunction<void(const FString& Title, const TArray<FString>& Lines)> OnDone)
+{
+	const FVaesenNpcCase* const Case = IsServer() ? FindCase() : nullptr;
+	if (!Case)
+	{
+		return false;
+	}
+
+	const auto Request = FHttpModule::Get().CreateRequest();
+	Request->SetURL(FString::Printf(TEXT("%s/api/behaviour/%s/cases/%s/notes"), *UVaesenSettings::Get()->ApiBaseUrl,
+		*FGenericPlatformHttp::UrlEncode(Case->SocietyId), *FGenericPlatformHttp::UrlEncode(Case->MysteryId)));
+	Request->SetVerb(TEXT("GET"));
+	Request->OnProcessRequestComplete().BindWeakLambda(this, [OnDone = MoveTemp(OnDone)](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
+	{
+		const TSharedPtr<FJsonObject> Result = bConnected && Response.IsValid() && EHttpResponseCodes::IsOk(Response->GetResponseCode()) ? ResultOf(Response) : nullptr;
+		TArray<FString> Lines;
+		if (!Result.IsValid())
+		{
+			OnDone(TEXT("Case notes"), { TEXT("The notes could not be fetched just now.") });
+			return;
+		}
+
+		const TArray<TSharedPtr<FJsonValue>>* Notes = nullptr;
+		if (Result->TryGetArrayField(TEXT("notes"), Notes))
+		{
+			for (const TSharedPtr<FJsonValue>& Value : *Notes)
+			{
+				const TSharedPtr<FJsonObject> Note = Value->AsObject();
+				Lines.Add(FString::Printf(TEXT("%s  (%s)"), *Note->GetStringField(TEXT("text")), *Note->GetStringField(TEXT("from"))));
+			}
+		}
+
+		OnDone(Result->GetStringField(TEXT("title")), Lines);
+	});
+	Request->ProcessRequest();
+	return true;
+}
+
 TArray<FString> UVaesenNpcBehaviourSubsystem::Describe() const
 {
 	TArray<FString> Lines;

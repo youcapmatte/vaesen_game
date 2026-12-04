@@ -27,6 +27,10 @@ A case's channels that no person tells (a trace in the byre, a book on a shelf) 
 
 There are no dice yet, so searching the spot for longer stands in for the roll succeeding. That is a stand-in in the game server, not in the engine: the engine still only accepts a roll the server says was passed (KB-012).
 
+## Case notes
+
+`GET api/behaviour/{society}/cases/{mystery}/notes` gives the players' notebook: what the hook told them, then every ledger entry, each with how it reached them ("Kristina Olsdotter told you", "Found at Hyttbacken Bergsmansgård"). A found clue is shown as it was seen (the channel's reveal), not as the gamemaster's statement of the fact, which can say more. The list is headed by the place, never by the case's title. In the game, J or the console command `Notes` asks the server, which fetches the notes and sends them to that player; `SVaesenNotes` shows them down the left of the screen.
+
 ## How a schedule is decided
 
 1. **The round of the trade.** From the occupation's words: a farm wife milks at five, keeps house, and is in bed by half past nine; a watchman sleeps in the morning and walks the mine at night. Everyone but the watchman is in church on Sunday morning. Some evenings at the inn, decided by a seed per person.

@@ -27,6 +27,12 @@ public sealed class LedgerTests : IDisposable
         public Task<ResultBase<List<CaseSummary>>> ListAsync(string societyId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
+    private sealed class OnePack : IContentStore
+    {
+        public Task<ResultBase<ContentPack>> GetPackAsync(string settingId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new ResultBase<ContentPack>().Ok(ContentTests.LoadPack()));
+    }
+
     private KnowledgeWriter Writer() => new(new OneCase(packet), Options.Create(new MysteryOptions { CasePacketPath = Path.Combine(folder, "cases") }));
 
     private RevealReport Report(int trust, params string[] factIds) => new() { SocietyId = "society-test", MysteryId = packet.MysteryId, Trust = trust, FactIds = [.. factIds] };
@@ -104,6 +110,26 @@ public sealed class LedgerTests : IDisposable
 
         // What a person tells is told, not found.
         Assert.Equal(ErrorCodes.NotFound, (await writer.RecordFoundAsync(At("c5"))).ErrorCode);
+    }
+
+    [Fact]
+    public async Task The_players_notes_hold_what_the_hook_told_and_what_they_saw_and_nothing_more()
+    {
+        var writer = Writer();
+        var behaviour = new Behaviour.BehaviourService(new OneCase(packet), new OnePack(), Options.Create(new MysteryOptions { CasePacketPath = Path.Combine(folder, "cases") }), writer);
+        await writer.RecordFoundAsync(new FoundReport { SocietyId = "society-test", MysteryId = packet.MysteryId, ChannelId = "c2", Times = ["night"] });
+
+        var notes = (await behaviour.NotesAsync("society-test", packet.MysteryId)).Result!;
+
+        // Headed by the place, never by the case's title.
+        Assert.DoesNotContain(packet.Title, notes.Title, StringComparison.Ordinal);
+        // What the hook told, then the clue: as it was seen, not as the gamemaster's fact puts it.
+        Assert.All(Disclosure.OpeningFacts(packet), id => Assert.Contains(notes.Notes, n => n.FactId == id));
+        var found = Assert.Single(notes.Notes, n => n.FactId == "f4");
+        Assert.Equal(packet.FindChannel("c2")!.Reveal, found.Text);
+        Assert.StartsWith("Found at ", found.From, StringComparison.Ordinal);
+        // Nothing the players have not been given.
+        Assert.Equal(Disclosure.OpeningFacts(packet).Count + 1, notes.Notes.Count);
     }
 
     [Fact]

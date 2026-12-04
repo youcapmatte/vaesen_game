@@ -34,6 +34,14 @@ public sealed class BehaviourController(BehaviourService behaviour) : Controller
         return result.Success ? Ok(result) : result.ErrorCode == ErrorCodes.NotFound ? NotFound(result) : BadRequest(result);
     }
 
+    /// <summary>The players' notebook: what they have learned in the case so far, for the game to show them.</summary>
+    [HttpGet("{societyId}/cases/{mysteryId}/notes")]
+    public async Task<ActionResult<ResultBase<CaseNotes>>> Notes(string societyId, string mysteryId, CancellationToken cancellationToken)
+    {
+        var result = await behaviour.NotesAsync(societyId, mysteryId, cancellationToken).ConfigureAwait(false);
+        return result.Success ? Ok(result) : result.ErrorCode == ErrorCodes.NotFound ? NotFound(result) : BadRequest(result);
+    }
+
     /// <summary>The world's clock now. A world that has no clock yet starts when the case's Society arrives.</summary>
     [HttpGet("{societyId}/clock")]
     public async Task<ActionResult<ResultBase<WorldClock>>> Clock(string societyId, [FromQuery] string? mysteryId, CancellationToken cancellationToken)

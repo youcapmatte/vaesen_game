@@ -87,6 +87,30 @@ public sealed class CaseClue
     public List<string> Rolls { get; set; } = [];
 }
 
+/// <summary>One thing the players of a case have learned, in words, and how they came by it.</summary>
+public sealed class CaseNote
+{
+    [JsonProperty("factId")]
+    public string FactId { get; set; } = "";
+
+    [JsonProperty("text")]
+    public string Text { get; set; } = "";
+
+    /// <summary>"Johan August Blom told you", "Found at the Hyttbacken cowshed".</summary>
+    [JsonProperty("from")]
+    public string From { get; set; } = "";
+}
+
+/// <summary>The players' notebook for a case: what the hook told them and what the ledger holds. Theirs to see.</summary>
+public sealed class CaseNotes
+{
+    [JsonProperty("title")]
+    public string Title { get; set; } = "";
+
+    [JsonProperty("notes")]
+    public List<CaseNote> Notes { get; set; } = [];
+}
+
 /// <summary>What the game server needs to walk a case's people: the clock, and everyone's week.</summary>
 public sealed class CaseBehaviour
 {
@@ -282,6 +306,59 @@ public sealed class BehaviourService(ICasePacketStore cases, IContentStore conte
                 }).ToList()),
             }).ToList(),
         });
+    }
+
+    /// <summary>
+    /// What the players have learned in a case so far, in the order they learned it: what they were told when the
+    /// case was brought to them, then everything in the ledger. Only what they already hold, so it may be shown to them.
+    /// </summary>
+    public async Task<ResultBase<CaseNotes>> NotesAsync(string societyId, string mysteryId, CancellationToken cancellationToken = default)
+    {
+        var ret = new ResultBase<CaseNotes>();
+        var stored = await cases.GetAsync(societyId, mysteryId, cancellationToken).ConfigureAwait(false);
+        if (!stored.Success || stored.Result is null)
+        {
+            return ret.Fail("There is no such case.", ErrorCodes.NotFound);
+        }
+
+        var packet = stored.Result.Packet;
+        // Headed by the place, never by the case's title: a title can give the answer away.
+        var level = (await content.GetPackAsync(options.Value.SettingId, cancellationToken).ConfigureAwait(false)).Result?.FindLevel(packet.Level.LevelId);
+        var notes = new CaseNotes { Title = level is null ? "Case notes" : $"Notes: {level.Name}" };
+        var giver = packet.FindCast(packet.Hook.HookGiverId)?.Name;
+        foreach (var factId in Knowledge.Disclosure.OpeningFacts(packet))
+        {
+            if (packet.FindFact(factId) is { } fact)
+            {
+                notes.Notes.Add(new CaseNote { FactId = fact.Id, Text = fact.Statement, From = giver is null ? "Known from the start" : $"{giver} told you" });
+            }
+        }
+
+        if (writer is not null)
+        {
+            var ledger = await writer.LedgerAsync(societyId, mysteryId, cancellationToken).ConfigureAwait(false);
+            foreach (var entry in ledger.Entries.Where(e => !notes.Notes.Exists(n => n.FactId == e.FactId)))
+            {
+                if (packet.FindFact(entry.FactId) is not { } fact)
+                {
+                    continue;
+                }
+
+                var teller = packet.FindCast(entry.SourceCharacterId)?.Name;
+                var channel = packet.FindChannel(entry.ChannelId);
+                var place = level?.Places.Find(p => p.Id == channel?.PlaceId)?.Name;
+                notes.Notes.Add(new CaseNote
+                {
+                    FactId = fact.Id,
+                    // What they saw or heard, where the ledger says how it reached them: the fact's own statement is
+                    // the gamemaster's, and can say more than one clue showed.
+                    Text = channel?.Reveal is { Length: > 0 } reveal ? reveal : fact.Statement,
+                    From = teller is not null ? $"{teller} told you" : place is not null ? $"Found at {place}" : "Found",
+                });
+            }
+        }
+
+        return ret.Ok(notes);
     }
 
     /// <summary>A player at a clue's place looks for it, at the time the world's clock shows.</summary>

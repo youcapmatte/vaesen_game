@@ -10,6 +10,7 @@ How to start the prologue at Castle Gyllencreutz and travel to Gruvbo, on one ma
 - **The ledger**: what people tell you is recorded, and people who were waiting for you to know something open up once you do.
 - **The carriage home**: beside the station in Gruvbo. Stand by it and you travel back to the castle.
 - **Day and night**: the sun follows the world's clock. It is up from seven to half past five, low in the south as in October, and the night is dark with lamplight in the doorways.
+- **Case notes**: press J (or type `Notes` in the console) in Gruvbo to open or close a panel with everything you have learned so far and how: what Blom told you, what people have told you since, what you found. In the castle it says there is no case there.
 - **Clues at places**: the case has 17 clues that no person tells (traces, documents). Stay within a few metres of where one is for three seconds and you see it, as a line of text like a subtitle; ten seconds where it takes searching. Some show only at night or once you know something else. Nothing marks the spot: people tell you where to look.
 
 ## Start it
@@ -83,6 +84,7 @@ Play inside the editor, with a server beside the client and no login:
 - Indoors was nearly black at first; every house now has a lamp. The old soldier stood in the lit taproom at one o'clock, where his schedule puts him (`play_indoor.png`).
 - Day, afternoon and night on the square (`play_day.png`, `play_afternoon.png`, `play_night.png`). The map has a fixed exposure, or the camera brightens the night back into day.
 - A player who stood at the Hyttbacken cowshed for a few seconds found the two clues there: the server logged it and the ledger held both facts.
+- The case notes, opened by the client and fetched by the server: seven entries from Blom and two found at Hyttbacken (`play_notes.png`). The same picture is from just after the clue's line was on screen ("An old scythe blade is nailed over the byre door...").
 - The castle hall with Blom, the housekeeper and the caretaker by the long table (`play_hall.png`).
 
 On a test server: the night watchman walked from the inn to the mine over eight waypoints, and after a clock skip to Thursday 23:10 the hunt's people were at Hyttbacken. Against the running API: Blom tells the hook in his own words, a told fact reaches the ledger, a fact that was not the speaker's to tell is refused, and two clues were found through the clue endpoint.
@@ -92,13 +94,12 @@ On a test server: the night watchman walked from the inn to the mine over eight 
 - **The journey as a player.** With the AWS sign-in expired, no character could log in. Arriving in the hall, walking the castle, boarding the carriage and arriving in Gruvbo are untried.
 - **The carriage** calls a new API endpoint (`POST api/sessions/worlds/gruvbo/travel`). It answered correctly for an unknown world and reached the character lookup, which failed on the expired sign-in.
 - **Voice in either map.** The voice rooms the servers are started with (`gyllencreutz-<guild>` and `gruvbo`) are read from the API's code, not tried.
-- **The line a found clue shows.** Finding was seen in the server's log and the ledger; the notice on the player's screen was not captured.
+- **The J key itself.** The notes were opened with the console command, which calls the same function the key is bound to.
 - **Both carriages.** Travel needs a logged-in character.
 - **Doors and furniture.** People walk by waypoints through door openings. Most arrive by walking; one was put at his place after getting stuck a metre from it.
 
 ## What is still missing for a whole case
 
-- **A journal.** The ledger exists in the API (`GET api/npc/ledger/{society}/{mystery}`); nothing shows it in the game.
 - **Dice and items.** Searching longer stands in for a roll; clues that need an item cannot be found.
 - **An ending.** No way to state the answer, no beats, no climax.
 - **Night in the castle.** The sun follows the clock only in Gruvbo, where the case and its clock are.
