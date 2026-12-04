@@ -95,3 +95,42 @@ def test_the_pack_is_asked_for_by_state_of_play_and_kept():
     assert [(a["mysteryId"], a["trust"], a["rolls"]) for a in asked] == [("m1", 0, []), ("m1", 1, ["manipulation"]), ("gone", 0, [])]
     assert asked[0]["character"] == "npc-case-miller" and asked[0]["societyId"] == "society-test"
     assert asked[0]["auth"] == "Bearer t0ken"
+
+
+def test_a_pack_is_asked_for_again_after_a_while_and_an_old_one_serves_if_the_api_then_fails():
+    """The time of day in the world moves what an NPC may tell, so a pack is not kept for ever."""
+    calls: list[int] = []
+    failing = {"now": False}
+
+    async def context(request: web.Request) -> web.Response:
+        calls.append(1)
+        if failing["now"]:
+            return web.json_response({"success": False, "errorMessage": "down"}, status=500)
+        return web.json_response({"success": True, "result": {"prefix": "P", "dynamic": f"call {len(calls)}", "facts": [], "sttKeywords": []}})
+
+    async def run() -> None:
+        import aiohttp
+
+        from npc_director.knowledge import MAX_AGE_S
+
+        clock = {"t": 100.0}
+        app = web.Application()
+        app.router.add_post("/api/npc/{id}/context", context)
+        async with TestServer(app) as server, aiohttp.ClientSession() as http:
+            knowledge = Knowledge(http, str(server.make_url("")), now=lambda: clock["t"])
+            ref = CaseRef("society-test", "m1", "npc-case-miller")
+
+            first = await knowledge.pack(ref, PlayState())
+            clock["t"] += MAX_AGE_S - 1
+            assert await knowledge.pack(ref, PlayState()) is first
+            clock["t"] += 2
+            second = await knowledge.pack(ref, PlayState())
+            assert second.dynamic == "call 2"
+
+            # The API goes down: the pack it last gave still serves.
+            failing["now"] = True
+            clock["t"] += MAX_AGE_S + 1
+            assert await knowledge.pack(ref, PlayState()) is second
+
+    asyncio.run(run())
+    assert len(calls) == 3

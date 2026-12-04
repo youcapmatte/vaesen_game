@@ -69,7 +69,7 @@ public sealed class NpcContext
 }
 
 /// <summary>Compiles an NPC's pack from the stored case, the content and the Society's world.</summary>
-public sealed class NpcContextService(ICasePacketStore cases, IContentStore content, IWorldStore worlds, IOptions<MysteryOptions> options)
+public sealed class NpcContextService(ICasePacketStore cases, IContentStore content, IWorldStore worlds, IOptions<MysteryOptions> options, Behaviour.BehaviourService? behaviour = null)
 {
     public async Task<ResultBase<NpcContext>> GetAsync(string characterId, NpcContextRequest request, CancellationToken cancellationToken = default)
     {
@@ -107,6 +107,16 @@ public sealed class NpcContextService(ICasePacketStore cases, IContentStore cont
         state.KnownFactIds.UnionWith(request.KnownFactIds);
         state.Rolls.UnionWith(request.Rolls);
         state.Times.UnionWith(request.Times);
+        if (request.Times.Count == 0 && behaviour is not null)
+        {
+            // The caller did not say what time it is: the world's clock does, so what is only told at night is told at
+            // night (BH-100). A world with no clock yet starts one at the Society's arrival.
+            var clock = await behaviour.ClockAsync(request.SocietyId, request.MysteryId, null, cancellationToken).ConfigureAwait(false);
+            if (clock.Success && clock.Result is not null)
+            {
+                state.Times.UnionWith(Behaviour.DayTimes.Now(clock.Result.Weekday, (int)clock.Result.Minute));
+            }
+        }
         state.Items.UnionWith(request.Items);
         state.FiredBeatIds.UnionWith(request.FiredBeatIds);
 

@@ -8,6 +8,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GenericPlatform/GenericPlatformHttp.h"
+#include "HAL/IConsoleManager.h"
 #include "HttpModule.h"
 #include "Interfaces/IHttpResponse.h"
 #include "Npc/VaesenNpcSubsystem.h"
@@ -15,6 +16,21 @@
 #include "Serialization/JsonSerializer.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogVaesenNpcBehaviour, Log, All);
+
+// "Vaesen.Npc.Schedule" in the server's console: what time it is in the world, and where everyone is bound and why.
+static FAutoConsoleCommandWithWorld GVaesenNpcScheduleCommand(
+	TEXT("Vaesen.Npc.Schedule"),
+	TEXT("Logs the in-world time and each NPC's current task (server)."),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
+	{
+		if (const UVaesenNpcBehaviourSubsystem* const Behaviour = World ? World->GetSubsystem<UVaesenNpcBehaviourSubsystem>() : nullptr)
+		{
+			for (const FString& Line : Behaviour->Describe())
+			{
+				UE_LOG(LogVaesenNpcBehaviour, Display, TEXT("%s"), *Line);
+			}
+		}
+	}));
 
 namespace
 {

@@ -7,6 +7,8 @@ what an NPC knows: an NPC with a case and no pack does not speak.
 from __future__ import annotations
 
 import logging
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import aiohttp
@@ -15,6 +17,8 @@ logger = logging.getLogger("npc-director.knowledge")
 
 # The pack is asked for while the NPC waits to answer, so it may not take long.
 TIMEOUT_S = 2.0
+# How long a pack is used before it is asked for again (seconds): the time of day in the world moves on.
+MAX_AGE_S = 60.0
 # Trust as case channels count it.
 MAX_TRUST = 3
 
@@ -54,17 +58,22 @@ def trust_from_attitude(attitude: int) -> int:
 
 
 class Knowledge:
-    def __init__(self, http: aiohttp.ClientSession, api_url: str, token: str = "") -> None:
+    def __init__(self, http: aiohttp.ClientSession, api_url: str, token: str = "", now: Callable[[], float] = time.monotonic) -> None:
         self._http = http
         self._url = api_url.rstrip("/")
         self._headers = {"Authorization": f"Bearer {token}"} if token else {}
-        self._packs: dict[tuple[CaseRef, PlayState], Pack] = {}
+        self._packs: dict[tuple[CaseRef, PlayState], tuple[Pack, float]] = {}
+        self._now = now
 
     async def pack(self, ref: CaseRef, state: PlayState) -> Pack | None:
         """The NPC's pack in this state of play, or None if the API could not give one."""
         key = (ref, state)
-        if key in self._packs:
-            return self._packs[key]
+        # A pack also follows the time of day in the world (what is told only at night), which the API reads from the
+        # world's clock. So a pack is kept for a short while only; if the API then fails, the old one still serves.
+        held = self._packs.get(key)
+        if held is not None and self._now() - held[1] < MAX_AGE_S:
+            return held[0]
+        stale = held[0] if held is not None else None
         body = {"societyId": ref.society_id, "mysteryId": ref.mystery_id, "trust": state.trust, "rolls": sorted(state.rolls)}
         try:
             async with self._http.post(
@@ -76,13 +85,13 @@ class Knowledge:
                 answer = await response.json(content_type=None)
                 if response.status != 200 or not answer.get("success"):
                     logger.error("No pack for %s: %s %s", ref.character_id, response.status, (answer or {}).get("errorMessage", ""))
-                    return None
+                    return stale
         except Exception as error:
             logger.error("No pack for %s (%s: %s)", ref.character_id, type(error).__name__, error)
-            return None
+            return stale
 
         pack = parse_pack(answer["result"])
-        self._packs[key] = pack
+        self._packs[key] = (pack, self._now())
         return pack
 
 
