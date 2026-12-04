@@ -134,3 +134,54 @@ def test_a_pack_is_asked_for_again_after_a_while_and_an_old_one_serves_if_the_ap
 
     asyncio.run(run())
     assert len(calls) == 3
+
+
+def test_the_reveal_check_reads_only_ids_it_was_asked_about():
+    from npc_director.claude import parse_stated
+
+    ids = {"f1", "f5", "f31"}
+    assert parse_stated("stated: f5, f31", ids) == ["f5", "f31"]
+    assert parse_stated("Stated: f5.", ids) == ["f5"]
+    assert parse_stated("stated: none", ids) == []
+    # An id that was never in the pack cannot be stated, and an answer that cannot be read states nothing.
+    assert parse_stated("stated: f5, f99, f5", ids) == ["f5"]
+    assert parse_stated("I think the character confirmed f5.", ids) == []
+
+
+def test_reveals_are_reported_with_the_state_they_were_spoken_in_and_packs_are_then_asked_for_anew():
+    asked: list[tuple[str, dict]] = []
+
+    async def context(request: web.Request) -> web.Response:
+        asked.append(("context", await request.json()))
+        return web.json_response({"success": True, "result": {"prefix": "P", "dynamic": f"pack {len(asked)}", "facts": [], "sttKeywords": []}})
+
+    async def reveals(request: web.Request) -> web.Response:
+        body = await request.json()
+        asked.append(("reveals", body))
+        if body["mysteryId"] == "down":
+            return web.json_response({"success": False, "errorMessage": "down"}, status=500)
+        return web.json_response({"success": True, "result": {"recorded": [f for f in body["factIds"] if f == "f5"], "known": [], "rejected": [f for f in body["factIds"] if f != "f5"]}})
+
+    async def run() -> None:
+        import aiohttp
+
+        app = web.Application()
+        app.router.add_post("/api/npc/{id}/context", context)
+        app.router.add_post("/api/npc/{id}/reveals", reveals)
+        async with TestServer(app) as server, aiohttp.ClientSession() as http:
+            knowledge = Knowledge(http, str(server.make_url("")))
+            ref = CaseRef("society-test", "m1", "npc-case-miller")
+            state = PlayState(trust=1, rolls=frozenset({"empathy"}))
+
+            before = await knowledge.pack(ref, state)
+            recorded = await knowledge.report_reveals(ref, state, ["f5", "f14"])
+            after = await knowledge.pack(ref, state)
+
+            assert recorded == ["f5"]
+            # What the players know has changed, so the pack is compiled anew.
+            assert before is not after and after.dynamic == "pack 3"
+            # A failure records nothing and breaks nothing.
+            assert await knowledge.report_reveals(CaseRef("society-test", "down", "npc-case-miller"), state, ["f5"]) == []
+
+    asyncio.run(run())
+    assert asked[1] == ("reveals", {"societyId": "society-test", "mysteryId": "m1", "trust": 1, "rolls": ["empathy"], "factIds": ["f5", "f14"]})

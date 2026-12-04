@@ -25,6 +25,7 @@ public static class MysteryServiceExtensions
         services.TryAddSingleton<ICoherenceValidator, CaseValidator>();
         services.TryAddSingleton<IMysteryGenerator, MysteryGenerator>();
         services.TryAddSingleton<ContentGenerator>();
+        services.TryAddSingleton<KnowledgeWriter>();
         services.TryAddSingleton<NpcContextService>();
         services.TryAddSingleton<Behaviour.BehaviourService>();
         services.TryAddSingleton<Behaviour.ScheduleDrafter>();

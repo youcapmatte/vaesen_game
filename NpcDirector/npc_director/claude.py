@@ -167,3 +167,50 @@ class Triage:
         if said_to:
             assessment = replace(assessment, addressee=said_to)
         return assessment
+
+
+# The reveal check (Docs/NPC-Knowledge-Requirements.md, KB-121): after an NPC of a case has spoken, a fast model reads
+# what was said and names which of the facts the NPC was given it stated. Reveals are read from what was spoken, never
+# reported by the NPC's own model. When the check is unsure, nothing is recorded.
+_REVEAL_SYSTEM = """You are given a numbered list of facts a character in a mystery game knows, each with an id, and what the character has just said aloud to an investigator.
+
+Name the facts the character's words state or plainly confirm, so that a listener would now take that fact to be true. A fact that is only hinted at, denied, asked about, or spoken of without its substance is not stated. A fact is stated even when it is put in the character's own words.
+
+Answer in exactly one line and nothing else:
+stated: <the ids, separated by commas | none>
+
+If you are not sure a fact was stated, leave it out."""
+
+
+def parse_stated(answer: str, ids: set[str]) -> list[str]:
+    """The ids on the answer's "stated:" line that are among the facts asked about. Anything odd is nothing stated."""
+    for line in answer.splitlines():
+        key, colon, value = line.partition(":")
+        if colon and key.strip().lower() == "stated":
+            found = [part.strip().strip(".").strip() for part in value.split(",")]
+            return list(dict.fromkeys(fact_id for fact_id in found if fact_id in ids))
+    return []
+
+
+class RevealCheck:
+    """One fast call after a reply of an NPC of a case, off the speaking path: it never holds speech back (KB-122)."""
+
+    def __init__(self, client: anthropic.AsyncAnthropic | None = None) -> None:
+        self._client = client or anthropic.AsyncAnthropic()
+
+    async def stated(self, said: str, facts: list[tuple[str, str]]) -> list[str]:
+        """`facts` are (id, text) of what the NPC's pack held. The ids of those the words stated."""
+        if not said.strip() or not facts:
+            return []
+        content = "Facts:\n" + "\n".join(f"- {fact_id}: {text}" for fact_id, text in facts) + f"\n\nThe character said:\n{said}"
+        extra = {"thinking": thinking} if (thinking := thinking_off(TRIAGE_MODEL)) is not None else {}
+        message = await self._client.messages.create(
+            model=TRIAGE_MODEL,
+            max_tokens=60,
+            system=_REVEAL_SYSTEM,
+            messages=[{"role": "user", "content": content}],
+            output_config={"effort": "low"},
+            **extra,
+        )
+        answer = "".join(block.text for block in message.content if block.type == "text")
+        return parse_stated(answer, {fact_id for fact_id, _ in facts})

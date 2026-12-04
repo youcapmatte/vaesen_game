@@ -29,7 +29,7 @@ from livekit.plugins import elevenlabs
 
 from npc_director import attempts, rules, voice
 from npc_director.attempts import Assessment, Attempts
-from npc_director.claude import NpcModel
+from npc_director.claude import NpcModel, RevealCheck
 from npc_director.config import Config
 from npc_director.knowledge import Knowledge, PlayState, trust_from_attitude
 from npc_director.mind import REFUSE_SECONDS, Holding, Mind, ReplyParser, SentenceBuffer
@@ -50,6 +50,8 @@ REPLY_PAUSE_S = 0.6
 # answered as an ordinary one. Measured 2026-12-01: the fast model takes 0.65 to 0.75 s, so it usually costs a
 # tenth of a second beyond the pause; this keeps a slow call from costing more than 0.4 s.
 ASSESS_TIMEOUT_S = 1.0
+# How long the check of what a reply revealed may take before it is given up (seconds). It is off the speaking path.
+REVEAL_CHECK_TIMEOUT_S = 8.0
 # How many of the NPC's latest sentences each answer to the game server repeats, for subtitles. Reports come twice a
 # second, so a few is plenty; repeating them means a lost report loses no subtitle.
 SUBTITLES_KEPT = 6
@@ -100,6 +102,7 @@ class NpcSession:
         model: NpcModel,
         rules: RuleSet | None = None,
         rng: random.Random | None = None,
+        reveal_check: RevealCheck | None = None,
     ) -> None:
         self.persona = persona
         self.room_name = room_name
@@ -118,6 +121,9 @@ class NpcSession:
         # For an NPC of a case: where its context pack comes from, and the checks each person has passed with it.
         self._knowledge = Knowledge(http, config.api_url, config.api_token) if persona.case is not None else None
         self._rolls: dict[str, set[str]] = {}
+        # Reads what the NPC said for the facts it stated, after it has spoken (KB-121). Made when first needed.
+        self._reveal_check = reveal_check
+        self._reveal_tasks: set[asyncio.Task] = set()
         self._room = rtc.Room()
         self._tts = elevenlabs.TTS(
             voice_id=persona.voice.voice_id,
@@ -405,6 +411,37 @@ class NpcSession:
         self.mind.pack = pack
         return True
 
+    def _note_reveals(self, said: str, identity: str | None) -> None:
+        """Starts the reveal check for what was just said. It runs beside the conversation and never holds it up."""
+        pack = self.mind.pack
+        if self._knowledge is None or self.persona.case is None or pack is None or not pack.facts:
+            return
+        task = asyncio.create_task(self.check_reveals(said, self.play_state(identity)), name=f"reveals-{self.persona.id}")
+        self._reveal_tasks.add(task)
+        task.add_done_callback(self._reveal_tasks.discard)
+
+    async def check_reveals(self, said: str, state: PlayState) -> list[str]:
+        """
+        Which facts of its pack the NPC stated, as a fast model reads the words, reported to the engine. Returns those
+        newly recorded as discovered. A check that fails or is late records nothing and is only logged (KB-122).
+        """
+        pack = self.mind.pack
+        if self._knowledge is None or self.persona.case is None or pack is None:
+            return []
+        try:
+            if self._reveal_check is None:
+                self._reveal_check = RevealCheck()
+            stated = await asyncio.wait_for(self._reveal_check.stated(said, [(fact_id, text) for fact_id, _, text in pack.facts]), timeout=REVEAL_CHECK_TIMEOUT_S)
+            if not stated:
+                return []
+            recorded = await self._knowledge.report_reveals(self.persona.case, state, stated)
+            if recorded:
+                logger.info("%s told %s: now in the players' ledger", self.persona.name, ", ".join(recorded))
+            return recorded
+        except Exception as error:  # Never the conversation's problem.
+            logger.error("Reveal check for %s failed (%s: %s)", self.persona.name, type(error).__name__, error)
+            return []
+
     def keyterms(self) -> list[str]:
         """Names and words speech-to-text should expect around this NPC."""
         return list(dict.fromkeys([*self.persona.speech_keyterms(), *(self.mind.pack.keywords if self.mind.pack else ())]))
@@ -559,6 +596,7 @@ class NpcSession:
             await self._source.wait_for_playout()
             if spoken:
                 self.mind.said(" ".join(spoken), parser.mood, to=None if self._left else to)
+                self._note_reveals(" ".join(spoken), to)
                 logger.info("%s says [%s]: %s", self.persona.name, parser.mood, " ".join(spoken))
                 if not unprompted:
                     self.last_wait = wait

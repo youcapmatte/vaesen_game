@@ -95,6 +95,42 @@ class Knowledge:
         return pack
 
 
+    async def report_reveals(self, ref: CaseRef, state: PlayState, fact_ids: list[str]) -> list[str]:
+        """
+        Tells the engine which facts a spoken reply stated, in the state of play it was spoken in. Returns those the
+        engine newly recorded as discovered by the players; it refuses what was not the NPC's to tell. Packs for this
+        NPC are then asked for anew, since what the players know has changed.
+        """
+        body = {"societyId": ref.society_id, "mysteryId": ref.mystery_id, "trust": state.trust, "rolls": sorted(state.rolls), "factIds": fact_ids}
+        try:
+            async with self._http.post(
+                f"{self._url}/api/npc/{ref.character_id}/reveals",
+                json=body,
+                headers=self._headers,
+                timeout=aiohttp.ClientTimeout(total=TIMEOUT_S),
+            ) as response:
+                answer = await response.json(content_type=None)
+                if response.status != 200 or not answer.get("success"):
+                    logger.error("Reveals of %s not recorded: %s %s", ref.character_id, response.status, (answer or {}).get("errorMessage", ""))
+                    return []
+        except Exception as error:
+            logger.error("Reveals of %s not recorded (%s: %s)", ref.character_id, type(error).__name__, error)
+            return []
+
+        result = answer.get("result") or {}
+        if result.get("rejected"):
+            logger.warning("Possible leak: %s stated %s, which was not theirs to tell", ref.character_id, ", ".join(result["rejected"]))
+        recorded = list(result.get("recorded") or ())
+        if recorded:
+            self.forget(ref)
+        return recorded
+
+    def forget(self, ref: CaseRef) -> None:
+        """Drops the packs kept for this NPC, so the next one asked for is compiled anew."""
+        for key in [key for key in self._packs if key[0] == ref]:
+            del self._packs[key]
+
+
 def parse_pack(result: dict) -> Pack:
     return Pack(
         prefix=result["prefix"],

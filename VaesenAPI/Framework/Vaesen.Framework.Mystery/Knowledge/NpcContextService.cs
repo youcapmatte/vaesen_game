@@ -69,7 +69,7 @@ public sealed class NpcContext
 }
 
 /// <summary>Compiles an NPC's pack from the stored case, the content and the Society's world.</summary>
-public sealed class NpcContextService(ICasePacketStore cases, IContentStore content, IWorldStore worlds, IOptions<MysteryOptions> options, Behaviour.BehaviourService? behaviour = null)
+public sealed class NpcContextService(ICasePacketStore cases, IContentStore content, IWorldStore worlds, IOptions<MysteryOptions> options, Behaviour.BehaviourService? behaviour = null, KnowledgeWriter? writer = null)
 {
     public async Task<ResultBase<NpcContext>> GetAsync(string characterId, NpcContextRequest request, CancellationToken cancellationToken = default)
     {
@@ -105,6 +105,14 @@ public sealed class NpcContextService(ICasePacketStore cases, IContentStore cont
         state.Tension = Math.Clamp(request.Tension, 0, 1);
         state.PlaceId = request.PlaceId;
         state.KnownFactIds.UnionWith(request.KnownFactIds);
+        if (writer is not null)
+        {
+            // What the players have been told so far in this case, from the ledger: it opens what asks for a known fact,
+            // and tells someone who lied about it that the players know (KB-092c).
+            var ledger = await writer.LedgerAsync(request.SocietyId, request.MysteryId, cancellationToken).ConfigureAwait(false);
+            state.KnownFactIds.UnionWith(ledger.Entries.Select(e => e.FactId));
+        }
+
         state.Rolls.UnionWith(request.Rolls);
         state.Times.UnionWith(request.Times);
         if (request.Times.Count == 0 && behaviour is not null)
