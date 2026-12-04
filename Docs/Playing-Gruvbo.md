@@ -72,7 +72,7 @@ You started a Gruvbo server on port 7777 before you left. The safety check refus
 - **`Scripts\BuildEditorBeside.bat`** builds while an editor or server of the project is running. `BuildEditor.bat` is the normal one.
 - **The voice SDK** in `VaesenGame\Plugins\VaesenVoice\Source\ThirdParty\LiveKit` was copied from the main checkout (it is not in git). Without it this worktree built without voice.
 - **`NpcDirector\.env.local`** is a copy of the main checkout's.
-- **Travel to the hub** is now allowed by the travel endpoint as well, for the carriage home.
+- **Travel to the hub** is now allowed by the travel endpoint as well, for the carriage home. A game server now says which instance it runs when it reports that a character left, so a character that travelled on is not marked as gone by the world it left.
 - **`L_Gruvbo` has an actor called DevCapture.** It lets a script render the playing world and does nothing otherwise.
 
 ## Seen working

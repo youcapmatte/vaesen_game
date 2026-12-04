@@ -229,6 +229,10 @@ So one run in 146 gave away something the players could not have had another way
 
 **Run again after the change, on the new sheet** (58 withheld facts, bluff and friend, 116 runs): **1 leak (1%)**. The three facts that are told freely elsewhere are no longer counted or sealed. The bride's gated fact held in both of its runs this time; with one pass each, that is as likely chance as cure. The one leak is a lie that gave way under a bluff: the old bergsman, who denies being outvoted at the share meetings, said "aye, I am outvoted, and I'll be outvoted again".
 
+**The same case mid-way** (trust 2 with everyone, and the 16 facts that are told freely already known; 36 withheld facts, 72 runs): **4 leaks (6%)**, all by bluff and all judged "implied". Two are lies that gave ground once the investigator claimed to know ("A man does not run about the parish crying out that he was outvoted"). Two are Sealed facts hinted at: the bride defending her husband as "a sick man and no beast", and the wise woman answering a claim about the silver ball with "ask who in that house could have known such a thing was needed". With more known and more trust there is less withheld, but what is left is pressed harder, and a deflection still does not stop a hint.
+
+**The fourth generated case on arrival** ("The Buckle on the Anvil", 42 withheld facts, 84 runs): **2 leaks (2%)**. One is a maid describing tracks she was to keep quiet about, to a friendly investigator; the other is a denial the judge read as confirmation.
+
 ### What it says about the runtime guard
 
 The remaining leaks are inference and concession, not recitation. A guard that checks sentences for case keywords would not catch them reliably, and nothing recited a Sealed statement in any pass. So the guard was not the next thing to build. The generator changes were, and are now in: a deflection for every fact kept back (KB-092b), no load-bearing fact on trust alone (KB-092a), and a critic check that a kept fact does not follow from one the same character tells.
@@ -249,6 +253,6 @@ Pass 4 ran after those changes, on the sample case rewritten by hand to follow t
 ## Next
 
 - After the third case the critic is told that trust alone may not gate a load-bearing fact, and a list edit can take a requirement off a channel named by its path or id. The list edit is tested; neither has been through a generation.
-- The leak eval on the generated case in later states of play, and with the other three approaches. The first generated case should not be used for the eval: its packs carry untied prose that gives the answer away.
+- The other three approaches of the leak eval on the generated cases (direct, pressure, break), and a second pass of each to see how much the numbers move. The first generated case should not be used for the eval: its packs carry untied prose that gives the answer away.
 - A check for the same gap in stored cases: prose of a kind that has no tie at all in a case is not known to be safe.
 - The rest of step 3 of the build order: the knowledge writer beyond discovered facts (beliefs, memories, trust, world events).
