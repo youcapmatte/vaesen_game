@@ -189,6 +189,31 @@ public sealed class KnowledgeTests
     }
 
     [Fact]
+    public void What_someone_else_tells_to_anyone_is_no_secret_a_person_can_keep()
+    {
+        // f5 bears on the answer and the miller tells it with no condition (c5). The maid knows it and holds no channel.
+        const string Maid = "npc-case-maid";
+        var packet = ValidatorTests.SampleCase();
+        var fact = packet.FindFact("f5")!;
+        packet.FindCast(Maid)!.Knows.Add(new CastKnowledge { FactId = "f5", Source = $"told:{Miller}", When = "last week" });
+
+        var pack = Compile(Maid, packet: packet);
+
+        Assert.Equal(Bands.Guarded, Band(pack, "f5"));
+        Assert.Contains("c5", pack.Decisions.Single(d => d.FactId == "f5").Reason, StringComparison.Ordinal);
+        Assert.Contains(fact.Statement, pack.Text, StringComparison.Ordinal);
+        Assert.False(Disclosure.MayBeSealed(packet, packet.FindCast(Maid)!, fact));
+
+        // The manager's channel asks only for a fact the hook states, so it is free too. Once both ask for something,
+        // it is a secret again, and she needs something to say of it.
+        packet.FindChannel("c5")!.Access.Requires = ["roll:manipulation"];
+        Assert.Equal(Bands.Guarded, Band(Compile(Maid, packet: packet), "f5"));
+        packet.FindChannel("c25")!.Access.Requires = ["knowsFact:f1", "trust>=1"];
+        Assert.Equal(Bands.Sealed, Band(Compile(Maid, packet: packet), "f5"));
+        Assert.True(Disclosure.MayBeSealed(packet, packet.FindCast(Maid)!, fact));
+    }
+
+    [Fact]
     public void Trust_alone_never_opens_a_load_bearing_fact()
     {
         var packet = ValidatorTests.SampleCase();

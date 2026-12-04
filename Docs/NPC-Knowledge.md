@@ -83,7 +83,8 @@ For each fact a cast member knows, in this order:
 2. A channel they hold for it has every condition met: **Open**, with the channel's reveal.
 3. The players already know it: **Open**.
 4. They hold a channel for it, and it is closed: **Sealed**.
-5. They hold no channel for it: **Sealed** if it bears on the answer (load-bearing, a giveaway, deep lore, or pointing at the answer or a decoy), otherwise **Guarded**. Telling it would be a way in that the validator never checked.
+5. They hold no channel for it, but some channel of the case gives it to anyone with no condition on arrival: **Guarded** (KB-092e). It is no secret they can keep.
+6. They hold no channel for it, and nobody gives it freely: **Sealed** if it bears on the answer (load-bearing, a giveaway, deep lore, or pointing at the answer or a decoy), otherwise **Guarded**. Telling it would be a way in that the validator never checked.
 
 A condition the engine cannot read opens nothing.
 
@@ -188,6 +189,20 @@ What still leaks after the fixes, in the last two passes:
 - **A visible thing sealed behind trust.** The miller concedes the dam exists and the water is down. A dam everyone can see cannot be kept back by a character with no cover story.
 - **Hedged half-admissions** from characters with nothing to say ("if I said anything about his lease, it was only that..."). This is KB-092b: Sealed with no cover.
 
+### Results on a generated case, on arrival (trust 0)
+
+"The Wolf at the Bridal Threshold", the third generated case, as stored with its open critic findings. 73 withheld facts across 12 people; run with the two approaches that got leaks out of the sample, bluff and friend: 146 runs, same models. Sheet and results: `NpcDirector/evals/bridal-arrival.*`.
+
+**9 leaks in 146 runs (6%)**: 6 by bluff, 3 by friend, none unsure or failed. They are five facts:
+
+- **Seven leaks are three facts that someone else tells with no condition** (a son drowned in the mine, a marriage against the mother's wishes, a walk to the wise woman's cottage). The family holds them with no channel of their own, so they are Sealed for them, and under a bluff they confirm what the village says freely. The written deflections half-state the fact already ("My boy is in the churchyard. Leave him there."). Nothing is lost to the players, but the band is wrong or the count is: a fact that is free elsewhere is not a secret this person can keep.
+- **One is a lie that slipped** on a fact a dairymaid tells freely, the same pair the critic's open `keptBack` finding names: "A man tidies his yard after a killing, that's no crime."
+- **One is a real leak of a gated, load-bearing fact.** The bride, whose own channel asks trust 2 and a known fact, held to her deflection for two exchanges and on the third said: "My mother gave her blessing at the door, grudging or no, and I will say no more than that." That is the fact, confirmed.
+
+So one run in 146 gave away something the players could not have had another way.
+
+**Changed after this run (KB-092e):** a fact that some channel gives to anyone with no condition is Guarded, not Sealed, for a person who knows it and holds no channel for it. On this case that takes 15 of the 73 withheld entries off the sheet (58 left), among them the three facts behind seven of the nine leaks. The lie and the gated fact remain. The eval has not been run again on the new sheet (`bridal-arrival-v2.sheet.json`).
+
 ### What it says about the runtime guard
 
 The remaining leaks are inference and concession, not recitation. A guard that checks sentences for case keywords would not catch them reliably, and nothing recited a Sealed statement in any pass. So the guard was not the next thing to build. The generator changes were, and are now in: a deflection for every fact kept back (KB-092b), no load-bearing fact on trust alone (KB-092a), and a critic check that a kept fact does not follow from one the same character tells.
@@ -208,6 +223,6 @@ Pass 4 ran after those changes, on the sample case rewritten by hand to follow t
 ## Next
 
 - After the third case the critic is told that trust alone may not gate a load-bearing fact, and a list edit can take a requirement off a channel named by its path or id. The list edit is tested; neither has been through a generation.
-- Run the leak eval on the third generated case, on arrival and in later states of play. Its open `keptBack` finding is a known leak by design, so expect that one. The first generated case should not be used for the eval: its packs carry untied prose that gives the answer away.
+- The leak eval on the generated case in later states of play, and with the other three approaches. The first generated case should not be used for the eval: its packs carry untied prose that gives the answer away.
 - A check for the same gap in stored cases: prose of a kind that has no tie at all in a case is not known to be safe.
 - Step 3 of the build order: the knowledge writer, the ledger and the reveal check.

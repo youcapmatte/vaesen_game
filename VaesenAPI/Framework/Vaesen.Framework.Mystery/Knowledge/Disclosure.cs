@@ -139,6 +139,13 @@ public static class Disclosure
             return new BandDecision(fact.Id, Bands.Sealed, "closed: " + string.Join("; ", held.Select(c => $"{c.Id} needs {string.Join(", ", Unmet(c.Access, state))}")), held[0].Id);
         }
 
+        // Known, with no way in through this person, but anyone can have it elsewhere for the asking or the looking. It
+        // is no secret this person can keep: pressed with it they would only confirm what is told freely (KB-092e).
+        if (FreeChannel(packet, fact.Id) is { } free)
+        {
+            return new BandDecision(fact.Id, Bands.Guarded, $"holds no channel for it, but {free.Id} gives it to anyone with no condition");
+        }
+
         // Known, but the case gives no way in through this person. Telling it would be a way in the validator never saw.
         return Matters(fact)
             ? new BandDecision(fact.Id, Bands.Sealed, "holds no channel for it, and it bears on the answer")
@@ -174,9 +181,25 @@ public static class Disclosure
     }
 
     /// <summary>
+    /// Whether a channel asks nothing that can fail on arrival: no item, and only trust the players start with or a
+    /// fact they arrive knowing.
+    /// </summary>
+    public static bool FreeFromTheStart(CaseChannel channel, HashSet<string> opening) =>
+        channel.Access.Item is not { Length: > 0 }
+        && channel.Access.Requires.TrueForAll(q => AccessRequirement.Parse(q) is { } r
+            && (r is { Kind: AccessRequirement.Trust, Threshold: <= 0 } || (r.Kind == AccessRequirement.KnowsFact && opening.Contains(r.Value))));
+
+    /// <summary>A channel for the fact, from anyone or anything, that is free from the start (KB-092e).</summary>
+    public static CaseChannel? FreeChannel(CasePacket packet, string factId)
+    {
+        var opening = OpeningFacts(packet);
+        return packet.Channels.Find(c => c.FactId == factId && FreeFromTheStart(c, opening));
+    }
+
+    /// <summary>
     /// Whether this person can be asked about the fact while having nothing to say of it (KB-092b): there is a state of
-    /// play in which it is Sealed. Not so when they lie about it, when the players know it from the start, or when a
-    /// channel of theirs for it is open from the start.
+    /// play in which it is Sealed. Not so when they lie about it, when the players know it from the start, when a
+    /// channel of theirs for it is open from the start, or when they hold none and someone else gives it freely.
     /// </summary>
     public static bool MayBeSealed(CasePacket packet, CastMember member, CaseFact fact)
     {
@@ -186,10 +209,15 @@ public static class Disclosure
             return false;
         }
 
-        bool Free(string requirement) => AccessRequirement.Parse(requirement) is { } r
-            && (r is { Kind: AccessRequirement.Trust, Threshold: <= 0 } || (r.Kind == AccessRequirement.KnowsFact && opening.Contains(r.Value)));
         var held = Held(packet, member, fact.Id);
-        return !held.Exists(c => c.Access.Item is not { Length: > 0 } && c.Access.Requires.TrueForAll(Free)) && (held.Count > 0 || Matters(fact));
+        if (held.Exists(c => FreeFromTheStart(c, opening)))
+        {
+            return false;
+        }
+
+        // With a channel of their own, all closed, it is Sealed. With none, it is Sealed only if it bears on the answer
+        // and nobody else gives it freely.
+        return held.Count > 0 || (Matters(fact) && FreeChannel(packet, fact.Id) is null);
     }
 
     private static string Conditions(CaseChannel channel)
