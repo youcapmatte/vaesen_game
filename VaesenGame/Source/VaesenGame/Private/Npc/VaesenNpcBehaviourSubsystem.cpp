@@ -37,10 +37,10 @@ static FAutoConsoleCommandWithWorld GVaesenNpcScheduleCommand(
 
 namespace
 {
-	const TCHAR* const Weekdays[] = { TEXT("monday"), TEXT("tuesday"), TEXT("wednesday"), TEXT("thursday"), TEXT("friday"), TEXT("saturday"), TEXT("sunday") };
-	constexpr double MinutesInDay = 24.0 * 60.0;
+	const TCHAR* const BehaviourWeekdays[] = { TEXT("monday"), TEXT("tuesday"), TEXT("wednesday"), TEXT("thursday"), TEXT("friday"), TEXT("saturday"), TEXT("sunday") };
+	constexpr double BehaviourDayMinutes = 24.0 * 60.0;
 
-	TSharedPtr<FJsonObject> ResultOf(const FHttpResponsePtr& Response)
+	TSharedPtr<FJsonObject> BehaviourResultOf(const FHttpResponsePtr& Response)
 	{
 		TSharedPtr<FJsonObject> Json;
 		const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Response->GetContentAsString());
@@ -136,7 +136,7 @@ void UVaesenNpcBehaviourSubsystem::FetchCase()
 	Request->OnProcessRequestComplete().BindWeakLambda(this, [this](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
 	{
 		bCaseInFlight = false;
-		const TSharedPtr<FJsonObject> Result = bConnected && Response.IsValid() && EHttpResponseCodes::IsOk(Response->GetResponseCode()) ? ResultOf(Response) : nullptr;
+		const TSharedPtr<FJsonObject> Result = bConnected && Response.IsValid() && EHttpResponseCodes::IsOk(Response->GetResponseCode()) ? BehaviourResultOf(Response) : nullptr;
 		if (!Result.IsValid())
 		{
 			UE_LOG(LogVaesenNpcBehaviour, Warning, TEXT("No schedules from the API yet (%d); asking again."), Response.IsValid() ? Response->GetResponseCode() : 0);
@@ -220,7 +220,7 @@ void UVaesenNpcBehaviourSubsystem::FetchClock()
 		bClockInFlight = false;
 		if (bConnected && Response.IsValid() && EHttpResponseCodes::IsOk(Response->GetResponseCode()))
 		{
-			TakeClock(ResultOf(Response));
+			TakeClock(BehaviourResultOf(Response));
 		}
 		// Unreachable: the clock is carried forward at its last rate until the API answers again.
 	});
@@ -239,9 +239,9 @@ void UVaesenNpcBehaviourSubsystem::TakeClock(const TSharedPtr<FJsonObject>& Cloc
 	bRunning = Clock->GetStringField(TEXT("mode")) == TEXT("running");
 	const FString Weekday = Clock->GetStringField(TEXT("weekday"));
 	ClockWeekday = 0;
-	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Weekdays); ++Index)
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(BehaviourWeekdays); ++Index)
 	{
-		if (Weekday == Weekdays[Index])
+		if (Weekday == BehaviourWeekdays[Index])
 		{
 			ClockWeekday = Index;
 		}
@@ -276,14 +276,14 @@ bool UVaesenNpcBehaviourSubsystem::GetClock(double& OutMinute, FString& OutWeekd
 
 	double Minute = ClockMinute + (bRunning ? (GetWorld()->GetTimeSeconds() - ClockTakenAt) * ClockRate : 0.0);
 	int32 Weekday = ClockWeekday;
-	while (Minute >= MinutesInDay)
+	while (Minute >= BehaviourDayMinutes)
 	{
-		Minute -= MinutesInDay;
-		Weekday = (Weekday + 1) % UE_ARRAY_COUNT(Weekdays);
+		Minute -= BehaviourDayMinutes;
+		Weekday = (Weekday + 1) % UE_ARRAY_COUNT(BehaviourWeekdays);
 	}
 
 	OutMinute = Minute;
-	OutWeekday = Weekdays[Weekday];
+	OutWeekday = BehaviourWeekdays[Weekday];
 	return true;
 }
 
@@ -716,7 +716,7 @@ void UVaesenNpcBehaviourSubsystem::AskForClue(AVaesenPlayerController& Player, c
 		Look.bAsking = false;
 		Look.AskAgainAt = GetWorld()->GetTimeSeconds() + 30.0;
 
-		const TSharedPtr<FJsonObject> Result = bConnected && Response.IsValid() && EHttpResponseCodes::IsOk(Response->GetResponseCode()) ? ResultOf(Response) : nullptr;
+		const TSharedPtr<FJsonObject> Result = bConnected && Response.IsValid() && EHttpResponseCodes::IsOk(Response->GetResponseCode()) ? BehaviourResultOf(Response) : nullptr;
 		bool bFound = false;
 		FString Reveal;
 		if (!Result.IsValid() || !Result->TryGetBoolField(TEXT("found"), bFound) || !bFound || !Result->TryGetStringField(TEXT("reveal"), Reveal))
@@ -749,7 +749,7 @@ bool UVaesenNpcBehaviourSubsystem::FetchNotes(TFunction<void(const FString& Titl
 	Request->SetVerb(TEXT("GET"));
 	Request->OnProcessRequestComplete().BindWeakLambda(this, [OnDone = MoveTemp(OnDone)](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
 	{
-		const TSharedPtr<FJsonObject> Result = bConnected && Response.IsValid() && EHttpResponseCodes::IsOk(Response->GetResponseCode()) ? ResultOf(Response) : nullptr;
+		const TSharedPtr<FJsonObject> Result = bConnected && Response.IsValid() && EHttpResponseCodes::IsOk(Response->GetResponseCode()) ? BehaviourResultOf(Response) : nullptr;
 		TArray<FString> Lines;
 		if (!Result.IsValid())
 		{

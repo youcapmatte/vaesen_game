@@ -9,12 +9,12 @@
 
 namespace
 {
-	constexpr double MinutesInDay = 24.0 * 60.0;
+	constexpr double WorldDayMinutes = 24.0 * 60.0;
 	// October in Bergslagen: the sun is up from about seven to half past five and never climbs high.
-	constexpr double Sunrise = 7.0 * 60.0;
-	constexpr double Sunset = 17.5 * 60.0;
-	constexpr double Twilight = 40.0;
-	constexpr double NoonElevation = 34.0;
+	constexpr double WorldSunrise = 7.0 * 60.0;
+	constexpr double WorldSunset = 17.5 * 60.0;
+	constexpr double WorldTwilight = 40.0;
+	constexpr double WorldNoonElevation = 34.0;
 }
 
 AVaesenWorldTime::AVaesenWorldTime()
@@ -63,7 +63,7 @@ double AVaesenWorldTime::GetMinute() const
 	// The server's clock as this machine knows it, so every client turns the sun alike.
 	const double Now = GameState ? GameState->GetServerWorldTimeSeconds() : (World ? World->GetTimeSeconds() : 0.0);
 	const double Passed = bRunning ? FMath::Max(0.0, Now - SetAt) * Rate : 0.0;
-	return FMath::Fmod(Minute + Passed, MinutesInDay);
+	return FMath::Fmod(Minute + Passed, WorldDayMinutes);
 }
 
 void AVaesenWorldTime::Tick(float DeltaSeconds)
@@ -99,16 +99,16 @@ void AVaesenWorldTime::TurnSun(double Now)
 	}
 
 	// How much of the day's light there is: 0 through the night, 1 in full day, in between at dawn and dusk.
-	const double Rising = FMath::Clamp((Now - (Sunrise - Twilight)) / Twilight, 0.0, 1.0);
-	const double Setting = FMath::Clamp(((Sunset + Twilight) - Now) / Twilight, 0.0, 1.0);
+	const double Rising = FMath::Clamp((Now - (WorldSunrise - WorldTwilight)) / WorldTwilight, 0.0, 1.0);
+	const double Setting = FMath::Clamp(((WorldSunset + WorldTwilight) - Now) / WorldTwilight, 0.0, 1.0);
 	const double Day = FMath::Min(Rising, Setting);
 
 	FRotator Rotation;
 	if (Day > 0.0)
 	{
 		// Across the southern sky, from the south-east to the south-west. A light points the way its light travels.
-		const double Across = FMath::Clamp((Now - Sunrise) / (Sunset - Sunrise), 0.0, 1.0);
-		const double Elevation = FMath::Max(7.0, FMath::Sin(Across * UE_DOUBLE_PI) * NoonElevation);
+		const double Across = FMath::Clamp((Now - WorldSunrise) / (WorldSunset - WorldSunrise), 0.0, 1.0);
+		const double Elevation = FMath::Max(7.0, FMath::Sin(Across * UE_DOUBLE_PI) * WorldNoonElevation);
 		const double Azimuth = FMath::Lerp(120.0, 240.0, Across);
 		Rotation = FRotator(-Elevation, Azimuth + 180.0, 0.0);
 	}
