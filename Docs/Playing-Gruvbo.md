@@ -21,7 +21,7 @@ How to start the prologue at Castle Gyllencreutz and travel to Gruvbo, on one ma
 aws sso login --profile vaesen
 ```
 
-2. **The API and the NPC director** were left running from this worktree, each in a console window with "(npc-knowledge worktree)" in its title. A few older console windows from restarts during the night are also open and can be closed. If the two are gone:
+2. **The API and the NPC director** were left running from this worktree, each in a console window with "(npc-knowledge worktree)" in its title. If the two are gone:
 
 ```bash
 dotnet run --project VaesenAPI\Api\Vaesen.Api
