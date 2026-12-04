@@ -1,0 +1,177 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Interfaces/IHttpRequest.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "VaesenNpcBehaviourSubsystem.generated.h"
+
+class AVaesenBaseCharacter;
+
+/** The case whose people live in a map, until the game server is told which case a session plays. */
+USTRUCT()
+struct FVaesenNpcCase
+{
+	GENERATED_BODY()
+
+	/** Only in maps whose name contains this (e.g. "L_Gruvbo"). */
+	UPROPERTY(Config)
+	FString Map;
+
+	UPROPERTY(Config)
+	FString SocietyId;
+
+	UPROPERTY(Config)
+	FString MysteryId;
+};
+
+/**
+ * What NPCs do between conversations (Docs/NPC-Behaviour-Requirements.md, v1). On the server only:
+ *
+ * - Reads the world's clock and the week of everyone in the map's case from the API. The engine owns both: this
+ *   never runs a clock of its own and never decides where the case needs someone.
+ * - Walks each NPC to the place its schedule gives for the time of day, and keeps it there, moving about a little.
+ *   A place is an actor in the map tagged "place:<affordance or place id>" (Scripts/Editor/CreateGruvboGreybox.py).
+ *   They walk by the map's waypoints: actors tagged "way:<id>" with a "to:<id>" tag for each waypoint they lead to.
+ *   A place's "at:<id>" tag names the waypoint it is entered from. No navigation mesh is used.
+ * - Stops an NPC while it is in a conversation, and sends it on its way after.
+ * - After a skip of the clock, puts everyone where they would be and does not walk them there.
+ *
+ * An NPC that cannot reach its place by walking (no path, or stuck) is put there: the case depends on where people
+ * are, so being there comes before how they got there. That is logged.
+ *
+ * This is plain C++ and not a State Tree, which the specification names (BH-001): the tasks are the same three
+ * (walk to, stay, next block), and they can move into a State Tree when one is authored in the editor.
+ */
+UCLASS(Config = Game)
+class VAESENGAME_API UVaesenNpcBehaviourSubsystem : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
+	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UVaesenNpcBehaviourSubsystem, STATGROUP_Tickables); }
+
+	/** The in-world time as the server last worked it out: minutes since midnight, and the weekday. */
+	bool GetClock(double& OutMinute, FString& OutWeekday) const;
+
+	/** One line per NPC: where it is going and why, for the log and the debug overlay. */
+	TArray<FString> Describe() const;
+
+protected:
+	UPROPERTY(Config)
+	TArray<FVaesenNpcCase> Cases;
+
+	/** How often the clock is read from the API (seconds). Between reads it is carried forward at its own rate. */
+	UPROPERTY(Config)
+	float ClockInterval = 5.0f;
+
+	/** How often each NPC's task is looked at (seconds). */
+	UPROPERTY(Config)
+	float ThinkInterval = 1.0f;
+
+	/** How fast NPCs walk (cm/s). */
+	UPROPERTY(Config)
+	float WalkSpeed = 190.0f;
+
+	/** How near its place an NPC counts as there (cm). */
+	UPROPERTY(Config)
+	float ArriveDistance = 130.0f;
+
+	/** An NPC that has made no headway for this long (real seconds) is put at its place. */
+	UPROPERTY(Config)
+	float StuckSeconds = 25.0f;
+
+	/** How long after a conversation an NPC waits before it walks on (seconds). */
+	UPROPERTY(Config)
+	float LingerSeconds = 5.0f;
+
+private:
+	struct FStretch
+	{
+		int32 From = 0;
+		int32 To = 0;
+		FString Activity;
+		FString PlaceId;
+		FString AffordanceId;
+		bool bCommitment = false;
+	};
+
+	struct FPerson
+	{
+		/** By weekday. */
+		TMap<FString, TArray<FStretch>> Days;
+	};
+
+	struct FTask
+	{
+		/** The tag of the marker it is bound for, "place:farm-kitchen". */
+		FName Target;
+		FVector Spot = FVector::ZeroVector;
+		float Yaw = 0.0f;
+		bool bThere = false;
+		bool bCommitment = false;
+		FString Activity;
+		/** When it last got nearer (world seconds), and how far it then had to go. */
+		double ProgressAt = 0.0;
+		double ProgressDistance = 0.0;
+		/** Not to move before this (world seconds): a conversation just ended. */
+		double HoldUntil = 0.0;
+		/** When it next moves about at its place (world seconds). */
+		double WanderAt = 0.0;
+		bool bInConversation = false;
+		/** The points still to pass on the way, in order; the last is the spot itself. */
+		TArray<FVector> Route;
+		/** The waypoint the place it is at, or last left, is entered from. */
+		FName Node;
+		TWeakObjectPtr<AVaesenBaseCharacter> Npc;
+	};
+
+	/** A marker in the map: where it is, which way it faces, and the waypoint it is entered from. */
+	struct FMarker
+	{
+		FVector Location = FVector::ZeroVector;
+		float Yaw = 0.0f;
+		FName Node;
+	};
+
+	bool IsServer() const;
+	const FVaesenNpcCase* FindCase() const;
+	void FetchCase();
+	void FetchClock();
+	void TakeClock(const TSharedPtr<class FJsonObject>& Clock);
+	void Think();
+	const FStretch* FindStretch(const FString& NpcId, double Minute, const FString& Weekday) const;
+	bool FindPlace(const FStretch& Stretch, const FString& NpcId, FName& OutTag, FVector& OutSpot, float& OutYaw, FName& OutNode);
+	void ReadMap();
+	/** The waypoints to pass from one to another, both included; empty when there is no way. */
+	TArray<FVector> FindWay(FName From, FName To) const;
+	FName NearestNode(const FVector& Location) const;
+	void Walk(float DeltaTime);
+	void Place(AVaesenBaseCharacter& Npc, FTask& Task) const;
+
+	TMap<FString, FPerson> People;
+	bool bMapRead = false;
+	TMap<FName, FMarker> Markers;
+	TMap<FName, FVector> Nodes;
+	TMap<FName, TArray<FName>> Links;
+	TMap<FString, FTask> Tasks;
+
+	bool bHaveClock = false;
+	bool bRunning = true;
+	double ClockMinute = 0.0;
+	double ClockRate = 0.0;
+	int32 ClockWeekday = 0;
+	int32 ClockSkips = -1;
+	double ClockTakenAt = 0.0;
+	/** Set when a skip was seen or the schedules first arrived: everyone is put where they belong, not walked. */
+	bool bPlaceEveryone = false;
+
+	float TimeUntilClock = 0.0f;
+	float TimeUntilThink = 0.0f;
+	float TimeUntilCase = 0.0f;
+	bool bCaseInFlight = false;
+	bool bClockInFlight = false;
+	double LastLoggedAt = 0.0;
+};

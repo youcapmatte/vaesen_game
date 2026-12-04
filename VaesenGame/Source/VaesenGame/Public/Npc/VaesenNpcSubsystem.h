@@ -71,6 +71,9 @@ public:
 	/** The NPC a voice identity belongs to in this world, or null. For clients, to play the voice from it. */
 	static AVaesenBaseCharacter* FindNpcByVoiceIdentity(const UWorld* World, const FString& Identity);
 
+	/** Whether the director last said this NPC is attending to someone: it is in a conversation. Server only. */
+	bool IsInConversation(const FString& NpcId) const { const FString* const Identity = Attending.Find(NpcId); return Identity && !Identity->IsEmpty(); }
+
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 	virtual void Tick(float DeltaTime) override;

@@ -1,0 +1,608 @@
+#include "Npc/VaesenNpcBehaviourSubsystem.h"
+
+#include "AIController.h"
+#include "Characters/VaesenBaseCharacter.h"
+#include "Core/VaesenSettings.h"
+#include "Dom/JsonObject.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GenericPlatform/GenericPlatformHttp.h"
+#include "HttpModule.h"
+#include "Interfaces/IHttpResponse.h"
+#include "Npc/VaesenNpcSubsystem.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogVaesenNpcBehaviour, Log, All);
+
+namespace
+{
+	const TCHAR* const Weekdays[] = { TEXT("monday"), TEXT("tuesday"), TEXT("wednesday"), TEXT("thursday"), TEXT("friday"), TEXT("saturday"), TEXT("sunday") };
+	constexpr double MinutesInDay = 24.0 * 60.0;
+
+	TSharedPtr<FJsonObject> ResultOf(const FHttpResponsePtr& Response)
+	{
+		TSharedPtr<FJsonObject> Json;
+		const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Response->GetContentAsString());
+		if (!FJsonSerializer::Deserialize(Reader, Json) || !Json.IsValid())
+		{
+			return nullptr;
+		}
+
+		const TSharedPtr<FJsonObject>* Result = nullptr;
+		return Json->TryGetObjectField(TEXT("result"), Result) ? *Result : nullptr;
+	}
+}
+
+bool UVaesenNpcBehaviourSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
+{
+	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
+}
+
+bool UVaesenNpcBehaviourSubsystem::IsServer() const
+{
+	const UWorld* const World = GetWorld();
+	return World && World->GetNetMode() != NM_Client;
+}
+
+const FVaesenNpcCase* UVaesenNpcBehaviourSubsystem::FindCase() const
+{
+	const FString MapName = GetWorld()->GetOutermost()->GetName();
+	return Cases.FindByPredicate([&MapName](const FVaesenNpcCase& Case)
+	{
+		return !Case.Map.IsEmpty() && MapName.Contains(Case.Map) && !Case.SocietyId.IsEmpty() && !Case.MysteryId.IsEmpty();
+	});
+}
+
+void UVaesenNpcBehaviourSubsystem::OnWorldBeginPlay(UWorld& InWorld)
+{
+	Super::OnWorldBeginPlay(InWorld);
+	if (IsServer() && FindCase())
+	{
+		FetchCase();
+	}
+}
+
+void UVaesenNpcBehaviourSubsystem::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	if (!IsServer() || !FindCase())
+	{
+		return;
+	}
+
+	// Until the API has answered with the schedules, ask again now and then: it may start after the server.
+	if (People.IsEmpty())
+	{
+		TimeUntilCase -= DeltaTime;
+		if (TimeUntilCase <= 0.0f && !bCaseInFlight)
+		{
+			TimeUntilCase = 10.0f;
+			FetchCase();
+		}
+		return;
+	}
+
+	Walk(DeltaTime);
+
+	TimeUntilClock -= DeltaTime;
+	if (TimeUntilClock <= 0.0f && !bClockInFlight)
+	{
+		TimeUntilClock = ClockInterval;
+		FetchClock();
+	}
+
+	TimeUntilThink -= DeltaTime;
+	if (TimeUntilThink <= 0.0f && bHaveClock)
+	{
+		TimeUntilThink = ThinkInterval;
+		Think();
+	}
+}
+
+void UVaesenNpcBehaviourSubsystem::FetchCase()
+{
+	const FVaesenNpcCase* const Case = FindCase();
+	if (!Case)
+	{
+		return;
+	}
+
+	bCaseInFlight = true;
+	const auto Request = FHttpModule::Get().CreateRequest();
+	Request->SetURL(FString::Printf(TEXT("%s/api/behaviour/%s/cases/%s"), *UVaesenSettings::Get()->ApiBaseUrl,
+		*FGenericPlatformHttp::UrlEncode(Case->SocietyId), *FGenericPlatformHttp::UrlEncode(Case->MysteryId)));
+	Request->SetVerb(TEXT("GET"));
+	Request->OnProcessRequestComplete().BindWeakLambda(this, [this](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
+	{
+		bCaseInFlight = false;
+		const TSharedPtr<FJsonObject> Result = bConnected && Response.IsValid() && EHttpResponseCodes::IsOk(Response->GetResponseCode()) ? ResultOf(Response) : nullptr;
+		if (!Result.IsValid())
+		{
+			UE_LOG(LogVaesenNpcBehaviour, Warning, TEXT("No schedules from the API yet (%d); asking again."), Response.IsValid() ? Response->GetResponseCode() : 0);
+			return;
+		}
+
+		People.Reset();
+		const TArray<TSharedPtr<FJsonValue>>* Listed = nullptr;
+		if (Result->TryGetArrayField(TEXT("people"), Listed))
+		{
+			for (const TSharedPtr<FJsonValue>& Value : *Listed)
+			{
+				const TSharedPtr<FJsonObject> Person = Value->AsObject();
+				const TSharedPtr<FJsonObject>* Days = nullptr;
+				if (!Person.IsValid() || !Person->TryGetObjectField(TEXT("days"), Days))
+				{
+					continue;
+				}
+
+				FPerson& Added = People.Add(Person->GetStringField(TEXT("characterId")));
+				for (const auto& Day : (*Days)->Values)
+				{
+					TArray<FStretch>& Stretches = Added.Days.Add(FString(Day.Key));
+					for (const TSharedPtr<FJsonValue>& Item : Day.Value->AsArray())
+					{
+						const TSharedPtr<FJsonObject> Json = Item->AsObject();
+						FStretch& Stretch = Stretches.AddDefaulted_GetRef();
+						Stretch.From = Json->GetIntegerField(TEXT("from"));
+						Stretch.To = Json->GetIntegerField(TEXT("to"));
+						Stretch.Activity = Json->GetStringField(TEXT("activity"));
+						Stretch.PlaceId = Json->GetStringField(TEXT("placeId"));
+						Json->TryGetStringField(TEXT("affordanceId"), Stretch.AffordanceId);
+						Json->TryGetBoolField(TEXT("commitment"), Stretch.bCommitment);
+					}
+				}
+			}
+		}
+
+		const TSharedPtr<FJsonObject>* Clock = nullptr;
+		if (Result->TryGetObjectField(TEXT("clock"), Clock))
+		{
+			TakeClock(*Clock);
+		}
+
+		bPlaceEveryone = true;
+		UE_LOG(LogVaesenNpcBehaviour, Log, TEXT("Schedules for %d people from the API."), People.Num());
+	});
+	Request->ProcessRequest();
+}
+
+void UVaesenNpcBehaviourSubsystem::FetchClock()
+{
+	const FVaesenNpcCase* const Case = FindCase();
+	if (!Case)
+	{
+		return;
+	}
+
+	bClockInFlight = true;
+	const auto Request = FHttpModule::Get().CreateRequest();
+	Request->SetURL(FString::Printf(TEXT("%s/api/behaviour/%s/clock?mysteryId=%s"), *UVaesenSettings::Get()->ApiBaseUrl,
+		*FGenericPlatformHttp::UrlEncode(Case->SocietyId), *FGenericPlatformHttp::UrlEncode(Case->MysteryId)));
+	Request->SetVerb(TEXT("GET"));
+	Request->OnProcessRequestComplete().BindWeakLambda(this, [this](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
+	{
+		bClockInFlight = false;
+		if (bConnected && Response.IsValid() && EHttpResponseCodes::IsOk(Response->GetResponseCode()))
+		{
+			TakeClock(ResultOf(Response));
+		}
+		// Unreachable: the clock is carried forward at its last rate until the API answers again.
+	});
+	Request->ProcessRequest();
+}
+
+void UVaesenNpcBehaviourSubsystem::TakeClock(const TSharedPtr<FJsonObject>& Clock)
+{
+	if (!Clock.IsValid())
+	{
+		return;
+	}
+
+	ClockMinute = Clock->GetNumberField(TEXT("minute"));
+	ClockRate = Clock->GetNumberField(TEXT("rate"));
+	bRunning = Clock->GetStringField(TEXT("mode")) == TEXT("running");
+	const FString Weekday = Clock->GetStringField(TEXT("weekday"));
+	ClockWeekday = 0;
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Weekdays); ++Index)
+	{
+		if (Weekday == Weekdays[Index])
+		{
+			ClockWeekday = Index;
+		}
+	}
+
+	const int32 Skips = Clock->GetIntegerField(TEXT("skips"));
+	if (ClockSkips >= 0 && Skips != ClockSkips)
+	{
+		// Time was skipped: nobody walks through the gap.
+		bPlaceEveryone = true;
+	}
+
+	ClockSkips = Skips;
+	ClockTakenAt = GetWorld()->GetTimeSeconds();
+	bHaveClock = true;
+}
+
+bool UVaesenNpcBehaviourSubsystem::GetClock(double& OutMinute, FString& OutWeekday) const
+{
+	if (!bHaveClock)
+	{
+		return false;
+	}
+
+	double Minute = ClockMinute + (bRunning ? (GetWorld()->GetTimeSeconds() - ClockTakenAt) * ClockRate : 0.0);
+	int32 Weekday = ClockWeekday;
+	while (Minute >= MinutesInDay)
+	{
+		Minute -= MinutesInDay;
+		Weekday = (Weekday + 1) % UE_ARRAY_COUNT(Weekdays);
+	}
+
+	OutMinute = Minute;
+	OutWeekday = Weekdays[Weekday];
+	return true;
+}
+
+const UVaesenNpcBehaviourSubsystem::FStretch* UVaesenNpcBehaviourSubsystem::FindStretch(const FString& NpcId, double Minute, const FString& Weekday) const
+{
+	const FPerson* Person = People.Find(TEXT("npc-") + NpcId);
+	Person = Person ? Person : People.Find(NpcId);
+	const TArray<FStretch>* const Day = Person ? Person->Days.Find(Weekday) : nullptr;
+	if (!Day)
+	{
+		return nullptr;
+	}
+
+	return Day->FindByPredicate([Minute](const FStretch& Stretch) { return Minute >= Stretch.From && Minute < Stretch.To; });
+}
+
+void UVaesenNpcBehaviourSubsystem::ReadMap()
+{
+	bMapRead = true;
+	Markers.Reset();
+	Nodes.Reset();
+	Links.Reset();
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		FName Place, Way, At;
+		TArray<FName> To;
+		for (const FName& Tag : It->Tags)
+		{
+			const FString Text = Tag.ToString();
+			if (Text.StartsWith(TEXT("place:")))
+			{
+				Place = Tag;
+			}
+			else if (Text.StartsWith(TEXT("way:")))
+			{
+				Way = FName(*Text.RightChop(4));
+			}
+			else if (Text.StartsWith(TEXT("to:")))
+			{
+				To.Add(FName(*Text.RightChop(3)));
+			}
+			else if (Text.StartsWith(TEXT("at:")))
+			{
+				At = FName(*Text.RightChop(3));
+			}
+		}
+
+		if (!Way.IsNone())
+		{
+			Nodes.Add(Way, It->GetActorLocation());
+			Links.Add(Way, To);
+		}
+
+		if (!Place.IsNone())
+		{
+			FMarker& Marker = Markers.Add(Place);
+			Marker.Location = It->GetActorLocation();
+			Marker.Yaw = It->GetActorRotation().Yaw;
+			Marker.Node = At;
+		}
+	}
+
+	UE_LOG(LogVaesenNpcBehaviour, Log, TEXT("The map has %d places and %d waypoints."), Markers.Num(), Nodes.Num());
+}
+
+FName UVaesenNpcBehaviourSubsystem::NearestNode(const FVector& Location) const
+{
+	FName Best;
+	double BestDistance = TNumericLimits<double>::Max();
+	for (const TPair<FName, FVector>& Node : Nodes)
+	{
+		const double Distance = FVector::DistSquared2D(Node.Value, Location);
+		if (Distance < BestDistance)
+		{
+			BestDistance = Distance;
+			Best = Node.Key;
+		}
+	}
+
+	return Best;
+}
+
+TArray<FVector> UVaesenNpcBehaviourSubsystem::FindWay(FName From, FName To) const
+{
+	// The shortest way over the waypoints (Dijkstra; a village has a few dozen of them).
+	TArray<FVector> Way;
+	if (!Nodes.Contains(From) || !Nodes.Contains(To))
+	{
+		return Way;
+	}
+
+	TMap<FName, double> Cost;
+	TMap<FName, FName> Before;
+	TSet<FName> Done;
+	Cost.Add(From, 0.0);
+	while (true)
+	{
+		FName Current;
+		double CurrentCost = TNumericLimits<double>::Max();
+		for (const TPair<FName, double>& Known : Cost)
+		{
+			if (!Done.Contains(Known.Key) && Known.Value < CurrentCost)
+			{
+				Current = Known.Key;
+				CurrentCost = Known.Value;
+			}
+		}
+
+		if (Current.IsNone() || Current == To)
+		{
+			break;
+		}
+
+		Done.Add(Current);
+		for (const FName& Next : Links.FindRef(Current))
+		{
+			if (const FVector* const At = Nodes.Find(Next))
+			{
+				const double Through = CurrentCost + FVector::Dist2D(Nodes[Current], *At);
+				if (!Cost.Contains(Next) || Through < Cost[Next])
+				{
+					Cost.Add(Next, Through);
+					Before.Add(Next, Current);
+				}
+			}
+		}
+	}
+
+	if (From != To && !Before.Contains(To))
+	{
+		return Way;
+	}
+
+	for (FName Step = To; ; Step = Before[Step])
+	{
+		Way.Insert(Nodes[Step], 0);
+		if (Step == From)
+		{
+			break;
+		}
+	}
+
+	return Way;
+}
+
+bool UVaesenNpcBehaviourSubsystem::FindPlace(const FStretch& Stretch, const FString& NpcId, FName& OutTag, FVector& OutSpot, float& OutYaw, FName& OutNode)
+{
+	if (!bMapRead)
+	{
+		ReadMap();
+	}
+
+	// The spot at the place where the map has it, the place itself otherwise.
+	for (const FString& Id : { Stretch.AffordanceId, Stretch.PlaceId })
+	{
+		const FName Tag(*(TEXT("place:") + Id));
+		if (const FMarker* const Marker = Id.IsEmpty() ? nullptr : Markers.Find(Tag))
+		{
+			// Each NPC has its own spot beside the marker, so two people sent to one place don't stand in each other.
+			const uint32 Hash = GetTypeHash(NpcId);
+			const float Angle = (Hash % 360) * UE_PI / 180.0f;
+			const float Reach = 50.0f + (Hash / 360) % 70;
+			OutTag = Tag;
+			OutSpot = Marker->Location + FVector(FMath::Cos(Angle) * Reach, FMath::Sin(Angle) * Reach, 0.0f);
+			OutYaw = Marker->Yaw;
+			OutNode = Marker->Node;
+			return true;
+		}
+	}
+
+	return false;
+}
+
+void UVaesenNpcBehaviourSubsystem::Walk(float DeltaTime)
+{
+	const UVaesenNpcSubsystem* const Talk = GetWorld()->GetSubsystem<UVaesenNpcSubsystem>();
+	const double Now = GetWorld()->GetTimeSeconds();
+	for (TPair<FString, FTask>& Pair : Tasks)
+	{
+		FTask& Task = Pair.Value;
+		AVaesenBaseCharacter* const Npc = Task.Npc.Get();
+		if (!Npc || Task.Route.IsEmpty() || Task.bInConversation || Now < Task.HoldUntil || (Talk && Talk->IsInConversation(Pair.Key)))
+		{
+			continue;
+		}
+
+		FVector To = Task.Route[0] - Npc->GetActorLocation();
+		To.Z = 0.0;
+		// The last point is the spot itself; the ones before it only need passing.
+		if (To.Size() <= (Task.Route.Num() == 1 ? 40.0 : 70.0))
+		{
+			Task.Route.RemoveAt(0);
+			continue;
+		}
+
+		const FVector Direction = To.GetSafeNormal();
+		Npc->AddMovementInput(Direction, 1.0f);
+		const FRotator Facing(0.0, Direction.Rotation().Yaw, 0.0);
+		Npc->SetActorRotation(FMath::RInterpConstantTo(Npc->GetActorRotation(), Facing, DeltaTime, 360.0f));
+	}
+}
+
+void UVaesenNpcBehaviourSubsystem::Place(AVaesenBaseCharacter& Npc, FTask& Task) const
+{
+	Task.Route.Reset();
+	Npc.TeleportTo(Task.Spot, FRotator(0.0, Task.Yaw, 0.0), false, true);
+	Task.bThere = true;
+	Task.WanderAt = GetWorld()->GetTimeSeconds() + FMath::FRandRange(8.0f, 20.0f);
+}
+
+void UVaesenNpcBehaviourSubsystem::Think()
+{
+	double Minute = 0.0;
+	FString Weekday;
+	if (!GetClock(Minute, Weekday))
+	{
+		return;
+	}
+
+	UWorld* const World = GetWorld();
+	const double Now = World->GetTimeSeconds();
+	const UVaesenNpcSubsystem* const Talk = World->GetSubsystem<UVaesenNpcSubsystem>();
+	const bool bPlaceNow = bPlaceEveryone;
+	bPlaceEveryone = false;
+
+	for (TActorIterator<AVaesenBaseCharacter> It(World); It; ++It)
+	{
+		AVaesenBaseCharacter& Npc = **It;
+		if (!Npc.IsNpc())
+		{
+			continue;
+		}
+
+		const FStretch* const Stretch = FindStretch(Npc.GetNpcId(), Minute, Weekday);
+		if (!Stretch)
+		{
+			// Not in the case's schedules (the caretaker in another map): it stays where it was put.
+			continue;
+		}
+
+		FTask& Task = Tasks.FindOrAdd(Npc.GetNpcId());
+		Task.Npc = &Npc;
+		if (UCharacterMovementComponent* const Movement = Npc.GetCharacterMovement())
+		{
+			Movement->MaxWalkSpeed = WalkSpeed;
+		}
+
+		// A conversation comes first: stop, and let the talking side turn it to the speaker (BH-080).
+		if (Talk && Talk->IsInConversation(Npc.GetNpcId()))
+		{
+			Task.bInConversation = true;
+			Task.HoldUntil = Now + LingerSeconds;
+			Task.ProgressAt = Now;
+			continue;
+		}
+
+		Task.bInConversation = false;
+
+		FName Tag, Node;
+		FVector Spot;
+		float Yaw = 0.0f;
+		if (!FindPlace(*Stretch, Npc.GetNpcId(), Tag, Spot, Yaw, Node))
+		{
+			UE_LOG(LogVaesenNpcBehaviour, Verbose, TEXT("'%s' is due at %s, which the map has no marker for."), *Npc.GetNpcId(), *Stretch->PlaceId);
+			continue;
+		}
+
+		if (Task.Target != Tag)
+		{
+			// From where it is: by the waypoint its last place is entered from, or the nearest one the first time.
+			const FName From = Task.Node.IsNone() ? NearestNode(Npc.GetActorLocation()) : Task.Node;
+			Task.Route = FindWay(From, Node);
+			Task.Route.Add(Spot);
+			Task.Target = Tag;
+			Task.Node = Node;
+			Task.Spot = Spot;
+			Task.Yaw = Yaw;
+			Task.bThere = false;
+			Task.bCommitment = Stretch->bCommitment;
+			Task.Activity = Stretch->Activity;
+			Task.ProgressAt = Now;
+			Task.ProgressDistance = TNumericLimits<double>::Max();
+			UE_LOG(LogVaesenNpcBehaviour, Log, TEXT("%s %02d:%02d '%s' -> %s (%s%s), %d waypoints"), *Weekday, FMath::FloorToInt32(Minute / 60.0), FMath::FloorToInt32(Minute) % 60,
+				*Npc.GetNpcId(), *Tag.ToString(), *Stretch->Activity, Stretch->bCommitment ? TEXT(", commitment") : TEXT(""), Task.Route.Num() - 1);
+		}
+
+		if (bPlaceNow)
+		{
+			Place(Npc, Task);
+			continue;
+		}
+
+		if (Now < Task.HoldUntil)
+		{
+			Task.ProgressAt = Now;
+			continue;
+		}
+
+		if (!Task.bThere)
+		{
+			if (Task.Route.IsEmpty())
+			{
+				Task.bThere = true;
+				Task.WanderAt = Now + FMath::FRandRange(8.0f, 20.0f);
+				Npc.SetActorRotation(FRotator(0.0, Task.Yaw, 0.0));
+				UE_LOG(LogVaesenNpcBehaviour, Log, TEXT("'%s' is at %s."), *Npc.GetNpcId(), *Tag.ToString());
+				continue;
+			}
+
+			// Headway is measured to the next point on the way, so a long walk is not taken for being stuck.
+			const double Distance = FVector::Dist2D(Npc.GetActorLocation(), Task.Route[0]) + 100000.0 * Task.Route.Num();
+			if (Distance < Task.ProgressDistance - 50.0)
+			{
+				Task.ProgressDistance = Distance;
+				Task.ProgressAt = Now;
+			}
+
+			if (Now - Task.ProgressAt > StuckSeconds)
+			{
+				// Being there matters more than how: the case may depend on it (BH-012).
+				UE_LOG(LogVaesenNpcBehaviour, Log, TEXT("'%s' could not walk to %s (stuck %.0f m from it); put there."), *Npc.GetNpcId(), *Tag.ToString(),
+					FVector::Dist2D(Npc.GetActorLocation(), Task.Spot) / 100.0);
+				Place(Npc, Task);
+			}
+		}
+		else if (Now >= Task.WanderAt && Task.Activity != TEXT("sleep") && Task.Route.IsEmpty())
+		{
+			// Presence: a few steps about the spot now and then, so nobody stands frozen (BH-023).
+			Task.WanderAt = Now + FMath::FRandRange(10.0f, 30.0f);
+			Task.Route.Add(Task.Spot + FVector(FMath::FRandRange(-110.0f, 110.0f), FMath::FRandRange(-110.0f, 110.0f), 0.0f));
+		}
+	}
+
+	// The whole village, once an in-world hour, for whoever reads the log.
+	if (Now - LastLoggedAt > 60.0 / FMath::Max(ClockRate, 0.01))
+	{
+		LastLoggedAt = Now;
+		for (const FString& Line : Describe())
+		{
+			UE_LOG(LogVaesenNpcBehaviour, Log, TEXT("%s"), *Line);
+		}
+	}
+}
+
+TArray<FString> UVaesenNpcBehaviourSubsystem::Describe() const
+{
+	TArray<FString> Lines;
+	double Minute = 0.0;
+	FString Weekday;
+	if (!GetClock(Minute, Weekday))
+	{
+		return Lines;
+	}
+
+	Lines.Add(FString::Printf(TEXT("It is %s %02d:%02d in the world (%s, %.2f in-world minutes a second)."), *Weekday, FMath::FloorToInt32(Minute / 60.0), FMath::FloorToInt32(Minute) % 60,
+		bRunning ? TEXT("running") : TEXT("paused"), ClockRate));
+	for (const TPair<FString, FTask>& Task : Tasks)
+	{
+		Lines.Add(FString::Printf(TEXT("  %s: %s at %s%s%s"), *Task.Key, *Task.Value.Activity, *Task.Value.Target.ToString(),
+			Task.Value.bThere ? TEXT("") : TEXT(" (on the way)"), Task.Value.bCommitment ? TEXT(" [commitment]") : TEXT("")));
+	}
+
+	return Lines;
+}

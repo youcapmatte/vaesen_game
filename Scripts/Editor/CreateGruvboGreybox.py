@@ -5,17 +5,27 @@ place of the level, with its name over the door; paths between them; trees; ligh
 tagged "place:<placeId>", and markers for the affordances people of a case stand at ("place:farm-kitchen"). The server
 puts NPCs at those tags (VaesenNpcSubsystem, DevNpcs: Place).
 
+People walk by waypoints, not by a navigation mesh: actors tagged "way:<id>" along the paths and in and out of every
+door, each with a "to:<id>" tag for every waypoint it leads to. A place marker's "at:<id>" tag names the waypoint it
+is entered from (VaesenNpcBehaviourSubsystem).
+
 Safe to re-run: everything it made before (tag "greybox") is removed and built again; anything added by hand stays.
 
 Run via Scripts/CreateGruvboGreybox.bat (editor commandlet), or in the editor: File > Execute Python Script.
 All measures below are metres; X is north, Y is east.
 """
+import glob
+import json
 import math
+import os
 import random
 
 import unreal
 
-MAP = "/Game/Vaesen/Maps/L_Gruvbo"
+# GREYBOX_SUFFIX builds the map and its meshes under another name ("_Night" gives L_Gruvbo_Night), for when a running
+# server or editor still holds L_Gruvbo open and it cannot be saved over.
+SUFFIX = os.environ.get("GREYBOX_SUFFIX", "")
+MAP = "/Game/Vaesen/Maps/L_Gruvbo" + SUFFIX
 ASSETS = "/Game/Vaesen/Maps/Gruvbo"
 TAG = "greybox"
 HALF = 220.0  # The ground reaches this far from the middle.
@@ -36,6 +46,27 @@ PLACES = [
     dict(id="herbalist-cottage", name="The Cottage by the Tarn", at=(-150, -140), yaw=90, w=8, d=6, h=2.8, inside=["herbalist-cottage-kitchen"], outside=["herbalist-cottage-garden"]),
     dict(id="croft-kolarbacken", name="Kolarbacken", at=(160, -160), yaw=180, w=7, d=5.5, h=2.6, inside=["croft-kolarbacken-kitchen"], outside=["croft-kolarbacken-garden"]),
 ]
+# Every affordance of the level gets a marker, so a schedule can send someone to any of them. Those named here are
+# rooms of the house; those of a farm's outbuildings are at its barn; the rest are out of doors around the house.
+INDOORS = ("kitchen", "parlour", "servants-quarters", "taproom", "guest-room", "office", "reading-room", "bookshelf", "desk", "archive",
+           "attic", "sacristy", "crypt", "forge", "herb-store", "hiding-place", "waiting-room", "counting-house", "cellar")
+AT_BARN = ("cowshed", "stable", "barn", "drying-shed")
+LEVEL_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "VaesenAPI", "Framework", "Vaesen.Framework.Mystery", "Content", "vaesen", "levels", "*gruvbo*.json")
+
+
+def level_affordances():
+    """By place id: the ids of its affordances as the level defines them, each with the id of what it is inside of."""
+    with open(glob.glob(LEVEL_FILE)[0], encoding="utf-8") as file:
+        level = json.load(file)
+
+    def walk(items, parent):
+        for item in items:
+            yield item["id"], parent
+            yield from walk(item.get("contains") or [], item["id"])
+
+    return {place["id"]: list(walk(place.get("affordances") or [], None)) for place in level["places"]}
+
+
 SQUARE = (-112, 0)  # The square of mud and cinders between the station and the inn: where players arrive.
 LAKE = dict(at=(-45, 222), flat=38, fall=24, drop=3.0)
 TARN = dict(at=(-168, -176), flat=11, fall=10, drop=2.2)
@@ -177,10 +208,34 @@ def block(mesh, x, y, z, size, look, yaw=0.0, pitch=0.0, folder="", label="", co
     return actor
 
 
-def marker(x, y, z, yaw, tags, folder, label):
+def marker(x, y, z, yaw, tags, folder, label, at=None):
     actor = spawn(unreal.TargetPoint, x, y, z, yaw, folder=folder, label=label)
-    actor.tags = [TAG] + tags
+    actor.tags = [TAG] + tags + ([f"at:{at}"] if at else [])
     return actor
+
+
+class Ways:
+    """The waypoints people walk by, and which lead to which."""
+
+    def __init__(self):
+        self.nodes, self.links = {}, {}
+
+    def node(self, key, x, y):
+        self.nodes.setdefault(key, (x, y))
+        self.links.setdefault(key, set())
+        return key
+
+    def link(self, a, b):
+        self.links[a].add(b)
+        self.links[b].add(a)
+
+    def nearest(self, x, y, among=None):
+        return min(among or self.nodes, key=lambda k: math.hypot(self.nodes[k][0] - x, self.nodes[k][1] - y))
+
+    def build(self):
+        for key, (x, y) in self.nodes.items():
+            actor = spawn(unreal.TargetPoint, x, y, ground(x, y) + 1.0, folder="Ways", label=f"Way {key}")
+            actor.tags = [TAG, f"way:{key}"] + [f"to:{other}" for other in sorted(self.links[key])]
 
 
 def sign(text, x, y, z, yaw, folder, size=85.0):
@@ -279,7 +334,7 @@ def build_ground(look):
         for j in range(COUNT - 1):
             a, b, c, d = i * COUNT + j, (i + 1) * COUNT + j, (i + 1) * COUNT + j + 1, i * COUNT + j + 1
             triangles += [(a, c, b), (a, d, c)]
-    return mesh_asset("SM_Gruvbo_Ground", points, triangles, look, collide=True)
+    return mesh_asset("SM_Gruvbo_Ground" + SUFFIX, points, triangles, look, collide=True)
 
 
 def path_points():
@@ -306,7 +361,7 @@ def build_paths(look):
             for k in range(count):
                 a = first + 2 * k
                 triangles += [(a, a + 3, a + 2), (a, a + 1, a + 3)]
-    return mesh_asset("SM_Gruvbo_Paths", points, triangles, look, collide=False)
+    return mesh_asset("SM_Gruvbo_Paths" + SUFFIX, points, triangles, look, collide=False)
 
 
 def near_path(x, y, reach):
@@ -394,6 +449,19 @@ def build():
         edge.static_mesh_component.set_visibility(False)
 
     summary = []
+    AFFORDANCES = level_affordances()
+
+    # The paths as waypoints: a place's end of a path is the spot before its door.
+    ways = Ways()
+    doors = {place["id"]: door(place) for place in PLACES}
+    for path in PATHS:
+        keys = []
+        for point in path:
+            x, y = doors[point] if isinstance(point, str) else point
+            keys.append(ways.node(f"door-{point}" if isinstance(point, str) else f"p{round(x)}_{round(y)}", x, y))
+        for a, b in zip(keys, keys[1:]):
+            ways.link(a, b)
+    on_paths = list(ways.nodes)
     walls = {"inn": "yellow", "railway-station": "yellow", "church": "stone", "smithy": "stone", "farm-hyttbacken": "red", "farm": "wall", "herbalist-cottage": "wall"}
     for place in PLACES:
         key, base = place["id"], place_height(place)
@@ -403,17 +471,68 @@ def build():
         stand = base + 0.12 + 1.0
         w, d = place["w"], place["d"]
         # The place itself: just inside the door, looking out.
+        ix, iy = out(d / 2 - 1.3, 0)
+        ways.link(ways.node(f"in-{key}", ix, iy), ways.node(f"door-{key}", *doors[key]))
+        if "barn" in place:
+            bx, by, byaw = place["barn"]
+            turn = math.radians(byaw)
+            ways.node(f"barn-{key}", bx + 2.6 * math.cos(turn), by + 2.6 * math.sin(turn))
+            ways.node(f"barndoor-{key}", bx + 7.0 * math.cos(turn), by + 7.0 * math.sin(turn))
+            ways.link(f"barn-{key}", f"barndoor-{key}")
+            ways.link(f"barndoor-{key}", f"door-{key}")
+        entries = {}
         x, y = out(d / 2 - 2.0, 0)
-        marker(x, y, stand, place["yaw"], [f"place:{key}"], folder, f"Place {key}")
+        marker(x, y, stand, place["yaw"], [f"place:{key}"], folder, f"Place {key}", at=f"in-{key}")
         summary.append((f"place:{key}", round(x), round(y)))
-        inside = place["inside"]
-        for index, affordance in enumerate(inside):
-            x, y = out(-d / 4, (index - (len(inside) - 1) / 2) * min(3.5, (w - 2.0) / max(1, len(inside))))
-            marker(x, y, stand, place["yaw"], [f"place:{affordance}"], folder, f"Place {affordance}")
-            summary.append((f"place:{affordance}", round(x), round(y)))
-        for index, affordance in enumerate(place["outside"]):
-            x, y = out(d / 2 + 6.0, (index * 2 - 1) * 5.0)
-            marker(x, y, ground(x, y) + 1.0, place["yaw"] + 180.0, [f"place:{affordance}"], folder, f"Place {affordance}")
+        # A marker for every affordance of the place, as the level defines them.
+        spots = {}
+        own = [(a, parent) for a, parent in AFFORDANCES.get(key, [])]
+        kind = lambda a: a[len(key) + 1:] if a.startswith(key + "-") else a
+        rooms = [a for a, parent in own if parent is None and kind(a).startswith(INDOORS) and not (key == "smithy" and kind(a) == "cellar")]
+        if key == "smithy":
+            rooms += [a for a, parent in own if parent is None and kind(a) == "workshop"]
+        barn = [a for a, parent in own if parent is None and kind(a).startswith(AT_BARN) and "barn" in place]
+        yard = [a for a, parent in own if parent is None and a not in rooms and a not in barn]
+        columns = max(1, math.ceil(len(rooms) / 2))
+        for index, affordance in enumerate(rooms):
+            row, column = index // columns, index % columns
+            lx = -d / 2 + 1.6 + row * max(1.5, (d - 4.5) / 1.0) * 0.55
+            ly = (column - (columns - 1) / 2) * min(3.2, (w - 2.4) / columns)
+            x, y = out(lx, ly)
+            spots[affordance] = (x, y, stand, place["yaw"])
+            entries[affordance] = f"in-{key}"
+        for index, affordance in enumerate(yard):
+            if "mine-shaft" in affordance or "spoil-heap" in affordance:
+                angle = math.radians(200 + index * 35)
+                x, y = PIT["at"][0] + math.cos(angle) * (PIT["flat"] + PIT["fall"] + 3), PIT["at"][1] + math.sin(angle) * (PIT["flat"] + PIT["fall"] + 3)
+                facing = math.degrees(angle) + 180.0
+            else:
+                # Out of doors, in an arc before the door.
+                angle = math.radians((index - (len(yard) - 1) / 2) * min(38.0, 150.0 / max(1, len(yard))))
+                reach = d / 2 + 7.0
+                x, y = out(math.cos(angle) * reach, math.sin(angle) * reach)
+                facing = place["yaw"] + 180.0
+            spots[affordance] = (x, y, ground(x, y) + 1.0, facing)
+            entries[affordance] = ways.nearest(x, y, on_paths) if "mine-shaft" in affordance or "spoil-heap" in affordance else f"door-{key}"
+        if "barn" in place:
+            bx, by, byaw = place["barn"]
+            turn = math.radians(byaw)
+            for index, affordance in enumerate(barn):
+                # In the barn, along its back wall; the barn itself is its doorway.
+                lx, ly = (5.5, 0.0) if kind(affordance) == "barn" else (-1.5, (index - (len(barn) - 1) / 2) * 2.6)
+                x, y = bx + lx * math.cos(turn) - ly * math.sin(turn), by + lx * math.sin(turn) + ly * math.cos(turn)
+                spots[affordance] = (x, y, (ground(x, y) if kind(affordance) == "barn" else base + 0.12) + 1.0, byaw)
+                entries[affordance] = f"barndoor-{key}" if kind(affordance) == "barn" else f"barn-{key}"
+        for affordance, parent in own:
+            # What is inside something else (a chest in the kitchen) is where that is.
+            top = parent
+            while top is not None and top not in spots:
+                top = next((p for a, p in own if a == top), None)
+            if affordance not in spots and top in spots:
+                spots[affordance] = spots[top]
+                entries[affordance] = entries[top]
+        for affordance, (x, y, z, facing) in spots.items():
+            marker(x, y, z, facing, [f"place:{affordance}"], folder, f"Place {affordance}", at=entries.get(affordance, f"door-{key}"))
             summary.append((f"place:{affordance}", round(x), round(y)))
         if "barn" in place:
             bx, by, byaw = place["barn"]
@@ -441,6 +560,7 @@ def build():
         spawn(unreal.PlayerStart, x, y, ground(x, y) + 1.1, yaw=0.0, folder="Arrival", label=f"Arrival {index + 1}")
     sign("GRUVBO", SQUARE[0], SQUARE[1], ground(*SQUARE) + 4.5, 180, "Arrival", size=160.0)
 
+    ways.build()
     build_trees(looks)
     build_light()
 
