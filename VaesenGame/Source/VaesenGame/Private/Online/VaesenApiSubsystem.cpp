@@ -487,6 +487,24 @@ void UVaesenApiSubsystem::EnterWorld(const FString& CharacterId, FEnterWorldCall
 	Request->ProcessRequest();
 }
 
+void UVaesenApiSubsystem::JoinWorld(const FString& WorldId, FEnterWorldCallback OnComplete)
+{
+	const auto Request = CreateRequest(TEXT("POST"), FString::Printf(TEXT("/api/sessions/worlds/%s/join"), *FGenericPlatformHttp::UrlEncode(WorldId)));
+	Request->SetContentAsString(TEXT("{}"));
+	Request->OnProcessRequestComplete().BindWeakLambda(this,
+		[OnComplete = MoveTemp(OnComplete)](FHttpRequestPtr Req, FHttpResponsePtr Response, bool bConnected)
+		{
+			FVaesenEnterWorldResponse Join;
+			FString Error = GetError(Req, Response, bConnected);
+			if (Error.IsEmpty())
+			{
+				VaesenApiEnvelope::ReadObject(Response->GetContentAsString(), Join, Error);
+			}
+			OnComplete(Error.IsEmpty(), Join, Error);
+		});
+	Request->ProcessRequest();
+}
+
 void UVaesenApiSubsystem::JoinVoice(const FString& CharacterId, FVoiceJoinCallback OnComplete)
 {
 	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();

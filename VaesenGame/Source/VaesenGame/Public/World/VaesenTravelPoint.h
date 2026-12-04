@@ -1,0 +1,50 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "VaesenTravelPoint.generated.h"
+
+/**
+ * A place in a map that takes a player to another world: the carriage at the castle gate that goes to Gruvbo.
+ *
+ * Standing within Radius of it for BoardSeconds boards it. The player's own client then asks the API to join the
+ * world (POST /api/sessions/worlds/{WorldId}/join) and travels there with the loading screen, exactly as Play does
+ * from character select. Nothing happens on a server, and nothing for a player without a character.
+ *
+ * There is no prompt yet: a sign in the map says where to stand, and a line on screen counts down.
+ */
+UCLASS()
+class VAESENGAME_API AVaesenTravelPoint : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AVaesenTravelPoint();
+
+	virtual void Tick(float DeltaSeconds) override;
+
+	/** The world to travel to, as the API names it ("gruvbo"). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Travel")
+	FString WorldId;
+
+	/** What the place is called on screen ("Gruvbo"). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Travel")
+	FString DisplayName;
+
+	/** How near a player must stand (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Travel")
+	float Radius = 250.0f;
+
+	/** How long they must stand there before it leaves (seconds). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Travel")
+	float BoardSeconds = 4.0f;
+
+private:
+	void Leave();
+	void Say(const FString& Text, float Seconds) const;
+
+	float Stood = 0.0f;
+	bool bLeaving = false;
+	float RetryIn = 0.0f;
+	int32 Attempts = 0;
+};

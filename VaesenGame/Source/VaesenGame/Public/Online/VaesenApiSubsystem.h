@@ -86,6 +86,9 @@ public:
 	 */
 	void EnterWorld(const FString& CharacterId, FEnterWorldCallback OnComplete);
 
+	/** Gets the player into a shared world by its id, e.g. "gruvbo" (POST /api/sessions/worlds/{id}/join). Same answers as EnterWorld. */
+	void JoinWorld(const FString& WorldId, FEnterWorldCallback OnComplete);
+
 	/**
 	 * Asks for the voice room of the instance the character is in (POST /api/voice/join). Fails if the character
 	 * isn't in a world, or the API has no voice server set up.

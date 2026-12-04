@@ -382,6 +382,16 @@ public static class ContextCompiler
             }
         }
 
+        // The one who brings the case to the Society has come to say it: the hook is theirs to tell, in their own words.
+        // It states only what the players are given at the start, so nothing in it is withheld (KB-010).
+        if (packet.Hook.HookGiverId == member.CharacterId && packet.Hook.Text is { Length: > 0 } hook)
+        {
+            text.AppendLine().AppendLine("# Why you are here");
+            text.AppendLine("You have come to the Society yourself to bring them this matter, and you want them to go and look into it. You will not go with them.");
+            text.AppendLine("This is how you put it when you came. Say it again in your own words, a piece at a time as they ask, and press them to go:");
+            text.AppendLine(hook);
+        }
+
         text.AppendLine().AppendLine("# What you know of the trouble here");
         Section(text, "You will speak of these if they come up:", open);
         Section(text, "These you do not offer. You speak of them only if pressed by someone you have reason to answer:", guarded);

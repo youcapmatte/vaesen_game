@@ -214,6 +214,19 @@ public sealed class KnowledgeTests
     }
 
     [Fact]
+    public void Whoever_brings_the_case_to_the_Society_has_the_hook_to_tell_and_nobody_else_does()
+    {
+        var packet = ValidatorTests.SampleCase();
+        var giver = packet.Cast[0];
+        packet.Hook.HookGiverId = giver.CharacterId;
+        packet.Hook.Text = "The wheel at Forsby has stopped, and nobody will say why.";
+
+        Assert.Contains(packet.Hook.Text, Compile(giver.CharacterId, packet: packet).Text, StringComparison.Ordinal);
+        Assert.Contains("# Why you are here", Compile(giver.CharacterId, packet: packet).Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("# Why you are here", Compile(packet.Cast[1].CharacterId, packet: packet).Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Trust_alone_never_opens_a_load_bearing_fact()
     {
         var packet = ValidatorTests.SampleCase();

@@ -1,0 +1,42 @@
+{
+  "name": "Johan August Blom",
+  "alsoCalled": [
+    "the editor",
+    "editor",
+    "Blom",
+    "Mister Blom"
+  ],
+  "role": "Editor of the Uppsala newspaper Fyrisposten, come to the Society's house with news of a wolf hunt at Gruvbo in Bergslagen.",
+  "forwardness": 0.9,
+  "attitude": 1,
+  "keywords": [
+    "newspaper",
+    "Gruvbo",
+    "wolf",
+    "hunt",
+    "silver",
+    "paragraph",
+    "telegraph"
+  ],
+  "voice": {
+    "voiceId": "onwK4e9ZLuTAKqWW03F9",
+    "stability": 0.45,
+    "similarity": 0.75,
+    "style": 0.2,
+    "speed": 1.05
+  },
+  "case": {
+    "societyId": "caselab",
+    "mysteryId": "mystery-fab4b607-d275-460c-bb12-215de2037fae",
+    "characterId": "editor-blom"
+  },
+  "deflection": "[amused] Ah, that I could not say, my friend.",
+  "keyterms": [
+    "Gruvbo",
+    "Bergslagen",
+    "Fyrisposten",
+    "Östansjö",
+    "the Society",
+    "riksdaler"
+  ]
+}
