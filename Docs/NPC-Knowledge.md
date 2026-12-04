@@ -129,6 +129,11 @@ One case generated with the new prompts ("The Thursday Wolf of Gruvbo": a werewo
 - **An opening event the hook left out** was treated as known by the validator and as unknown by the pack, so two people kept its fact back with nothing to say. Fixed: both now go by what the hook tells.
 - **A second generation** (same seed, after the fixes; 5.74 dollars) confirmed the first fix: drives, fears, routines and action descriptions are now tied (10, 15, 4 and 30 ties, beside 20 secrets, 5 guilts and 12 beliefs), and the hidden hand's only untied prose of those kinds is a drive about his mine share. That run produced no valid case: one load-bearing fact was left with a single way in after two reworks. Its file is a failed attempt and is not for play or for the eval.
 - **The new rules cost repair rounds.** In all three first answers of the minds step, people were left without a deflection (6 to 17 errors), always for facts they know and have no channel for, and each time the whole step was answered again (about 70 cents). Channels added later to give a fact a second way in used trust alone three times. The minds step took 4.30 of the second run's 5.74 dollars. The prompt now states the deflection rule more simply and names later channels; whether that removes the extra round is not verified.
+- **A third generation** ("The Wolf at the Bridal Threshold": 51 facts, 81 channels, 12 people; 32 calls, about 30 minutes, 7.77 dollars; in `NpcDirector/evals/cases3/`) tried the simpler prompt. The first minds answer passed with no deflection missing (86 in all), so that extra round is gone. Prose of every kind is tied. No load-bearing fact opens on trust alone; the six trust-only channels are all into other facts. The case was stored with no validator errors, as "needs review" with three blocking critic findings open:
+  - `keptBack`, found in both critic rounds: a dairymaid tells strangers what her own permitted action says she keeps quiet. The critic asked for `trust>=1` on a channel into a load-bearing fact, which the trust-alone rule refuses, so the fix was undone. The critic is not told of that rule.
+  - Two fixes that asked to remove a channel's requirement failed, because the code that edits lists finds no list at `channels[id=…]`: it knows how to add a requirement to a channel and not how to take one away.
+  - A timeline fix where the patch left the climax unchanged.
+- The minds step is still the cost: 4.00 of 7.77 dollars, most of it the two answers that add ways in or repair after the critic (0.73 and 0.79 dollars).
 - **The first case did not pass** for reasons outside the knowledge system as well: two residents the critic's fixes tried to rename, a hook that states a deduction, timeline and world-consistency faults.
 - A pack is 3,400 to 5,900 tokens here, larger than in the sample.
 
@@ -202,6 +207,7 @@ Pass 4 ran after those changes, on the sample case rewritten by hand to follow t
 
 ## Next
 
-- Generate a second case, to see that the minds step now ties drives, fears, routines and actions, and run the leak eval on it, in other states of play than arrival. The first generated case should not be used for the eval: its packs carry untied prose that gives the answer away.
+- After the third case the critic is told that trust alone may not gate a load-bearing fact, and a list edit can take a requirement off a channel named by its path or id. The list edit is tested; neither has been through a generation.
+- Run the leak eval on the third generated case, on arrival and in later states of play. Its open `keptBack` finding is a known leak by design, so expect that one. The first generated case should not be used for the eval: its packs carry untied prose that gives the answer away.
 - A check for the same gap in stored cases: prose of a kind that has no tie at all in a case is not known to be safe.
 - Step 3 of the build order: the knowledge writer, the ledger and the reveal check.

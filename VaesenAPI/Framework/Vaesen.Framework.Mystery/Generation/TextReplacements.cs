@@ -216,7 +216,7 @@ public static partial class TextReplacements
     }
 
     /// <summary>
-    /// A list edit by code (fixes 7, section 2): add an item to a list, remove one, or add a channel's requirement. The
+    /// A list edit by code (fixes 7, section 2): add an item to a list, remove one, or add or remove a channel's requirement. The
     /// item is checked first (a fact that exists, a source that reads, no second entry for one fact), the packet and
     /// the step outputs that hold the list change alike, and the list is read back.
     /// </summary>
@@ -226,6 +226,13 @@ public static partial class TextReplacements
         var path = edit.Op == ListEditOps.AddRequirement ? RequiresPath(edit.Target) : edit.Target.Trim();
         var validation = draft.Packet.Validation;
         var root = PacketTree(draft.Packet);
+
+        // Taking a requirement off a channel names the channel as adding one does: "channels[id=c19]", or "c19".
+        if (edit.Op == ListEditOps.RemoveFrom && AccessRequirement.Parse(edit.Value) is not null && CasePaths.Resolve(root, path) is not JArray)
+        {
+            path = RequiresPath(edit.Target);
+        }
+
         if (CasePaths.Resolve(root, path) is not JArray list)
         {
             result.Failed = $"No list at {path}.";

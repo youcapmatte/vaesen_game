@@ -149,6 +149,14 @@ public sealed class FixesSevenTests
         Assert.True(removed.Ok, removed.ToString());
         Assert.DoesNotContain("time:night", draft.Packet.FindChannel("c2")!.Access.Requires);
 
+        // A requirement comes off a channel named as it is when one is added: by its path, or by its bare id.
+        var byChannel = TextReplacements.Edit(draft, new ListEdit { Op = ListEditOps.RemoveFrom, Target = "channels[id=c1]", Value = "knowsFact:f2" });
+        var byId = TextReplacements.Edit(draft, new ListEdit { Op = ListEditOps.RemoveFrom, Target = "c7", Value = "trust>=2" });
+        Assert.True(byChannel.Ok, byChannel.ToString());
+        Assert.DoesNotContain("knowsFact:f2", draft.Packet.FindChannel("c1")!.Access.Requires);
+        Assert.True(byId.Ok, byId.ToString());
+        Assert.DoesNotContain("trust>=2", draft.Packet.FindChannel("c7")!.Access.Requires);
+
         Assert.False(TextReplacements.Edit(draft, new ListEdit { Op = ListEditOps.AddRequirement, Target = "c1", Value = "the vicar likes them" }).Ok);
         Assert.False(TextReplacements.Edit(draft, new ListEdit { Op = ListEditOps.RemoveFrom, Target = "channels[id=c2].access.requires", Value = "time:night" }).Ok);
     }
