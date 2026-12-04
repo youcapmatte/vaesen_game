@@ -286,6 +286,15 @@ def house(key, name, at, yaw, w, d, h, base, looks, door_width=1.3, labelled=Tru
         for side in (-1, 1):
             part("gable", 0, side * (w / 2 - wall / 2), floor + h + (index + 0.5) * (d / 2 * math.tan(math.radians(slope))) / steps, (span, wall, d / 2 * math.tan(math.radians(slope)) / steps), looks["wall"])
 
+    # A lamp under the roof: without one the sky's light does not reach indoors and the room is black.
+    lx, ly = out(0, 0)
+    lamp = spawn(unreal.PointLight, lx, ly, base + floor + h - 0.5, folder=folder, label=f"{key} lamp")
+    lamp.light_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+    lamp.light_component.set_intensity(1400.0 + 160.0 * w * d / 10.0)
+    lamp.light_component.set_attenuation_radius(max(w, d) * 100.0 + 300.0)
+    lamp.light_component.set_light_color(unreal.LinearColor(1.0, 0.76, 0.5, 1.0))
+    lamp.light_component.set_cast_shadows(False)
+
     if furnished:
         part("table", -d / 2 + 1.3, w / 4, floor + 0.375, (0.8, 1.6, 0.75), looks["wood"])
         part("bench", -d / 2 + 0.55, w / 4, floor + 0.225, (0.35, 1.6, 0.45), looks["wood"])
@@ -561,6 +570,13 @@ def build():
     sign("GRUVBO", SQUARE[0], SQUARE[1], ground(*SQUARE) + 4.5, 180, "Arrival", size=160.0)
 
     ways.build()
+
+    # A camera for looking at the playing world from a script (it renders only when asked to): find the actor labelled
+    # "DevCapture" in the game world, move it, and capture. It costs nothing while it is left alone.
+    dev = spawn(unreal.SceneCapture2D, SQUARE[0], SQUARE[1], 30, folder="Dev", label="DevCapture")
+    dev.tags = [TAG, "dev-capture"]
+    dev.capture_component2d.set_editor_property("capture_every_frame", False)
+    dev.capture_component2d.set_editor_property("capture_on_movement", False)
     build_trees(looks)
     build_light()
 

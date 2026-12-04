@@ -18,7 +18,7 @@ call "%~dp0Config.bat" || exit /b 1
 set "GUILD=%~1"
 if "%GUILD%"=="" set "GUILD=upsala-society"
 set "GRUVBO=%~2"
-if "%GRUVBO%"=="" set "GRUVBO=/Game/Vaesen/Maps/L_Gruvbo_Night"
+if "%GRUVBO%"=="" set "GRUVBO=/Game/Vaesen/Maps/L_Gruvbo"
 
 if not exist "%UE_EDITOR%" (
     echo ERROR: "%UE_EDITOR%" not found. Build the editor first ^(BuildEditor.bat^).
