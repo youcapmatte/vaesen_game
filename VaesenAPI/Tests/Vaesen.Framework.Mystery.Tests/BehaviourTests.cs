@@ -119,6 +119,32 @@ public sealed class BehaviourTests
         Assert.DoesNotContain(ScheduleValidator.Check(packet, level), i => i.IsError);
     }
 
+    private sealed class OneDraft(CaseSchedules draft) : Ai.IMysteryModel
+    {
+        public Task<Vaesen.Framework.Core.Models.ResultBase<Ai.ModelReply<T>>> GenerateAsync<T>(Ai.ModelRequest request, CancellationToken cancellationToken = default) where T : class =>
+            Task.FromResult(new Vaesen.Framework.Core.Models.ResultBase<Ai.ModelReply<T>>().Ok(new Ai.ModelReply<T> { Value = (T)(object)draft }));
+    }
+
+    [Fact]
+    public async Task What_a_model_drafts_is_the_peoples_own_whatever_it_calls_the_source()
+    {
+        var (packet, level) = Sample();
+        var member = packet.Cast.First(m => level.Places.Exists(p => p.Id == m.HomePlaceId));
+        var elsewhere = level.Places.First(p => p.Id != member.HomePlaceId);
+        // A model that fills in the source field itself, with a word of its own.
+        var draft = new CaseSchedules
+        {
+            People = [new CastSchedule { CharacterId = member.CharacterId, Blocks = [new ScheduleBlock { From = "15:00", To = "16:00", PlaceId = elsewhere.Id, Commitment = true, Reason = "the meeting", Source = "routine" }] }],
+        };
+        var drafter = new ScheduleDrafter(new OneDraft(draft), Microsoft.Extensions.Options.Options.Create(new MysteryOptions()));
+
+        var result = await drafter.DraftAsync(packet, level);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        var kept = Assert.Single(result.Result!.Schedules.Find(member.CharacterId)!.Blocks, b => b.Reason == "the meeting");
+        Assert.Equal((Sources.Own, true, elsewhere.Id), (kept.Source, kept.Commitment, kept.PlaceId));
+    }
+
     [Fact]
     public void The_same_case_gives_the_same_week_and_building_twice_changes_nothing()
     {

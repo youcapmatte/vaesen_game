@@ -83,6 +83,7 @@ public sealed class ScheduleDrafter(IMysteryModel model, IOptions<MysteryOptions
             - Mark as a commitment only what would break the case if they were elsewhere. Most blocks are not.
             - At most eight blocks a person. Someone with nothing of their own gets an empty list.
             - reason is for the gamemaster: plain, one line, and it may name the truth.
+            - Leave source as "own".
             """;
 
         var o = options.Value;
@@ -98,6 +99,13 @@ public sealed class ScheduleDrafter(IMysteryModel model, IOptions<MysteryOptions
         if (!reply.Success || reply.Result is null)
         {
             return ret.Fail(reply.ErrorMessage, reply.ErrorCode);
+        }
+
+        // Whatever the model wrote as the source of a block, what it drafts is the people's own: the rounds and the
+        // channels' blocks are code's to add.
+        foreach (var block in reply.Result.Value.People.SelectMany(p => p.Blocks))
+        {
+            block.Source = Sources.Own;
         }
 
         var built = ScheduleBuilder.Build(packet, level, reply.Result.Value);
