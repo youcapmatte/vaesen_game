@@ -487,10 +487,12 @@ void UVaesenApiSubsystem::EnterWorld(const FString& CharacterId, FEnterWorldCall
 	Request->ProcessRequest();
 }
 
-void UVaesenApiSubsystem::JoinWorld(const FString& WorldId, FEnterWorldCallback OnComplete)
+void UVaesenApiSubsystem::TravelToWorld(const FString& WorldId, const FString& CharacterId, FEnterWorldCallback OnComplete)
 {
-	const auto Request = CreateRequest(TEXT("POST"), FString::Printf(TEXT("/api/sessions/worlds/%s/join"), *FGenericPlatformHttp::UrlEncode(WorldId)));
-	Request->SetContentAsString(TEXT("{}"));
+	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("characterId"), CharacterId);
+	const auto Request = CreateRequest(TEXT("POST"), FString::Printf(TEXT("/api/sessions/worlds/%s/travel"), *FGenericPlatformHttp::UrlEncode(WorldId)));
+	Request->SetContentAsString(VaesenApiEnvelope::ToJson(Body));
 	Request->OnProcessRequestComplete().BindWeakLambda(this,
 		[OnComplete = MoveTemp(OnComplete)](FHttpRequestPtr Req, FHttpResponsePtr Response, bool bConnected)
 		{

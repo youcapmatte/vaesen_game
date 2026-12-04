@@ -29,6 +29,9 @@ public sealed class WorldSessionService(
 
     private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
 
+    /// <summary>How long after a character enters a world a report that it left is taken to be about the world before.</summary>
+    public const int TravelGraceSeconds = 45;
+
     /// <summary>Joins a shared world by id (one session for everyone).</summary>
     public async Task<JoinWorldResult> JoinAsync(string worldId, string playerId, CancellationToken cancellationToken)
     {
@@ -99,12 +102,63 @@ public sealed class WorldSessionService(
     }
 
     /// <summary>A game server reports that a character left its world (logged out or lost the connection).</summary>
+    /// <summary>
+    /// Takes a character its player is playing from where it is to a shared world, such as the level of a case: the
+    /// carriage from the hub. As <see cref="JoinAsync"/>, but for a character, so the world becomes where the character
+    /// is (and its voice room).
+    /// </summary>
+    public async Task<JoinWorldResult> TravelAsync(string accountId, string characterId, string worldId, CancellationToken cancellationToken)
+    {
+        var world = FindWorld(worldId);
+        if (world is null || world.IsGuildHub)
+        {
+            return JoinWorldResult.UnknownWorld();
+        }
+
+        var character = Character.IsValidId<Character>(characterId)
+            ? await characters.GetAsync(characterId, cancellationToken).ConfigureAwait(false)
+            : null;
+        if (character is null)
+        {
+            return JoinWorldResult.CharacterNotFound();
+        }
+
+        var guild = await guilds.GetAsync(character.GuildId, cancellationToken).ConfigureAwait(false);
+        if (guild is null || !string.Equals(guild.GetPlayerOf(character.Id), accountId, StringComparison.Ordinal))
+        {
+            return JoinWorldResult.NotYourCharacter();
+        }
+
+        if (!await subscriptions.HasActiveSubscriptionAsync(accountId, cancellationToken))
+        {
+            return JoinWorldResult.NoSubscription();
+        }
+
+        var sessionName = world.GetSessionName(guild.Id);
+        var result = await JoinInstanceAsync(world, sessionName, guild.Id, character.Id, cancellationToken).ConfigureAwait(false);
+        if (result.Status == JoinWorldStatus.Ready)
+        {
+            await SetLocationAsync(character, new CharacterLocation { WorldId = world.Id, SessionName = sessionName, EnteredAt = Now }, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        return result with { SessionName = sessionName };
+    }
+
     public async Task<bool> CharacterLeftAsync(string characterId, CancellationToken cancellationToken)
     {
         var character = await characters.GetAsync(characterId, cancellationToken).ConfigureAwait(false);
         if (character is null)
         {
             return false;
+        }
+
+        // A character that travelled between worlds enters the new one before the old one's server reports it gone. That
+        // late report is about the world it left, not the one it is in now, and must not close its new location or
+        // free it for another player.
+        if (character.LastLocation is { LeftAt: null } entered && Now - entered.EnteredAt < TimeSpan.FromSeconds(TravelGraceSeconds))
+        {
+            return true;
         }
 
         if (character.LastLocation is { LeftAt: null } location)

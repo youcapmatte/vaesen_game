@@ -8,7 +8,7 @@
  * A place in a map that takes a player to another world: the carriage at the castle gate that goes to Gruvbo.
  *
  * Standing within Radius of it for BoardSeconds boards it. The player's own client then asks the API to join the
- * world (POST /api/sessions/worlds/{WorldId}/join) and travels there with the loading screen, exactly as Play does
+ * world (POST /api/sessions/worlds/{WorldId}/travel) and travels there with the loading screen, exactly as Play does
  * from character select. Nothing happens on a server, and nothing for a player without a character.
  *
  * There is no prompt yet: a sign in the map says where to stand, and a line on screen counts down.

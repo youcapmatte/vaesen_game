@@ -50,6 +50,24 @@ public sealed class SessionController : ControllerBase
     }
 
     /// <summary>
+    /// Takes the character the player is playing to a shared world by its id (the carriage from the hub to a case's
+    /// level). Same answers as join; the world becomes where the character is, and so its voice room.
+    /// </summary>
+    [HttpPost("worlds/{worldId}/travel")]
+    public async Task<ActionResult<ResultBase<JoinWorldResponse>>> Travel([FromRoute] string worldId, [FromBody] EnterWorldRequest? request, CancellationToken cancellationToken)
+    {
+        var accountId = await GetAccountIdAsync(cancellationToken).ConfigureAwait(false);
+        if (accountId is null)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new ResultBase<JoinWorldResponse>().Fail("No account for this sign-in.", ErrorCodes.Forbidden));
+        }
+
+        var characterId = request?.CharacterId ?? User.FindFirst("character")?.Value ?? "";
+        var result = await _sessions.TravelAsync(accountId, characterId, worldId, cancellationToken).ConfigureAwait(false);
+        return ToResponse(result, $"Unknown world '{worldId}', or character not found.");
+    }
+
+    /// <summary>
     /// Puts the character the player just claimed (Play) into the world: back into the instance it just left if that's
     /// still running, else its guild's hub. Same answers as join; 403 if the caller doesn't hold the character's claim.
     /// </summary>

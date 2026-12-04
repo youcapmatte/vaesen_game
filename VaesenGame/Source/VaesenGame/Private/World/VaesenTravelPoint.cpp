@@ -86,7 +86,7 @@ void AVaesenTravelPoint::Leave()
 
 	const FString CharacterId = Session->GetSelectedCharacter().Id;
 	Say(FString::Printf(TEXT("Travelling to %s..."), *Name), 10.0f);
-	Api->JoinWorld(WorldId, [WeakThis = TWeakObjectPtr<AVaesenTravelPoint>(this), CharacterId, Name](bool bSuccess, const FVaesenEnterWorldResponse& Response, const FString& Error)
+	Api->TravelToWorld(WorldId, CharacterId, [WeakThis = TWeakObjectPtr<AVaesenTravelPoint>(this), CharacterId, Name](bool bSuccess, const FVaesenEnterWorldResponse& Response, const FString& Error)
 	{
 		AVaesenTravelPoint* const This = WeakThis.Get();
 		if (!This)
