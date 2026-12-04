@@ -12,6 +12,8 @@
 #include "HttpModule.h"
 #include "Interfaces/IHttpResponse.h"
 #include "Npc/VaesenNpcSubsystem.h"
+#include "Player/VaesenPlayerController.h"
+#include "Serialization/JsonWriter.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
@@ -172,6 +174,21 @@ void UVaesenNpcBehaviourSubsystem::FetchCase()
 			}
 		}
 
+		Clues.Reset();
+		const TArray<TSharedPtr<FJsonValue>>* Found = nullptr;
+		if (Result->TryGetArrayField(TEXT("clues"), Found))
+		{
+			for (const TSharedPtr<FJsonValue>& Value : *Found)
+			{
+				const TSharedPtr<FJsonObject> Json = Value->AsObject();
+				FClue& Clue = Clues.AddDefaulted_GetRef();
+				Clue.ChannelId = Json->GetStringField(TEXT("channelId"));
+				Clue.PlaceId = Json->GetStringField(TEXT("placeId"));
+				Json->TryGetStringField(TEXT("affordanceId"), Clue.AffordanceId);
+				Json->TryGetStringArrayField(TEXT("rolls"), Clue.Rolls);
+			}
+		}
+
 		const TSharedPtr<FJsonObject>* Clock = nullptr;
 		if (Result->TryGetObjectField(TEXT("clock"), Clock))
 		{
@@ -179,7 +196,7 @@ void UVaesenNpcBehaviourSubsystem::FetchCase()
 		}
 
 		bPlaceEveryone = true;
-		UE_LOG(LogVaesenNpcBehaviour, Log, TEXT("Schedules for %d people from the API."), People.Num());
+		UE_LOG(LogVaesenNpcBehaviour, Log, TEXT("Schedules for %d people and %d clues to find from the API."), People.Num(), Clues.Num());
 	});
 	Request->ProcessRequest();
 }
@@ -591,6 +608,8 @@ void UVaesenNpcBehaviourSubsystem::Think()
 		}
 	}
 
+	LookForClues();
+
 	// The whole village, once an in-world hour, for whoever reads the log.
 	if (Now - LastLoggedAt > 60.0 / FMath::Max(ClockRate, 0.01))
 	{
@@ -600,6 +619,111 @@ void UVaesenNpcBehaviourSubsystem::Think()
 			UE_LOG(LogVaesenNpcBehaviour, Log, TEXT("%s"), *Line);
 		}
 	}
+}
+
+void UVaesenNpcBehaviourSubsystem::LookForClues()
+{
+	if (Clues.IsEmpty())
+	{
+		return;
+	}
+
+	if (!bMapRead)
+	{
+		ReadMap();
+	}
+
+	const double Now = GetWorld()->GetTimeSeconds();
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		AVaesenPlayerController* const Player = Cast<AVaesenPlayerController>(It->Get());
+		const APawn* const Pawn = Player ? Player->GetPawn() : nullptr;
+		if (!Pawn)
+		{
+			continue;
+		}
+
+		for (const FClue& Clue : Clues)
+		{
+			// At the spot where the map has it, at the place otherwise.
+			const FMarker* Marker = Clue.AffordanceId.IsEmpty() ? nullptr : Markers.Find(FName(*(TEXT("place:") + Clue.AffordanceId)));
+			Marker = Marker ? Marker : Markers.Find(FName(*(TEXT("place:") + Clue.PlaceId)));
+			if (!Marker)
+			{
+				continue;
+			}
+
+			const FString Key = FString::Printf(TEXT("%u/%s"), Player->GetUniqueID(), *Clue.ChannelId);
+			FLook& Look = Looks.FindOrAdd(Key);
+			const FVector Away = Pawn->GetActorLocation() - Marker->Location;
+			if (Look.bSeen || Away.Size2D() > ClueRadius || FMath::Abs(Away.Z) > 300.0)
+			{
+				Look.Stayed = 0.0f;
+				continue;
+			}
+
+			Look.Stayed += ThinkInterval;
+			if (!Look.bAsking && Now >= Look.AskAgainAt && Look.Stayed >= (Clue.Rolls.IsEmpty() ? ClueSeconds : SearchSeconds))
+			{
+				AskForClue(*Player, Clue, Key);
+			}
+		}
+	}
+}
+
+void UVaesenNpcBehaviourSubsystem::AskForClue(AVaesenPlayerController& Player, const FClue& Clue, const FString& Key)
+{
+	const FVaesenNpcCase* const Case = FindCase();
+	if (!Case)
+	{
+		return;
+	}
+
+	Looks.FindOrAdd(Key).bAsking = true;
+
+	FString Body;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Body);
+	Writer->WriteObjectStart();
+	Writer->WriteValue(TEXT("channelId"), Clue.ChannelId);
+	// No dice yet: having searched the spot for long enough stands in for the roll succeeding.
+	Writer->WriteArrayStart(TEXT("rolls"));
+	for (const FString& Roll : Clue.Rolls)
+	{
+		Writer->WriteValue(Roll);
+	}
+	Writer->WriteArrayEnd();
+	Writer->WriteObjectEnd();
+	Writer->Close();
+
+	const auto Request = FHttpModule::Get().CreateRequest();
+	Request->SetURL(FString::Printf(TEXT("%s/api/behaviour/%s/cases/%s/found"), *UVaesenSettings::Get()->ApiBaseUrl,
+		*FGenericPlatformHttp::UrlEncode(Case->SocietyId), *FGenericPlatformHttp::UrlEncode(Case->MysteryId)));
+	Request->SetVerb(TEXT("POST"));
+	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
+	Request->SetContentAsString(Body);
+	Request->OnProcessRequestComplete().BindWeakLambda(this, [this, Key, ChannelId = Clue.ChannelId, WeakPlayer = TWeakObjectPtr<AVaesenPlayerController>(&Player)](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
+	{
+		FLook& Look = Looks.FindOrAdd(Key);
+		Look.bAsking = false;
+		Look.AskAgainAt = GetWorld()->GetTimeSeconds() + 30.0;
+
+		const TSharedPtr<FJsonObject> Result = bConnected && Response.IsValid() && EHttpResponseCodes::IsOk(Response->GetResponseCode()) ? ResultOf(Response) : nullptr;
+		bool bFound = false;
+		FString Reveal;
+		if (!Result.IsValid() || !Result->TryGetBoolField(TEXT("found"), bFound) || !bFound || !Result->TryGetStringField(TEXT("reveal"), Reveal))
+		{
+			// Not to be found yet (the wrong time of day, or something they must learn first): they may look again later.
+			return;
+		}
+
+		Look.bSeen = true;
+		if (AVaesenPlayerController* const Finder = WeakPlayer.Get())
+		{
+			Finder->ClientNotice(Reveal);
+			UE_LOG(LogVaesenNpcBehaviour, Log, TEXT("A player found clue %s."), *ChannelId);
+		}
+	});
+	Request->ProcessRequest();
 }
 
 TArray<FString> UVaesenNpcBehaviourSubsystem::Describe() const

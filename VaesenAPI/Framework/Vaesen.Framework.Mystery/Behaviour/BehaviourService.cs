@@ -70,6 +70,23 @@ public sealed class PlannedPerson
     public Dictionary<string, List<PlannedStretch>> Days { get; set; } = [];
 }
 
+/// <summary>A clue of the case that no person tells, and where it is. What it shows is given only when it is found.</summary>
+public sealed class CaseClue
+{
+    [JsonProperty("channelId")]
+    public string ChannelId { get; set; } = "";
+
+    [JsonProperty("placeId")]
+    public string PlaceId { get; set; } = "";
+
+    [JsonProperty("affordanceId")]
+    public string? AffordanceId { get; set; }
+
+    /// <summary>The skills it takes a roll with to find, if any ("investigation").</summary>
+    [JsonProperty("rolls")]
+    public List<string> Rolls { get; set; } = [];
+}
+
 /// <summary>What the game server needs to walk a case's people: the clock, and everyone's week.</summary>
 public sealed class CaseBehaviour
 {
@@ -82,13 +99,16 @@ public sealed class CaseBehaviour
 
     [JsonProperty("people")]
     public List<PlannedPerson> People { get; set; } = [];
+
+    [JsonProperty("clues")]
+    public List<CaseClue> Clues { get; set; } = [];
 }
 
 /// <summary>
 /// The clock of each Society's world and the weeks of the people in its cases, for the game server (BH-100). Clocks
 /// are kept in memory and in a file beside the cases, so a restart of the API does not turn the day back.
 /// </summary>
-public sealed class BehaviourService(ICasePacketStore cases, IContentStore content, IOptions<MysteryOptions> options)
+public sealed class BehaviourService(ICasePacketStore cases, IContentStore content, IOptions<MysteryOptions> options, Knowledge.KnowledgeWriter? writer = null)
 {
     private readonly ConcurrentDictionary<string, WorldClock> clocks = new(StringComparer.Ordinal);
     private readonly object gate = new();
@@ -239,6 +259,13 @@ public sealed class BehaviourService(ICasePacketStore cases, IContentStore conte
         {
             Clock = clock.Result,
             Times = DayTimes.Now(clock.Result.Weekday, (int)clock.Result.Minute),
+            Clues = packet.Channels.Where(c => string.IsNullOrEmpty(c.SourceCharacterId) && !string.IsNullOrEmpty(c.PlaceId)).Select(c => new CaseClue
+            {
+                ChannelId = c.Id,
+                PlaceId = c.PlaceId!,
+                AffordanceId = string.IsNullOrEmpty(c.AffordanceId) ? null : c.AffordanceId,
+                Rolls = c.Access.Requires.Select(Knowledge.AccessRequirementReader.RollOf).Where(r => r is not null).Select(r => r!).ToList(),
+            }).ToList(),
             People = schedules.People.Select(person => new PlannedPerson
             {
                 CharacterId = person.CharacterId,
@@ -255,6 +282,25 @@ public sealed class BehaviourService(ICasePacketStore cases, IContentStore conte
                 }).ToList()),
             }).ToList(),
         });
+    }
+
+    /// <summary>A player at a clue's place looks for it, at the time the world's clock shows.</summary>
+    public async Task<ResultBase<Knowledge.FoundOutcome>> FoundAsync(string societyId, string mysteryId, string channelId, List<string>? rolls, CancellationToken cancellationToken = default)
+    {
+        if (writer is null)
+        {
+            return new ResultBase<Knowledge.FoundOutcome>().Fail("The ledger is not set up.", ErrorCodes.Invalid);
+        }
+
+        var clock = await ClockAsync(societyId, mysteryId, null, cancellationToken).ConfigureAwait(false);
+        return await writer.RecordFoundAsync(new Knowledge.FoundReport
+        {
+            SocietyId = societyId,
+            MysteryId = mysteryId,
+            ChannelId = channelId,
+            Rolls = rolls ?? [],
+            Times = clock.Result is { } now ? DayTimes.Now(now.Weekday, (int)now.Minute) : [],
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     private string Folder => Path.Combine(

@@ -35,6 +35,10 @@ struct FVaesenNpcCase
  *   A place's "at:<id>" tag names the waypoint it is entered from. No navigation mesh is used.
  * - Stops an NPC while it is in a conversation, and sends it on its way after.
  * - After a skip of the clock, puts everyone where they would be and does not walk them there.
+ * - Lets players find the clues of the case that no person tells (a trace, a document). A player who stays at a
+ *   clue's place for a few seconds has looked: the server asks the API whether it can be found now, and if so shows
+ *   that player what they see (as a notice, like a subtitle) and the engine records it. There are no dice yet:
+ *   where a clue takes a roll to find, searching the spot for longer stands in for the roll succeeding.
  *
  * An NPC that cannot reach its place by walking (no path, or stuck) is put there: the case depends on where people
  * are, so being there comes before how they got there. That is logged.
@@ -87,6 +91,18 @@ protected:
 	UPROPERTY(Config)
 	float LingerSeconds = 5.0f;
 
+	/** How near a clue's place a player must be to look for it (cm). */
+	UPROPERTY(Config)
+	float ClueRadius = 350.0f;
+
+	/** How long they must stay there to see what is plainly there (seconds). */
+	UPROPERTY(Config)
+	float ClueSeconds = 3.0f;
+
+	/** How long they must stay to find what takes a roll: searching stands in for the roll until there are dice. */
+	UPROPERTY(Config)
+	float SearchSeconds = 10.0f;
+
 private:
 	struct FStretch
 	{
@@ -128,6 +144,24 @@ private:
 		TWeakObjectPtr<AVaesenBaseCharacter> Npc;
 	};
 
+	/** A clue of the case that no person tells. */
+	struct FClue
+	{
+		FString ChannelId;
+		FString PlaceId;
+		FString AffordanceId;
+		TArray<FString> Rolls;
+	};
+
+	/** One player's looking at one clue. */
+	struct FLook
+	{
+		float Stayed = 0.0f;
+		double AskAgainAt = 0.0;
+		bool bAsking = false;
+		bool bSeen = false;
+	};
+
 	/** A marker in the map: where it is, which way it faces, and the waypoint it is entered from. */
 	struct FMarker
 	{
@@ -149,9 +183,14 @@ private:
 	TArray<FVector> FindWay(FName From, FName To) const;
 	FName NearestNode(const FVector& Location) const;
 	void Walk(float DeltaTime);
+	void LookForClues();
+	void AskForClue(class AVaesenPlayerController& Player, const FClue& Clue, const FString& Key);
 	void Place(AVaesenBaseCharacter& Npc, FTask& Task) const;
 
 	TMap<FString, FPerson> People;
+	TArray<FClue> Clues;
+	/** "<player>/<channel>" to how that player's looking for that clue stands. */
+	TMap<FString, FLook> Looks;
 	bool bMapRead = false;
 	TMap<FName, FMarker> Markers;
 	TMap<FName, FVector> Nodes;

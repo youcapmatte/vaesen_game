@@ -74,6 +74,39 @@ public sealed class LedgerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_clue_no_person_tells_is_found_when_its_conditions_hold_and_not_before()
+    {
+        var writer = Writer();
+        // c2: a trace told by nobody, to be seen only at night. c3: found with a roll of inspection.
+        FoundReport At(string channel, string[]? times = null, string[]? rolls = null) =>
+            new() { SocietyId = "society-test", MysteryId = packet.MysteryId, ChannelId = channel, Times = [.. times ?? []], Rolls = [.. rolls ?? []] };
+
+        var byDay = await writer.RecordFoundAsync(At("c2", times: ["day"]));
+        Assert.False(byDay.Result!.Found);
+        Assert.Null(byDay.Result.Reveal);
+        Assert.Equal(["time:night"], byDay.Result.Unmet);
+
+        var byNight = await writer.RecordFoundAsync(At("c2", times: ["night"]));
+        Assert.True(byNight.Result!.Found);
+        Assert.Equal(packet.FindChannel("c2")!.Reveal, byNight.Result.Reveal);
+        Assert.True(byNight.Result.Recorded);
+        var entry = Assert.Single((await writer.LedgerAsync("society-test", packet.MysteryId)).Entries);
+        Assert.Equal(("f4", "", "c2"), (entry.FactId, entry.SourceCharacterId, entry.ChannelId));
+
+        // Found again: seen again, recorded once.
+        var again = await writer.RecordFoundAsync(At("c2", times: ["night"]));
+        Assert.True(again.Result!.Found);
+        Assert.False(again.Result.Recorded);
+
+        // A roll the server has not passed finds nothing; passed, it does.
+        Assert.False((await writer.RecordFoundAsync(At("c3"))).Result!.Found);
+        Assert.True((await writer.RecordFoundAsync(At("c3", rolls: ["inspection"]))).Result!.Found);
+
+        // What a person tells is told, not found.
+        Assert.Equal(ErrorCodes.NotFound, (await writer.RecordFoundAsync(At("c5"))).ErrorCode);
+    }
+
+    [Fact]
     public async Task What_the_players_have_learned_opens_what_waits_on_it()
     {
         var writer = Writer();

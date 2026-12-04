@@ -24,6 +24,16 @@ public sealed class BehaviourController(BehaviourService behaviour) : Controller
         return result.Success ? Ok(result) : result.ErrorCode == ErrorCodes.NotFound ? NotFound(result) : BadRequest(result);
     }
 
+    /// <summary>
+    /// A player at a clue's place looks for it. Found, the answer carries what they see, and its fact is in the ledger.
+    /// </summary>
+    [HttpPost("{societyId}/cases/{mysteryId}/found")]
+    public async Task<ActionResult<ResultBase<Knowledge.FoundOutcome>>> Found(string societyId, string mysteryId, [FromBody] Knowledge.FoundReport? report, CancellationToken cancellationToken)
+    {
+        var result = await behaviour.FoundAsync(societyId, mysteryId, report?.ChannelId ?? "", report?.Rolls, cancellationToken).ConfigureAwait(false);
+        return result.Success ? Ok(result) : result.ErrorCode == ErrorCodes.NotFound ? NotFound(result) : BadRequest(result);
+    }
+
     /// <summary>The world's clock now. A world that has no clock yet starts when the case's Society arrives.</summary>
     [HttpGet("{societyId}/clock")]
     public async Task<ActionResult<ResultBase<WorldClock>>> Clock(string societyId, [FromQuery] string? mysteryId, CancellationToken cancellationToken)

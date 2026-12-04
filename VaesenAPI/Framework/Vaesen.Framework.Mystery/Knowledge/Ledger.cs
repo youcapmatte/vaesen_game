@@ -74,6 +74,49 @@ public sealed class RevealOutcome
     public List<string> Rejected { get; set; } = [];
 }
 
+/// <summary>A clue that is not told by a person: a player is at its place and looks for it.</summary>
+public sealed class FoundReport
+{
+    [JsonProperty("societyId")]
+    public string SocietyId { get; set; } = "";
+
+    [JsonProperty("mysteryId")]
+    public string MysteryId { get; set; } = "";
+
+    [JsonProperty("channelId")]
+    public string ChannelId { get; set; } = "";
+
+    /// <summary>The skills a roll has succeeded with at this spot. The server decides a roll; a model never does (KB-012).</summary>
+    [JsonProperty("rolls")]
+    public List<string> Rolls { get; set; } = [];
+
+    /// <summary>The time words that hold now ("night"); filled from the world's clock by the API.</summary>
+    [JsonProperty("times")]
+    public List<string> Times { get; set; } = [];
+}
+
+public sealed class FoundOutcome
+{
+    /// <summary>The clue can be found in this state of play: every condition of its channel holds.</summary>
+    [JsonProperty("found")]
+    public bool Found { get; set; }
+
+    /// <summary>What the finder sees, when found.</summary>
+    [JsonProperty("reveal")]
+    public string? Reveal { get; set; }
+
+    [JsonProperty("factId")]
+    public string? FactId { get; set; }
+
+    /// <summary>Its fact was new to the ledger and is now in it.</summary>
+    [JsonProperty("recorded")]
+    public bool Recorded { get; set; }
+
+    /// <summary>The conditions that do not hold yet, when not found.</summary>
+    [JsonProperty("unmet")]
+    public List<string> Unmet { get; set; } = [];
+}
+
 /// <summary>
 /// The first part of the knowledge writer (KB-140): the only code that writes the discovered-facts ledger. It records
 /// a fact as discovered when a cast member has told it and it was theirs to tell: Open or Guarded for them in the
@@ -147,6 +190,59 @@ public sealed class KnowledgeWriter(ICasePacketStore cases, IOptions<MysteryOpti
             if (outcome.Recorded.Count > 0)
             {
                 Save(ledger);
+            }
+        }
+
+        return ret.Ok(outcome);
+    }
+
+    /// <summary>
+    /// A player looks for a clue that no person tells: a trace, a document, something that happens at a place. It is
+    /// found when every condition of its channel holds (a time of day, a fact the players must already hold, a roll
+    /// the server says succeeded); being at its place is the caller's to have checked. Found, its fact goes into the
+    /// ledger with the channel as its source.
+    /// </summary>
+    public async Task<ResultBase<FoundOutcome>> RecordFoundAsync(FoundReport report, CancellationToken cancellationToken = default)
+    {
+        var ret = new ResultBase<FoundOutcome>();
+        if (!Safe(report.SocietyId) || !Safe(report.MysteryId))
+        {
+            return ret.Fail("societyId and mysteryId are required.", ErrorCodes.Invalid);
+        }
+
+        var stored = await cases.GetAsync(report.SocietyId, report.MysteryId, cancellationToken).ConfigureAwait(false);
+        if (!stored.Success || stored.Result is null)
+        {
+            return ret.Fail("There is no such case.", ErrorCodes.NotFound);
+        }
+
+        var packet = stored.Result.Packet;
+        if (packet.FindChannel(report.ChannelId) is not { } channel || !string.IsNullOrEmpty(channel.SourceCharacterId))
+        {
+            return ret.Fail("There is no such clue to be found: a channel a person tells is told, not found.", ErrorCodes.NotFound);
+        }
+
+        var outcome = new FoundOutcome { FactId = channel.FactId };
+        lock (Gates.GetOrAdd($"{report.SocietyId}/{report.MysteryId}", _ => new object()))
+        {
+            var ledger = Load(report.SocietyId, report.MysteryId);
+            var state = DisclosureState.AtStart(packet);
+            state.KnownFactIds.UnionWith(ledger.Entries.Select(e => e.FactId));
+            state.Rolls.UnionWith(report.Rolls);
+            state.Times.UnionWith(report.Times);
+            state.PlaceId = channel.PlaceId;
+
+            outcome.Unmet = Disclosure.Unmet(channel.Access, state);
+            if (outcome.Unmet.Count == 0)
+            {
+                outcome.Found = true;
+                outcome.Reveal = channel.Reveal;
+                if (!state.KnownFactIds.Contains(channel.FactId))
+                {
+                    ledger.Entries.Add(new LedgerEntry { FactId = channel.FactId, SourceCharacterId = "", ChannelId = channel.Id, RecordedAtUtc = DateTime.UtcNow });
+                    Save(ledger);
+                    outcome.Recorded = true;
+                }
             }
         }
 
