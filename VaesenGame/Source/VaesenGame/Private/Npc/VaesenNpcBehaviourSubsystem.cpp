@@ -14,6 +14,7 @@
 #include "Npc/VaesenNpcSubsystem.h"
 #include "Player/VaesenPlayerController.h"
 #include "Serialization/JsonWriter.h"
+#include "World/VaesenWorldTime.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
@@ -256,6 +257,14 @@ void UVaesenNpcBehaviourSubsystem::TakeClock(const TSharedPtr<FJsonObject>& Cloc
 	ClockSkips = Skips;
 	ClockTakenAt = GetWorld()->GetTimeSeconds();
 	bHaveClock = true;
+
+	// What every client sees of it: the time of day, which turns the sun.
+	AVaesenWorldTime* Time = AVaesenWorldTime::Get(GetWorld());
+	Time = Time ? Time : GetWorld()->SpawnActor<AVaesenWorldTime>();
+	if (Time)
+	{
+		Time->SetTime(ClockMinute, ClockRate, bRunning);
+	}
 }
 
 bool UVaesenNpcBehaviourSubsystem::GetClock(double& OutMinute, FString& OutWeekday) const

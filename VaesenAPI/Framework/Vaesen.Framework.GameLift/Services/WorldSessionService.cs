@@ -109,8 +109,9 @@ public sealed class WorldSessionService(
     /// </summary>
     public async Task<JoinWorldResult> TravelAsync(string accountId, string characterId, string worldId, CancellationToken cancellationToken)
     {
+        // Any world can be travelled to, the guild's hub included: that is the carriage home.
         var world = FindWorld(worldId);
-        if (world is null || world.IsGuildHub)
+        if (world is null)
         {
             return JoinWorldResult.UnknownWorld();
         }

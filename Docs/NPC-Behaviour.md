@@ -42,6 +42,10 @@ One clock per Society's world, owned by the engine and kept in `.data/clocks`. I
 
 When a pack is compiled and the caller does not say what time it is, the API takes the time words from the clock, so a channel that is told only at night is told at night. The director asks for a pack again after a minute.
 
+## Day and night
+
+`AVaesenWorldTime` is a small replicated actor the server sets from the engine's clock each time it reads it. On every client it carries the time forward and turns the map's sun: up in the south-east at seven, 34 degrees high at midday, down in the south-west at half past five, with forty minutes of twilight either side and a dim blue light through the night. `L_Gruvbo` has a fixed exposure (an unbound post-process volume), because automatic exposure brightens a dark scene until it looks like day. Only a map with a case has a clock, so the castle's light does not change.
+
 ## Walking
 
 People walk by waypoints the map script lays along the paths and in and out of every door, not by a navigation mesh. A navigation mesh was tried first and did not build on the script-made map; the waypoint network was quicker to get right than finding out why. Each marker names the waypoint it is entered from, and the server finds the shortest way over them.

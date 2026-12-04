@@ -138,6 +138,8 @@ def tower(x, y, width, height, cap, looks, folder, round_=True, lean=(0.0, 0.0))
 
 
 def lamp(x, y, z, strength=2500.0, reach=1600.0):
+    # A lamp throws no shadows, so it is kept weak and short of reach, or it lights the yard through the walls.
+    strength, reach = strength * 0.1, reach * 0.6
     light = spawn(unreal.PointLight, x, y, z, folder="Light", label="Lamp")
     component = light.light_component
     component.set_mobility(unreal.ComponentMobility.MOVABLE)

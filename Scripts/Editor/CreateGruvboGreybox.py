@@ -67,6 +67,8 @@ def level_affordances():
     return {place["id"]: list(walk(place.get("affordances") or [], None)) for place in level["places"]}
 
 
+# How bright the map is shown, in stops, with the sun at its daytime strength.
+EXPOSURE = float(os.environ.get("GREYBOX_EXPOSURE", "0.0"))
 SQUARE = (-112, 0)  # The square of mud and cinders between the station and the inn: where players arrive.
 LAKE = dict(at=(-45, 222), flat=38, fall=24, drop=3.0)
 TARN = dict(at=(-168, -176), flat=11, fall=10, drop=2.2)
@@ -290,8 +292,9 @@ def house(key, name, at, yaw, w, d, h, base, looks, door_width=1.3, labelled=Tru
     lx, ly = out(0, 0)
     lamp = spawn(unreal.PointLight, lx, ly, base + floor + h - 0.5, folder=folder, label=f"{key} lamp")
     lamp.light_component.set_mobility(unreal.ComponentMobility.MOVABLE)
-    lamp.light_component.set_intensity(1400.0 + 160.0 * w * d / 10.0)
-    lamp.light_component.set_attenuation_radius(max(w, d) * 100.0 + 300.0)
+    # Weak and short of reach: it throws no shadows, so a strong one would light the ground outside through the walls.
+    lamp.light_component.set_intensity(110.0 + 6.0 * w * d / 10.0)
+    lamp.light_component.set_attenuation_radius(max(w, d) * 55.0 + 150.0)
     lamp.light_component.set_light_color(unreal.LinearColor(1.0, 0.76, 0.5, 1.0))
     lamp.light_component.set_cast_shadows(False)
 
@@ -408,7 +411,7 @@ def build_trees(looks):
 def build_light():
     sun = spawn(unreal.DirectionalLight, 0, 0, 80, yaw=215.0, pitch=-32.0, folder="Light", label="Sun")
     sun.light_component.set_mobility(unreal.ComponentMobility.MOVABLE)
-    sun.light_component.set_intensity(4.0)
+    sun.light_component.set_intensity(7.0)
     sky = spawn(unreal.SkyLight, 0, 0, 90, folder="Light", label="Sky light")
     sky.light_component.set_mobility(unreal.ComponentMobility.MOVABLE)
     sky.light_component.set_editor_property("real_time_capture", True)
@@ -416,6 +419,19 @@ def build_light():
     fog = spawn(unreal.ExponentialHeightFog, 0, 0, 10, folder="Light", label="Fog")
     fog.component.set_editor_property("fog_density", 0.008)
     spawn(unreal.VolumetricCloud, 0, 0, 0, folder="Light", label="Clouds")
+
+    # A fixed exposure for the whole map. Left to itself the camera brightens a dark scene until it looks like day,
+    # and the night the world's clock brings (AVaesenWorldTime turns the sun) would never look like night.
+    exposure = spawn(unreal.PostProcessVolume, 0, 0, 0, folder="Light", label="Exposure")
+    exposure.set_editor_property("unbound", True)
+    settings = exposure.get_editor_property("settings")
+    settings.set_editor_property("override_auto_exposure_method", True)
+    settings.set_editor_property("auto_exposure_method", unreal.AutoExposureMethod.AEM_MANUAL)
+    settings.set_editor_property("override_auto_exposure_apply_physical_camera_exposure", True)
+    settings.set_editor_property("auto_exposure_apply_physical_camera_exposure", False)
+    settings.set_editor_property("override_auto_exposure_bias", True)
+    settings.set_editor_property("auto_exposure_bias", EXPOSURE)
+    exposure.set_editor_property("settings", settings)
 
 
 def build():
@@ -562,6 +578,19 @@ def build():
         block(CUBE, px + dx, py + dy, rim + 3.0 - 4.0, (0.5, 0.5, 14), looks["wood"], folder="Places/mine", label="whim post")
     block(CUBE, px, py, rim + 6.2, (19, 19, 0.4), looks["wood"], folder="Places/mine", label="whim deck", collide=False)
     sign("Storgruvan: the pit", px - 14, py, rim + 1.5, 180, "Places/mine", size=90.0)
+
+    # The carriage home, beside the station: standing by it travels back to Castle Gyllencreutz (AVaesenTravelPoint).
+    hx, hy = sx + 6.0, sy + 13.0
+    hz = ground(hx, hy)
+    block(CUBE, hx, hy, hz + 1.45, (3.4, 1.8, 1.7), looks["wood"], yaw=90.0, folder="Arrival", label="Carriage body")
+    block(CUBE, hx, hy, hz + 2.4, (3.8, 2.1, 0.15), looks["roof"], yaw=90.0, folder="Arrival", label="Carriage roof", collide=False)
+    block(CUBE, hx, hy + 3.6, hz + 1.1, (2.2, 0.7, 1.4), looks["roof"], yaw=90.0, folder="Arrival", label="Horse")
+    block(CYLINDER, hx - 3.0, hy, hz + 0.05, (5.0, 5.0, 0.04), looks["path"], folder="Arrival", label="Where to stand", collide=False)
+    sign("To Castle Gyllencreutz: stand here, by the carriage", hx - 3.0, hy, hz + 3.3, 180, "Arrival", size=42.0)
+    home = spawn(unreal.load_class(None, "/Script/VaesenGame.VaesenTravelPoint"), hx - 3.0, hy, hz + 1.0, folder="Arrival", label="Travel to Gyllencreutz")
+    home.set_editor_property("world_id", "gyllencreutz")
+    home.set_editor_property("display_name", "Castle Gyllencreutz")
+    home.set_editor_property("radius", 260.0)
 
     # Where players arrive: on the square, looking north at the inn.
     for index in range(6):
