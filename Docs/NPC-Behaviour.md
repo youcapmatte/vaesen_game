@@ -21,6 +21,12 @@ The people of a case walk their week in the game world. Each has a schedule: the
 | `Scripts/Editor/CreateGruvboGreybox.py` | The map: a marker for every affordance of the level (`place:<id>`), and the waypoints people walk by (`way:<id>`, `to:<id>`, and `at:<id>` on each marker). |
 | `Scripts/WorldClock.bat` | Read or change the world's clock from a console. |
 
+## Clues at places
+
+A case's channels that no person tells (a trace in the byre, a book on a shelf) are its clues to find. The API lists them with the schedules (`clues`: channel, place, affordance, the skills a roll would take). The game server watches for a player who stays within 3.5 m of a clue's marker: three seconds for what is plainly there, ten where it takes a roll. It then asks `POST api/behaviour/{society}/cases/{mystery}/found`. The engine checks the channel's conditions against the world's clock and the ledger, records the fact as discovered, and answers with what the finder sees, which the server shows that player as a notice. A clue whose conditions do not hold yet can be looked for again half a minute later.
+
+There are no dice yet, so searching the spot for longer stands in for the roll succeeding. That is a stand-in in the game server, not in the engine: the engine still only accepts a roll the server says was passed (KB-012).
+
 ## How a schedule is decided
 
 1. **The round of the trade.** From the occupation's words: a farm wife milks at five, keeps house, and is in bed by half past nine; a watchman sleeps in the morning and walks the mine at night. Everyone but the watchman is in church on Sunday morning. Some evenings at the inn, decided by a seed per person.
@@ -44,12 +50,14 @@ An NPC that makes no headway for 25 seconds is put at its place and the server l
 
 ## Checked
 
-- 8 tests in `BehaviourTests.cs`: no hole in any week, channels reachable, a night channel puts its source there at night, commitments hold over rounds, building twice changes nothing, broken schedules are reported, the clock runs, pauses, skips and changes rate.
+- 9 tests in `BehaviourTests.cs`: no hole in any week, channels reachable, a night channel puts its source there at night, commitments hold over rounds, building twice changes nothing, broken schedules are reported, the clock runs, pauses, skips and changes rate.
 - On a test server with the Gruvbo case: 11 people got their targets from the API; the night watchman walked from the inn to the mine over eight waypoints; after a skip to Thursday 23:10 the hunt's people were placed at Hyttbacken and the rest in bed.
-- Not checked: anything seen from a client. The API's AWS sign-in had expired during the night, so no character could log in.
+- In play inside the editor, with a server beside the client: all eleven people present, some walking, four standing in the kitchen at Östansjö for the evening meal. Indoors was nearly black, so every house got a lamp.
+- Not checked: a logged-in player's journey, and voice. The API's AWS sign-in had expired during the night, so no character could log in.
 
 ## Not built, against the specification's v1
 
+- **Model drafts in the generator proper.** CaseLab drafts schedules after generating a case; `MysteryGenerator` itself does not, so a case generated another way gets the rounds and its channels' blocks only, built when the game server asks.
 - **State Tree** (BH-001). The tasks are plain C++ in the subsystem: walk to, stay, next block.
 - **Residents who are not in the case** (BH-022). Only the case's cast has schedules and bodies.
 - **Travel time in the validator** (BH-034). The engine has no distances between places.

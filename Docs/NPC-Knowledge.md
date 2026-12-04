@@ -148,7 +148,19 @@ Built on 4 December 2026 as the first part of step 3 of the build order. Not the
 - **The reveal check in the director** (`claude.py` `RevealCheck`, `npc.py` `check_reveals`): after a reply has been spoken, a fast model reads the words against the facts in the pack and names those stated (KB-121). They are reported to the engine, and the NPC's packs are then asked for anew. It runs beside the conversation, with a timeout of 8 seconds, and a failure records nothing (KB-122).
 - **Tried once against the running API:** the old bergsman stated a Guarded fact in his own words; the check named it, the ledger recorded it with him as the source; small talk named nothing; a fact that was not his to tell was refused.
 
-Not here yet: the players' own claims as beliefs (KB-147), memories, trust through the writer, world events, physical clues writing to the ledger, and anything that shows the ledger in the game.
+- **Clues that no person tells** are found through `KnowledgeWriter.RecordFoundAsync` (see `Docs/NPC-Behaviour.md`, "Clues at places"): the channel's conditions are checked against the ledger, the time of day and the rolls the game server passes, and the fact is recorded with the channel as its source.
+
+Not here yet: the players' own claims as beliefs (KB-147), memories, trust through the writer, world events, and anything that shows the ledger in the game.
+
+## A fourth generated case
+
+"The Buckle on the Anvil" (same seed and level; 45 facts, 70 channels, 11 people; 28 calls, 5.10 dollars, of which the minds step 2.02; in `NpcDirector/evals/cases4/`). Generated after the critic was told the trust-alone rule and list edits learned to remove a channel's requirement.
+
+- Stored as "needs review" with two blocking findings open, against three for the third case. No list edit failed.
+- The `keptBack` finding was fixed and verified this time: the critic's fix no longer runs into the trust-alone rule.
+- No load-bearing fact on trust alone, 55 deflections, and the first minds answer passed without a repair round for deflections.
+- Still open: a hook finding whose fix broke provenance and was undone, and a fact that goes out of date after a beat moves an object.
+- Its schedules were drafted with it: 11 people, arriving Tuesday at 15:00, no issues. The first draft lost the model's own blocks because the model filled in the new `source` field; fixed and redrafted.
 
 ## Known soft spots
 

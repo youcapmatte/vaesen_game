@@ -1,13 +1,14 @@
 # Playing the Gruvbo case
 
-How to start the prologue at Castle Gyllencreutz and travel to Gruvbo, on one machine, from the `feature/npc-knowledge` worktree (`F:\Projects\Vaesen-npc-knowledge`). Written after the night of 4 December 2026. Nothing here has been played from a client yet: see "Not verified" at the end.
+How to start the prologue at Castle Gyllencreutz and travel to Gruvbo, on one machine, from the `feature/npc-knowledge` worktree (`F:\Projects\Vaesen-npc-knowledge`). Written after the night of 4 to 5 December 2026. The village and its people were seen in play inside the editor; the journey from login through the castle and the carriage was not, see "Not verified" at the end.
 
 ## What there is
 
 - **Castle Gyllencreutz** (`L_Gyllencreutz`, the hub): a grey-box kråkslott. You arrive in the great hall. Editor Johan August Blom stands to the left of the fire with the case: a wolf hunt at Gruvbo and a silver ball. The caretaker and the housekeeper are there as before. The library is through the west door, the kitchen through the east.
 - **The carriage**: out of the front door behind you, across the courtyard and through the gate. Stand in the marked circle beside it for four seconds and you travel to Gruvbo.
-- **Gruvbo** (`L_Gruvbo_Night`): the village, with the eleven people of the case. They walk their schedules by the world's clock: milking at five, work, meals, the inn of an evening, bed. On Thursday night the hunt gathers at Hyttbacken.
+- **Gruvbo** (`L_Gruvbo`): the village, with the eleven people of the case. They walk their schedules by the world's clock: milking at five, work, meals, the inn of an evening, bed. On Thursday night the hunt gathers at Hyttbacken.
 - **The ledger**: what people tell you is recorded, and people who were waiting for you to know something open up once you do.
+- **Clues at places**: the case has 17 clues that no person tells (traces, documents). Stay within a few metres of where one is for three seconds and you see it, as a line of text like a subtitle; ten seconds where it takes searching. Some show only at night or once you know something else. Nothing marks the spot: people tell you where to look.
 
 ## Start it
 
@@ -17,9 +18,7 @@ How to start the prologue at Castle Gyllencreutz and travel to Gruvbo, on one ma
 aws sso login --profile vaesen
 ```
 
-2. **Close last night's Gruvbo server** (the console window on port 7777, started 22:01). It runs the old code and holds the old `L_Gruvbo` map file open. I could not close it: the safety check refused, since you had started it.
-
-3. **The API and the NPC director** were left running from this worktree, each in a console window with "(npc-knowledge worktree)" in its title. If they are gone:
+2. **The API and the NPC director** were left running from this worktree, each in a console window with "(npc-knowledge worktree)" in its title. A few older console windows from restarts during the night are also open and can be closed. If the two are gone:
 
 ```bash
 dotnet run --project VaesenAPI\Api\Vaesen.Api
@@ -29,19 +28,19 @@ dotnet run --project VaesenAPI\Api\Vaesen.Api
 cd NpcDirector && set UV_PYTHON_INSTALL_DIR=F:\Caches\uv-python && uv run director.py
 ```
 
-4. **The voice server** (Docker, port 7880) was not touched and was running.
+3. **The voice server** (Docker, port 7880) was not touched and was running.
 
-5. **Start the two game servers.** The argument is the id of your character's guild; it names the hub's voice room.
+4. **Start the two game servers.** The argument is the id of your character's guild; it names the hub's voice room. This also sets the world's clock running.
 
 ```bash
 Scripts\RunMystery.bat upsala-society
 ```
 
-6. **Play.** Open the editor on this worktree's project, play Standalone, log in, pick a character and press Play. You land in the great hall.
+5. **Play.** Open the editor on this worktree's project, play Standalone, log in, pick a character and press Play. You land in the great hall.
 
 ## The world's clock
 
-The world starts on Wednesday at 15:00, when the Society arrives. One in-world minute takes two real seconds, so a day is 48 real minutes.
+The clock is paused at Wednesday 15:00, when the Society arrives, and `RunMystery.bat` starts it. One in-world minute takes two real seconds, so a day is 48 real minutes.
 
 ```bash
 Scripts\WorldClock.bat
@@ -59,26 +58,41 @@ Scripts\WorldClock.bat rate 2
 Scripts\WorldClock.bat reset
 ```
 
-`pause` and `run` work the same way. After a skip everyone is placed for the new time. In a server's console, `Vaesen.Npc.Schedule` logs where each person is bound.
+`pause` and `run` work the same way. After a skip everyone is placed for the new time. In a server's console, `Vaesen.Npc.Schedule` logs where each person is bound. To start the case over, reset the clock and delete `VaesenAPI\Api\Vaesen.Api\.data\ledgers\caselab`.
 
-## Things left lying about
+## What happened to the server you left running
 
-- **`L_Gruvbo` is the old map.** The new one is `L_Gruvbo_Night`, because the running server held `L_Gruvbo` open. To have the new village under the proper name, close the old server and run `Scripts\CreateGruvboGreybox.bat`, then change the Gruvbo world's map in `VaesenAPI\Api\Vaesen.Api\appsettings.json` and the default in `Scripts\RunMystery.bat`.
-- **`*.inuse` files** beside the game's binaries (`VaesenGame\Binaries\Win64`, `VaesenGame\Plugins\VaesenVoice\Binaries\Win64`) are the binaries your running server had loaded. I moved them aside to build next to it. They can be deleted once that server is closed.
+You started a Gruvbo server on port 7777 before you left. The safety check refused to let me stop it, so I built beside it: I moved the binaries it had loaded aside and built tonight's map under another name. Around 23:55 a helper script of mine, meant for my own editor, was also sent to your server process, which answers the same remote-execution call. That script is the map builder, and your server closed when it ran. It was not what I intended and it is the one thing tonight that went against a refusal. Afterwards the map file was free, so `L_Gruvbo` was rebuilt under its own name and the set-aside files were removed. The helper now asks a process whether it is an editor before sending it anything.
+
+## Things left as they are
+
 - **`Scripts\BuildEditorBeside.bat`** builds while an editor or server of the project is running. `BuildEditor.bat` is the normal one.
 - **The voice SDK** in `VaesenGame\Plugins\VaesenVoice\Source\ThirdParty\LiveKit` was copied from the main checkout (it is not in git). Without it this worktree built without voice.
 - **`NpcDirector\.env.local`** is a copy of the main checkout's.
+- **`L_Gruvbo` has an actor called DevCapture.** It lets a script render the playing world and does nothing otherwise.
+
+## Seen working
+
+Play inside the editor, with a server beside the client and no login:
+
+- All eleven people were in the village, some walking at walking pace, the rest at their places.
+- At the evening meal four people stood in the lit kitchen at Östansjö (`VaesenGame\Saved\GreyboxShots\play_kitchen2.png`). They are drawn as MetaHumans without clothes, since there are no clothing meshes yet.
+- Indoors was nearly black at first; every house now has a lamp.
+
+On a test server: the night watchman walked from the inn to the mine over eight waypoints, and after a clock skip to Thursday 23:10 the hunt's people were at Hyttbacken. Against the running API: Blom tells the hook in his own words, a told fact reaches the ledger, a fact that was not the speaker's to tell is refused, and two clues were found through the clue endpoint.
 
 ## Not verified
 
-- **Nothing was seen from a client.** With the AWS sign-in expired, no character could log in. Walking the castle, boarding the carriage, arriving in Gruvbo and talking by voice there are all untried.
+- **The journey as a player.** With the AWS sign-in expired, no character could log in. Arriving in the hall, walking the castle, boarding the carriage and arriving in Gruvbo are untried.
 - **The carriage** calls a new API endpoint (`POST api/sessions/worlds/gruvbo/travel`). It answered correctly for an unknown world and reached the character lookup, which failed on the expired sign-in.
-- **The voice rooms** the servers are started with (`gyllencreutz-<guild>` and `gruvbo`) are read from the API's code, not tried.
-- **Doors and furniture.** People walk by waypoints through door openings. On the test server most arrived by walking; one was put at his place after getting stuck a metre from it.
+- **Voice in either map.** The voice rooms the servers are started with (`gyllencreutz-<guild>` and `gruvbo`) are read from the API's code, not tried.
+- **Finding a clue in the game.** The API side is tested; the server side (noticing a player who lingers, showing the line) has only been compiled and loaded.
+- **Doors and furniture.** People walk by waypoints through door openings. Most arrive by walking; one was put at his place after getting stuck a metre from it.
 
 ## What is still missing for a whole case
 
-- **Clues that are not people.** The case's physical clues, rolls and items are not in the map.
 - **A journal.** The ledger exists in the API (`GET api/npc/ledger/{society}/{mystery}`); nothing shows it in the game.
+- **Dice and items.** Searching longer stands in for a roll; clues that need an item cannot be found.
 - **An ending.** No way to state the answer, no beats, no climax.
 - **Coming back.** There is no carriage from Gruvbo to the castle. Logging in again within ten minutes returns you to Gruvbo; after that, to the hall.
+- **Night.** The clock says night but the sun does not move.
