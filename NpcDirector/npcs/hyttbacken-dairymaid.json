@@ -1,0 +1,31 @@
+{
+  "name": "Margit Halvarsdotter",
+  "alsoCalled": [],
+  "role": "Dairymaid and housekeeper, at Hyttbacken Bergsmansgård.",
+  "forwardness": 0.3,
+  "attitude": 0,
+  "keywords": [
+    "dairymaid",
+    "housekeeper"
+  ],
+  "voice": {
+    "voiceId": "FGY2WhTYpPnrIDTdsKH5",
+    "stability": 0.55,
+    "similarity": 0.75,
+    "style": 0.05,
+    "speed": 1.0
+  },
+  "case": {
+    "societyId": "caselab",
+    "mysteryId": "mystery-fab4b607-d275-460c-bb12-215de2037fae",
+    "characterId": "npc-hyttbacken-dairymaid"
+  },
+  "deflection": "[wary] That's not a thing I'll speak of.",
+  "keyterms": [
+    "Gruvbo",
+    "Östansjö",
+    "Hyttbacken",
+    "Storgruvan",
+    "the Society"
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "name": "Signe Mikaelsdotter",
+  "alsoCalled": [],
+  "role": "Maid at Östansjö, at Östansjö Bergsmansgård.",
+  "forwardness": 0.3,
+  "attitude": 0,
+  "keywords": [
+    "maid",
+    "östansjö"
+  ],
+  "voice": {
+    "voiceId": "cgSgspJ2msm6clMCkdW9",
+    "stability": 0.55,
+    "similarity": 0.75,
+    "style": 0.05,
+    "speed": 1.0
+  },
+  "case": {
+    "societyId": "caselab",
+    "mysteryId": "mystery-fab4b607-d275-460c-bb12-215de2037fae",
+    "characterId": "npc-farm-maid-ostansjo"
+  },
+  "deflection": "[wary] That's not a thing I'll speak of.",
+  "keyterms": [
+    "Gruvbo",
+    "Östansjö",
+    "Hyttbacken",
+    "Storgruvan",
+    "the Society"
+  ]
+}

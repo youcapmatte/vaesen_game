@@ -26,6 +26,17 @@ struct FVaesenNpcSpawn
 	UPROPERTY(Config)
 	FVector Offset = FVector(400.0, 0.0, 0.0);
 
+	/**
+	 * Stands at the actor in the map with this tag, e.g. "place:inn", facing the way that actor faces. Offset is then
+	 * from that actor. Empty: from the map's first player start, facing it.
+	 */
+	UPROPERTY(Config)
+	FString Place;
+
+	/** "male" or "female", for the look it is given. Empty: whichever its id happens to give. */
+	UPROPERTY(Config)
+	FString Sex;
+
 	/** What it has with it: item classes, e.g. "/Game/Vaesen/Blueprints/Items/BP_Item_LampOil.BP_Item_LampOil_C". */
 	UPROPERTY(Config)
 	TArray<FString> Items;

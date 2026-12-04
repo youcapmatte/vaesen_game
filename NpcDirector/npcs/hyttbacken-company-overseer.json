@@ -1,0 +1,35 @@
+{
+  "name": "Algot Halvarsson",
+  "alsoCalled": [
+    "the overseer",
+    "overseer"
+  ],
+  "role": "Company overseer at Storgruvan, at Hyttbacken Bergsmansgård, Gruvbo.",
+  "forwardness": 0.3,
+  "attitude": 0,
+  "keywords": [
+    "company",
+    "overseer",
+    "storgruvan"
+  ],
+  "voice": {
+    "voiceId": "SOYHLrjzK2X1ezoPC6cr",
+    "stability": 0.55,
+    "similarity": 0.75,
+    "style": 0.05,
+    "speed": 0.95
+  },
+  "case": {
+    "societyId": "caselab",
+    "mysteryId": "mystery-fab4b607-d275-460c-bb12-215de2037fae",
+    "characterId": "npc-hyttbacken-company-overseer"
+  },
+  "deflection": "[wary] That's not a thing I'll speak of.",
+  "keyterms": [
+    "Gruvbo",
+    "Östansjö",
+    "Hyttbacken",
+    "Storgruvan",
+    "the Society"
+  ]
+}

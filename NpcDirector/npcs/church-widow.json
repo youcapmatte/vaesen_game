@@ -1,0 +1,33 @@
+{
+  "name": "Mirja Koski",
+  "alsoCalled": [],
+  "role": "Widow who takes in washing for the parish, at Gruvbo Church.",
+  "forwardness": 0.3,
+  "attitude": 0,
+  "keywords": [
+    "widow",
+    "takes",
+    "washing",
+    "parish"
+  ],
+  "voice": {
+    "voiceId": "XrExE9yKIg1WjnnlVkGX",
+    "stability": 0.55,
+    "similarity": 0.75,
+    "style": 0.05,
+    "speed": 0.95
+  },
+  "case": {
+    "societyId": "caselab",
+    "mysteryId": "mystery-fab4b607-d275-460c-bb12-215de2037fae",
+    "characterId": "npc-church-widow"
+  },
+  "deflection": "[wary] That's not a thing I'll speak of.",
+  "keyterms": [
+    "Gruvbo",
+    "Östansjö",
+    "Hyttbacken",
+    "Storgruvan",
+    "the Society"
+  ]
+}

@@ -162,7 +162,7 @@ void UVaesenNpcSubsystem::SpawnDevNpcs()
 	UWorld* const World = GetWorld();
 	const AGameModeBase* const GameMode = World->GetAuthGameMode();
 	const TActorIterator<APlayerStart> Start(World);
-	if (DevNpcs.IsEmpty() || !GameMode || !GameMode->DefaultPawnClass || !Start)
+	if (DevNpcs.IsEmpty() || !GameMode || !GameMode->DefaultPawnClass)
 	{
 		return;
 	}
@@ -175,9 +175,34 @@ void UVaesenNpcSubsystem::SpawnDevNpcs()
 			continue;
 		}
 
-		// Standing where the offset puts it, facing back to where players arrive.
-		const FVector Location = Start->GetActorLocation() + Start->GetActorRotation().RotateVector(Spawn.Offset);
-		const FRotator Rotation(0.0, (Start->GetActorLocation() - Location).Rotation().Yaw, 0.0);
+		FVector Location;
+		FRotator Rotation;
+		if (!Spawn.Place.IsEmpty())
+		{
+			// At its place in the map, facing as the marker does.
+			const AActor* Marker = nullptr;
+			for (TActorIterator<AActor> It(World); It && !Marker; ++It)
+			{
+				Marker = It->ActorHasTag(FName(*Spawn.Place)) ? *It : nullptr;
+			}
+			if (!Marker)
+			{
+				UE_LOG(LogVaesenNpc, Warning, TEXT("NPC '%s' has no place: nothing in the map is tagged '%s'."), *Spawn.NpcId, *Spawn.Place);
+				continue;
+			}
+			Location = Marker->GetActorLocation() + Marker->GetActorRotation().RotateVector(Spawn.Offset);
+			Rotation = FRotator(0.0, Marker->GetActorRotation().Yaw, 0.0);
+		}
+		else if (Start)
+		{
+			// Standing where the offset puts it, facing back to where players arrive.
+			Location = Start->GetActorLocation() + Start->GetActorRotation().RotateVector(Spawn.Offset);
+			Rotation = FRotator(0.0, (Start->GetActorLocation() - Location).Rotation().Yaw, 0.0);
+		}
+		else
+		{
+			continue;
+		}
 
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
@@ -195,8 +220,13 @@ void UVaesenNpcSubsystem::SpawnDevNpcs()
 		Npc->SpawnDefaultController();
 		if (AVaesenPlayerCharacter* const Body = Cast<AVaesenPlayerCharacter>(Npc))
 		{
-			// The same look every time for the same NPC.
-			Body->ApplyGeneratedAppearance(GetTypeHash(Spawn.NpcId));
+			// The same look every time for the same NPC. The seed's lowest bit is the sex of the look.
+			uint32 Seed = GetTypeHash(Spawn.NpcId);
+			if (!Spawn.Sex.IsEmpty())
+			{
+				Seed = (Seed & ~1u) | (Spawn.Sex.Equals(TEXT("male"), ESearchCase::IgnoreCase) ? 1u : 0u);
+			}
+			Body->ApplyGeneratedAppearance(Seed);
 
 			for (const FString& ItemPath : Spawn.Items)
 			{
