@@ -40,7 +40,7 @@ int Help()
                     Show what the assignment stage would choose (no model calls).
           generate  [--count 1] [--month 10] [--seed N] [--vaesen id] [--level id] [--origin id] [--out dir]
                     [--society id] [--return levelId]
-                    [--no-critic] [--approved-only] [--density low|medium|high] [--verbose]
+                    [--no-critic] [--no-schedule] [--approved-only] [--density low|medium|high] [--verbose]
                     Generate cases with the Anthropic API (needs ANTHROPIC_API_KEY) and write
                     {id}.json and {id}.md (report and generation log) to --out (default ./cases).
                     Without --society, every case is the lab's first: no history, and the level's
@@ -182,6 +182,35 @@ async Task<int> Generate()
         {
             Console.WriteLine($"  '{stored!.Packet.Title}': {stored.Packet.Facts.Count} facts, {stored.Packet.Channels.Count} channels, {stored.Packet.Cast.Count} people, " +
                 $"{stored.Packet.Validation.Issues.Count(x => !x.IsError)} warnings, {stored.Log.Sum(e => e.OutputTokens)} output tokens.");
+
+            // Where its people are through the week is written with the case (BH-021): one more model call.
+            if (!args2.Has("no-schedule"))
+            {
+                var content = await services.GetRequiredService<IContentStore>().GetPackAsync(services.GetRequiredService<Microsoft.Extensions.Options.IOptions<MysteryOptions>>().Value.SettingId);
+                if (content.Result?.FindLevel(stored.Packet.Level.LevelId) is { } level)
+                {
+                    var drafted = await services.GetRequiredService<ScheduleDrafter>().DraftAsync(stored.Packet, level);
+                    if (drafted.Success && drafted.Result is not null)
+                    {
+                        stored.Packet.Schedules = drafted.Result.Schedules;
+                    }
+                    else
+                    {
+                        // Without the draft: the everyday rounds, and what its channels ask for.
+                        Console.Error.WriteLine($"  The schedule draft failed ({drafted.ErrorMessage}); using the rounds alone.");
+                        stored.Packet.Schedules = ScheduleBuilder.Build(stored.Packet, level);
+                    }
+
+                    var issues = ScheduleValidator.Check(stored.Packet, level);
+                    await store.SaveAsync(stored);
+                    Console.WriteLine($"  Schedules for {stored.Packet.Schedules.People.Count} people, arriving {stored.Packet.Schedules.ArrivalWeekday} at {stored.Packet.Schedules.ArrivalTime}: " +
+                        $"{issues.Count(x => x.IsError)} errors, {issues.Count(x => !x.IsError)} warnings.");
+                    foreach (var issue in issues.Where(x => x.IsError))
+                    {
+                        Console.WriteLine($"    {issue}");
+                    }
+                }
+            }
         }
     }
 

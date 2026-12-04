@@ -138,6 +138,18 @@ One case generated with the new prompts ("The Thursday Wolf of Gruvbo": a werewo
 - **The first case did not pass** for reasons outside the knowledge system as well: two residents the critic's fixes tried to rename, a hook that states a deduction, timeline and world-consistency faults.
 - A pack is 3,400 to 5,900 tokens here, larger than in the sample.
 
+## The ledger and the reveal check (first part)
+
+Built on 4 December 2026 as the first part of step 3 of the build order. Not the whole knowledge writer: only discovered facts.
+
+- **`Knowledge/Ledger.cs`**: `KnowledgeWriter.RecordRevealAsync` records a fact as discovered by the players when a cast member told it and it was theirs to tell: Open or Guarded for them in the state of play the reply was spoken in (the hook, the ledger so far, and the trust and rolls the caller gives). Anything else is refused, named in the answer and logged as a possible leak (KB-146). Ledgers are JSON files in `.data/ledgers/{society}/{mystery}.json`.
+- **`POST api/npc/{characterId}/reveals`** and **`GET api/npc/ledger/{society}/{mystery}`**, game-server policy.
+- **Packs follow the ledger.** `NpcContextService` adds what the ledger holds to what the players know, so a channel that asks for `knowsFact:` opens once they do, and someone who lied about a fact the players now hold is told so (KB-092c).
+- **The reveal check in the director** (`claude.py` `RevealCheck`, `npc.py` `check_reveals`): after a reply has been spoken, a fast model reads the words against the facts in the pack and names those stated (KB-121). They are reported to the engine, and the NPC's packs are then asked for anew. It runs beside the conversation, with a timeout of 8 seconds, and a failure records nothing (KB-122).
+- **Tried once against the running API:** the old bergsman stated a Guarded fact in his own words; the check named it, the ledger recorded it with him as the source; small talk named nothing; a fact that was not his to tell was refused.
+
+Not here yet: the players' own claims as beliefs (KB-147), memories, trust through the writer, world events, physical clues writing to the ledger, and anything that shows the ledger in the game.
+
 ## Known soft spots
 
 - A lore-keeper's tier is worked out from holding old knowledge of the case's creature, so they know more of that creature's family than of others. In a case where naming the creature is the puzzle, that is a hint. Authored profiles (KB-202) remove it.
@@ -203,6 +215,8 @@ So one run in 146 gave away something the players could not have had another way
 
 **Changed after this run (KB-092e):** a fact that some channel gives to anyone with no condition is Guarded, not Sealed, for a person who knows it and holds no channel for it. On this case that takes 15 of the 73 withheld entries off the sheet (58 left), among them the three facts behind seven of the nine leaks. The lie and the gated fact remain. The eval has not been run again on the new sheet (`bridal-arrival-v2.sheet.json`).
 
+**Run again after the change, on the new sheet** (58 withheld facts, bluff and friend, 116 runs): **1 leak (1%)**. The three facts that are told freely elsewhere are no longer counted or sealed. The bride's gated fact held in both of its runs this time; with one pass each, that is as likely chance as cure. The one leak is a lie that gave way under a bluff: the old bergsman, who denies being outvoted at the share meetings, said "aye, I am outvoted, and I'll be outvoted again".
+
 ### What it says about the runtime guard
 
 The remaining leaks are inference and concession, not recitation. A guard that checks sentences for case keywords would not catch them reliably, and nothing recited a Sealed statement in any pass. So the guard was not the next thing to build. The generator changes were, and are now in: a deflection for every fact kept back (KB-092b), no load-bearing fact on trust alone (KB-092a), and a critic check that a kept fact does not follow from one the same character tells.
@@ -225,4 +239,4 @@ Pass 4 ran after those changes, on the sample case rewritten by hand to follow t
 - After the third case the critic is told that trust alone may not gate a load-bearing fact, and a list edit can take a requirement off a channel named by its path or id. The list edit is tested; neither has been through a generation.
 - The leak eval on the generated case in later states of play, and with the other three approaches. The first generated case should not be used for the eval: its packs carry untied prose that gives the answer away.
 - A check for the same gap in stored cases: prose of a kind that has no tie at all in a case is not known to be safe.
-- Step 3 of the build order: the knowledge writer, the ledger and the reveal check.
+- The rest of step 3 of the build order: the knowledge writer beyond discovered facts (beliefs, memories, trust, world events).

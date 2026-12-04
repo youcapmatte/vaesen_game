@@ -26,6 +26,10 @@ public sealed class ClockChange
     /// <summary>Skip forward by this many in-world minutes.</summary>
     [JsonProperty("skipMinutes")]
     public int? SkipMinutes { get; set; }
+
+    /// <summary>Start the world's time over at the Society's arrival in the case named with the call, running.</summary>
+    [JsonProperty("reset")]
+    public bool Reset { get; set; }
 }
 
 /// <summary>One stretch of one person's day, as the game server walks it.</summary>
@@ -152,6 +156,22 @@ public sealed class BehaviourService(ICasePacketStore cases, IContentStore conte
         }
 
         CaseSchedules? schedules = null;
+        if (change?.Reset == true)
+        {
+            lock (gate)
+            {
+                clocks.TryRemove(societyId, out _);
+                try
+                {
+                    File.Delete(Path.Combine(Folder, societyId + ".json"));
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    // The clock in memory is new all the same.
+                }
+            }
+        }
+
         if (!clocks.ContainsKey(societyId) && Load(societyId) is null && !string.IsNullOrWhiteSpace(mysteryId))
         {
             var stored = await cases.GetAsync(societyId, mysteryId, cancellationToken).ConfigureAwait(false);
@@ -168,7 +188,14 @@ public sealed class BehaviourService(ICasePacketStore cases, IContentStore conte
                 Minute = Math.Max(0, DayTimes.Parse(schedules?.ArrivalTime ?? "10:00")),
                 AsOfUtc = now,
             });
+            var before = clock.Skips;
             clock = change is null ? Advance(clock, now) : Apply(clock, change, now);
+            if (change?.Reset == true)
+            {
+                // Readers place people anew after a reset, as after a skip.
+                clock.Skips = Math.Max(clock.Skips, before) + 1 + (int)(now.Ticks % 1000);
+            }
+
             clocks[societyId] = clock;
             if (change is not null || clock.Day != (Load(societyId)?.Day ?? -1))
             {
