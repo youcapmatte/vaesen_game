@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
 using Vaesen.Framework.Mystery;
+using Vaesen.Framework.Mystery.Behaviour;
 using Vaesen.Framework.Mystery.Data;
 using Vaesen.Framework.Mystery.Generation;
 using Vaesen.Framework.Mystery.Knowledge;
@@ -26,6 +27,7 @@ return command switch
     "pack" => Pack(),
     "store" => await Store(),
     "leaksheet" => LeakSheet(),
+    "schedule" => await Schedule(),
     _ => Help(),
 };
 
@@ -56,6 +58,12 @@ int Help()
           leaksheet <case.json> [--to file.json] [the state switches of pack]
                     For the leak eval (NpcDirector/leak_eval.py): every NPC's pack in that state of play
                     together with what it withholds there. Holds the case's hidden facts; not for players.
+          schedule  <case.json> [--draft] [--save] [--day thursday]
+                    Where the people of the case are through the week: the everyday round of each
+                    trade, and what the case's channels ask for. --draft has a model add each
+                    person's own habits and the case's commitments from the finished case (one
+                    call, needs ANTHROPIC_API_KEY). --save writes the schedules into the case file.
+                    Without either, shows the schedules the file has. --day prints one day by the hour.
           store     <case.json> [--out dir]
                     Put a case file into a case store (--out, default ./cases), where an API reads it:
                     for the game API while developing, --out VaesenAPI/Api/Vaesen.Api/.data/cases.
@@ -440,6 +448,79 @@ int Report()
 
     Console.WriteLine(CaseReport.ToMarkdown(stored));
     return 0;
+}
+
+async Task<int> Schedule()
+{
+    if (!TryLoad(out var stored))
+    {
+        return 1;
+    }
+
+    var packet = stored.Packet;
+    if (ContentLoaderFor().FindLevel(packet.Level.LevelId) is not { } level)
+    {
+        Console.Error.WriteLine($"The case's level '{packet.Level.LevelId}' is not in the content.");
+        return 1;
+    }
+
+    if (args2.Has("draft"))
+    {
+        using var services = Services(args2.Has("verbose"));
+        var drafted = await services.GetRequiredService<ScheduleDrafter>().DraftAsync(packet, level);
+        if (!drafted.Success || drafted.Result is null)
+        {
+            Console.Error.WriteLine($"The draft failed: {drafted.ErrorMessage}");
+            return 1;
+        }
+
+        packet.Schedules = drafted.Result.Schedules;
+        Console.WriteLine($"Drafted with a model: {drafted.Result.InputTokens} tokens in, {drafted.Result.OutputTokens} out.");
+    }
+    else if (packet.Schedules is null || args2.Has("save"))
+    {
+        packet.Schedules = ScheduleBuilder.Build(packet, level, packet.Schedules);
+    }
+
+    var issues = ScheduleValidator.Check(packet, level);
+    var schedules = packet.Schedules!;
+    Console.WriteLine($"# Schedules: {packet.Title}");
+    Console.WriteLine($"The Society arrives on {schedules.ArrivalWeekday} at {schedules.ArrivalTime}. Spoilers: commitments show where people go in secret.");
+    var days = args2.Get("day") is { } only ? [only.ToLowerInvariant()] : Weekdays.All.ToList();
+    foreach (var person in schedules.People)
+    {
+        var member = packet.FindCast(person.CharacterId);
+        Console.WriteLine();
+        Console.WriteLine($"## {member?.Name} ({person.CharacterId}), {member?.Identity.Occupation}");
+        // Days that run alike are shown once.
+        foreach (var group in days.GroupBy(day => string.Join("|", DayPlan.Resolve(person, day).Select(Line))))
+        {
+            Console.WriteLine($"{string.Join(", ", group)}:");
+            foreach (var stretch in DayPlan.Resolve(person, group.First()))
+            {
+                Console.WriteLine("  " + Line(stretch));
+            }
+        }
+    }
+
+    Console.WriteLine();
+    Console.WriteLine(issues.Count == 0 ? "No issues." : $"{issues.Count(i => i.IsError)} errors, {issues.Count(i => !i.IsError)} warnings:");
+    foreach (var issue in issues)
+    {
+        Console.WriteLine("- " + issue);
+    }
+
+    if (args2.Has("save") && args2.Positional.ElementAtOrDefault(1) is { } path)
+    {
+        File.WriteAllText(path, JsonConvert.SerializeObject(stored.Packet.Facts.Count > 0 && File.ReadAllText(path).Contains("\"packet\"", StringComparison.Ordinal) ? stored : packet, Formatting.Indented));
+        Console.WriteLine($"Saved to {path}.");
+    }
+
+    return issues.Exists(i => i.IsError) ? 1 : 0;
+
+    static string Line(PlanStretch s) => s.Block is null
+        ? $"{DayTimes.Format(s.From)}-{DayTimes.Format(s.To)}  NOTHING"
+        : $"{DayTimes.Format(s.From)}-{DayTimes.Format(s.To)}  {s.Block.Activity,-9} {s.Block.AffordanceId ?? s.Block.PlaceId}{(s.Block.Commitment ? $"  [COMMITMENT: {s.Block.Reason}]" : s.Block.Reason.Length > 0 ? $"  ({s.Block.Reason})" : "")}";
 }
 
 bool TryLoad(out StoredCase stored)

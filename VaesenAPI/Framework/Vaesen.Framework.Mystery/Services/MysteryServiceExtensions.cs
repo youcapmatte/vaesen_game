@@ -26,6 +26,8 @@ public static class MysteryServiceExtensions
         services.TryAddSingleton<IMysteryGenerator, MysteryGenerator>();
         services.TryAddSingleton<ContentGenerator>();
         services.TryAddSingleton<NpcContextService>();
+        services.TryAddSingleton<Behaviour.BehaviourService>();
+        services.TryAddSingleton<Behaviour.ScheduleDrafter>();
         return services;
     }
 }

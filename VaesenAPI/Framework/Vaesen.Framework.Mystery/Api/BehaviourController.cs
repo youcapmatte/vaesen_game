@@ -1,0 +1,42 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Vaesen.Framework.Core.Models;
+using Vaesen.Framework.Core.Security;
+using Vaesen.Framework.Mystery.Behaviour;
+using Vaesen.Framework.Mystery.Models;
+
+namespace Vaesen.Framework.Mystery.Api;
+
+/// <summary>
+/// Where the people of a case are and what time it is in their world, for the game server that walks them
+/// (Docs/NPC-Behaviour-Requirements.md). Never for players: a schedule shows where someone goes in secret.
+/// </summary>
+[Authorize(Policy = Policies.GameServer)]
+[ApiController]
+[Route("api/behaviour")]
+public sealed class BehaviourController(BehaviourService behaviour) : ControllerBase
+{
+    /// <summary>The clock and everyone's week, resolved day by day.</summary>
+    [HttpGet("{societyId}/cases/{mysteryId}")]
+    public async Task<ActionResult<ResultBase<CaseBehaviour>>> Case(string societyId, string mysteryId, CancellationToken cancellationToken)
+    {
+        var result = await behaviour.GetAsync(societyId, mysteryId, cancellationToken).ConfigureAwait(false);
+        return result.Success ? Ok(result) : result.ErrorCode == ErrorCodes.NotFound ? NotFound(result) : BadRequest(result);
+    }
+
+    /// <summary>The world's clock now. A world that has no clock yet starts when the case's Society arrives.</summary>
+    [HttpGet("{societyId}/clock")]
+    public async Task<ActionResult<ResultBase<WorldClock>>> Clock(string societyId, [FromQuery] string? mysteryId, CancellationToken cancellationToken)
+    {
+        var result = await behaviour.ClockAsync(societyId, mysteryId, null, cancellationToken).ConfigureAwait(false);
+        return result.Success ? Ok(result) : BadRequest(result);
+    }
+
+    /// <summary>Pause, run, change how fast time passes, or skip ahead.</summary>
+    [HttpPost("{societyId}/clock")]
+    public async Task<ActionResult<ResultBase<WorldClock>>> ChangeClock(string societyId, [FromQuery] string? mysteryId, [FromBody] ClockChange? change, CancellationToken cancellationToken)
+    {
+        var result = await behaviour.ClockAsync(societyId, mysteryId, change ?? new ClockChange(), cancellationToken).ConfigureAwait(false);
+        return result.Success ? Ok(result) : BadRequest(result);
+    }
+}

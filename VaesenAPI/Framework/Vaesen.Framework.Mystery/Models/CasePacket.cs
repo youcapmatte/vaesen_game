@@ -96,6 +96,10 @@ public sealed class CasePacket
     [JsonProperty("validation")]
     public CaseValidation Validation { get; set; } = new();
 
+    /// <summary>Where the people of the case are through the week. Null in a case from before schedules existed.</summary>
+    [JsonProperty("schedules", NullValueHandling = NullValueHandling.Ignore)]
+    public CaseSchedules? Schedules { get; set; }
+
     public CaseFact? FindFact(string? id) => Facts.Find(f => f.Id == id);
 
     public CaseChannel? FindChannel(string? id) => Channels.Find(c => c.Id == id);
