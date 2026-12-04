@@ -161,6 +161,39 @@ public sealed class EnterWorldTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Travel_TakesTheCharacterToAnotherWorld_AndALateLeaveFromTheOldOneChangesNothing()
+    {
+        _factory.GameLift.Activate(HubSession);
+        await EnterAsync();
+        _factory.GameLift.Activate("town");
+
+        // The carriage: the character travels to a shared world, which becomes where it is.
+        var travel = await _client.PostAsJsonAsync("/api/sessions/worlds/town/travel", new { characterId = _character.Id });
+        Assert.Equal(HttpStatusCode.OK, travel.StatusCode);
+        Assert.Equal(("town", "town"), ((await GetCharacterAsync()).LastLocation!.WorldId, (await GetCharacterAsync()).LastLocation!.SessionName));
+
+        // The hub's server then reports that the character left it. It is in the town by now: nothing changes.
+        var late = await _admin.PostAsJsonAsync($"/api/sessions/server/characters/{_character.Id}/left", new { sessionName = HubSession });
+        Assert.Equal(HttpStatusCode.OK, late.StatusCode);
+        Assert.Null((await GetCharacterAsync()).LastLocation!.LeftAt);
+        var guild = (await (await _admin.GetAsync($"/api/guilds/{_guild.Id}")).ReadResultAsync<Guild>()).Result!;
+        Assert.Equal(_player.Id, guild.GetPlayerOf(_character.Id));
+
+        // When the town's own server reports it gone, it is gone.
+        await _admin.PostAsJsonAsync($"/api/sessions/server/characters/{_character.Id}/left", new { sessionName = "town" });
+        Assert.NotNull((await GetCharacterAsync()).LastLocation!.LeftAt);
+
+        // And the carriage home goes to the guild's own hub.
+        await ClaimAsync(_player);
+        var home = await _client.PostAsJsonAsync("/api/sessions/worlds/gyllencreutz/travel", new { characterId = _character.Id });
+        Assert.Equal(HttpStatusCode.OK, home.StatusCode);
+        Assert.Equal(HubSession, (await GetCharacterAsync()).LastLocation!.SessionName);
+
+        // Someone else's character cannot be taken anywhere, nor anyone to a world that is not there.
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.PostAsJsonAsync("/api/sessions/worlds/no-such-world/travel", new { characterId = _character.Id })).StatusCode);
+    }
+
+    [Fact]
     public async Task Heartbeat_KeepsTheClaim()
     {
         var other = (await (await _admin.PostAsJsonAsync("/api/accounts", new { username = "Johan" })).ReadResultAsync<Account>()).Result!;

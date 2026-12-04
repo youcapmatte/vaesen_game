@@ -29,8 +29,6 @@ public sealed class WorldSessionService(
 
     private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
 
-    /// <summary>How long after a character enters a world a report that it left is taken to be about the world before.</summary>
-    public const int TravelGraceSeconds = 45;
 
     /// <summary>Joins a shared world by id (one session for everyone).</summary>
     public async Task<JoinWorldResult> JoinAsync(string worldId, string playerId, CancellationToken cancellationToken)
@@ -146,7 +144,12 @@ public sealed class WorldSessionService(
         return result with { SessionName = sessionName };
     }
 
-    public async Task<bool> CharacterLeftAsync(string characterId, CancellationToken cancellationToken)
+    /// <summary>
+    /// A game server reports that a character left it. <paramref name="sessionName"/> is the instance the server runs,
+    /// where it knows it: a character that travelled between worlds enters the new one before the old one's server
+    /// reports it gone, and that late report must not close its new location or free it for another player.
+    /// </summary>
+    public async Task<bool> CharacterLeftAsync(string characterId, string? sessionName, CancellationToken cancellationToken)
     {
         var character = await characters.GetAsync(characterId, cancellationToken).ConfigureAwait(false);
         if (character is null)
@@ -154,11 +157,10 @@ public sealed class WorldSessionService(
             return false;
         }
 
-        // A character that travelled between worlds enters the new one before the old one's server reports it gone. That
-        // late report is about the world it left, not the one it is in now, and must not close its new location or
-        // free it for another player.
-        if (character.LastLocation is { LeftAt: null } entered && Now - entered.EnteredAt < TimeSpan.FromSeconds(TravelGraceSeconds))
+        if (!string.IsNullOrEmpty(sessionName) && character.LastLocation is { LeftAt: null } current
+            && !string.Equals(current.SessionName, sessionName, StringComparison.Ordinal))
         {
+            // It left that server for another instance, where it still is.
             return true;
         }
 

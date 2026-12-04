@@ -1,5 +1,7 @@
 #include "Online/VaesenServerApiSubsystem.h"
 
+#include "Online/VaesenGameLiftSubsystem.h"
+#include "Misc/CommandLine.h"
 #include "Core/VaesenSettings.h"
 #include "Dom/JsonObject.h"
 #include "GenericPlatform/GenericPlatformHttp.h"
@@ -18,7 +20,20 @@ void UVaesenServerApiSubsystem::ReportCharacterLeft(const FString& CharacterId)
 {
 	if (!CharacterId.IsEmpty())
 	{
-		Post(FString::Printf(TEXT("/api/sessions/server/characters/%s/left"), *FGenericPlatformHttp::UrlEncode(CharacterId)), TEXT("{}"));
+		// Which instance it left, where this server knows it: its GameLift game session, or -VoiceRoom= when testing
+		// without GameLift. A character that travelled on is by then in another instance, and the API leaves it there.
+		FString Session;
+		if (const UVaesenGameLiftSubsystem* const GameLift = GetGameInstance()->GetSubsystem<UVaesenGameLiftSubsystem>())
+		{
+			Session = GameLift->GetGameSessionName();
+		}
+		if (Session.IsEmpty())
+		{
+			FParse::Value(FCommandLine::Get(), TEXT("VoiceRoom="), Session);
+		}
+
+		Post(FString::Printf(TEXT("/api/sessions/server/characters/%s/left"), *FGenericPlatformHttp::UrlEncode(CharacterId)),
+			FString::Printf(TEXT("{\"sessionName\":\"%s\"}"), *Session.ReplaceCharWithEscapedChar()));
 	}
 }
 

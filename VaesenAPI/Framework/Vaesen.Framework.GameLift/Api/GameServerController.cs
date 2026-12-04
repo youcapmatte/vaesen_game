@@ -37,9 +37,9 @@ public sealed class GameServerController : ControllerBase
     /// back while the instance runs, and frees the character for the guild's other members.
     /// </summary>
     [HttpPost("characters/{characterId}/left")]
-    public async Task<ActionResult<ResultBase>> CharacterLeft([FromRoute] string characterId, CancellationToken cancellationToken)
+    public async Task<ActionResult<ResultBase>> CharacterLeft([FromRoute] string characterId, [FromBody] CharacterLeftRequest? request, CancellationToken cancellationToken)
     {
-        var found = await _sessions.CharacterLeftAsync(characterId, cancellationToken).ConfigureAwait(false);
+        var found = await _sessions.CharacterLeftAsync(characterId, request?.SessionName, cancellationToken).ConfigureAwait(false);
         return found ? Ok(new ResultBase().Ok()) : NotFound(new ResultBase().Fail("Character not found.", ErrorCodes.NotFound));
     }
 
