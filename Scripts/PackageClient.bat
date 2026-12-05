@@ -1,7 +1,7 @@
 @echo off
 rem Builds, cooks and packages the client-only game into Builds\Client\<Platform>\<Config>.
 rem Usage: PackageClient.bat [Development|Shipping] [Win64|Linux]
-rem Linux is cross-compiled: run SetupLinuxToolchain.bat and then BuildEditor.bat once first.
+rem Linux is cross-compiled: run SetupLinuxToolchain.bat once first.
 rem Mac builds are packaged on a Mac, with PackageClient.sh.
 setlocal
 call "%~dp0Config.bat" || exit /b 1
@@ -39,9 +39,9 @@ if not exist "%TOOLCHAIN%\x86_64-unknown-linux-gnu\bin\clang++.exe" (
     exit /b 1
 )
 set "LINUX_MULTIARCH_ROOT=%TOOLCHAIN%\"
-if not exist "%UE_ROOT%\Engine\Binaries\Win64\UnrealEditor-LinuxTargetPlatform.dll" (
+if not exist "%UE_ROOT%\Engine\Binaries\Win64\Linux\UnrealEditor-LinuxTargetPlatform.dll" (
     echo ERROR: The editor was built without Linux support, so it cannot cook for Linux.
-    echo Close the editor and run BuildEditor.bat now that the toolchain is installed.
+    echo Close the editor and run BuildEditor.bat.
     exit /b 1
 )
 exit /b 0

@@ -109,12 +109,13 @@ FVaesenAppearance FVaesenAppearance::FromJson(const TSharedPtr<FJsonObject>& Jso
 	const TSharedPtr<FJsonObject>* Sliders = nullptr;
 	if (Json->TryGetObjectField(TEXT("faceSliders"), Sliders))
 	{
-		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : (*Sliders)->Values)
+		// auto: the map's key type isn't FString on every engine version, and clang rejects a loop variable that copies.
+		for (const auto& Pair : (*Sliders)->Values)
 		{
 			double Value = 0;
 			if (Pair.Value.IsValid() && Pair.Value->TryGetNumber(Value))
 			{
-				Out.SetSlider(FName(*Pair.Key), (float)Value);
+				Out.SetSlider(FName(*FString(Pair.Key)), (float)Value);
 			}
 		}
 	}

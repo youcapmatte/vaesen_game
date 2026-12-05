@@ -70,12 +70,13 @@ void AVaesenSpikeFaceDriver::BeginPlay()
 			UE_LOG(LogTemp, Warning, TEXT("[Spike] Couldn't read joint offsets %s"), *Faces[I].JointOffsetsFile);
 			continue;
 		}
-		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Json->Values)
+		// auto: the map's key type isn't FString on every engine version, and clang rejects a loop variable that copies.
+		for (const auto& Pair : Json->Values)
 		{
 			const TArray<TSharedPtr<FJsonValue>>& V = Pair.Value->AsArray();
 			if (V.Num() == 3)
 			{
-				LoadedOffsets[I].Add({ FName(*Pair.Key), FVector(V[0]->AsNumber(), V[1]->AsNumber(), V[2]->AsNumber()) });
+				LoadedOffsets[I].Add({ FName(*FString(Pair.Key)),FVector(V[0]->AsNumber(), V[1]->AsNumber(), V[2]->AsNumber()) });
 			}
 		}
 		UE_LOG(LogTemp, Display, TEXT("[Spike] %s: %d joint offsets from %s"), *GetNameSafe(Faces[I].Target), LoadedOffsets[I].Num(), *Faces[I].JointOffsetsFile);
