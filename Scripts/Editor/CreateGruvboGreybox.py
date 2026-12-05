@@ -587,6 +587,7 @@ def build():
     block(CUBE, hx, hy + 3.6, hz + 1.1, (2.2, 0.7, 1.4), looks["roof"], yaw=90.0, folder="Arrival", label="Horse")
     block(CYLINDER, hx - 3.0, hy, hz + 0.05, (5.0, 5.0, 0.04), looks["path"], folder="Arrival", label="Where to stand", collide=False)
     sign("To Castle Gyllencreutz: stand here, by the carriage", hx - 3.0, hy, hz + 3.3, 180, "Arrival", size=42.0)
+    sign("To Castle Gyllencreutz: stand here, by the carriage", hx - 2.9, hy, hz + 3.3, 0, "Arrival", size=42.0)
     home = spawn(unreal.load_class(None, "/Script/VaesenGame.VaesenTravelPoint"), hx - 3.0, hy, hz + 1.0, folder="Arrival", label="Travel to Gyllencreutz")
     home.set_editor_property("world_id", "gyllencreutz")
     home.set_editor_property("display_name", "Castle Gyllencreutz")

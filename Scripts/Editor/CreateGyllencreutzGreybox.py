@@ -255,7 +255,9 @@ def build():
             block(CYLINDER, -47.5 + dx, 4.2 + dy, 0.6, (1.2, 1.2, 0.15), looks["dead"], roll=90.0, folder="Carriage", label="Wheel", collide=False)
     block(CUBE, -51.2, 4.2, 1.1, (2.2, 0.7, 1.4), looks["dead"], folder="Carriage", label="Horse")
     block(CUBE, -52.4, 4.2, 2.0, (0.7, 0.5, 0.9), looks["dead"], pitch=-25.0, folder="Carriage", label="Horse head", collide=False)
+    # Read from the castle side and from the road: a sign's text shows mirrored from behind.
     sign("To Gruvbo: stand here, by the carriage", -47.5, 1.4, 3.3, 0, size=42.0)
+    sign("To Gruvbo: stand here, by the carriage", -47.6, 1.4, 3.3, 180, size=42.0)
     travel = spawn(unreal.load_class(None, "/Script/VaesenGame.VaesenTravelPoint"), -47.5, 1.4, 1.0, folder="Carriage", label="Travel to Gruvbo")
     travel.set_editor_property("world_id", "gruvbo")
     travel.set_editor_property("display_name", "Gruvbo")

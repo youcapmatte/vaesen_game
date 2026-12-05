@@ -85,6 +85,8 @@ Play inside the editor, with a server beside the client and no login:
 - Day, afternoon and night on the square (`play_day.png`, `play_afternoon.png`, `play_night.png`). The map has a fixed exposure, or the camera brightens the night back into day.
 - A player who stood at the Hyttbacken cowshed for a few seconds found the two clues there: the server logged it and the ledger held both facts.
 - The case notes, opened by the client and fetched by the server: seven entries from Blom and two found at Hyttbacken (`play_notes.png`). The same picture is from just after the clue's line was on screen ("An old scythe blade is nailed over the byre door...").
+- The carriage at the castle gate counting down ("Leaving for Gruvbo in 3..."), with the castle behind it (`play_carriage.png`). Without a logged-in character it then says it can only be travelled to when playing one, as it should.
+- The game module compiled for the dedicated server target as well as the editor.
 - The castle hall with Blom, the housekeeper and the caretaker by the long table (`play_hall.png`).
 
 On a test server: the night watchman walked from the inn to the mine over eight waypoints, and after a clock skip to Thursday 23:10 the hunt's people were at Hyttbacken. Against the running API: Blom tells the hook in his own words, a told fact reaches the ledger, a fact that was not the speaker's to tell is refused, and two clues were found through the clue endpoint.
