@@ -12,6 +12,7 @@ using Microsoft.Extensions.Options;
 using Newtonsoft.Json;
 using Vaesen.Framework.Common.Models;
 using Vaesen.Framework.Common.Repositorys;
+using Vaesen.Framework.Core.Data;
 using Vaesen.Framework.Core.Models;
 using Vaesen.Framework.GameLift.Models;
 using Vaesen.Framework.GameLift.Services;
@@ -57,6 +58,7 @@ public sealed class VaesenApiFactory(bool useTestAuth = true) : WebApplicationFa
             services.AddSingleton<IAccountStore>(database);
             services.AddSingleton<ICharacterStore>(database);
             services.AddSingleton<IGuildStore>(database);
+            services.AddSingleton<IConfigStore<GameVersion>>(database);
             services.RemoveAll<IHostedService>();
 
             // The API's own placeholder appearance presets, whatever the game exported to appearance-presets.json.

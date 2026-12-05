@@ -14,3 +14,9 @@ rem Name this PC is registered under in the fleet.
 set "GAMELIFT_COMPUTE_NAME=%COMPUTERNAME%"
 rem Printed by RegisterAnywhereCompute.bat.
 set "GAMELIFT_WEBSOCKET_URL="
+
+rem --- Releasing client builds (ReleaseClient.bat) ---
+rem S3 bucket behind the launcher's update address. Only needed to release somewhere else than vaesen-game-builds.
+rem set "VAESEN_RELEASE_BUCKET=vaesen-game-builds"
+rem The API that keeps the release history. Against production also set VAESEN_ADMIN_TOKEN (scope vaesen:admin).
+set "VAESEN_API_URL=http://localhost:5230"

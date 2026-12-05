@@ -2,6 +2,7 @@ using Amazon.DynamoDBv2;
 using Amazon.Runtime;
 using Microsoft.Extensions.Options;
 using Testcontainers.DynamoDb;
+using Vaesen.Framework.Common.Models;
 using Vaesen.Framework.Common.Repositorys;
 using Vaesen.Framework.Core.Data;
 using Vaesen.Framework.Tests.Fakes;
@@ -17,6 +18,8 @@ public class InMemoryStoreTests : StoreContract
     protected override IGuildStore Guilds => _database;
 
     protected override ICharacterStore Characters => _database;
+
+    protected override IConfigStore<GameVersion> GameVersions => _database;
 }
 
 /// <summary>The real repositories against DynamoDB Local. Skipped when Docker isn't available.</summary>
@@ -27,6 +30,8 @@ public class DynamoDbStoreTests(DynamoDbFixture fixture) : StoreContract, IClass
     protected override IGuildStore Guilds => fixture.Guilds;
 
     protected override ICharacterStore Characters => fixture.Characters;
+
+    protected override IConfigStore<GameVersion> GameVersions => fixture.GameVersions;
 
     protected override void SkipIfUnavailable() => DynamoDbFixture.SkipIfDockerUnavailable();
 }
@@ -48,6 +53,8 @@ public sealed class DynamoDbFixture : IAsyncLifetime
     public CharacterRepository Characters { get; private set; } = null!;
 
     public GuildRepository Guilds { get; private set; } = null!;
+
+    public ConfigRepository<GameVersion> GameVersions { get; private set; } = null!;
 
     public static void SkipIfDockerUnavailable() =>
         Skip.IfNot(IsDockerAvailable, "Docker is not available; install Docker Desktop to run DynamoDB tests.");
@@ -71,6 +78,7 @@ public sealed class DynamoDbFixture : IAsyncLifetime
         Accounts = new AccountRepository(_client, options, TimeProvider.System);
         Characters = new CharacterRepository(_client, options, TimeProvider.System);
         Guilds = new GuildRepository(_client, options, TimeProvider.System, Accounts, Characters);
+        GameVersions = new ConfigRepository<GameVersion>(_client, options, TimeProvider.System);
     }
 
     public async Task DisposeAsync()

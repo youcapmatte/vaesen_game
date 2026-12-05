@@ -6,13 +6,14 @@ using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using Vaesen.Framework.Common.Models;
 using Vaesen.Framework.Common.Repositorys;
+using Vaesen.Framework.Core.Data;
 using Vaesen.Framework.Core.Security;
 
 namespace Vaesen.Framework.Common.Services;
 
 public static class CommonServiceExtensions
 {
-    /// <summary>Accounts, guilds, characters and billing. Controllers: AccountController, GuildController, CharacterController, IdentityController, DevController.</summary>
+    /// <summary>Accounts, guilds, characters and billing. Controllers: AccountController, GuildController, CharacterController, GameVersionController, IdentityController, DevController.</summary>
     public static IServiceCollection AddCommonServices(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<AccountRepository>();
@@ -22,12 +23,16 @@ public static class CommonServiceExtensions
         services.AddSingleton<GuildRepository>();
         services.AddSingleton<IGuildStore>(sp => sp.GetRequiredService<GuildRepository>());
 
+        services.AddSingleton<ConfigRepository<GameVersion>>();
+        services.AddSingleton<IConfigStore<GameVersion>>(sp => sp.GetRequiredService<ConfigRepository<GameVersion>>());
+
         services.Configure<CharacterOptions>(configuration.GetSection(CharacterOptions.SectionName));
         services.Configure<GuildOptions>(configuration.GetSection(GuildOptions.SectionName));
 
         services.AddSingleton<IAccountService, AccountService>();
         services.AddSingleton<IGuildService, GuildService>();
         services.AddSingleton<ICharacterService, CharacterService>();
+        services.AddSingleton<IGameVersionService, GameVersionService>();
 
         // No payment provider yet: every player counts as subscribed.
         services.AddSingleton<ISubscriptionService, UnrestrictedSubscriptionService>();
