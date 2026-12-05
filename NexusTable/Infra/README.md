@@ -94,7 +94,7 @@ The first builds one file per platform into `Launcher\publish`; the second uploa
 
 ### What to know
 
-- **CloudFront can read the whole bucket.** The bucket policy lets the game's distribution (`d1hhrw115qinj1.cloudfront.net`) read every key, so a launcher file is also reachable there, without signing in, by anyone who knows its path. Until the policy is narrowed to the game's own prefixes (or denies `launcher/*` to CloudFront), the signed links don't keep the launcher private. The game builds are public the same way; that is how the launcher fetches them.
+- **CloudFront must not read `launcher/`.** The bucket policy lets the game's distribution (`d1hhrw115qinj1.cloudfront.net`) read the bucket, which is how the launcher fetches the game, and a second statement, `DenyCloudFrontLauncher`, takes `launcher/*` out of that. The bucket was made by hand, so that statement isn't in this CDK app: keep it if the policy is ever rewritten, or the launcher files are public at the CloudFront address. The game builds are public there by design.
 - **Anyone with a Discord account can sign in.** The table has the host's approval on top of that; the download page doesn't ask for it.
 - The macOS and Linux files arrive without the executable bit (`chmod +x`), and nothing is code-signed yet.
 
