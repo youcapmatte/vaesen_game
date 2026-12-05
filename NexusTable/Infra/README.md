@@ -4,13 +4,13 @@ An AWS CDK app (C#) that runs the Nexus Table at **https://nexus.norse.games**, 
 
 | Stack | What it holds |
 |---|---|
-| `NexusTableDns` | The Route 53 hosted zone `nexus.norse.games`. `norse.games` stays at Namecheap, which delegates this subdomain with four NS records. |
+| `NexusTableDns` | The Route 53 hosted zones `nexus.norse.games` and `nexus-game.norse.games`. `norse.games` stays at Namecheap, which delegates each subdomain with four NS records. |
 | `NexusTable` | The DynamoDB table `nexus-table-prod` (kept if the stack is deleted), a VPC with public subnets (no NAT gateway), the HTTPS certificate, one load balancer, the ECS cluster `nexus-table` with three Fargate services, an EFS file system for the mystery engine's files (kept if the stack is deleted), and the two DNS records. |
 
 | Service | Image | Size | Reached at |
 |---|---|---|---|
 | `nexus-table-api` | `NexusTable/Api/Dockerfile` | 0.5 vCPU, 1 GB | `api.nexus.norse.games` (health check `/health`); case files and worlds on EFS at `/data` |
-| `nexus-table-web` | `NexusTable/Web/Dockerfile` | 0.25 vCPU, 512 MB | `nexus.norse.games` |
+| `nexus-table-web` | `NexusTable/Web/Dockerfile` | 0.25 vCPU, 512 MB | `nexus.norse.games`, and `nexus-game.norse.games` for the [game's download page](#the-games-download-site) |
 | `nexus-gm` | `NexusTable/GmAgent/Dockerfile` | 0.5 vCPU, 1 GB | nothing: it only connects out |
 
 CDK builds the images with Docker on your machine and pushes them to AWS during the deploy.
@@ -58,6 +58,45 @@ Run everything from PowerShell in this folder (`NexusTable/Infra`).
   aws logs tail /nexus-table/nexus-table-api --follow --profile vaesen --region eu-central-1
   ```
   The other two are `/nexus-table/nexus-table-web` and `/nexus-table/nexus-gm`.
+
+## The game's download site
+
+https://nexus-game.norse.games hands the Vaesen launcher to signed-in players. It is not a service of its own: it is the web app's `/download` page, and on that host name the web app shows nothing else. Sign-in is the same Auth0 application and Discord connection as the table.
+
+| Piece | Where |
+|---|---|
+| The page and the links | `Web/app/download`, `Web/common/server/launcher` |
+| The launcher files | `s3://vaesen-game-builds/launcher/<version>/<runtime>/`, with `launcher/latest.json` naming the version on offer |
+| The host name | `gameDomain` in [cdk.json](cdk.json). Empty: nothing below is deployed |
+
+A **Download** button asks the server for a link. The server checks the session, then answers with an S3 presigned URL for that one file which works for five minutes. The web task's role may read `launcher/*` in the bucket and nothing else.
+
+### Publishing a launcher
+
+```powershell
+..\..\Launcher\Publish.ps1
+```
+
+```powershell
+.\publish-launcher.ps1
+```
+
+The first builds one file per platform into `Launcher\publish`; the second uploads them under the version in the launcher's csproj and then rewrites `latest.json`, so the page offers them at once. Raise `<Version>` for every release: an uploaded version is not overwritten without `-Force`. To go back to an earlier one: `.\publish-launcher.ps1 -Version 0.1.0 -Promote`.
+
+### Deploying it the first time
+
+1. **Create its hosted zone:** `.\deploy.ps1 -Dns`. It now prints two sets of name servers. At Namecheap, add the four for host `nexus-game` as NS records, as was done for `nexus`.
+2. **Auth0.** In **Applications > Nexus Table Web > Settings**, add next to the addresses already there:
+   - Allowed Callback URLs: `https://nexus-game.norse.games/auth/callback`
+   - Allowed Logout URLs: `https://nexus-game.norse.games`
+   - Allowed Web Origins: `https://nexus-game.norse.games`
+3. **Deploy:** `.\deploy.ps1`. It refuses to start until both zones are delegated, because the certificate would otherwise wait for hours.
+
+### What to know
+
+- **CloudFront can read the whole bucket.** The bucket policy lets the game's distribution (`d1hhrw115qinj1.cloudfront.net`) read every key, so a launcher file is also reachable there, without signing in, by anyone who knows its path. Until the policy is narrowed to the game's own prefixes (or denies `launcher/*` to CloudFront), the signed links don't keep the launcher private. The game builds are public the same way; that is how the launcher fetches them.
+- **Anyone with a Discord account can sign in.** The table has the host's approval on top of that; the download page doesn't ask for it.
+- The macOS and Linux files arrive without the executable bit (`chmod +x`), and nothing is code-signed yet.
 
 ## Cost
 

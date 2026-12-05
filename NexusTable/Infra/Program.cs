@@ -13,10 +13,10 @@ var environment = new Amazon.CDK.Environment
 var dns = new DnsStack(app, "NexusTableDns", settings, new StackProps
 {
     Env = environment,
-    Description = $"Nexus Table: the {settings.Domain} hosted zone, delegated from Namecheap.",
+    Description = $"Nexus Table: the {settings.Domain} hosted zone, and the download site's, delegated from Namecheap.",
 });
 
-new AppStack(app, "NexusTable", settings, dns.Zone, new StackProps
+new AppStack(app, "NexusTable", settings, dns.Zone, dns.GameZone, new StackProps
 {
     Env = environment,
     Description = "Nexus Table: DynamoDB, the API, the web app and the Gamemaster agent on ECS Fargate behind one load balancer.",

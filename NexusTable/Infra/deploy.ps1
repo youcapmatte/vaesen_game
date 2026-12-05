@@ -4,7 +4,8 @@
 
 .DESCRIPTION
     -Bootstrap   Once per account and region: prepares CDK (an S3 bucket and an ECR repository for the images).
-    -Dns         Creates the nexus.norse.games hosted zone and prints the four name servers for Namecheap.
+    -Dns         Creates the hosted zones (nexus.norse.games, and the download site's if cdk.json has a gameDomain)
+                 and prints each one's four name servers for Namecheap.
     (no switch)  Uploads secrets.prod.json to Secrets Manager, builds the three images, deploys everything,
                  and restarts the services so they read the current secret values.
 
@@ -24,6 +25,16 @@ $Services = @("nexus-table-api", "nexus-table-web", "nexus-gm")
 $Cdk = "aws-cdk@2"
 
 Set-Location $PSScriptRoot
+
+# The zones delegated from Namecheap: the stack output with each one's name servers, and its domain.
+$Zones = @(@{ Output = "NameServers"; Domain = "nexus.norse.games" })
+$gameDomain = (Get-Content (Join-Path $PSScriptRoot "cdk.json") -Raw | ConvertFrom-Json).context.gameDomain
+if ($gameDomain) { $Zones += @{ Output = "GameNameServers"; Domain = $gameDomain } }
+
+function Get-ZoneServers([string]$Output) {
+    aws cloudformation describe-stacks --stack-name NexusTableDns --profile $AwsProfile --region $Region `
+        --query "Stacks[0].Outputs[?OutputKey=='$Output'].OutputValue" --output text 2>$null
+}
 
 function Invoke-Checked([string]$What, [scriptblock]$Command) {
     & $Command
@@ -49,12 +60,13 @@ if ($Bootstrap) {
 
 if ($Dns) {
     Invoke-Checked "cdk deploy NexusTableDns" { npx --yes $Cdk deploy NexusTableDns --profile $AwsProfile --require-approval never }
-    $servers = aws cloudformation describe-stacks --stack-name NexusTableDns --profile $AwsProfile --region $Region `
-        --query "Stacks[0].Outputs[?OutputKey=='NameServers'].OutputValue" --output text
-    Write-Host ""
-    Write-Host "At Namecheap (norse.games > Advanced DNS), add one NS record per name server, host 'nexus':"
-    $servers -split " " | ForEach-Object { Write-Host "  NS  nexus  $_" }
-    Write-Host "Then run .\deploy.ps1 once 'Resolve-DnsName nexus.norse.games -Type NS' answers with them."
+    foreach ($zone in $Zones) {
+        $hostLabel = $zone.Domain.Split(".")[0]
+        Write-Host ""
+        Write-Host "At Namecheap (norse.games > Advanced DNS), add one NS record per name server, host '$hostLabel':"
+        (Get-ZoneServers $zone.Output) -split "\s+" | Where-Object { $_ } | ForEach-Object { Write-Host "  NS  $hostLabel  $_" }
+        Write-Host "Then run .\deploy.ps1 once 'Resolve-DnsName $($zone.Domain) -Type NS' answers with them."
+    }
     return
 }
 
@@ -100,14 +112,15 @@ $secretArn = aws secretsmanager describe-secret --secret-id $SecretName --profil
 
 # ---- 2. The delegation has to work, or the certificate waits for DNS validation for hours ----
 
-$zoneServers = aws cloudformation describe-stacks --stack-name NexusTableDns --profile $AwsProfile --region $Region `
-    --query "Stacks[0].Outputs[?OutputKey=='NameServers'].OutputValue" --output text 2>$null
-if (-not $zoneServers) { throw "Run .\deploy.ps1 -Dns first." }
-$published = @(Resolve-DnsName nexus.norse.games -Type NS -Server 1.1.1.1 -ErrorAction SilentlyContinue |
-    Where-Object { $_.Type -eq "NS" } | ForEach-Object { $_.NameHost.TrimEnd(".") })
-$expected = $zoneServers -split " " | ForEach-Object { $_.TrimEnd(".") }
-if (-not ($published | Where-Object { $expected -contains $_ })) {
-    throw "nexus.norse.games isn't delegated to Route 53 yet. Add the NS records at Namecheap (.\deploy.ps1 -Dns lists them) and wait a few minutes."
+foreach ($zone in $Zones) {
+    $zoneServers = Get-ZoneServers $zone.Output
+    if (-not $zoneServers) { throw "Run .\deploy.ps1 -Dns first: there is no hosted zone for $($zone.Domain) yet." }
+    $published = @(Resolve-DnsName $zone.Domain -Type NS -Server 1.1.1.1 -ErrorAction SilentlyContinue |
+        Where-Object { $_.Type -eq "NS" } | ForEach-Object { $_.NameHost.TrimEnd(".") })
+    $expected = $zoneServers -split "\s+" | Where-Object { $_ } | ForEach-Object { $_.TrimEnd(".") }
+    if (-not ($published | Where-Object { $expected -contains $_ })) {
+        throw "$($zone.Domain) isn't delegated to Route 53 yet. Add the NS records at Namecheap (.\deploy.ps1 -Dns lists them) and wait a few minutes."
+    }
 }
 
 # ---- 3. Build the images and deploy ----

@@ -9,7 +9,8 @@ export const auth0Enabled = Boolean(process.env.AUTH0_DOMAIN && process.env.AUTH
  */
 export const auth0: Auth0Client | undefined = auth0Enabled
   ? new Auth0Client({
-      appBaseUrl: process.env.APP_BASE_URL,
+      // The site's address is APP_BASE_URL, which the SDK reads itself. It may list several, separated by commas
+      // (the table and the download site share this server); the SDK then answers on the one the request came to.
       logoutStrategy: "v2",
       authorizationParameters: {
         scope: "openid profile email offline_access",

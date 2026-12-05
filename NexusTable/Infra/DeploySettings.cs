@@ -10,6 +10,9 @@ public sealed record DeploySettings(
     string Region,
     string Domain,
     string ApiDomain,
+    string? GameDomain,
+    string LauncherBucket,
+    string LauncherPrefix,
     string TableName,
     string Auth0Domain,
     string Auth0ClientId,
@@ -23,6 +26,9 @@ public sealed record DeploySettings(
 
     public string ApiUrl => $"https://{ApiDomain}";
 
+    /// <summary>The game's download site, served by the web app on its own host name. Null: not deployed.</summary>
+    public string? GameUrl => GameDomain is null ? null : $"https://{GameDomain}";
+
     public static DeploySettings From(App app)
     {
         string Required(string key) => Optional(key) ?? throw new InvalidOperationException($"cdk.json is missing the context value \"{key}\".");
@@ -32,6 +38,9 @@ public sealed record DeploySettings(
             Region: Required("region"),
             Domain: Required("domain"),
             ApiDomain: Required("apiDomain"),
+            GameDomain: Optional("gameDomain"),
+            LauncherBucket: Optional("launcherBucket") ?? "vaesen-game-builds",
+            LauncherPrefix: (Optional("launcherPrefix") ?? "launcher").Trim('/'),
             TableName: Required("tableName"),
             Auth0Domain: Required("auth0Domain"),
             Auth0ClientId: Required("auth0ClientId"),

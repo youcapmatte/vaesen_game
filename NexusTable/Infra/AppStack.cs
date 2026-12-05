@@ -5,6 +5,7 @@ using Amazon.CDK.AWS.EC2;
 using Amazon.CDK.AWS.ECS;
 using Amazon.CDK.AWS.EFS;
 using Amazon.CDK.AWS.ElasticLoadBalancingV2;
+using Amazon.CDK.AWS.IAM;
 using Amazon.CDK.AWS.Logs;
 using Amazon.CDK.AWS.Route53;
 using Amazon.CDK.AWS.Route53.Targets;
@@ -24,6 +25,7 @@ namespace Nexus.Table.Infra;
 ///   <item>the DynamoDB table (kept if the stack is deleted)</item>
 ///   <item>a VPC with public subnets only, so no NAT gateway to pay for; tasks get public IPs for their outbound calls</item>
 ///   <item>one HTTPS load balancer: api.{domain} goes to the API, everything else to the web app</item>
+///   <item>the game's download site: the web app again, on its own host name (gameDomain), reading the launcher from the game builds' bucket</item>
 ///   <item>three Fargate services built from the Dockerfiles: the API, the web app, and the Gamemaster agent (outbound only)</item>
 ///   <item>an EFS file system mounted in the API at /data, for the mystery engine's case files and Society worlds (kept if the stack is deleted)</item>
 /// </list>
@@ -35,7 +37,7 @@ public sealed class AppStack : Stack
 
     private readonly Cluster _cluster;
 
-    public AppStack(Construct scope, string id, DeploySettings settings, IPublicHostedZone zone, IStackProps props)
+    public AppStack(Construct scope, string id, DeploySettings settings, IPublicHostedZone zone, IPublicHostedZone? gameZone, IStackProps props)
         : base(scope, id, props)
     {
         var repositoryRoot = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..", ".."));
@@ -98,6 +100,17 @@ public sealed class AppStack : Stack
             SslPolicy = SslPolicy.RECOMMENDED_TLS,
         });
 
+        // The download site's host name isn't in the table's zone, so it has a certificate of its own, validated in its own
+        // zone. That also leaves the table's certificate as it is.
+        if (settings.GameDomain is not null && gameZone is not null)
+        {
+            https.AddCertificates("GameCertificate", [ListenerCertificate.FromCertificateManager(new Certificate(this, "GameCertificate", new CertificateProps
+            {
+                DomainName = settings.GameDomain,
+                Validation = CertificateValidation.FromDns(gameZone),
+            }))]);
+        }
+
         _cluster = new Cluster(this, "Cluster", new ClusterProps { Vpc = vpc, ClusterName = "nexus-table" });
 
         // ---- The API ----
@@ -135,6 +148,11 @@ public sealed class AppStack : Stack
             // No content is approved yet; generation needs the drafts until it is.
             ["Mystery__UseDraftContent"] = "true",
         };
+        if (settings.GameUrl is not null)
+        {
+            // The download page shares the web app's code, which sends the signed-in player's profile to the API.
+            apiEnvironment["Cors__Origins__1"] = settings.GameUrl;
+        }
         for (var i = 0; i < settings.HostSubjects.Length; i++)
         {
             apiEnvironment[$"Nexus__HostSubjects__{i}"] = settings.HostSubjects[i];
@@ -200,18 +218,52 @@ public sealed class AppStack : Stack
             },
         });
 
-        var web = AddService("Web", "nexus-table-web", cpu: 256, memoryMiB: 512, webImage, port: 3030, new Dictionary<string, string>
+        var webEnvironment = new Dictionary<string, string>
         {
             ["APP_BASE_URL"] = settings.WebUrl,
             ["AUTH0_DOMAIN"] = settings.Auth0Domain,
             ["AUTH0_CLIENT_ID"] = settings.Auth0ClientId,
             ["AUTH0_AUDIENCE"] = settings.Auth0Audience,
             ["AUTH0_CONNECTION"] = "discord",
-        }, new Dictionary<string, EcsSecret>
+        };
+        if (settings.GameDomain is not null)
+        {
+            // One server, two sites: Auth0 answers on whichever of the two the request came to, and on the game's host
+            // name the web app shows only the download page.
+            webEnvironment["APP_BASE_URL"] = $"{settings.WebUrl},{settings.GameUrl}";
+            webEnvironment["DOWNLOAD_HOST"] = settings.GameDomain;
+            webEnvironment["LAUNCHER_BUCKET"] = settings.LauncherBucket;
+            webEnvironment["LAUNCHER_PREFIX"] = settings.LauncherPrefix;
+            webEnvironment["LAUNCHER_REGION"] = settings.Region;
+        }
+
+        var web = AddService("Web", "nexus-table-web", cpu: 256, memoryMiB: 512, webImage, port: 3030, webEnvironment, new Dictionary<string, EcsSecret>
         {
             ["AUTH0_CLIENT_SECRET"] = EcsSecret.FromSecretsManager(keys, "AUTH0_CLIENT_SECRET"),
             ["AUTH0_SECRET"] = EcsSecret.FromSecretsManager(keys, "AUTH0_SECRET"),
         });
+
+        if (settings.GameDomain is not null)
+        {
+            // The download page reads latest.json and signs five-minute links to the launcher files. The bucket (made by hand,
+            // in this account) is not changed here: the task role may read the launcher's prefix, nothing else.
+            var launcherBucket = $"arn:aws:s3:::{settings.LauncherBucket}";
+            web.TaskDefinition.TaskRole.AddToPrincipalPolicy(new PolicyStatement(new PolicyStatementProps
+            {
+                Actions = ["s3:GetObject"],
+                Resources = [$"{launcherBucket}/{settings.LauncherPrefix}/*"],
+            }));
+            // With this, a missing latest.json answers "no such key" rather than "access denied".
+            web.TaskDefinition.TaskRole.AddToPrincipalPolicy(new PolicyStatement(new PolicyStatementProps
+            {
+                Actions = ["s3:ListBucket"],
+                Resources = [launcherBucket],
+                Conditions = new Dictionary<string, object>
+                {
+                    ["StringLike"] = new Dictionary<string, object> { ["s3:prefix"] = $"{settings.LauncherPrefix}/*" },
+                },
+            }));
+        }
 
         // Everything that isn't the API's host name.
         https.AddTargets("Web", new AddApplicationTargetsProps
@@ -251,6 +303,12 @@ public sealed class AppStack : Stack
         var target = RecordTarget.FromAlias(new LoadBalancerTarget(loadBalancer));
         new ARecord(this, "WebRecord", new ARecordProps { Zone = zone, RecordName = settings.Domain, Target = target });
         new ARecord(this, "ApiRecord", new ARecordProps { Zone = zone, RecordName = settings.ApiDomain, Target = target });
+
+        if (settings.GameDomain is not null && gameZone is not null)
+        {
+            new ARecord(this, "GameRecord", new ARecordProps { Zone = gameZone, RecordName = settings.GameDomain, Target = target });
+            new CfnOutput(this, "GameUrl", new CfnOutputProps { Value = settings.GameUrl! });
+        }
 
         new CfnOutput(this, "WebUrl", new CfnOutputProps { Value = settings.WebUrl });
         new CfnOutput(this, "ApiUrl", new CfnOutputProps { Value = settings.ApiUrl });

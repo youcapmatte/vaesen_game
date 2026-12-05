@@ -1,6 +1,7 @@
 "use client";
 
 import { HubConnectionBuilder, HubConnectionState, LogLevel, type HubConnection } from "@microsoft/signalr";
+import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { type Account, AccountApi } from "@/common/api/account";
 import type { Character } from "@/common/api/character";
@@ -47,6 +48,8 @@ export function TableConnectionProvider({ children }: { children: React.ReactNod
   // Only someone the host has let in gets the table (the hub turns others away).
   const { data: me } = useApiData<Account>(AccountApi.me);
   const approved = me?.isApproved === true;
+  // Someone fetching the game on the download page hasn't come to the table.
+  const atTheTable = !usePathname().startsWith("/download");
   const [status, setStatus] = useState<ConnectionStatus>("offline");
   const [connection, setConnection] = useState<HubConnection>();
   const [presence, setPresence] = useState<PresenceEntry[]>([]);
@@ -54,7 +57,7 @@ export function TableConnectionProvider({ children }: { children: React.ReactNod
   getTokenRef.current = getToken;
 
   useEffect(() => {
-    if (signInStatus !== "signedIn" || !approved) {
+    if (signInStatus !== "signedIn" || !approved || !atTheTable) {
       return;
     }
 
@@ -97,7 +100,7 @@ export function TableConnectionProvider({ children }: { children: React.ReactNod
       setPresence([]);
       void hub.stop();
     };
-  }, [signInStatus, identity, approved]);
+  }, [signInStatus, identity, approved, atTheTable]);
 
   const setPushToTalk = useCallback((active: boolean) => {
     if (connection?.state === HubConnectionState.Connected) {
