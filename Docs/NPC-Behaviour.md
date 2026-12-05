@@ -1,76 +1,224 @@
-# NPC behaviour: what is built
+# NPC behaviour: exactly what is built
 
-Built on 4 December 2026 against `Docs/NPC-Behaviour-Requirements.md` (v2.0), for one level: Gruvbo. This is the v1 slice of that specification, with the gaps listed at the end. Playing it is described in `Docs/Playing-Gruvbo.md`.
+State of the branch `feature/npc-knowledge` on 5 December 2026, measured against `Docs/NPC-Behaviour-Requirements.md` (v2.0). It covers one level, Gruvbo, and one case on it. How to start and play it is in `Docs/Playing-Gruvbo.md`.
 
-## What it does
+Each section says what the thing does, where the code is, and how it was checked. Sections 9 and 10 list every requirement of the specification with its status, and what is hardcoded. Section 11 is what is saved for a Society's run of the case, built after the rest on 5 December.
 
-The people of a case walk their week in the game world. Each has a schedule: the ordinary day of their trade, their own habits, and what the case depends on (where they are on the night of the hunt, where they must be for something to be told). The game server reads the world's clock and the schedules from the API and walks everyone to where they belong. A conversation stops them; they go on afterwards.
+## 1. In one paragraph
 
-## Where it is
+The eleven people of the Gruvbo case live a week in the game world. Each has a schedule made of blocks (a time window, an activity, a place, optionally a spot at the place). The game server reads the world's clock and everyone's schedule from the API and walks each person to where their current block puts them, along waypoints in the map. A person who is being talked to stands still and goes on afterwards. The sun follows the same clock. Players find the case's physical clues by lingering where they are, and can open a notebook of what they have learned.
 
-| Part | What |
+## 2. Schedules
+
+**What.** A schedule is a list of blocks per person: days it holds on (empty for every day), from and to as `HH:mm`, an activity (`sleep`, `work`, `household`, `meal`, `worship`, `errand`, `leisure`, `watch`, `meeting`), a place id, an optional affordance id, a commitment flag, a reason for the gamemaster, and the layer that wrote it. A block never crosses midnight. Where two blocks overlap, the later one in the list holds.
+
+**How a week is built**, in four layers, each over the one before:
+
+1. **The round of the trade** (`Rounds`). Chosen from the words of the occupation: household (wife, maid, widow), farm (bergsman, farmer, farmhand, crofter), mine (overseer, miner), watchman, or trade (everyone else, at their workplace by the place's template). Everyone but the watchman is in church from 10 to 12 on Sunday. Men of the farm, mine and trade rounds spend some evenings at the inn, chosen by a seed per person.
+2. **Their own habits**: non-commitment blocks from a draft.
+3. **What a channel asks for**: a channel told at a place, at a time of day where it names one, needs its source awake there then. If the week so far does not have them there on any day, a 90-minute block is added.
+4. **The case's commitments**: commitment blocks from a draft, last, so nothing cuts them short.
+
+**The draft** (`ScheduleDrafter`) is one model call per case. It is given the whole case and writes each person's own habits and commitments, plus the weekday and time the Society arrives. Code then cleans it: unknown places are dropped, a spot that is not at the place is cleared, a block over midnight becomes two, and everything it wrote counts as the people's own whatever the model put in the `source` field.
+
+**The check** (`ScheduleValidator`): nobody has a hole in any day, every block is at a place of the level, no commitment is cut short by another block, every channel has its source awake at its place when it can be told, and everyone sleeps at home unless a commitment keeps them out (a warning).
+
+**Where.** `Models/Schedule.cs`, `Behaviour/DayPlan.cs`, `Behaviour/ScheduleBuilder.cs`, `Behaviour/ScheduleDrafter.cs`, `Behaviour/ScheduleValidator.cs` in `Vaesen.Framework.Mystery`. A case packet carries its schedules in `schedules`; a case without them gets layers 1 and 3 built when the game server asks.
+
+**CaseLab.** `schedule <case.json>` prints every person's week (spoilers), `--draft` writes it with the model, `--save` stores it in the file, `--day thursday` prints one day. `generate` drafts schedules as its last step unless `--no-schedule` is given.
+
+**Checked.** Nine unit tests. All four stored cases and the sample case build with no issues. The Gruvbo case's draft cost one call (about 14,000 tokens in, 5,300 out) and gave 29 blocks of the people's own, 19 of them commitments, such as the hunt on Thursday night.
+
+## 3. The world's clock
+
+**What.** One clock per Society's run of a case: days since arrival, weekday, minute of the day, rate (in-world minutes per real second, default 0.5), mode (running or paused), and a skip counter. A new clock starts at the case's arrival day and time. Nothing depends on a fixed rate.
+
+**Time words.** A case speaks of `dawn`, `morning`, `midday`, `day`, `dusk`, `evening`, `night`, `sunday` and `weekday`. `DayTimes` maps them to hours (night is 21:00 to 05:00). When a pack is compiled and the caller gives no times, the API takes them from the clock, so what is only told at night is told at night. The director asks for a pack again after 60 seconds.
+
+**Where.** `Behaviour/BehaviourService.cs`, `Api/BehaviourController.cs`. `GET` and `POST api/behaviour/{society}/clock` read it or change it: `mode`, `rate`, `skipTo`, `skipMinutes`, `reset`. Kept in the case run (section 11). `Scripts/WorldClock.bat` wraps the calls.
+
+**Checked.** A unit test for running, pausing, skipping and changing rate. Live: reset, pause and skip through the API.
+
+## 4. Walking
+
+**What.** `UVaesenNpcBehaviourSubsystem` runs on the game server. It fetches `GET api/behaviour/{society}/cases/{mystery}` (the clock, every person's week resolved day by day, and the clues), reads the clock again every 5 seconds and carries it forward in between. Once a second it looks at each NPC:
+
+- **Target.** The current block's affordance, or its place, as an actor in the map tagged `place:<id>`. Each NPC stands at its own offset from the marker so two people do not share a spot.
+- **Route.** People walk by waypoints, not by a navigation mesh: actors tagged `way:<id>` with a `to:<id>` tag for each neighbour, laid along the paths and in and out of every door. A marker's `at:<id>` tag names the waypoint it is entered from. The server finds the shortest way and steers the character along it at 190 cm/s.
+- **Presence.** At its place it takes a few steps about the spot every 10 to 30 seconds, except when asleep.
+- **Conversation.** While the talking side says the NPC is attending to someone, it stands still; five seconds after, it walks on.
+- **Stuck.** No headway for 25 seconds: it is put at its place and the server logs it.
+- **Skip.** When the clock's skip counter changes, or when schedules first arrive, everyone is placed where they belong without walking.
+
+**Where.** `Npc/VaesenNpcBehaviourSubsystem.h/.cpp`. The map side is `Scripts/Editor/CreateGruvboGreybox.py`: a marker for every affordance of the level (128 of them), 39 waypoints. Console command `Vaesen.Npc.Schedule` logs the time and each person's task.
+
+**Checked.** On a test server the night watchman walked from the inn to the mine over eight waypoints; after a skip to Thursday 23:10 the hunt's people were at Hyttbacken and the rest in bed. In play inside the editor, with a server beside the client: all eleven present, some walking, four in the kitchen at Östansjö at the evening meal, the old soldier in the taproom at one o'clock. Across those sessions one person was put at his place after getting stuck.
+
+## 5. Day and night
+
+**What.** `AVaesenWorldTime` is a replicated actor the server sets from the clock each time it reads it. On every client it carries the time forward and turns the map's movable sun: up in the south-east at 07:00, 34 degrees high at midday, down in the south-west at 17:30, forty minutes of twilight either side, and a dim blue light through the night. `L_Gruvbo` has a fixed exposure, because automatic exposure brightens a dark scene back into day. Every house has a weak lamp.
+
+**Where.** `World/VaesenWorldTime.h/.cpp`; the exposure volume and lamps are in the map script. Only a map with a case has a clock, so the castle's light does not change.
+
+**Checked.** Screenshots in play at 13:00, 15:30 and 22:30.
+
+## 6. Clues at places
+
+**What.** The case's channels that no person tells are its clues to find (17 in the Gruvbo case). A player who stays within 3.5 m of a clue's marker has looked: three seconds for what is plainly there, ten where the channel asks for a roll. The server then posts to `api/behaviour/{society}/cases/{mystery}/found`. The engine checks the channel's conditions against the clock, the ledger and the rolls the server passes; if they hold it records the fact in the ledger and answers with what the finder sees, which the server shows that player as a notice. If they do not hold, the player may look again 30 seconds later.
+
+**The stand-in.** There are no dice. Searching for longer counts as the roll succeeding. This is in the game server; the engine only accepts a roll the server says was passed.
+
+**Where.** `KnowledgeWriter.RecordFoundAsync` in `Knowledge/Ledger.cs`, `BehaviourService.FoundAsync`, and `LookForClues` in the subsystem.
+
+**Checked.** A unit test. In play: a player at the Hyttbacken cowshed found both clues there; the line was on screen and both facts were in the ledger.
+
+## 7. Case notes
+
+**What.** `GET api/behaviour/{society}/cases/{mystery}/notes` gives what the players have learned: the hook's facts, then every ledger entry, each with how it reached them. A found clue is shown as it was seen. The list is headed by the place, not the case's title. In the game, J or the console command `Notes` asks the server, which fetches the notes and sends them to that player; `SVaesenNotes` draws them down the left of the screen. On a map without a case it says so.
+
+**Where.** `BehaviourService.NotesAsync`, `AVaesenPlayerController::Notes`, `UI/Notes/SVaesenNotes`.
+
+**Checked.** A unit test. In play: nine entries after finding two clues.
+
+## 8. Travel
+
+**What.** `AVaesenTravelPoint` takes a player who stands within 2.6 m of it for four seconds to the world it names, through `POST api/sessions/worlds/{id}/travel`, which records the world as where the character is. There is one by the carriage at the castle gate (to `gruvbo`) and one by the carriage at Gruvbo's station (to `gyllencreutz`). A game server now names its own instance when it reports that a character left, so a character that travelled on is not marked as gone.
+
+**Where.** `World/VaesenTravelPoint`, `WorldSessionService.TravelAsync`.
+
+**Checked.** An API test covers travel, the late leave report and the way home. In play the countdown showed; the travel itself needs a logged-in character and was not tried.
+
+## 9. Status of every requirement
+
+| Id | Requirement | Status |
+| --- | --- | --- |
+| BH-001 | Server-side C++ with State Tree | Partly: plain C++, no State Tree |
+| BH-002 | Persistence in DynamoDB through the API | Yes in code: the case run is a DynamoDB record. Only the file store has been run (section 11) |
+| BH-003 | No model calls in the behaviour layer | Yes. The one call is the schedule draft, in the engine |
+| BH-010 | No secret in a prompt the behaviour layer influences | Yes: it builds no prompts |
+| BH-011 | Slips are channels with a state predicate | No: there are no states |
+| BH-012 | The case is law | Partly: commitments are written last and validated; nothing stops a conversation holding someone past one |
+| BH-013 | Every clue is a channel, written to the ledger | Yes, for told facts and found clues |
+| BH-014 | Never idle | Yes: every week is covered, checked by test |
+| BH-015 | Reproducible from a seed | Partly: schedules are; steps taken at a place are not |
+| BH-020 | A schedule per NPC | Yes, for the case's cast |
+| BH-021 | Generated with the case | Yes in CaseLab; not in `MysteryGenerator` itself |
+| BH-022 | Residents not in the case | No |
+| BH-023 | Targets are affordances | Yes |
+| BH-024 | Seeded variation | Partly: inn evenings only |
+| BH-025 | Home to sleep | Yes |
+| BH-026 | Schedules visible in CaseLab | Yes |
+| BH-030 | Commitments emitted per cast member | Yes, by the draft and from channels |
+| BH-031 | Priority order | Partly: commitment over duty over free time, by block order. No emergencies, meetings or needs |
+| BH-032 | A broken commitment reported | No |
+| BH-033 | States change how, never whether | No states |
+| BH-034 | Validator checks reachability | Partly: place, overlap, channel reachability. No travel time or opening hours |
+| BH-035, BH-102, BH-103 | Skips respect commitments | Partly: people are placed by schedule after a skip; a beat whose time was skipped over does not fire until its time comes round again |
+| BH-040 to BH-043 | Next task, variety, never idle | Partly: the next block is the next task; no weighted choice in free time |
+| BH-060 to BH-064 | States and mood | No |
+| BH-070 to BH-073 | Encounters and barks | No |
+| BH-080 | Stops and holds when addressed | Yes; turning is done by the talking side |
+| BH-081 | Leaves with a leave line | No |
+| BH-082 | Resumes after | Yes |
+| BH-090 to BH-097 | Intentions | No |
+| BH-100, BH-101, BH-104 | One clock, pause, in-world rates | Yes |
+| BH-110 | Earshot follows movement | Yes: the server reports who is near each NPC twice a second |
+| BH-111 to BH-114 | Walking while talking, barks | No |
+| BH-120 | Every NPC a full actor | Yes |
+| BH-121, BH-122 | Crowds | No |
+
+Outside the specification, built because playing needed them: clues at places, case notes, day and night, travel.
+
+## 10. What is hardcoded
+
+- **Which case a map plays**: `Cases` in `VaesenGame/Config/DefaultGame.ini`, for `L_Gruvbo`.
+- **Who is in the map**: `DevNpcs` in the same file, one line per person, with the marker they first stand at and the sex of their look.
+- **The Society**: `caselab`, the generation lab's, in that config and in each person's file in `NpcDirector/npcs`.
+- **The level**: the map script holds Gruvbo's layout by hand; only the markers come from the level definition.
+
+## 11. The case run: what is saved
+
+Built on 5 December 2026. Everything that changes while a Society plays a case is in one record, the **case run**, one per Society and case. Restarting the API, the director or a game server loses none of it.
+
+### What a run holds
+
+| What | How it gets there |
 | --- | --- |
-| `Models/Schedule.cs` (engine) | `CaseSchedules` in the case packet (`schedules`): arrival day and time, and per person a list of blocks (days, from, to, activity, place, affordance, commitment, reason, source). `WorldClock`. |
-| `Behaviour/DayPlan.cs` | The times of day a case speaks of as hours (`time:night` is 21:00 to 05:00). `DayPlan.Resolve`: a person's blocks laid over each other for one weekday. Later blocks in the list hold over earlier ones. |
-| `Behaviour/ScheduleBuilder.cs` | Builds the week in three layers: `Rounds` (the everyday round of a trade: household, farm, mine, watchman, trade), the person's own blocks from a draft, and blocks that put a channel's source at its place when it can be told. Deterministic from the case and its seed. |
-| `Behaviour/ScheduleDrafter.cs` | One model call per case: reads the finished case and writes each person's own habits and the case's commitments. The draft is cleaned and validated by code. |
-| `Behaviour/ScheduleValidator.cs` | No hole in anyone's week, every block at a place of the level, no commitment cut short, every channel reachable, everyone sleeps at home unless the case keeps them out. |
-| `Behaviour/BehaviourService.cs`, `Api/BehaviourController.cs` | `GET api/behaviour/{society}/cases/{mystery}`: the clock and everyone's week resolved day by day. `GET` and `POST api/behaviour/{society}/clock`: read, pause, run, change the rate, skip, reset. Game-server policy. |
-| CaseLab `schedule` | Shows a case's schedules (spoilers), `--draft` writes them with the model, `--save` stores them in the case file. `generate` now drafts schedules as its last step (`--no-schedule` to skip). |
-| `VaesenNpcBehaviourSubsystem` (game server) | Reads the clock and the schedules, walks each NPC to the marker of its current block, moves it about a little there, holds it while it is in a conversation, and places everyone anew after a skip. `Vaesen.Npc.Schedule` in the server console logs where everyone is bound. |
-| `Scripts/Editor/CreateGruvboGreybox.py` | The map: a marker for every affordance of the level (`place:<id>`), and the waypoints people walk by (`way:<id>`, `to:<id>`, and `at:<id>` on each marker). |
-| `Scripts/WorldClock.bat` | Read or change the world's clock from a console. |
+| The clock | Day, weekday, minute, rate, mode, skips (section 3) |
+| The ledger | Every fact the Society has learned, with who told it, which clue showed it or which beat it was seen in |
+| Fired beats | Each beat that has happened, when, and whether anyone saw it |
+| Per NPC, per investigator: attitude | -2 (hostile) to 2 (devoted), as the director's rules moved it |
+| Per NPC, per investigator: rolls | Every skill that investigator has passed a roll with on that NPC |
+| Per NPC: memories | Up to 20 sentences of what the NPC remembers of talks, each stamped with the in-world day and time |
 
-## Clues at places
+Tension is not stored. It is worked out when asked for: the case's starting tension plus the weight of every fact in the ledger. In the Gruvbo case it starts at 0.10, all 51 facts together add 1.86, the first beat is at 0.20 and the climax at 0.80.
 
-A case's channels that no person tells (a trace in the byre, a book on a shelf) are its clues to find. The API lists them with the schedules (`clues`: channel, place, affordance, the skills a roll would take). The game server watches for a player who stays within 3.5 m of a clue's marker: three seconds for what is plainly there, ten where it takes a roll. It then asks `POST api/behaviour/{society}/cases/{mystery}/found`. The engine checks the channel's conditions against the world's clock and the ledger, records the fact as discovered, and answers with what the finder sees, which the server shows that player as a notice. A clue whose conditions do not hold yet can be looked for again half a minute later.
+**Where.** `Models/CaseRun.cs`, `Data/CaseRunStore.cs`. `CaseRuns.ChangeAsync` is the only way to change a run: it reads, changes and saves under a lock, and tries again if another server saved in between. `CaseRunRepository` keeps runs in DynamoDB (the default in the API); `FileCaseRunStore` keeps them in `.data/runs/{society}/{mystery}.json` when `Mystery:RunStore` is `File`.
 
-There are no dice yet, so searching the spot for longer stands in for the roll succeeding. That is a stand-in in the game server, not in the engine: the engine still only accepts a roll the server says was passed (KB-012).
+### Trust
 
-## Case notes
+The director still decides how an NPC feels about an investigator, from the persona's rules and the rolls. What is new is that it is saved and that the engine caps how fast it rises.
 
-`GET api/behaviour/{society}/cases/{mystery}/notes` gives the players' notebook: what the hook told them, then every ledger entry, each with how it reached them ("Kristina Olsdotter told you", "Found at Hyttbacken Bergsmansgård"). A found clue is shown as it was seen (the channel's reveal), not as the gamemaster's statement of the fact, which can say more. The list is headed by the place, never by the case's title. In the game, J or the console command `Notes` asks the server, which fetches the notes and sends them to that player; `SVaesenNotes` shows them down the left of the screen.
+- When an NPC joins the voice room the director reads its standing with everyone (`GET api/npc/{id}/standing`), so an NPC that warmed to you yesterday is warm today.
+- After each reply the director reports the attitude and rolls it now has (`POST api/npc/{id}/standing`).
+- A fall is saved at once. A rise is one step per in-world day (KB-054): a second rise on the same day is not saved, and the director is told the saved value.
+- The first meeting is saved as reported.
 
-## How a schedule is decided
+### Memories
 
-1. **The round of the trade.** From the occupation's words: a farm wife milks at five, keeps house, and is in bed by half past nine; a watchman sleeps in the morning and walks the mine at night. Everyone but the watchman is in church on Sunday morning. Some evenings at the inn, decided by a seed per person.
-2. **Their own habits.** From the model's draft: a meeting on Tuesday evenings, an afternoon at the mine office.
-3. **What a channel asks for.** A channel told at a place, at a time where it names one, needs its source awake there then. Where the week so far does not have them there, a block is added.
-4. **The case's commitments.** From the model's draft, marked `commitment`: the hunt on Thursday night, the denunciation after Sunday service. These are written last, so nothing pushes them aside.
+- When a talk has been quiet for 75 seconds, or the NPC leaves the room, the director has a fast model write one to three sentences of what the NPC will remember, each about one investigator by name, from what was actually said (`claude.py` `MemoryWriter`). It runs beside the conversation with a 12 second limit; a failure saves nothing.
+- The engine stamps them with the run's clock and keeps the last 20 per NPC (`POST api/npc/{id}/memories`).
+- The last 8 go into the NPC's pack under "What you remember of them", with the day and time, and the instruction not to greet the Society as strangers.
 
-For the Gruvbo case ("The Wolf at the Bridal Threshold") the draft cost one call (14,130 tokens in, 5,334 out) and gave 29 blocks of the people's own, 19 of them commitments. The validator reports no issues.
+### Beats and the climax
 
-## The clock
+- Every 10 seconds the game server tells the API which places have a player within 30 metres (`POST api/behaviour/{society}/cases/{mystery}/beats`).
+- A beat fires when the clock is running, tension has reached its threshold, and its time word holds. It fires once. The climax is the same with its own threshold and conditions.
+- If a player is at the beat's place it is witnessed: its facts go into the ledger, the players there see its description as a line on screen, and the case notes say "You saw it happen at ...". If nobody is there it still happens and is recorded, but no facts are learned.
+- An NPC's pack is told which beats have fired, so channels that open `afterBeat:` open.
 
-One clock per Society's world, owned by the engine and kept in `.data/clocks`. It has a day count, a weekday, the minute of the day, a rate (in-world minutes per real second) and a mode. Nothing depends on a fixed rate. A skip moves the clock and nothing else; the game server sees the skip count change and places everyone for the new time without walking them. A new world starts when the case's Society arrives.
+Not built: nobody walks to a beat or acts it out. The description is text, and the people named in it stay on their schedules.
 
-When a pack is compiled and the caller does not say what time it is, the API takes the time words from the clock, so a channel that is told only at night is told at night. The director asks for a pack again after a minute.
+### Inventory
 
-## Day and night
+A character's belongings are saved on the character, not in the run: they are the character's in every case.
 
-`AVaesenWorldTime` is a small replicated actor the server sets from the engine's clock each time it reads it. On every client it carries the time forward and turns the map's sun: up in the south-east at seven, 34 degrees high at midday, down in the south-west at half past five, with forty minutes of twilight either side and a dim blue light through the night. `L_Gruvbo` has a fixed exposure (an unbound post-process volume), because automatic exposure brightens a dark scene until it looks like day. Only a map with a case has a clock, so the castle's light does not change.
+- The record holds the stacks carried in order (a pouch with its contents), what is worn or held by slot, and the kind of item on each quick key. Items are named by their class path; the API does not know what they are.
+- On join the game server reads the record (the same call that gets the look). A character that has been saved gets exactly what was saved in place of the starting items. One that has never been saved keeps the starting items.
+- Three seconds after anything changes, and when the character leaves, the server saves (`PUT api/sessions/server/characters/{id}/inventory`).
+- If the API could not be asked on join, nothing is saved for that character in that session, so a failed read can never overwrite what the API holds.
+- Not kept: gaps between stacks, and an item whose class no longer exists (logged and left out).
 
-## Walking
+### Starting a case over
 
-People walk by waypoints the map script lays along the paths and in and out of every door, not by a navigation mesh. A navigation mesh was tried first and did not build on the script-made map; the waypoint network was quicker to get right than finding out why. Each marker names the waypoint it is entered from, and the server finds the shortest way over them.
+`Scripts\WorldClock.bat restart` deletes the run (`DELETE api/behaviour/{society}/cases/{mystery}/run`): clock, ledger, beats, trust and memories. Inventories are not touched. Restart the director as well: it holds each NPC's trust in memory while it runs and would report it into the new run.
 
-An NPC that makes no headway for 25 seconds is put at its place and the server logs it. The case depends on where people are, so being there comes before how they got there.
+The files the first version wrote (`.data/ledgers`, `.data/clocks`) are no longer read.
 
-## Checked
+### Checked
 
-- 9 tests in `BehaviourTests.cs`: no hole in any week, channels reachable, a night channel puts its source there at night, commitments hold over rounds, building twice changes nothing, broken schedules are reported, the clock runs, pauses, skips and changes rate.
-- On a test server with the Gruvbo case: 11 people got their targets from the API; the night watchman walked from the inn to the mine over eight waypoints; after a skip to Thursday 23:10 the hunt's people were placed at Hyttbacken and the rest in bed.
-- In play inside the editor, with a server beside the client: all eleven people present, some walking, four standing in the kitchen at Östansjö for the evening meal. Indoors was nearly black, so every house got a lamp.
-- Not checked: a logged-in player's journey, and voice. The API's AWS sign-in had expired during the night, so no character could log in.
+- Unit tests: 8 for the run (trust cap, falls, rolls, memories in the pack, tension, beats seen and unseen, restart), one API test for the inventory round trip. Engine 222, API 142, director 99, all passing.
+- Live against an API on the file store: a first standing saved; two rises on one day gave one step; a memory saved and present in the old soldier's pack with "wednesday, 15:00"; tension rose from 0.10 to 0.13 with the two clues that can be found on arrival; no beat fired below its threshold; restart emptied the run.
+- In play, with a dedicated Gruvbo server and a game client as a test character. The AWS sign-in was expired, so a small stand-in answered for the character table and passed everything else to the real API:
+  - A never-saved character kept what a new one is given. Bread, a herb pouch, five yarrow (which went into the pouch) and lamp oil were given on the server; each change was saved within seconds, the pouch with its contents.
+  - The client left and joined again: the server put back exactly the bread, the pouch with its yarrow, and the oil, and saved nothing in doing so.
+  - Boots and a cloak were put on and saved by slot; on the next join they were worn again. Gloves put on mid-play were saved too.
+  - With the player at the inn of an evening and tension at 0.25, beat b1 fired as seen, once, and its description was sent to the players there. With nobody there it fired as unseen, and b2 and b3 later the same way.
 
-## Not built, against the specification's v1
+### A crash found on the way
 
-- **Model drafts in the generator proper.** CaseLab drafts schedules after generating a case; `MysteryGenerator` itself does not, so a case generated another way gets the rounds and its channels' blocks only, built when the game server asks.
-- **State Tree** (BH-001). The tasks are plain C++ in the subsystem: walk to, stay, next block.
-- **Residents who are not in the case** (BH-022). Only the case's cast has schedules and bodies.
-- **Travel time in the validator** (BH-034). The engine has no distances between places.
-- **The leave line** (BH-081). An NPC with a commitment due does not yet close a conversation and go; it stays while the director says it is attending to someone.
-- **Seeded moving about** (BH-015). Where someone is and when is deterministic; the few steps they take at a place are not.
-- **A debug overlay** (build order 6). There is the server log and the console command.
-- **Beats during a skip** (BH-103). The clock skips; the orchestrator that would resolve beats in the gap does not exist yet.
-- States, mood, encounters, barks (v1.1) and intentions (v1.2) are untouched.
+A game client (not play inside the editor) crashed about a minute after joining, every time, with or without anything worn. The retargeter that poses the MetaHuman body from the mannequin was only referenced from a place the garbage collector does not look, so the first collection freed it and the animation thread read freed memory. The editor keeps assets loaded, which is why play in the editor never showed it. `UVaesenRetargetAnimInstance` now holds the retargeter. After the fix the client stayed up for the rest of the tests. It would have hit your Standalone play test.
+
+### Not checked
+
+- **DynamoDB.** `CaseRunRepository` has not saved a run to the real table, and the inventory has not been saved to a real character record. Everything live was on the file store and the stand-in.
+- **The beat's line on screen.** The server sent it; nobody looked at the client's screen. It uses the same notice as a found clue, which was seen during the night.
+- **A beat's facts reaching the ledger in play.** The beat seen in play emits two facts the Society already had from Blom. The unit test covers new ones.
+- **Quick keys.** Saved and restored as empty; no item was put on a key.
+- **Memory writing by the model.** The parser and the saving are tested; the model call itself has not been run.
+
+### Still open
+
+- A run belongs to a Society id and a case id, both still taken from config (`caselab` and the Gruvbo case). Guilds do not own or start cases yet.
+- A character who dies or gets a new body in the same session would get the inventory it joined with. Nothing in the game respawns a character today.
+- A character that changes something and travels within three seconds can arrive before the save does.

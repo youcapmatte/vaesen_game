@@ -40,6 +40,10 @@ struct FVaesenNpcCase
  *   that player what they see (as a notice, like a subtitle) and the engine records it. There are no dice yet:
  *   where a clue takes a roll to find, searching the spot for longer stands in for the roll succeeding.
  *
+ * - Lets the case's beats happen: every BeatInterval it tells the engine which places have a player at them. The
+ *   engine decides what happens (the run's tension and the time of day) and records it; a beat that happens where
+ *   players are is shown to those players as a notice.
+ *
  * An NPC that cannot reach its place by walking (no path, or stuck) is put there: the case depends on where people
  * are, so being there comes before how they got there. That is logged.
  *
@@ -96,6 +100,14 @@ protected:
 	/** How long after a conversation an NPC waits before it walks on (seconds). */
 	UPROPERTY(Config)
 	float LingerSeconds = 5.0f;
+
+	/** How often the engine is asked whether a beat of the case happens now (seconds). */
+	UPROPERTY(Config)
+	float BeatInterval = 10.0f;
+
+	/** How near a place's marker a player counts as being at that place (cm). */
+	UPROPERTY(Config)
+	float PlaceRadius = 3000.0f;
 
 	/** How near a clue's place a player must be to look for it (cm). */
 	UPROPERTY(Config)
@@ -190,11 +202,19 @@ private:
 	FName NearestNode(const FVector& Location) const;
 	void Walk(float DeltaTime);
 	void LookForClues();
+	/** The place of the level a point is at, or an empty string where it is at none. */
+	FString PlaceAt(const FVector& Location) const;
+	void AskForBeats();
 	void AskForClue(class AVaesenPlayerController& Player, const FClue& Clue, const FString& Key);
 	void Place(AVaesenBaseCharacter& Npc, FTask& Task) const;
 
 	TMap<FString, FPerson> People;
 	TArray<FClue> Clues;
+	/** The ids of the level's places that the case uses (as against the spots at them). */
+	TSet<FString> PlaceIds;
+	double Tension = 0.0;
+	float TimeUntilBeats = 0.0f;
+	bool bBeatsInFlight = false;
 	/** "<player>/<channel>" to how that player's looking for that clue stands. */
 	TMap<FString, FLook> Looks;
 	bool bMapRead = false;

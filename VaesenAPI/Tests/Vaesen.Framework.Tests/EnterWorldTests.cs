@@ -194,6 +194,44 @@ public sealed class EnterWorldTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Inventory_SavedByTheServer_IsThereWhenTheCharacterJoinsAgain()
+    {
+        // A character that has never played has none saved: the game gives it what a new character gets.
+        Assert.Null((await GetCharacterAsync()).Inventory);
+
+        var saved = await _admin.PutAsJsonAsync($"/api/sessions/server/characters/{_character.Id}/inventory", new
+        {
+            carried = new object[]
+            {
+                new { item = "/Game/Items/BP_Item_LampOil.BP_Item_LampOil_C", quantity = 2 },
+                new { item = "/Game/Items/BP_Item_HerbPouch.BP_Item_HerbPouch_C", quantity = 1, contents = new[] { new { item = "/Game/Items/BP_Item_Yarrow.BP_Item_Yarrow_C", quantity = 5 } } },
+            },
+            equipped = new[] { new { slot = "MainHand", item = "/Game/Items/BP_Item_Lantern.BP_Item_Lantern_C" } },
+            quickSlots = new string?[] { "/Game/Items/BP_Item_LampOil.BP_Item_LampOil_C", null },
+        });
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+
+        // What the server reads when the character joins a world.
+        var joined = (await (await _admin.GetAsync($"/api/sessions/server/characters/{_character.Id}")).ReadResultAsync<Character>()).Result!;
+        Assert.Equal(2, joined.Inventory!.Carried[0].Quantity);
+        Assert.Equal(5, joined.Inventory.Carried[1].Contents![0].Quantity);
+        Assert.Equal(("MainHand", "/Game/Items/BP_Item_Lantern.BP_Item_Lantern_C"), (joined.Inventory.Equipped[0].Slot, joined.Inventory.Equipped[0].Item));
+        Assert.Equal(new string?[] { "/Game/Items/BP_Item_LampOil.BP_Item_LampOil_C", null }, joined.Inventory.QuickSlots);
+
+        // Saving again replaces it, an empty inventory included; saving does not disturb where the character is.
+        _factory.GameLift.Activate(HubSession);
+        await EnterAsync();
+        await _admin.PutAsJsonAsync($"/api/sessions/server/characters/{_character.Id}/inventory", new { carried = Array.Empty<object>() });
+        var after = await GetCharacterAsync();
+        Assert.Empty(after.Inventory!.Carried);
+        Assert.Equal(HubSession, after.LastLocation!.SessionName);
+
+        // Nonsense is refused, and so is a character that is not there.
+        Assert.Equal(HttpStatusCode.BadRequest, (await _admin.PutAsJsonAsync($"/api/sessions/server/characters/{_character.Id}/inventory", new { carried = new[] { new { item = "", quantity = 1 } } })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _admin.PutAsJsonAsync("/api/sessions/server/characters/character-00000000-0000-0000-0000-000000000000/inventory", new { carried = Array.Empty<object>() })).StatusCode);
+    }
+
+    [Fact]
     public async Task Heartbeat_KeepsTheClaim()
     {
         var other = (await (await _admin.PostAsJsonAsync("/api/accounts", new { username = "Johan" })).ReadResultAsync<Account>()).Result!;

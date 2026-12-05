@@ -57,6 +57,7 @@ public sealed class VaesenApiFactory(bool useTestAuth = true) : WebApplicationFa
             services.AddSingleton<IAccountStore>(database);
             services.AddSingleton<ICharacterStore>(database);
             services.AddSingleton<IGuildStore>(database);
+            services.AddSingleton<Vaesen.Framework.Mystery.Data.ICaseRunStore>(new InMemoryCaseRunStore());
             services.RemoveAll<IHostedService>();
 
             // The API's own placeholder appearance presets, whatever the game exported to appearance-presets.json.

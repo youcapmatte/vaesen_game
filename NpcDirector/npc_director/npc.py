@@ -29,7 +29,7 @@ from livekit.plugins import elevenlabs
 
 from npc_director import attempts, rules, voice
 from npc_director.attempts import Assessment, Attempts
-from npc_director.claude import NpcModel, RevealCheck
+from npc_director.claude import MemoryWriter, NpcModel, RevealCheck
 from npc_director.config import Config
 from npc_director.knowledge import Knowledge, PlayState, trust_from_attitude
 from npc_director.mind import REFUSE_SECONDS, Holding, Mind, ReplyParser, SentenceBuffer
@@ -52,6 +52,10 @@ REPLY_PAUSE_S = 0.6
 ASSESS_TIMEOUT_S = 1.0
 # How long the check of what a reply revealed may take before it is given up (seconds). It is off the speaking path.
 REVEAL_CHECK_TIMEOUT_S = 8.0
+# How long nothing must have been said before an NPC of a case writes down what it remembers of the talk (seconds).
+MEMORY_IDLE_S = 75.0
+# How long writing a memory may take before it is given up (seconds).
+MEMORY_TIMEOUT_S = 12.0
 # How many of the NPC's latest sentences each answer to the game server repeats, for subtitles. Reports come twice a
 # second, so a few is plenty; repeating them means a lost report loses no subtitle.
 SUBTITLES_KEPT = 6
@@ -103,6 +107,7 @@ class NpcSession:
         rules: RuleSet | None = None,
         rng: random.Random | None = None,
         reveal_check: RevealCheck | None = None,
+        memory_writer: MemoryWriter | None = None,
     ) -> None:
         self.persona = persona
         self.room_name = room_name
@@ -124,6 +129,11 @@ class NpcSession:
         # Reads what the NPC said for the facts it stated, after it has spoken (KB-121). Made when first needed.
         self._reveal_check = reveal_check
         self._reveal_tasks: set[asyncio.Task] = set()
+        # For an NPC of a case: how it stood with each investigator when the engine last heard (attitude, rolls), so
+        # only changes are sent; and up to when its talk has been turned into memories.
+        self._saved_standing: dict[str, tuple[int, frozenset[str]]] = {}
+        self._memory_writer = memory_writer
+        self._remembered_until = self.mind.now()
         self._room = rtc.Room()
         self._tts = elevenlabs.TTS(
             voice_id=persona.voice.voice_id,
@@ -206,9 +216,88 @@ class NpcSession:
         track = rtc.LocalAudioTrack.create_audio_track("voice", self._source)
         await self._room.local_participant.publish_track(track, rtc.TrackPublishOptions(source=rtc.TrackSource.SOURCE_MICROPHONE))
         logger.info("%s (%s) is in voice room '%s'", self.persona.name, self.identity, self.room_name)
+        await self.load_standing()
+
+    async def load_standing(self) -> None:
+        """
+        For an NPC of a case: takes up how it stood with everyone when this Society last played, so that nobody it
+        has met is a stranger again because the director was restarted.
+        """
+        if self._knowledge is None or self.persona.case is None:
+            return
+        standing = await self._knowledge.standing(self.persona.case)
+        for identity, (attitude, rolls) in (standing or {}).items():
+            self.mind.attitudes[identity] = max(-2, min(2, attitude))
+            self._rolls[identity] = set(rolls)
+            self._saved_standing[identity] = (self.mind.attitudes[identity], frozenset(rolls))
+        if standing:
+            logger.info("%s remembers how it stands with %d people", self.persona.name, len(standing))
+
+    def _note_standing(self, identity: str | None) -> None:
+        """Sends the engine how the NPC now stands with this person, if that has changed. Never holds a reply up."""
+        if identity is None or self._knowledge is None or self.persona.case is None:
+            return
+        now = (self.mind.attitude_to(identity), frozenset(self._rolls.get(identity, ())))
+        if self._saved_standing.get(identity) == now:
+            return
+        task = asyncio.create_task(self.save_standing(identity), name=f"standing-{self.persona.id}")
+        self._reveal_tasks.add(task)
+        task.add_done_callback(self._reveal_tasks.discard)
+
+    async def save_standing(self, identity: str) -> None:
+        if self._knowledge is None or self.persona.case is None:
+            return
+        attitude, rolls = self.mind.attitude_to(identity), frozenset(self._rolls.get(identity, ()))
+        try:
+            kept = await self._knowledge.save_standing(self.persona.case, identity, attitude, rolls)
+        except Exception as error:  # Never the conversation's problem.
+            logger.error("Standing of %s not saved (%s: %s)", self.persona.name, type(error).__name__, error)
+            return
+        if kept is None:
+            return
+        # The engine's word is the truth: it lets trust rise one step an in-world day at most.
+        self.mind.attitudes[identity] = max(-2, min(2, kept))
+        self._saved_standing[identity] = (self.mind.attitudes[identity], rolls)
+
+    def _note_memories(self) -> None:
+        """Starts writing down what the NPC remembers of a talk that has gone quiet. Runs beside everything else."""
+        if self._knowledge is None or self.persona.case is None or self.replying:
+            return
+        last = self.mind.lines[-1].at if self.mind.lines else 0.0
+        if last <= self._remembered_until or self.mind.now() - last < MEMORY_IDLE_S:
+            return
+        since, self._remembered_until = self._remembered_until, self.mind.now()
+        task = asyncio.create_task(self.write_memories(since), name=f"memories-{self.persona.id}")
+        self._reveal_tasks.add(task)
+        task.add_done_callback(self._reveal_tasks.discard)
+
+    async def write_memories(self, since: float) -> int:
+        """
+        Turns what has been said since `since` into one to three memories and saves them in the Society's run of the
+        case. Returns how many were saved. A failure saves nothing and is only logged.
+        """
+        if self._knowledge is None or self.persona.case is None:
+            return 0
+        talk, names = self.mind.talk_since(since)
+        if not talk:
+            return 0
+        try:
+            if self._memory_writer is None:
+                self._memory_writer = MemoryWriter()
+            memories = await asyncio.wait_for(self._memory_writer.recall(self.persona.name, talk, names), timeout=MEMORY_TIMEOUT_S)
+            if memories and await self._knowledge.remember(self.persona.case, memories):
+                logger.info("%s will remember: %s", self.persona.name, " / ".join(text for _, text in memories))
+                return len(memories)
+        except Exception as error:
+            logger.error("Memories of %s not written (%s: %s)", self.persona.name, type(error).__name__, error)
+        return 0
 
     async def close(self) -> None:
         self.interrupt()
+        # What has not been written down yet is, before the NPC goes: the director may be stopping for the night.
+        with contextlib.suppress(Exception):
+            since, self._remembered_until = self._remembered_until, self.mind.now()
+            await self.write_memories(since)
         with contextlib.suppress(Exception):
             await self._room.disconnect()
         with contextlib.suppress(Exception):
@@ -226,6 +315,7 @@ class NpcSession:
         self.last_report = now
         before = self._listeners
         self._listeners = {listener.identity: listener for listener in listeners if not listener.identity.startswith(IDENTITY_PREFIX)}
+        self._note_memories()
 
         arrived: list[tuple[str, float | None]] = []
         for identity in self._listeners:
@@ -597,6 +687,7 @@ class NpcSession:
             if spoken:
                 self.mind.said(" ".join(spoken), parser.mood, to=None if self._left else to)
                 self._note_reveals(" ".join(spoken), to)
+                self._note_standing(to)
                 logger.info("%s says [%s]: %s", self.persona.name, parser.mood, " ".join(spoken))
                 if not unprompted:
                     self.last_wait = wait

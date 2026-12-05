@@ -185,3 +185,88 @@ def test_reveals_are_reported_with_the_state_they_were_spoken_in_and_packs_are_t
 
     asyncio.run(run())
     assert asked[1] == ("reveals", {"societyId": "society-test", "mysteryId": "m1", "trust": 1, "rolls": ["empathy"], "factIds": ["f5", "f14"]})
+
+
+def test_how_an_npc_stands_with_people_is_read_from_the_engine_and_saved_to_it():
+    asked: list[tuple[str, dict]] = []
+
+    async def standing(request: web.Request) -> web.Response:
+        asked.append(("get", dict(request.query)))
+        if request.query["mysteryId"] == "down":
+            return web.json_response({"success": False, "errorMessage": "down"}, status=500)
+        return web.json_response({"success": True, "result": {"people": {"character-ylva": {"attitude": 1, "rolls": ["manipulation"]}}, "memories": []}})
+
+    async def save(request: web.Request) -> web.Response:
+        body = await request.json()
+        asked.append(("post", body))
+        # The engine lets trust rise one step a day: it keeps less than it was sent.
+        return web.json_response({"success": True, "result": {"attitude": min(body["attitude"], 1), "rolls": body["rolls"]}})
+
+    async def context(request: web.Request) -> web.Response:
+        asked.append(("context", await request.json()))
+        return web.json_response({"success": True, "result": {"prefix": "P", "dynamic": f"pack {len(asked)}", "facts": [], "sttKeywords": []}})
+
+    async def memories(request: web.Request) -> web.Response:
+        asked.append(("memories", await request.json()))
+        return web.json_response({"success": True, "result": 1})
+
+    async def run() -> None:
+        import aiohttp
+
+        app = web.Application()
+        app.router.add_get("/api/npc/{id}/standing", standing)
+        app.router.add_post("/api/npc/{id}/standing", save)
+        app.router.add_post("/api/npc/{id}/context", context)
+        app.router.add_post("/api/npc/{id}/memories", memories)
+        async with TestServer(app) as server, aiohttp.ClientSession() as http:
+            knowledge = Knowledge(http, str(server.make_url("")))
+            ref = CaseRef("society-test", "m1", "npc-case-miller")
+
+            assert await knowledge.standing(ref) == {"character-ylva": (1, frozenset({"manipulation"}))}
+            # The API cannot say: the NPC goes on from what it has.
+            assert await knowledge.standing(CaseRef("society-test", "down", "npc-case-miller")) is None
+
+            before = await knowledge.pack(ref, PlayState(trust=1))
+            assert await knowledge.save_standing(ref, "character-ylva", 2, frozenset({"manipulation", "empathy"})) == 1
+            # What it may tell follows trust, so the pack is compiled anew.
+            assert await knowledge.pack(ref, PlayState(trust=1)) is not before
+
+            assert await knowledge.remember(ref, [("character-ylva", "Ylva Falk asked you about the wheel."), (None, "They left in a hurry.")])
+
+    asyncio.run(run())
+    assert asked[0] == ("get", {"societyId": "society-test", "mysteryId": "m1"})
+    saved = next(body for kind, body in asked if kind == "post")
+    assert saved == {"societyId": "society-test", "mysteryId": "m1", "investigatorId": "character-ylva", "attitude": 2, "rolls": ["empathy", "manipulation"]}
+    kept = next(body for kind, body in asked if kind == "memories")
+    assert kept["memories"] == [{"about": "character-ylva", "text": "Ylva Falk asked you about the wheel."}, {"about": None, "text": "They left in a hurry."}]
+
+
+def test_a_memory_is_written_only_of_a_talk_the_npc_took_part_in():
+    from npc_director.claude import parse_memories
+    from npc_director.mind import Mind
+    from npc_director.persona import Persona, Voice
+
+    clock = {"t": 100.0}
+    mind = Mind(Persona(id="miller", name="Per Holm", persona="", voice=Voice(voice_id="none")), now=lambda: clock["t"])
+
+    # Overheard only: nothing to remember.
+    mind.hear("character-ylva", "Ylva Falk", "Cold today.", addressed=False)
+    assert mind.talk_since(0.0) == ([], {})
+
+    clock["t"] = 110.0
+    mind.hear("character-ylva", "Ylva Falk", "Why has the wheel stopped?", addressed=True)
+    mind.note("Ylva Falk tried to persuade you and it worked.")
+    mind.said("The race is choked. That is all.", "wary", to="character-ylva")
+    talk, names = mind.talk_since(105.0)
+
+    assert talk == ["Ylva Falk (to you): Why has the wheel stopped?", "(Ylva Falk tried to persuade you and it worked.)", "You: The race is choked. That is all."]
+    assert names == {"ylva falk": "character-ylva"}
+    # What was said before the last memory is not written down twice.
+    assert mind.talk_since(120.0) == ([], {})
+
+    answer = "memory: Ylva Falk | Ylva Falk asked you why the wheel had stopped, and you told her the race was choked.\nmemory: none | It was a short talk.\nsomething else\nmemory: Nobody Known | She was polite.\nmemory: | \nmemory: Ylva Falk | Four.\n"
+    assert parse_memories(answer, names) == [
+        ("character-ylva", "Ylva Falk asked you why the wheel had stopped, and you told her the race was choked."),
+        (None, "It was a short talk."),
+        (None, "She was polite."),
+    ]

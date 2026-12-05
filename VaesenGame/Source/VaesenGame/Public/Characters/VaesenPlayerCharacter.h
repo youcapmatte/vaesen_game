@@ -52,6 +52,13 @@ public:
 	 */
 	void ApplyCharacterAppearance();
 
+	/**
+	 * Server: puts back what the character carried, wore and had on its quick keys when it last played (once its player
+	 * state has it from the API), and from then on saves it to the API a few seconds after it changes and when the
+	 * character leaves. A character that has never been saved keeps what a new one is given.
+	 */
+	void ApplySavedInventory();
+
 	/** Server: gives the character a made-up look, the same one every time for the same seed. For NPCs. */
 	void ApplyGeneratedAppearance(uint32 Seed);
 
@@ -76,6 +83,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void PossessedBy(AController* NewController) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void Landed(const FHitResult& Hit) override;
@@ -228,4 +236,16 @@ private:
 	void HandleMetaHumanReady(AActor* InMetaHuman);
 	/** First person: the owner's camera doesn't draw the MetaHuman's head and its grooms (they keep their shadow). */
 	void ApplyMetaHumanHeadView();
+
+private:
+	/** Server: something the character has changed; it is saved shortly. */
+	UFUNCTION()
+	void MarkInventoryChanged();
+
+	void SaveInventoryNow();
+
+	/** Whose inventory this is to the API. Kept here: by the time the character is destroyed its player state is gone. */
+	FString SavedInventoryCharacterId;
+	bool bInventoryChanged = false;
+	FTimerHandle SaveInventoryTimer;
 };

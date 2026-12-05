@@ -244,6 +244,28 @@ class Mind:
                 return line.speaker_id
         return None
 
+    def talk_since(self, since: float) -> tuple[list[str], dict[str, str]]:
+        """
+        What has passed since `since`, for writing a memory of it: the lines as text, and the investigators who
+        spoke to the NPC, by lowercased name. Empty unless the NPC itself said something to someone in that time: a
+        talk it only overheard is nothing to remember.
+        """
+        lines = [line for line in self.lines if line.at > since]
+        if not any(line.speaker_id is None and line.kind == "say" for line in lines):
+            return [], {}
+        talk: list[str] = []
+        names: dict[str, str] = {}
+        for line in lines:
+            if line.kind == "note":
+                talk.append(f"({line.text})")
+            elif line.speaker_id is None:
+                talk.append(f"You: {line.text}")
+            else:
+                talk.append(f"{line.speaker} ({'to you' if line.addressed or line.ignored else 'to someone else'}): {line.text}")
+                if line.addressed and line.speaker_id:
+                    names[line.speaker.strip().lower()] = line.speaker_id
+        return talk, names
+
     def said_lines(self) -> list[Line]:
         """What was said aloud, by anyone: the conversation as someone standing there heard it."""
         return [line for line in self.lines if line.kind == "say"]

@@ -57,7 +57,7 @@ void UVaesenServerApiSubsystem::SendHeartbeat(const TArray<FString>& CharacterId
 	Post(TEXT("/api/sessions/server/heartbeat"), Json);
 }
 
-void UVaesenServerApiSubsystem::GetCharacterAppearance(const FString& CharacterId, TFunction<void(const FVaesenAppearance& Appearance)> OnComplete)
+void UVaesenServerApiSubsystem::GetCharacter(const FString& CharacterId, TFunction<void(const TSharedPtr<FJsonObject>& Character)> OnComplete)
 {
 	const FString Path = FString::Printf(TEXT("/api/sessions/server/characters/%s"), *FGenericPlatformHttp::UrlEncode(CharacterId));
 	const auto Request = FHttpModule::Get().CreateRequest();
@@ -65,41 +65,48 @@ void UVaesenServerApiSubsystem::GetCharacterAppearance(const FString& CharacterI
 	Request->SetVerb(TEXT("GET"));
 	Request->OnProcessRequestComplete().BindLambda([Path, OnComplete = MoveTemp(OnComplete)](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
 	{
-		FVaesenAppearance Appearance;
 		TSharedPtr<FJsonObject> Envelope;
 		const TSharedPtr<FJsonObject>* Character = nullptr;
-		const TSharedPtr<FJsonObject>* Look = nullptr;
 		if (!bConnected || !Response.IsValid() || !EHttpResponseCodes::IsOk(Response->GetResponseCode()))
 		{
 			UE_LOG(LogVaesenServerApi, Warning, TEXT("GET %s: %s"), *Path, Response.IsValid() ? *Response->GetContentAsString() : TEXT("couldn't reach the API."));
 		}
 		else if (FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Response->GetContentAsString()), Envelope) && Envelope.IsValid()
-			&& Envelope->TryGetObjectField(TEXT("result"), Character) && (*Character)->TryGetObjectField(TEXT("appearance"), Look))
+			&& Envelope->TryGetObjectField(TEXT("result"), Character))
 		{
-			Appearance = FVaesenAppearance::FromJson(*Look);
+			OnComplete(*Character);
+			return;
 		}
-		OnComplete(Appearance);
+		OnComplete(nullptr);
 	});
 	Request->ProcessRequest();
 }
 
-void UVaesenServerApiSubsystem::Post(const FString& Path, const FString& Body)
+void UVaesenServerApiSubsystem::SaveInventory(const FString& CharacterId, const FString& InventoryJson)
+{
+	if (!CharacterId.IsEmpty())
+	{
+		Send(TEXT("PUT"), FString::Printf(TEXT("/api/sessions/server/characters/%s/inventory"), *FGenericPlatformHttp::UrlEncode(CharacterId)), InventoryJson);
+	}
+}
+
+void UVaesenServerApiSubsystem::Send(const FString& Verb, const FString& Path, const FString& Body)
 {
 	// No machine credentials yet: the API leaves these endpoints open in Development.
 	const auto Request = FHttpModule::Get().CreateRequest();
 	Request->SetURL(UVaesenSettings::Get()->ApiBaseUrl + Path);
-	Request->SetVerb(TEXT("POST"));
+	Request->SetVerb(Verb);
 	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
 	Request->SetContentAsString(Body);
-	Request->OnProcessRequestComplete().BindLambda([Path](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
+	Request->OnProcessRequestComplete().BindLambda([Verb, Path](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
 	{
 		if (!bConnected || !Response.IsValid())
 		{
-			UE_LOG(LogVaesenServerApi, Warning, TEXT("POST %s: couldn't reach the API."), *Path);
+			UE_LOG(LogVaesenServerApi, Warning, TEXT("%s %s: couldn't reach the API."), *Verb, *Path);
 		}
 		else if (!EHttpResponseCodes::IsOk(Response->GetResponseCode()))
 		{
-			UE_LOG(LogVaesenServerApi, Warning, TEXT("POST %s: %d %s"), *Path, Response->GetResponseCode(), *Response->GetContentAsString());
+			UE_LOG(LogVaesenServerApi, Warning, TEXT("%s %s: %d %s"), *Verb, *Path, Response->GetResponseCode(), *Response->GetContentAsString());
 		}
 	});
 	Request->ProcessRequest();

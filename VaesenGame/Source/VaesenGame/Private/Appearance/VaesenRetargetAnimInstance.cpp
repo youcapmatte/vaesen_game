@@ -5,6 +5,8 @@
 
 void UVaesenRetargetAnimInstance::SetSource(USkeletalMeshComponent* Source, UIKRetargeter* Retargeter)
 {
+	HeldRetargeter = Retargeter;
+	HeldSource = Source;
 	FAnimNode_RetargetPoseFromMesh& Retarget = GetProxyOnGameThread<FVaesenRetargetAnimInstanceProxy>().Retarget;
 	Retarget.RetargetFrom = ERetargetSourceMode::CustomSkeletalMeshComponent;
 	Retarget.SourceMeshComponent = Source;

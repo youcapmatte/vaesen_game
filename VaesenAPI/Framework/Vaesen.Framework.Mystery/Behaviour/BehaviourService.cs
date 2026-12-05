@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Microsoft.Extensions.Options;
 using Newtonsoft.Json;
 using Vaesen.Framework.Core.Models;
@@ -126,17 +125,47 @@ public sealed class CaseBehaviour
 
     [JsonProperty("clues")]
     public List<CaseClue> Clues { get; set; } = [];
+
+    /// <summary>The case's tension in this run, 0 to 1.</summary>
+    [JsonProperty("tension")]
+    public double Tension { get; set; }
+
+    [JsonProperty("firedBeatIds")]
+    public List<string> FiredBeatIds { get; set; } = [];
+}
+
+/// <summary>What the game server tells the engine when it asks whether anything happens now.</summary>
+public sealed class BeatTick
+{
+    /// <summary>The places of the level that have an investigator at them right now.</summary>
+    [JsonProperty("placesWithPlayers")]
+    public List<string> PlacesWithPlayers { get; set; } = [];
+}
+
+/// <summary>A beat that has just happened.</summary>
+public sealed class BeatHappened
+{
+    [JsonProperty("beatId")]
+    public string BeatId { get; set; } = "";
+
+    [JsonProperty("placeId")]
+    public string? PlaceId { get; set; }
+
+    /// <summary>An investigator was there: the game shows them what happened, and its facts are in the ledger.</summary>
+    [JsonProperty("witnessed")]
+    public bool Witnessed { get; set; }
+
+    /// <summary>What those who are there see. Empty when nobody was there to see it.</summary>
+    [JsonProperty("description")]
+    public string Description { get; set; } = "";
 }
 
 /// <summary>
-/// The clock of each Society's world and the weeks of the people in its cases, for the game server (BH-100). Clocks
-/// are kept in memory and in a file beside the cases, so a restart of the API does not turn the day back.
+/// The clock of a run's world, the weeks of the people in its case, its clues, its beats and the players' notes, for
+/// the game server (BH-100). All of it that changes is in the case run, so it is there again the next day.
 /// </summary>
-public sealed class BehaviourService(ICasePacketStore cases, IContentStore content, IOptions<MysteryOptions> options, Knowledge.KnowledgeWriter? writer = null)
+public sealed class BehaviourService(ICasePacketStore cases, IContentStore content, IOptions<MysteryOptions> options, CaseRuns runs, Knowledge.KnowledgeWriter writer)
 {
-    private readonly ConcurrentDictionary<string, WorldClock> clocks = new(StringComparer.Ordinal);
-    private readonly object gate = new();
-
     /// <summary>The clock moved on to this moment. Pure, so it can be tested without waiting.</summary>
     public static WorldClock Advance(WorldClock clock, DateTime nowUtc)
     {
@@ -191,63 +220,58 @@ public sealed class BehaviourService(ICasePacketStore cases, IContentStore conte
         return Roll(next);
     }
 
+    /// <summary>A clock for a run that has none yet: it starts when the case's Society arrives.</summary>
+    public static WorldClock StartOf(CaseSchedules? schedules, DateTime nowUtc) => new()
+    {
+        Weekday = schedules?.ArrivalWeekday ?? Weekdays.Tuesday,
+        Minute = Math.Max(0, DayTimes.Parse(schedules?.ArrivalTime ?? "10:00")),
+        AsOfUtc = nowUtc,
+    };
+
+    /// <summary>
+    /// The run's clock now, after a change if one is given. The clock is saved when it is first started and whenever
+    /// it is changed; between those it is carried forward from what was saved, so reading the time writes nothing.
+    /// </summary>
     public async Task<ResultBase<WorldClock>> ClockAsync(string societyId, string? mysteryId, ClockChange? change, CancellationToken cancellationToken = default)
     {
         var ret = new ResultBase<WorldClock>();
-        if (string.IsNullOrWhiteSpace(societyId) || societyId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        if (string.IsNullOrWhiteSpace(societyId) || string.IsNullOrWhiteSpace(mysteryId))
         {
-            return ret.Fail("A societyId is required.", ErrorCodes.Invalid);
+            return ret.Fail("A societyId and a mysteryId are required: a clock belongs to a run of a case.", ErrorCodes.Invalid);
         }
 
-        CaseSchedules? schedules = null;
-        if (change?.Reset == true)
+        var stored = await cases.GetAsync(societyId, mysteryId, cancellationToken).ConfigureAwait(false);
+        if (!stored.Success || stored.Result is null)
         {
-            lock (gate)
-            {
-                clocks.TryRemove(societyId, out _);
-                try
-                {
-                    File.Delete(Path.Combine(Folder, societyId + ".json"));
-                }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-                {
-                    // The clock in memory is new all the same.
-                }
-            }
+            return ret.Fail("There is no such case.", ErrorCodes.NotFound);
         }
 
-        if (!clocks.ContainsKey(societyId) && Load(societyId) is null && !string.IsNullOrWhiteSpace(mysteryId))
+        var schedules = stored.Result.Packet.Schedules;
+        var now = DateTime.UtcNow;
+        var clock = new WorldClock();
+        var changed = await runs.ChangeAsync(societyId, mysteryId, run =>
         {
-            var stored = await cases.GetAsync(societyId, mysteryId, cancellationToken).ConfigureAwait(false);
-            schedules = stored.Success ? stored.Result?.Packet.Schedules : null;
-        }
-
-        lock (gate)
-        {
-            var now = DateTime.UtcNow;
-            var clock = clocks.GetOrAdd(societyId, id => Load(id) ?? new WorldClock
+            if (run.Clock is null || change?.Reset == true)
             {
-                // A new world starts when the Society arrives.
-                Weekday = schedules?.ArrivalWeekday ?? Weekdays.Tuesday,
-                Minute = Math.Max(0, DayTimes.Parse(schedules?.ArrivalTime ?? "10:00")),
-                AsOfUtc = now,
-            });
-            var before = clock.Skips;
-            clock = change is null ? Advance(clock, now) : Apply(clock, change, now);
-            if (change?.Reset == true)
-            {
-                // Readers place people anew after a reset, as after a skip.
-                clock.Skips = Math.Max(clock.Skips, before) + 1 + (int)(now.Ticks % 1000);
+                // A reset starts time over and is seen by readers as a skip: they place people anew.
+                var skips = (run.Clock?.Skips ?? 0) + (run.Clock is null ? 0 : 1);
+                run.Clock = StartOf(schedules, now);
+                run.Clock.Skips = skips;
+                clock = change is null ? run.Clock : run.Clock = Apply(run.Clock, change, now);
+                return true;
             }
 
-            clocks[societyId] = clock;
-            if (change is not null || clock.Day != (Load(societyId)?.Day ?? -1))
+            if (change is null)
             {
-                Save(societyId, clock);
+                clock = Advance(run.Clock, now);
+                return false;
             }
 
-            return ret.Ok(clock);
-        }
+            clock = run.Clock = Apply(run.Clock, change, now);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
+
+        return changed.Success ? ret.Ok(clock) : ret.Fail(changed.ErrorMessage, changed.ErrorCode);
     }
 
     public async Task<ResultBase<CaseBehaviour>> GetAsync(string societyId, string mysteryId, CancellationToken cancellationToken = default)
@@ -279,10 +303,13 @@ public sealed class BehaviourService(ICasePacketStore cases, IContentStore conte
             return ret.Fail(clock.ErrorMessage, clock.ErrorCode);
         }
 
+        var run = await runs.GetAsync(societyId, mysteryId, cancellationToken).ConfigureAwait(false);
         return ret.Ok(new CaseBehaviour
         {
             Clock = clock.Result,
             Times = DayTimes.Now(clock.Result.Weekday, (int)clock.Result.Minute),
+            Tension = Knowledge.KnowledgeWriter.Tension(packet, run),
+            FiredBeatIds = run.FiredBeats.Select(b => b.BeatId).ToList(),
             Clues = packet.Channels.Where(c => string.IsNullOrEmpty(c.SourceCharacterId) && !string.IsNullOrEmpty(c.PlaceId)).Select(c => new CaseClue
             {
                 ChannelId = c.Id,
@@ -306,6 +333,63 @@ public sealed class BehaviourService(ICasePacketStore cases, IContentStore conte
                 }).ToList()),
             }).ToList(),
         });
+    }
+
+    /// <summary>
+    /// Lets the case's beats happen. A beat happens once, when the run's tension has reached its threshold and the
+    /// time of day it asks for holds; the climax likewise. If an investigator is at its place they see it: the answer
+    /// carries what they see, and the facts it puts into the world go into the ledger. If nobody is there it has
+    /// happened all the same, and the players may hear of it. The game server asks this every few seconds.
+    /// </summary>
+    public async Task<ResultBase<List<BeatHappened>>> BeatsAsync(string societyId, string mysteryId, BeatTick tick, CancellationToken cancellationToken = default)
+    {
+        var ret = new ResultBase<List<BeatHappened>>();
+        var stored = await cases.GetAsync(societyId, mysteryId, cancellationToken).ConfigureAwait(false);
+        if (!stored.Success || stored.Result is null)
+        {
+            return ret.Fail("There is no such case.", ErrorCodes.NotFound);
+        }
+
+        var packet = stored.Result.Packet;
+        var now = DateTime.UtcNow;
+        var happened = new List<BeatHappened>();
+        var changed = await runs.ChangeAsync(societyId, mysteryId, run =>
+        {
+            happened = [];
+            if (run.Clock is not { Mode: WorldClock.Running } saved)
+            {
+                // Nothing happens while time stands still, or before the run has begun.
+                return false;
+            }
+
+            var clock = Advance(saved, now);
+            var times = DayTimes.Now(clock.Weekday, (int)clock.Minute);
+            var tension = Knowledge.KnowledgeWriter.Tension(packet, run);
+            var due = packet.Beats.Select(b => (Id: b.Id, b.Threshold, b.Requires, b.Description, b.EmitsFactIds, b.ActorId))
+                .Append((Id: FiredBeat.Climax, packet.Climax.Threshold, Requires: packet.Climax.Conditions, packet.Climax.Description, EmitsFactIds: [], ActorId: (string?)null))
+                .Where(b => !run.HasFired(b.Id) && tension >= b.Threshold && (string.IsNullOrWhiteSpace(b.Requires.Time) || times.Contains(b.Requires.Time!)))
+                .OrderBy(b => b.Threshold)
+                .ToList();
+            foreach (var beat in due)
+            {
+                var place = string.IsNullOrWhiteSpace(beat.Requires.Place) ? null : beat.Requires.Place;
+                var witnessed = place is not null && tick.PlacesWithPlayers.Contains(place);
+                run.FiredBeats.Add(new FiredBeat { BeatId = beat.Id, Day = clock.Day, Minute = (int)clock.Minute, Witnessed = witnessed });
+                if (witnessed)
+                {
+                    foreach (var factId in beat.EmitsFactIds.Where(id => packet.FindFact(id) is not null && !run.Knows(id) && !Knowledge.Disclosure.OpeningFacts(packet).Contains(id)))
+                    {
+                        run.Ledger.Add(new Knowledge.LedgerEntry { FactId = factId, SourceCharacterId = beat.ActorId ?? "", BeatId = beat.Id, RecordedAtUtc = now });
+                    }
+                }
+
+                happened.Add(new BeatHappened { BeatId = beat.Id, PlaceId = place, Witnessed = witnessed, Description = witnessed ? beat.Description : "" });
+            }
+
+            return happened.Count > 0;
+        }, cancellationToken).ConfigureAwait(false);
+
+        return changed.Success ? ret.Ok(happened) : ret.Fail(changed.ErrorMessage, changed.ErrorCode);
     }
 
     /// <summary>
@@ -334,28 +418,29 @@ public sealed class BehaviourService(ICasePacketStore cases, IContentStore conte
             }
         }
 
-        if (writer is not null)
+        var run = await runs.GetAsync(societyId, mysteryId, cancellationToken).ConfigureAwait(false);
+        foreach (var entry in run.Ledger.Where(e => !notes.Notes.Exists(n => n.FactId == e.FactId)))
         {
-            var ledger = await writer.LedgerAsync(societyId, mysteryId, cancellationToken).ConfigureAwait(false);
-            foreach (var entry in ledger.Entries.Where(e => !notes.Notes.Exists(n => n.FactId == e.FactId)))
+            if (packet.FindFact(entry.FactId) is not { } fact)
             {
-                if (packet.FindFact(entry.FactId) is not { } fact)
-                {
-                    continue;
-                }
-
-                var teller = packet.FindCast(entry.SourceCharacterId)?.Name;
-                var channel = packet.FindChannel(entry.ChannelId);
-                var place = level?.Places.Find(p => p.Id == channel?.PlaceId)?.Name;
-                notes.Notes.Add(new CaseNote
-                {
-                    FactId = fact.Id,
-                    // What they saw or heard, where the ledger says how it reached them: the fact's own statement is
-                    // the gamemaster's, and can say more than one clue showed.
-                    Text = channel?.Reveal is { Length: > 0 } reveal ? reveal : fact.Statement,
-                    From = teller is not null ? $"{teller} told you" : place is not null ? $"Found at {place}" : "Found",
-                });
+                continue;
             }
+
+            var teller = packet.FindCast(entry.SourceCharacterId)?.Name;
+            var channel = packet.FindChannel(entry.ChannelId);
+            var beat = packet.Beats.Find(b => b.Id == entry.BeatId);
+            var place = level?.Places.Find(p => p.Id == (channel?.PlaceId ?? beat?.Requires.Place))?.Name;
+            notes.Notes.Add(new CaseNote
+            {
+                FactId = fact.Id,
+                // What they saw or heard, where the ledger says how it reached them: the fact's own statement is
+                // the gamemaster's, and can say more than one clue showed.
+                Text = channel?.Reveal is { Length: > 0 } reveal ? reveal : fact.Statement,
+                From = entry.BeatId is not null ? (place is null ? "You saw it happen" : $"You saw it happen at {place}")
+                    : teller is not null ? $"{teller} told you"
+                    : place is not null ? $"Found at {place}"
+                    : "Found",
+            });
         }
 
         return ret.Ok(notes);
@@ -364,11 +449,6 @@ public sealed class BehaviourService(ICasePacketStore cases, IContentStore conte
     /// <summary>A player at a clue's place looks for it, at the time the world's clock shows.</summary>
     public async Task<ResultBase<Knowledge.FoundOutcome>> FoundAsync(string societyId, string mysteryId, string channelId, List<string>? rolls, CancellationToken cancellationToken = default)
     {
-        if (writer is null)
-        {
-            return new ResultBase<Knowledge.FoundOutcome>().Fail("The ledger is not set up.", ErrorCodes.Invalid);
-        }
-
         var clock = await ClockAsync(societyId, mysteryId, null, cancellationToken).ConfigureAwait(false);
         return await writer.RecordFoundAsync(new Knowledge.FoundReport
         {
@@ -380,33 +460,7 @@ public sealed class BehaviourService(ICasePacketStore cases, IContentStore conte
         }, cancellationToken).ConfigureAwait(false);
     }
 
-    private string Folder => Path.Combine(
-        string.IsNullOrWhiteSpace(options.Value.CasePacketPath) ? Path.Combine(Directory.GetCurrentDirectory(), ".data", "cases") : options.Value.CasePacketPath,
-        "..", "clocks");
-
-    private WorldClock? Load(string societyId)
-    {
-        try
-        {
-            var path = Path.Combine(Folder, societyId + ".json");
-            return File.Exists(path) ? JsonConvert.DeserializeObject<WorldClock>(File.ReadAllText(path)) : null;
-        }
-        catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
-
-    private void Save(string societyId, WorldClock clock)
-    {
-        try
-        {
-            Directory.CreateDirectory(Folder);
-            File.WriteAllText(Path.Combine(Folder, societyId + ".json"), JsonConvert.SerializeObject(clock, Formatting.Indented));
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            // The clock still runs from memory; it only forgets the day if the API restarts.
-        }
-    }
+    /// <summary>Starts the case over for this Society: the clock, the ledger, what people think and remember, the beats.</summary>
+    public Task<bool> RestartAsync(string societyId, string mysteryId, CancellationToken cancellationToken = default) =>
+        runs.ResetAsync(societyId, mysteryId, cancellationToken);
 }

@@ -135,6 +135,21 @@ void UVaesenQuickSlotComponent::Assign(int32 Index, TSubclassOf<UVaesenItem> Ite
 	OnQuickSlotsChanged.Broadcast();
 }
 
+void UVaesenQuickSlotComponent::RestoreSlots(const TArray<TSubclassOf<UVaesenItem>>& ItemClasses)
+{
+	if (!GetOwner()->HasAuthority())
+	{
+		return;
+	}
+	UpdateSlotCount();
+	for (int32 Index = 0; Index < Slots.Num(); ++Index)
+	{
+		Assign(Index, ItemClasses.IsValidIndex(Index) ? ItemClasses[Index] : nullptr);
+	}
+	// A key for something the character no longer has is left empty.
+	ClearRunOutSlots();
+}
+
 void UVaesenQuickSlotComponent::RequestAssign(int32 Index, TSubclassOf<UVaesenItem> ItemClass)
 {
 	if (GetOwner()->HasAuthority())

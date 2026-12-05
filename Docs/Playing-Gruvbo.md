@@ -43,7 +43,7 @@ Scripts\RunMystery.bat upsala-society
 
 ## The world's clock
 
-The clock is paused at Wednesday 15:00, when the Society arrives, and `RunMystery.bat` starts it. One in-world minute takes two real seconds, so a day is 48 real minutes.
+A new run of the case starts its clock at Wednesday 15:00, when the Society arrives, the first time anything asks for the time, and it runs from then. One in-world minute takes two real seconds, so a day is 48 real minutes.
 
 ```bash
 Scripts\WorldClock.bat
@@ -61,7 +61,13 @@ Scripts\WorldClock.bat rate 2
 Scripts\WorldClock.bat reset
 ```
 
-`pause` and `run` work the same way. After a skip everyone is placed for the new time. In a server's console, `Vaesen.Npc.Schedule` logs where each person is bound. To start the case over, reset the clock and delete `VaesenAPI\Api\Vaesen.Api\.data\ledgers\caselab`.
+`pause` and `run` work the same way. After a skip everyone is placed for the new time. In a server's console, `Vaesen.Npc.Schedule` logs where each person is bound. To start the case over, with clock, ledger, beats, trust and memories gone:
+
+```bash
+Scripts\WorldClock.bat restart
+```
+
+What is saved for a run, and where, is in `Docs/NPC-Behaviour.md`, section 11.
 
 ## What happened to the server you left running
 
@@ -103,5 +109,5 @@ On a test server: the night watchman walked from the inn to the mine over eight 
 ## What is still missing for a whole case
 
 - **Dice and items.** Searching longer stands in for a roll; clues that need an item cannot be found.
-- **An ending.** No way to state the answer, no beats, no climax.
+- **An ending.** No way to state the answer. Beats and the climax fire as text on screen; nobody acts them out.
 - **Night in the castle.** The sun follows the clock only in Gruvbo, where the case and its clock are.

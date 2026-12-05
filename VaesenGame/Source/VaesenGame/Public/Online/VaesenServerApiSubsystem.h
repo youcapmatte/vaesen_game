@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
-#include "Appearance/VaesenAppearance.h"
+#include "Dom/JsonObject.h"
 #include "VaesenServerApiSubsystem.generated.h"
 
 DECLARE_LOG_CATEGORY_EXTERN(LogVaesenServerApi, Log, All);
@@ -24,12 +24,16 @@ public:
 	/** The character left this world (logged out or lost the connection). */
 	void ReportCharacterLeft(const FString& CharacterId);
 
-	/** A joining character's appearance (unset if it has none, or the API couldn't be reached). */
-	void GetCharacterAppearance(const FString& CharacterId, TFunction<void(const FVaesenAppearance& Appearance)> OnComplete);
+	/** A joining character's record: its look and what it carries. Null if the API couldn't be reached or doesn't know it. */
+	void GetCharacter(const FString& CharacterId, TFunction<void(const TSharedPtr<FJsonObject>& Character)> OnComplete);
+
+	/** What the character carries, wears and has on its quick keys now, as the API's inventory JSON. */
+	void SaveInventory(const FString& CharacterId, const FString& InventoryJson);
 
 	/** The characters in this world right now. */
 	void SendHeartbeat(const TArray<FString>& CharacterIds);
 
 private:
-	void Post(const FString& Path, const FString& Body);
+	void Post(const FString& Path, const FString& Body) { Send(TEXT("POST"), Path, Body); }
+	void Send(const FString& Verb, const FString& Path, const FString& Body);
 };

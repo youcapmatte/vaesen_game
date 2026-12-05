@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using Newtonsoft.Json;
 using Vaesen.Framework.Core.Models;
 using Vaesen.Framework.Mystery.Data;
+using Vaesen.Framework.Mystery.Models;
 using Vaesen.Framework.Mystery.Services;
 
 namespace Vaesen.Framework.Mystery.Knowledge;
@@ -69,7 +70,7 @@ public sealed class NpcContext
 }
 
 /// <summary>Compiles an NPC's pack from the stored case, the content and the Society's world.</summary>
-public sealed class NpcContextService(ICasePacketStore cases, IContentStore content, IWorldStore worlds, IOptions<MysteryOptions> options, Behaviour.BehaviourService? behaviour = null, KnowledgeWriter? writer = null)
+public sealed class NpcContextService(ICasePacketStore cases, IContentStore content, IWorldStore worlds, IOptions<MysteryOptions> options, Behaviour.BehaviourService? behaviour = null, CaseRuns? runs = null)
 {
     public async Task<ResultBase<NpcContext>> GetAsync(string characterId, NpcContextRequest request, CancellationToken cancellationToken = default)
     {
@@ -105,12 +106,16 @@ public sealed class NpcContextService(ICasePacketStore cases, IContentStore cont
         state.Tension = Math.Clamp(request.Tension, 0, 1);
         state.PlaceId = request.PlaceId;
         state.KnownFactIds.UnionWith(request.KnownFactIds);
-        if (writer is not null)
+        // What this Society's run of the case holds: what the players have been told so far (it opens what asks for a
+        // known fact, and tells someone who lied about it that the players know, KB-092c), the beats that have
+        // happened, the tension, and what this character remembers.
+        var run = runs is null ? null : await runs.GetAsync(request.SocietyId, request.MysteryId, cancellationToken).ConfigureAwait(false);
+        if (run is not null)
         {
-            // What the players have been told so far in this case, from the ledger: it opens what asks for a known fact,
-            // and tells someone who lied about it that the players know (KB-092c).
-            var ledger = await writer.LedgerAsync(request.SocietyId, request.MysteryId, cancellationToken).ConfigureAwait(false);
-            state.KnownFactIds.UnionWith(ledger.Entries.Select(e => e.FactId));
+            var held = KnowledgeWriter.StateOf(packet, run);
+            state.KnownFactIds.UnionWith(held.KnownFactIds);
+            state.FiredBeatIds.UnionWith(held.FiredBeatIds);
+            state.Tension = Math.Max(state.Tension, held.Tension);
         }
 
         state.Rolls.UnionWith(request.Rolls);
@@ -143,9 +148,32 @@ public sealed class NpcContextService(ICasePacketStore cases, IContentStore cont
             CharacterId = compiled.CharacterId,
             Name = compiled.Name,
             Prefix = compiled.Prefix,
-            Dynamic = compiled.Dynamic,
+            Dynamic = compiled.Dynamic + Remembered(packet, run?.Npcs.GetValueOrDefault(characterId)),
             Facts = compiled.Facts,
             SttKeywords = compiled.SttKeywords,
         });
+    }
+
+    /// <summary>
+    /// What the character remembers of earlier talks in this run, for the part of the pack that follows the state of
+    /// play. These are their own recollections of what was said aloud to and by them: nothing in them is new to them.
+    /// </summary>
+    private static string Remembered(CasePacket packet, NpcRunState? state)
+    {
+        if (state is null || state.Memories.Count == 0)
+        {
+            return "";
+        }
+
+        var text = new System.Text.StringBuilder();
+        text.AppendLine().AppendLine("# What you remember of them");
+        text.AppendLine("You have met people of the Society before. This is what you recall of it; you do not greet them as strangers.");
+        foreach (var memory in state.Memories.TakeLast(8))
+        {
+            var when = string.IsNullOrEmpty(memory.Weekday) ? "" : $" ({memory.Weekday}, {Behaviour.DayTimes.Format(memory.Minute)})";
+            text.AppendLine($"- {memory.Text}{when}");
+        }
+
+        return text.ToString();
     }
 }

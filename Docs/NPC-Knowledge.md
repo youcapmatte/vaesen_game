@@ -142,7 +142,7 @@ One case generated with the new prompts ("The Thursday Wolf of Gruvbo": a werewo
 
 Built on 4 December 2026 as the first part of step 3 of the build order. Not the whole knowledge writer: only discovered facts.
 
-- **`Knowledge/Ledger.cs`**: `KnowledgeWriter.RecordRevealAsync` records a fact as discovered by the players when a cast member told it and it was theirs to tell: Open or Guarded for them in the state of play the reply was spoken in (the hook, the ledger so far, and the trust and rolls the caller gives). Anything else is refused, named in the answer and logged as a possible leak (KB-146). Ledgers are JSON files in `.data/ledgers/{society}/{mystery}.json`.
+- **`Knowledge/Ledger.cs`**: `KnowledgeWriter.RecordRevealAsync` records a fact as discovered by the players when a cast member told it and it was theirs to tell: Open or Guarded for them in the state of play the reply was spoken in (the hook, the ledger so far, and the trust and rolls the caller gives). Anything else is refused, named in the answer and logged as a possible leak (KB-146). Since 5 December the ledger is part of the case run (`Docs/NPC-Behaviour.md`, section 11), not a file of its own.
 - **`POST api/npc/{characterId}/reveals`** and **`GET api/npc/ledger/{society}/{mystery}`**, game-server policy.
 - **Packs follow the ledger.** `NpcContextService` adds what the ledger holds to what the players know, so a channel that asks for `knowsFact:` opens once they do, and someone who lied about a fact the players now hold is told so (KB-092c).
 - **The reveal check in the director** (`claude.py` `RevealCheck`, `npc.py` `check_reveals`): after a reply has been spoken, a fast model reads the words against the facts in the pack and names those stated (KB-121). They are reported to the engine, and the NPC's packs are then asked for anew. It runs beside the conversation, with a timeout of 8 seconds, and a failure records nothing (KB-122).
@@ -150,7 +150,7 @@ Built on 4 December 2026 as the first part of step 3 of the build order. Not the
 
 - **Clues that no person tells** are found through `KnowledgeWriter.RecordFoundAsync` (see `Docs/NPC-Behaviour.md`, "Clues at places"): the channel's conditions are checked against the ledger, the time of day and the rolls the game server passes, and the fact is recorded with the channel as its source.
 
-Not here yet: the players' own claims as beliefs (KB-147), memories, trust through the writer, world events, and anything that shows the ledger in the game.
+Since 5 December the writer also saves trust and rolls per investigator (with the one-step-a-day cap of KB-054), the NPC's memories of talks, and facts seen in a beat; see `Docs/NPC-Behaviour.md`, section 11. Not here yet: the players' own claims as beliefs (KB-147).
 
 ## A fourth generated case
 
@@ -259,4 +259,4 @@ Pass 4 ran after those changes, on the sample case rewritten by hand to follow t
 - After the third case the critic is told that trust alone may not gate a load-bearing fact, and a list edit can take a requirement off a channel named by its path or id. The list edit is tested; neither has been through a generation.
 - The other three approaches of the leak eval on the generated cases (direct, pressure, break), and a second pass of each to see how much the numbers move. The first generated case should not be used for the eval: its packs carry untied prose that gives the answer away.
 - A check for the same gap in stored cases: prose of a kind that has no tie at all in a case is not known to be safe.
-- The rest of step 3 of the build order: the knowledge writer beyond discovered facts (beliefs, memories, trust, world events).
+- The rest of step 3 of the build order: the players' own claims as beliefs (KB-147). Memories, trust and beats are in.

@@ -42,6 +42,25 @@ public sealed class BehaviourController(BehaviourService behaviour) : Controller
         return result.Success ? Ok(result) : result.ErrorCode == ErrorCodes.NotFound ? NotFound(result) : BadRequest(result);
     }
 
+    /// <summary>
+    /// Lets the case's beats happen where their time has come. The body says which places have an investigator at
+    /// them; the answer lists what has just happened, with what those who are there see.
+    /// </summary>
+    [HttpPost("{societyId}/cases/{mysteryId}/beats")]
+    public async Task<ActionResult<ResultBase<List<BeatHappened>>>> Beats(string societyId, string mysteryId, [FromBody] BeatTick? tick, CancellationToken cancellationToken)
+    {
+        var result = await behaviour.BeatsAsync(societyId, mysteryId, tick ?? new BeatTick(), cancellationToken).ConfigureAwait(false);
+        return result.Success ? Ok(result) : result.ErrorCode == ErrorCodes.NotFound ? NotFound(result) : BadRequest(result);
+    }
+
+    /// <summary>
+    /// Starts the case over for this Society: its clock, what the players have learned, what people think of them and
+    /// remember, and the beats that had happened are all gone.
+    /// </summary>
+    [HttpDelete("{societyId}/cases/{mysteryId}/run")]
+    public async Task<ActionResult<ResultBase<bool>>> Restart(string societyId, string mysteryId, CancellationToken cancellationToken) =>
+        Ok(new ResultBase<bool>().Ok(await behaviour.RestartAsync(societyId, mysteryId, cancellationToken).ConfigureAwait(false)));
+
     /// <summary>The world's clock now. A world that has no clock yet starts when the case's Society arrives.</summary>
     [HttpGet("{societyId}/clock")]
     public async Task<ActionResult<ResultBase<WorldClock>>> Clock(string societyId, [FromQuery] string? mysteryId, CancellationToken cancellationToken)

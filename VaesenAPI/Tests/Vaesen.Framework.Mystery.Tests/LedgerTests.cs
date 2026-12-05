@@ -33,7 +33,9 @@ public sealed class LedgerTests : IDisposable
             Task.FromResult(new ResultBase<ContentPack>().Ok(ContentTests.LoadPack()));
     }
 
-    private KnowledgeWriter Writer() => new(new OneCase(packet), Options.Create(new MysteryOptions { CasePacketPath = Path.Combine(folder, "cases") }));
+    private CaseRuns Runs() => new(new FileCaseRunStore(Options.Create(new MysteryOptions { CasePacketPath = Path.Combine(folder, "cases") })));
+
+    private KnowledgeWriter Writer() => new(new OneCase(packet), Runs());
 
     private RevealReport Report(int trust, params string[] factIds) => new() { SocietyId = "society-test", MysteryId = packet.MysteryId, Trust = trust, FactIds = [.. factIds] };
 
@@ -116,7 +118,7 @@ public sealed class LedgerTests : IDisposable
     public async Task The_players_notes_hold_what_the_hook_told_and_what_they_saw_and_nothing_more()
     {
         var writer = Writer();
-        var behaviour = new Behaviour.BehaviourService(new OneCase(packet), new OnePack(), Options.Create(new MysteryOptions { CasePacketPath = Path.Combine(folder, "cases") }), writer);
+        var behaviour = new Behaviour.BehaviourService(new OneCase(packet), new OnePack(), Options.Create(new MysteryOptions()), Runs(), writer);
         await writer.RecordFoundAsync(new FoundReport { SocietyId = "society-test", MysteryId = packet.MysteryId, ChannelId = "c2", Times = ["night"] });
 
         var notes = (await behaviour.NotesAsync("society-test", packet.MysteryId)).Result!;

@@ -112,6 +112,13 @@ void UVaesenNpcBehaviourSubsystem::Tick(float DeltaTime)
 		FetchClock();
 	}
 
+	TimeUntilBeats -= DeltaTime;
+	if (TimeUntilBeats <= 0.0f && bHaveClock && !bBeatsInFlight)
+	{
+		TimeUntilBeats = BeatInterval;
+		AskForBeats();
+	}
+
 	TimeUntilThink -= DeltaTime;
 	if (TimeUntilThink <= 0.0f && bHaveClock)
 	{
@@ -168,6 +175,7 @@ void UVaesenNpcBehaviourSubsystem::FetchCase()
 						Stretch.To = Json->GetIntegerField(TEXT("to"));
 						Stretch.Activity = Json->GetStringField(TEXT("activity"));
 						Stretch.PlaceId = Json->GetStringField(TEXT("placeId"));
+						PlaceIds.Add(Stretch.PlaceId);
 						Json->TryGetStringField(TEXT("affordanceId"), Stretch.AffordanceId);
 						Json->TryGetBoolField(TEXT("commitment"), Stretch.bCommitment);
 					}
@@ -185,10 +193,13 @@ void UVaesenNpcBehaviourSubsystem::FetchCase()
 				FClue& Clue = Clues.AddDefaulted_GetRef();
 				Clue.ChannelId = Json->GetStringField(TEXT("channelId"));
 				Clue.PlaceId = Json->GetStringField(TEXT("placeId"));
+				PlaceIds.Add(Clue.PlaceId);
 				Json->TryGetStringField(TEXT("affordanceId"), Clue.AffordanceId);
 				Json->TryGetStringArrayField(TEXT("rolls"), Clue.Rolls);
 			}
 		}
+
+		Result->TryGetNumberField(TEXT("tension"), Tension);
 
 		const TSharedPtr<FJsonObject>* Clock = nullptr;
 		if (Result->TryGetObjectField(TEXT("clock"), Clock))
@@ -628,6 +639,114 @@ void UVaesenNpcBehaviourSubsystem::Think()
 			UE_LOG(LogVaesenNpcBehaviour, Log, TEXT("%s"), *Line);
 		}
 	}
+}
+
+FString UVaesenNpcBehaviourSubsystem::PlaceAt(const FVector& Location) const
+{
+	FString Nearest;
+	double NearestDistance = PlaceRadius;
+	for (const FString& PlaceId : PlaceIds)
+	{
+		if (const FMarker* const Marker = Markers.Find(FName(*(TEXT("place:") + PlaceId))))
+		{
+			const double Distance = FVector::Dist2D(Marker->Location, Location);
+			if (Distance < NearestDistance)
+			{
+				NearestDistance = Distance;
+				Nearest = PlaceId;
+			}
+		}
+	}
+
+	return Nearest;
+}
+
+void UVaesenNpcBehaviourSubsystem::AskForBeats()
+{
+	const FVaesenNpcCase* const Case = FindCase();
+	if (!Case)
+	{
+		return;
+	}
+
+	if (!bMapRead)
+	{
+		ReadMap();
+	}
+
+	// Who is where: the engine needs to know whether anyone is there to see what happens.
+	TMap<FString, TArray<TWeakObjectPtr<AVaesenPlayerController>>> There;
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		AVaesenPlayerController* const Player = Cast<AVaesenPlayerController>(It->Get());
+		const APawn* const Pawn = Player ? Player->GetPawn() : nullptr;
+		const FString Place = Pawn ? PlaceAt(Pawn->GetActorLocation()) : FString();
+		if (!Place.IsEmpty())
+		{
+			There.FindOrAdd(Place).Add(Player);
+		}
+	}
+
+	FString Body;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Body);
+	Writer->WriteObjectStart();
+	Writer->WriteArrayStart(TEXT("placesWithPlayers"));
+	for (const auto& Place : There)
+	{
+		Writer->WriteValue(Place.Key);
+	}
+	Writer->WriteArrayEnd();
+	Writer->WriteObjectEnd();
+	Writer->Close();
+
+	bBeatsInFlight = true;
+	const auto Request = FHttpModule::Get().CreateRequest();
+	Request->SetURL(FString::Printf(TEXT("%s/api/behaviour/%s/cases/%s/beats"), *UVaesenSettings::Get()->ApiBaseUrl,
+		*FGenericPlatformHttp::UrlEncode(Case->SocietyId), *FGenericPlatformHttp::UrlEncode(Case->MysteryId)));
+	Request->SetVerb(TEXT("POST"));
+	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
+	Request->SetContentAsString(Body);
+	Request->OnProcessRequestComplete().BindWeakLambda(this, [this, There = MoveTemp(There)](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
+	{
+		bBeatsInFlight = false;
+		if (!bConnected || !Response.IsValid() || !EHttpResponseCodes::IsOk(Response->GetResponseCode()))
+		{
+			return;
+		}
+
+		TSharedPtr<FJsonObject> Json;
+		const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Response->GetContentAsString());
+		const TArray<TSharedPtr<FJsonValue>>* Happened = nullptr;
+		if (!FJsonSerializer::Deserialize(Reader, Json) || !Json.IsValid() || !Json->TryGetArrayField(TEXT("result"), Happened))
+		{
+			return;
+		}
+
+		for (const TSharedPtr<FJsonValue>& Value : *Happened)
+		{
+			const TSharedPtr<FJsonObject> Beat = Value->AsObject();
+			FString PlaceId, Description;
+			bool bWitnessed = false;
+			Beat->TryGetStringField(TEXT("placeId"), PlaceId);
+			Beat->TryGetStringField(TEXT("description"), Description);
+			Beat->TryGetBoolField(TEXT("witnessed"), bWitnessed);
+			UE_LOG(LogVaesenNpcBehaviour, Log, TEXT("Beat %s happened at %s (%s)."), *Beat->GetStringField(TEXT("beatId")), *PlaceId, bWitnessed ? TEXT("seen") : TEXT("nobody there"));
+			if (!bWitnessed || Description.IsEmpty())
+			{
+				continue;
+			}
+
+			// Those who are there see it.
+			for (const TWeakObjectPtr<AVaesenPlayerController>& Player : There.FindRef(PlaceId))
+			{
+				if (AVaesenPlayerController* const Seen = Player.Get())
+				{
+					Seen->ClientNotice(Description);
+				}
+			}
+		}
+	});
+	Request->ProcessRequest();
 }
 
 void UVaesenNpcBehaviourSubsystem::LookForClues()

@@ -28,6 +28,14 @@ builder.Services.AddGameLiftServices(builder.Configuration);
 builder.Services.AddVoiceServices(builder.Configuration);
 
 // The mystery engine, for what NPCs of a case know and may say (api/npc). Cases are generated elsewhere (Nexus Table, CaseLab).
+// A Society's run of a case (its clock, what the players have learned, what people think of them and remember) is kept
+// in the database with its guild and characters. Mystery:RunStore = "File" keeps runs as files on disk instead, for
+// running without AWS.
+if (!string.Equals(builder.Configuration["Mystery:RunStore"], "File", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Services.AddSingleton<Vaesen.Framework.Mystery.Data.ICaseRunStore, Vaesen.Framework.Mystery.Data.CaseRunRepository>();
+}
+
 builder.Services.AddMysteryServices(builder.Configuration);
 
 if (builder.Environment.IsDevelopment())

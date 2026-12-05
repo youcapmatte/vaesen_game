@@ -460,4 +460,4 @@ The **commandlet** in the editor module (`VaesenCreateWidgetsCommandlet`) builds
 - **Consumable effects.** Effects are data only; nothing applies them yet. That needs a health and condition system.
 - **Opening a pouch as its own panel**, to drag single items out of it. Today you fill it by dropping onto it and empty it with right-click.
 - **Thumbnails** for the test items. They show their names until icons are set.
-- **Saving inventories** between sessions, through the API.
+- **Saving inventories** between sessions, through the API: written on 5 December 2026 for player characters (`Inventory/VaesenInventorySave`, see `Docs/NPC-Behaviour.md`, section 11), run in play with a test character against a stand-in for the character table. Chests and other containers in the world are not saved.

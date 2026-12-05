@@ -31,6 +31,15 @@ public:
 	const FVaesenAppearance& GetCharacterAppearance() const { return CharacterAppearance; }
 	void SetCharacterAppearance(const FVaesenAppearance& InAppearance) { CharacterAppearance = InAppearance; }
 
+	/**
+	 * What the character had when it last played, as the API gave it: null for a character that has never been saved.
+	 * Whether the API answered at all is IsInventoryLoaded: until it has, nothing is saved over what the API holds.
+	 * Server-only.
+	 */
+	bool IsInventoryLoaded() const { return bInventoryLoaded; }
+	const TSharedPtr<class FJsonObject>& GetSavedInventory() const { return SavedInventory; }
+	void SetSavedInventory(const TSharedPtr<class FJsonObject>& InInventory) { SavedInventory = InInventory; bInventoryLoaded = true; }
+
 protected:
 	/** Carry the player session across seamless travel within the same server. */
 	virtual void CopyProperties(APlayerState* PlayerState) override;
@@ -39,6 +48,8 @@ private:
 	FString PlayerSessionId;
 	FString CharacterId;
 	FVaesenAppearance CharacterAppearance;
+	TSharedPtr<class FJsonObject> SavedInventory;
+	bool bInventoryLoaded = false;
 
 	UPROPERTY(Replicated)
 	FString VoiceIdentity;

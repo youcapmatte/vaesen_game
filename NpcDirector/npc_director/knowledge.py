@@ -125,6 +125,68 @@ class Knowledge:
             self.forget(ref)
         return recorded
 
+    async def standing(self, ref: CaseRef) -> dict[str, tuple[int, frozenset[str]]] | None:
+        """
+        How this NPC stands with everyone it has dealt with in this Society's run of the case, from the engine: by
+        investigator, the attitude (-2 to 2) and the rolls passed. None if the API could not say; then the NPC goes on
+        from what it has, and meets people as its persona would.
+        """
+        try:
+            async with self._http.get(
+                f"{self._url}/api/npc/{ref.character_id}/standing",
+                params={"societyId": ref.society_id, "mysteryId": ref.mystery_id},
+                headers=self._headers,
+                timeout=aiohttp.ClientTimeout(total=TIMEOUT_S),
+            ) as response:
+                answer = await response.json(content_type=None)
+                if response.status != 200 or not answer.get("success"):
+                    logger.error("No standing for %s: %s %s", ref.character_id, response.status, (answer or {}).get("errorMessage", ""))
+                    return None
+        except Exception as error:
+            logger.error("No standing for %s (%s: %s)", ref.character_id, type(error).__name__, error)
+            return None
+
+        people = (answer.get("result") or {}).get("people") or {}
+        return {identity: (int(one.get("attitude", 0)), frozenset(one.get("rolls") or ())) for identity, one in people.items()}
+
+    async def save_standing(self, ref: CaseRef, identity: str, attitude: int, rolls: frozenset[str]) -> int | None:
+        """
+        Tells the engine how the NPC now stands with this investigator. Returns the attitude the engine kept: it lets
+        trust rise one step an in-world day at most, so this may be lower than what was sent. None if it was not saved.
+        """
+        body = {"societyId": ref.society_id, "mysteryId": ref.mystery_id, "investigatorId": identity, "attitude": attitude, "rolls": sorted(rolls)}
+        answer = await self._post(ref, "standing", body)
+        if answer is None:
+            return None
+        # What the NPC may tell follows trust, so its packs are asked for anew.
+        self.forget(ref)
+        return int((answer.get("result") or {}).get("attitude", attitude))
+
+    async def remember(self, ref: CaseRef, memories: list[tuple[str | None, str]]) -> bool:
+        """Saves what the NPC is to remember of a talk that has ended: (whom it is about, one sentence) each."""
+        body = {"societyId": ref.society_id, "mysteryId": ref.mystery_id, "memories": [{"about": about, "text": text} for about, text in memories]}
+        if await self._post(ref, "memories", body) is None:
+            return False
+        self.forget(ref)
+        return True
+
+    async def _post(self, ref: CaseRef, what: str, body: dict) -> dict | None:
+        try:
+            async with self._http.post(
+                f"{self._url}/api/npc/{ref.character_id}/{what}",
+                json=body,
+                headers=self._headers,
+                timeout=aiohttp.ClientTimeout(total=TIMEOUT_S),
+            ) as response:
+                answer = await response.json(content_type=None)
+                if response.status != 200 or not answer.get("success"):
+                    logger.error("%s of %s not saved: %s %s", what, ref.character_id, response.status, (answer or {}).get("errorMessage", ""))
+                    return None
+                return answer
+        except Exception as error:
+            logger.error("%s of %s not saved (%s: %s)", what, ref.character_id, type(error).__name__, error)
+            return None
+
     def forget(self, ref: CaseRef) -> None:
         """Drops the packs kept for this NPC, so the next one asked for is compiled anew."""
         for key in [key for key in self._packs if key[0] == ref]:

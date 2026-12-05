@@ -214,3 +214,57 @@ class RevealCheck:
         )
         answer = "".join(block.text for block in message.content if block.type == "text")
         return parse_stated(answer, {fact_id for fact_id, _ in facts})
+
+
+# What an NPC of a case keeps of a talk once it is over (Docs/NPC-Knowledge-Requirements.md, KB-123): one to three
+# short memories, written by a fast model from what was said aloud, and saved in the Society's run of the case. The
+# next time the NPC meets these people, the engine puts them in its pack.
+_MEMORY_SYSTEM = """You are given a conversation between a character in a mystery game and one or more investigators, as the character heard it. Lines in round brackets are things only the character knows (what came of an attempt to persuade it, what it did).
+
+Write what the character will remember of it tomorrow: one to three memories, each a single sentence addressed to the character as "you", in the past tense, naming the investigator by name ("Ylva Falk asked you about the hunt, and you told her of the silver ball."). Keep what matters for meeting them again: what they wanted, what you told or refused them, what they claimed, how it ended between you. Only what was said or done; no guesses and nothing that was not there. Small talk alone is one short memory.
+
+Answer with one line per memory and nothing else:
+memory: <the name of the investigator it is mostly about, or none> | <the sentence>"""
+
+
+def parse_memories(answer: str, names: dict[str, str]) -> list[tuple[str | None, str]]:
+    """
+    The answer's "memory:" lines as (identity or None, sentence), three at most. `names` maps the investigators'
+    names, lowercased, to their identities; a name that is not among them is no one.
+    """
+    memories: list[tuple[str | None, str]] = []
+    for line in answer.splitlines():
+        key, colon, value = line.partition(":")
+        if not colon or key.strip().lower() != "memory":
+            continue
+        who, bar, sentence = value.partition("|")
+        if not bar:
+            who, sentence = "none", value
+        sentence = sentence.strip()
+        if sentence:
+            memories.append((names.get(who.strip().lower()), sentence))
+    return memories[:3]
+
+
+class MemoryWriter:
+    """One fast call when a talk with an NPC of a case has ended. Off the speaking path, like the reveal check."""
+
+    def __init__(self, client: anthropic.AsyncAnthropic | None = None) -> None:
+        self._client = client or anthropic.AsyncAnthropic()
+
+    async def recall(self, npc_name: str, talk: list[str], names: dict[str, str]) -> list[tuple[str | None, str]]:
+        """`talk` is the conversation, a line each ("Ylva Falk (to you): ..."). `names` as for parse_memories."""
+        if not talk:
+            return []
+        content = f"The character is {npc_name}.\n\n" + "\n".join(talk)
+        extra = {"thinking": thinking} if (thinking := thinking_off(TRIAGE_MODEL)) is not None else {}
+        message = await self._client.messages.create(
+            model=TRIAGE_MODEL,
+            max_tokens=300,
+            system=_MEMORY_SYSTEM,
+            messages=[{"role": "user", "content": content}],
+            output_config={"effort": "low"},
+            **extra,
+        )
+        answer = "".join(block.text for block in message.content if block.type == "text")
+        return parse_memories(answer, names)
