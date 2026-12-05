@@ -69,7 +69,7 @@ $releaseKey = "$versionPrefix/release.json"
 $releaseFile = Join-Path ([IO.Path]::GetTempPath()) "vaesen-launcher-release-$([guid]::NewGuid()).json"
 
 try {
-    $existing = Invoke-Aws "Listing s3://$Bucket/$versionPrefix/" @("s3api", "list-objects-v2", "--bucket", $Bucket, "--prefix", "$versionPrefix/", "--max-items", "1", "--query", "length(Contents || ``[]``)", "--output", "text")
+    $existing = Invoke-Aws "Listing s3://$Bucket/$versionPrefix/" @("s3api", "list-objects-v2", "--bucket", $Bucket, "--prefix", "$versionPrefix/", "--max-keys", "1", "--no-paginate", "--query", "KeyCount", "--output", "text")
 
     if ($Promote) {
         if ($existing -eq "0") { throw "Version $Version isn't in s3://$Bucket/$Prefix/." }
