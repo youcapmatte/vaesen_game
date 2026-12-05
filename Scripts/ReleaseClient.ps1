@@ -3,8 +3,9 @@
 #
 #   ReleaseClient.bat -Version 0.4.0                         package Win64 Shipping and release it
 #   ReleaseClient.bat -Version 0.4.0 -Required               ... and turn away clients older than 0.4.0
-#   ReleaseClient.bat -Version 0.4.0 -Platform Linux         cross-compiled; needs Epic's Linux toolchain
-#   ReleaseClient.bat -Version 0.4.0 -Platform Mac -BuildDir <folder>   release a build packaged elsewhere (a Mac)
+#   ReleaseClient.bat -Version 0.4.0 -Platform Linux         cross-compiled; run SetupLinuxToolchain.bat once first
+#   pwsh Scripts/ReleaseClient.ps1 -Version 0.4.0 -Platform Mac        on a Mac: packages with PackageClient.sh
+#   ReleaseClient.bat -Version 0.4.0 -Platform Mac -BuildDir <folder>   release a build that was packaged elsewhere
 #   ReleaseClient.bat -Version 0.5.0 -ReleaseDate 2027-01-15T18:00Z     upload now, go live later with -Promote
 #   ReleaseClient.bat -Version 0.5.0 -Promote                make an uploaded version the one players get (also: roll back)
 #
@@ -22,7 +23,7 @@
 #   VAESEN_ADMIN_TOKEN      access token with the vaesen:admin scope (not needed against a Development API)
 #   AWS_PROFILE             AWS CLI profile (default vaesen); run "aws sso login" first
 #
-# On macOS and Linux run it with PowerShell 7 (pwsh) and -BuildDir; packaging from this script is Windows-only.
+# On macOS and Linux run it with PowerShell 7 (pwsh); it needs the .NET SDK and the AWS CLI there too.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+(\.\d+){0,2}$')][string]$Version,
@@ -46,7 +47,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path $PSScriptRoot -Parent
-if (-not $PublishDir) { $PublishDir = Join-Path $Root 'Builds\Publish' }
+if (-not $PublishDir) { $PublishDir = [IO.Path]::Combine($Root, 'Builds', 'Publish') }
 $ApiUrl = $ApiUrl.TrimEnd('/')
 $Scheduled = $PSBoundParameters.ContainsKey('ReleaseDate') -and $ReleaseDate.ToUniversalTime() -gt [datetime]::UtcNow
 
@@ -76,6 +77,9 @@ function Invoke-Api([string]$Method, [string]$Path, $Body) {
 if (-not $SkipUpload -and -not $Bucket) {
     throw 'No bucket: pass -Bucket or set VAESEN_RELEASE_BUCKET (Scripts\Config.local.bat). Use -SkipUpload to stop before uploading.'
 }
+if (-not $BuildDir -and -not $Promote -and $Platform -eq 'Mac' -and $env:OS -eq 'Windows_NT') {
+    throw 'A Mac build has to be packaged on a Mac: run this script there (pwsh Scripts/ReleaseClient.ps1 ...), or package there and pass -BuildDir.'
+}
 $ManifestKey = "$Channel/$Platform/manifest.json"
 $VersionKey = "$Channel/$Platform/versions/$Version/manifest.json"
 
@@ -102,7 +106,7 @@ if (-not $SkipRegister) {
 # ---- 1. ProjectVersion -----------------------------------------------------------------------------------------
 if (-not $BuildDir) {
     Step "Setting ProjectVersion=$Version"
-    $iniPath = Join-Path $Root 'VaesenGame\Config\DefaultGame.ini'
+    $iniPath = [IO.Path]::Combine($Root, 'VaesenGame', 'Config', 'DefaultGame.ini')
     $ini = [IO.File]::ReadAllText($iniPath)
     $section = '[/Script/EngineSettings.GeneralProjectSettings]'
     if ($ini -match '(?m)^ProjectVersion=.*$') {
@@ -118,13 +122,15 @@ if (-not $BuildDir) {
     Write-Host 'DefaultGame.ini changed: commit it with the release.'
 
     # ---- 2. Package --------------------------------------------------------------------------------------------
-    if ($env:OS -ne 'Windows_NT' -or $Platform -eq 'Mac') {
-        throw "Packaging $Platform from this script is not supported here. Package the client, then pass -BuildDir <folder>."
-    }
     Step "Packaging $Platform $Config"
-    & (Join-Path $PSScriptRoot 'PackageClient.bat') $Config $Platform
+    if ($env:OS -eq 'Windows_NT') {
+        & (Join-Path $PSScriptRoot 'PackageClient.bat') $Config $Platform
+    }
+    else {
+        & bash (Join-Path $PSScriptRoot 'PackageClient.sh') $Config $Platform
+    }
     if ($LASTEXITCODE -ne 0) { throw 'Packaging failed.' }
-    $BuildDir = Join-Path $Root "Builds\Client\$Platform\$Config"
+    $BuildDir = [IO.Path]::Combine($Root, 'Builds', 'Client', $Platform, $Config)
 }
 
 # UAT archives into a platform folder (WindowsClient, LinuxClient, MacClient) under the folder it was given.
@@ -150,7 +156,7 @@ if (-not (Test-Path (Join-Path $BuildDir $Executable))) {
 
 # ---- 3. Manifest + objects -------------------------------------------------------------------------------------
 Step "Publishing $BuildDir to $PublishDir"
-dotnet run --project (Join-Path $Root 'Launcher\Vaesen.Launcher.Publisher') -c Release -- `
+dotnet run --project ([IO.Path]::Combine($Root, 'Launcher', 'Vaesen.Launcher.Publisher')) -c Release -- `
     --build $BuildDir --out $PublishDir --version $Version --platform $Platform --channel $Channel --executable $Executable
 if ($LASTEXITCODE -ne 0) { throw 'Publishing failed.' }
 

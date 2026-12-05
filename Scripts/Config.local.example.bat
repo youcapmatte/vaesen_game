@@ -3,6 +3,9 @@ rem Copy to Config.local.bat (git-ignored) and fill in for this machine.
 
 rem set "UE_ROOT=F:\UE_SOURCE\UE5_8"
 
+rem Where SetupLinuxToolchain.bat installs the Linux cross-compile toolchain (default: <engine drive>:\UnrealToolchains).
+rem set "LINUX_TOOLCHAIN_DIR=F:\UnrealToolchains"
+
 rem --- GameLift Anywhere (RegisterAnywhereCompute.bat / RunAnywhereServer.bat) ---
 rem AWS CLI profile with GameLift permissions.
 set "AWS_PROFILE=vaesen"

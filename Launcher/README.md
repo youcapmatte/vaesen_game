@@ -84,6 +84,25 @@ What it does:
 To try the launcher without AWS, run with `-SkipUpload -SkipRegister` and put `Builds\Publish` in the launcher's
 Settings as the update server.
 
+## Packaging per platform
+
+| Platform | Packaged on | One-time setup | Command |
+|---|---|---|---|
+| Win64 | Windows | none | `Scripts\PackageClient.bat Shipping` |
+| Linux | Windows (cross-compiled) | `Scripts\SetupLinuxToolchain.bat`, then `Scripts\BuildEditor.bat` with the editor closed | `Scripts\PackageClient.bat Shipping Linux` |
+| Mac | a Mac | the same source engine built there, Xcode, `UE_ROOT` set (see `Scripts/PackageClient.sh`) | `Scripts/PackageClient.sh Shipping` |
+
+- **Linux**: `SetupLinuxToolchain.bat` installs the toolchain version the engine asks for
+  (`Engine\Config\Linux\Linux_SDK.json`; `v26_clang-20.1.8-rockylinux8` for UE 5.8, about 1 GB to download) to
+  `<engine drive>:\UnrealToolchains`. The editor has to be rebuilt once afterwards: it only gets its Linux cooking
+  support when it is built with the toolchain present.
+- **Mac**: Unreal cannot build Mac binaries on Windows. To release from the Mac, run
+  `pwsh Scripts/ReleaseClient.ps1 -Version x.y.z -Platform Mac` there (needs PowerShell 7, the .NET SDK and the
+  AWS CLI), or copy the packaged build over and pass `-BuildDir` on Windows. Signing and notarizing the `.app` is
+  not set up; without it macOS warns on first start.
+- **Voice** works on Windows only for now: the LiveKit bridge (`Scripts\SetupVoice.bat`) is built for Win64, and
+  on other platforms `VaesenVoice` compiles to a module that reports voice as unavailable.
+
 ## Where the update address comes from
 
 In order: the `VAESEN_UPDATE_URL` environment variable, the address in Settings, then
