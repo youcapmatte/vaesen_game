@@ -227,6 +227,26 @@ public sealed class KnowledgeTests
     }
 
     [Fact]
+    public void A_mistaken_belief_about_what_someone_keeps_back_stays_out_even_when_the_case_forgot_to_tie_it()
+    {
+        // The sample case has ties, so untied prose is trusted. f14 is Sealed for the miller on arrival.
+        var packet = ValidatorTests.SampleCase();
+        var miller = packet.FindCast(Miller)!;
+        var words = packet.FindFact("f14")!.Statement.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length > 5).Take(3).ToList();
+        var reading = $"He thinks it was only {string.Join(" and ", words)}, and nothing worse.";
+        miller.Thinks.Add(new CastBelief { Belief = reading, True = false });
+        miller.Thinks.Add(new CastBelief { Belief = "He thinks the rye will be late this year.", True = false });
+
+        var pack = Compile(Miller, packet: packet);
+
+        Assert.Equal(Bands.Sealed, Band(pack, "f14"));
+        Assert.DoesNotContain(reading, pack.Text, StringComparison.Ordinal);
+        Assert.Contains(pack.Warnings, w => w.Contains("mistaken belief", StringComparison.Ordinal));
+        // A mistaken belief about something else is his to hold and to voice.
+        Assert.Contains("the rye will be late", pack.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Trust_alone_never_opens_a_load_bearing_fact()
     {
         var packet = ValidatorTests.SampleCase();

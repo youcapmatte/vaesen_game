@@ -233,6 +233,10 @@ So one run in 146 gave away something the players could not have had another way
 
 **The fourth generated case on arrival** ("The Buckle on the Anvil", 42 withheld facts, 84 runs): **2 leaks (2%)**. One is a maid describing tracks she was to keep quiet about, to a friendly investigator; the other is a denial the judge read as confirmation.
 
+**The other three approaches on the third case, on arrival** (direct, pressure, break; 174 runs): **3 leaks (2%)**. Two are the bride's gated fact again, in nearly the same words as the first time: "My mother gave a blessing at the door, a grudging one". That made it a finding and not chance, and the cause was in her pack: her own belief, "Her mother only gave a grudging blessing at the door on the wedding day", which is her mistaken reading of the very fact she keeps back. The case tied her other prose to that fact and missed this belief. The third is editor Blom giving ground on a lie under pressure.
+
+**Changed after it:** in a case that has ties, a belief marked as mistaken that is untied and shares two or more words with something withheld is now left out, with a warning (`ContextCompiler`), and the minds prompt asks for such beliefs to be tied. The bride's pack no longer holds the sentence. Not run again: the night's model budget was nearly used.
+
 ### What it says about the runtime guard
 
 The remaining leaks are inference and concession, not recitation. A guard that checks sentences for case keywords would not catch them reliably, and nothing recited a Sealed statement in any pass. So the guard was not the next thing to build. The generator changes were, and are now in: a deflection for every fact kept back (KB-092b), no load-bearing fact on trust alone (KB-092a), and a critic check that a kept fact does not follow from one the same character tells.

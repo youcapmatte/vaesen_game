@@ -438,6 +438,20 @@ public static class ContextCompiler
             warnings.Add($"{beliefs.Count - kept.Count} belief(s) left out: they share words with something withheld.");
         }
 
+        if (linked)
+        {
+            // A mistaken belief is someone's own reading of something that happened. Where it shares two words or more with what
+            // they keep back, it is most likely their reading of that very thing ("her mother gave a grudging blessing
+            // at the door"), and saying it tells the fact. The case should have tied it; where it did not, it is held
+            // back all the same, and the warning says so (KB-092d).
+            var mistaken = member.Thinks.Where(t => !t.True && t.Belief is { Length: > 0 } && kept.Contains(t.Belief) && SceneWords.Of(t.Belief).Count(withheldNow.Contains) >= 2).Select(t => t.Belief).ToList();
+            if (mistaken.Count > 0)
+            {
+                kept = kept.Where(b => !mistaken.Contains(b)).ToList();
+                warnings.Add($"{mistaken.Count} mistaken belief(s) left out: untied, and sharing words with something withheld.");
+            }
+        }
+
         Section(text, "\n# What you think (you may be wrong)", kept);
 
         text.AppendLine().AppendLine("# What you want");
