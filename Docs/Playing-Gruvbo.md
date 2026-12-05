@@ -4,13 +4,15 @@ How to start the prologue at Castle Gyllencreutz and travel to Gruvbo, on one ma
 
 ## What there is
 
-- **Castle Gyllencreutz** (`L_Gyllencreutz`, the hub): a grey-box kråkslott. You arrive in the great hall. Editor Johan August Blom stands to the left of the fire with the case: a wolf hunt at Gruvbo and a silver ball. The caretaker and the housekeeper are there as before. The library is through the west door, the kitchen through the east.
-- **The carriage**: out of the front door behind you, across the courtyard and through the gate. Stand in the marked circle beside it for four seconds and you travel to Gruvbo.
+- **Castle Gyllencreutz** (`L_Gyllencreutz`, the hub): a grey-box kråkslott on its own hill. You arrive in the great hall, one storey up. Editor Johan August Blom stands by the fire with the case: a wolf hunt at Gruvbo and a silver ball. The caretaker and the housekeeper are there as before. The library is through the west door, the kitchen through the east. The stair tower behind the hall joins every level: the dungeon inside the hill (crypt, cells, vault, cavern, well chamber), the cellar, the hall, the bedchambers, the study with its bay window, and a lookout above the roofs.
+- **The carriage**: out of the front door, down either flight of the front stairs, across the forecourt, down the hill and through the gate. Stand in the marked circle beside it for four seconds and you travel to Gruvbo.
 - **Gruvbo** (`L_Gruvbo`): the village, with the eleven people of the case. They walk their schedules by the world's clock: milking at five, work, meals, the inn of an evening, bed. On Thursday night the hunt gathers at Hyttbacken.
 - **The ledger**: what people tell you is recorded, and people who were waiting for you to know something open up once you do.
 - **The carriage home**: beside the station in Gruvbo. Stand by it and you travel back to the castle.
 - **Day and night**: the sun follows the world's clock. It is up from seven to half past five, low in the south as in October, and the night is dark with lamplight in the doorways.
 - **Case notes**: press J (or type `Notes` in the console) in Gruvbo to open or close a panel with everything you have learned so far and how: what Blom told you, what people have told you since, what you found. In the castle it says there is no case there.
+- **The ending**: once you know enough to see a way of ending the trouble, the notes list it at the top as "What could end it": the things to do, in order. The Gruvbo case has three ways (a crude one, a partial one and a deep one), each seen only when you hold the facts it rests on. A thing you can do next is a button under "Do now, where you stand" (or type `Deed 1` in the console, numbered as the buttons are). Stand at the right place at the right time of day and press it. If it is the wrong place, the wrong time or not yet its turn, you are told so. The people a deed is done by or before are put at the spot for it. The last deed of one way closes the case: everyone in the world is shown how it ended and what it did to the parish, time stops, and the notes say "How it ended" from then on.
+- **Whose case it is**: the run of the case is your guild's. Another guild playing the same mystery meets it from the start, and so do you if you play it again with another guild. To take the carriage to Gruvbo you must own the mystery; each player is asked as they travel.
 - **Clues at places**: the case has 17 clues that no person tells (traces, documents). Stay within a few metres of where one is for three seconds and you see it, as a line of text like a subtitle; ten seconds where it takes searching. Some show only at night or once you know something else. Nothing marks the spot: people tell you where to look.
 
 ## Start it
@@ -33,13 +35,19 @@ cd NpcDirector && set UV_PYTHON_INSTALL_DIR=F:\Caches\uv-python && uv run direct
 
 3. **The voice server** (Docker, port 7880) was not touched and was running.
 
-4. **Start the two game servers.** The argument is the id of your character's guild; it names the hub's voice room. This also sets the world's clock running.
+4. **Give your account the mystery.** There is no shop yet. Without it the carriage answers "You have not bought the mystery of Gruvbo".
 
 ```bash
-Scripts\RunMystery.bat upsala-society
+Scripts\GrantMystery.bat <your username>
 ```
 
-5. **Play.** Open the editor on this worktree's project, play Standalone, log in, pick a character and press Play. You land in the great hall.
+5. **Start the two game servers.** The argument is the id of your character's guild (`guild-...`, as `GET api/dev/guilds` lists it). It names both servers as that guild's instances, so the run that is played is that guild's. This also sets the world's clock running.
+
+```bash
+Scripts\RunMystery.bat guild-<your guild's id>
+```
+
+6. **Play.** Open the editor on this worktree's project, play Standalone, log in, pick a character and press Play. You land in the great hall.
 
 ## The world's clock
 
@@ -109,5 +117,7 @@ On a test server: the night watchman walked from the inn to the mine over eight 
 ## What is still missing for a whole case
 
 - **Dice and items.** Searching longer stands in for a roll; clues that need an item cannot be found.
-- **An ending.** No way to state the answer. Beats and the climax fire as text on screen; nobody acts them out.
+- **An ending that is acted out.** The case can be ended (see "The ending" above), but as text: nobody acts a deed, a beat or the climax, the people a deed needs are put at the spot and not persuaded to come, and nobody who dies or leaves in an ending is taken out of the village.
+- **A wolf.** Two of the three ways to end Gruvbo are about the wolf on a Thursday night. The deed asks for night at Hyttbacken; that it must be a Thursday, and that the wolf is there, is only in its words.
+- **A shop.** Owning a mystery is on the account, but nothing sells one: `Scripts\GrantMystery.bat` gives it.
 - **Night in the castle.** The sun follows the clock only in Gruvbo, where the case and its clock are.

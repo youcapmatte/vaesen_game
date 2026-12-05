@@ -37,6 +37,11 @@ public sealed class AccountController : ControllerBase
     public async Task<ActionResult<ResultBase<Account>>> Get([FromRoute] string accountId, CancellationToken cancellationToken) =>
         this.ToActionResult(await _accounts.GetAsync(accountId, cancellationToken).ConfigureAwait(false));
 
+    /// <summary>Gives the account a mystery, as if it had bought it (there is no shop yet).</summary>
+    [HttpPut("{accountId}/mysteries/{mysteryId}")]
+    public async Task<ActionResult<ResultBase<Account>>> GrantMystery([FromRoute] string accountId, [FromRoute] string mysteryId, CancellationToken cancellationToken) =>
+        this.ToActionResult(await _accounts.GrantMysteryAsync(accountId, mysteryId, cancellationToken).ConfigureAwait(false));
+
     [HttpGet("by-username/{username}")]
     public async Task<ActionResult<ResultBase<Account>>> GetByUsername([FromRoute] string username, CancellationToken cancellationToken) =>
         this.ToActionResult(await _accounts.GetByUsernameAsync(username, cancellationToken).ConfigureAwait(false));

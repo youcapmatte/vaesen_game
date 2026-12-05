@@ -6,6 +6,7 @@
 #include "VaesenNpcBehaviourSubsystem.generated.h"
 
 class AVaesenBaseCharacter;
+class AVaesenPlayerController;
 
 /** The case whose people live in a map, until the game server is told which case a session plays. */
 USTRUCT()
@@ -17,6 +18,7 @@ struct FVaesenNpcCase
 	UPROPERTY(Config)
 	FString Map;
 
+	/** Whose run of the case it is when the instance is no guild's (testing): a guild's instance plays the guild's run. */
 	UPROPERTY(Config)
 	FString SocietyId;
 
@@ -44,6 +46,14 @@ struct FVaesenNpcCase
  *   engine decides what happens (the run's tension and the time of day) and records it; a beat that happens where
  *   players are is shown to those players as a notice.
  *
+ * - Lets the players end the case. The engine says which deeds of the case's ways to end it the players know enough
+ *   to see; they are listed in the notes, and a player who chooses one carries it out where they stand. The engine
+ *   decides whether it is done (the place, the time of day, the order). The people a deed is done by or before are
+ *   put at its place for it: getting them to come is not played yet. The last deed of one way ends the case, and
+ *   every player is shown how.
+ *
+ * The run of the case is the guild's whose instance this is (UVaesenNpcSubsystem::GetGuildId).
+ *
  * An NPC that cannot reach its place by walking (no path, or stuck) is put there: the case depends on where people
  * are, so being there comes before how they got there. That is logged.
  *
@@ -68,7 +78,13 @@ public:
 	 * Server: the players' notes for this map's case, from the engine. False when the map has no case; otherwise
 	 * OnDone is called once with the case's title and one line per thing learned (or with what went wrong).
 	 */
-	bool FetchNotes(TFunction<void(const FString& Title, const TArray<FString>& Lines)> OnDone);
+	bool FetchNotes(TFunction<void(const FString& Title, const TArray<FString>& Lines, const TArray<FString>& DeedIds, const TArray<FString>& DeedLabels)> OnDone);
+
+	/**
+	 * Server: Player carries out a deed towards ending the case, where they stand. The engine decides; the player is
+	 * told why not, or everyone is told it is done, and how the case ended if that was the last of it.
+	 */
+	void DoDeed(AVaesenPlayerController& Player, const FString& DeedId);
 
 	/** One line per NPC: where it is going and why, for the log and the debug overlay. */
 	TArray<FString> Describe() const;
@@ -117,6 +133,10 @@ protected:
 	UPROPERTY(Config)
 	float ClueSeconds = 3.0f;
 
+	/** How long people brought to a place for a deed stay there before they go about their day again (seconds). */
+	UPROPERTY(Config)
+	float CalledSeconds = 120.0f;
+
 	/** How long they must stay to find what takes a roll: searching stands in for the roll until there are dice. */
 	UPROPERTY(Config)
 	float SearchSeconds = 10.0f;
@@ -155,6 +175,8 @@ private:
 		/** When it next moves about at its place (world seconds). */
 		double WanderAt = 0.0;
 		bool bInConversation = false;
+		/** Not to go about its day before this (world seconds): it was brought somewhere for a deed. */
+		double CalledUntil = 0.0;
 		/** The points still to pass on the way, in order; the last is the spot itself. */
 		TArray<FVector> Route;
 		/** The waypoint the place it is at, or last left, is entered from. */
@@ -190,6 +212,12 @@ private:
 
 	bool IsServer() const;
 	const FVaesenNpcCase* FindCase() const;
+	/** Whose run of the case this instance plays: its guild's, or the case's own SocietyId where it is nobody's. */
+	FString SocietyOf(const FVaesenNpcCase& Case) const;
+	/** "<api>/api/behaviour/<society>/cases/<mystery>/<What>" for this map's case. */
+	FString CaseUrl(const FVaesenNpcCase& Case, const TCHAR* What) const;
+	/** Puts these cast members at a place of the map for a deed, and keeps them there a while. */
+	void BringTo(const TArray<FString>& CastIds, const FString& PlaceId, const FString& AffordanceId);
 	void FetchCase();
 	void FetchClock();
 	void TakeClock(const TSharedPtr<class FJsonObject>& Clock);

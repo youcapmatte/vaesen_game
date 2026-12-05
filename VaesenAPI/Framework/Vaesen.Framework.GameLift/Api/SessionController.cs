@@ -51,7 +51,8 @@ public sealed class SessionController : ControllerBase
 
     /// <summary>
     /// Takes the character the player is playing to a shared world by its id (the carriage from the hub to a case's
-    /// level). Same answers as join; the world becomes where the character is, and so its voice room.
+    /// level). Same answers as join; the world becomes where the character is, and so its voice room. The level of a
+    /// mystery is the guild's own instance, and 403 "mystery_required" for a player who has not bought the mystery.
     /// </summary>
     [HttpPost("worlds/{worldId}/travel")]
     public async Task<ActionResult<ResultBase<JoinWorldResponse>>> Travel([FromRoute] string worldId, [FromBody] EnterWorldRequest? request, CancellationToken cancellationToken)
@@ -138,6 +139,9 @@ public sealed class SessionController : ControllerBase
 
             case JoinWorldStatus.NoSubscription:
                 return StatusCode(StatusCodes.Status403Forbidden, ret.Fail("An active subscription is required.", "subscription_required"));
+
+            case JoinWorldStatus.MysteryNotOwned:
+                return StatusCode(StatusCodes.Status403Forbidden, ret.Fail($"You have not bought the mystery of {result.World!.DisplayName}.", "mystery_required"));
 
             case JoinWorldStatus.NotYourCharacter:
                 return StatusCode(StatusCodes.Status403Forbidden, ret.Fail("You aren't playing this character. Press Play on it first.", ErrorCodes.Forbidden));

@@ -270,3 +270,17 @@ def test_a_memory_is_written_only_of_a_talk_the_npc_took_part_in():
         (None, "It was a short talk."),
         (None, "She was polite."),
     ]
+
+
+def test_an_npc_in_a_guilds_instance_plays_that_guilds_run():
+    from npc_director.knowledge import CaseRef, for_room, guild_of_room
+
+    ref = CaseRef("caselab", "mystery-1", "npc-miller")
+    guild = "guild-1a2b3c4d-0000-4000-8000-000000000001"
+    assert guild_of_room(f"gruvbo-{guild}") == guild
+    assert guild_of_room(f"gyllencreutz-{guild}") == guild
+    assert guild_of_room("gruvbo") is None
+    assert guild_of_room("town-guild-") is None
+    assert for_room(ref, f"gruvbo-{guild}") == CaseRef(guild, "mystery-1", "npc-miller")
+    # A room that is nobody's keeps the Society the NPC's file names.
+    assert for_room(ref, "gruvbo") == ref

@@ -10,8 +10,13 @@ rem director (uv run director.py in NpcDirector, with UV_PYTHON_INSTALL_DIR=F:\C
 rem After this: open the editor, play Standalone, log in and press Play. Blom is by the fire; the carriage for
 rem Gruvbo stands outside the gate.
 rem
+rem A run of the case is the guild's: give the guild's id ("guild-...", as GET api/dev/guilds lists it) and both
+rem servers are that guild's instances, as the API names them for its players. Without a guild id the Gruvbo server
+rem plays the test Society's run ("caselab", from DefaultGame.ini). Every player who takes the carriage must own the
+rem mystery (GrantMystery.bat).
+rem
 rem Usage: RunMystery.bat [GuildId] [GruvboMap]
-rem   RunMystery.bat upsala-society
+rem   RunMystery.bat guild-1a2b3c4d-0000-4000-8000-000000000001
 setlocal
 call "%~dp0Config.bat" || exit /b 1
 
@@ -26,8 +31,10 @@ if not exist "%UE_EDITOR%" (
 )
 
 start "Vaesen hub :7777" "%UE_EDITOR%" "%UPROJECT%" /Game/Vaesen/Maps/L_Gyllencreutz -server -port=7777 -NoGameLift -VoiceRoom=gyllencreutz-%GUILD% -log
-start "Vaesen Gruvbo :7780" "%UE_EDITOR%" "%UPROJECT%" %GRUVBO% -server -port=7780 -NoGameLift -VoiceRoom=gruvbo -log
+start "Vaesen Gruvbo :7780" "%UE_EDITOR%" "%UPROJECT%" %GRUVBO% -server -port=7780 -NoGameLift -VoiceRoom=gruvbo-%GUILD% -log
 
 rem The world's clock is left paused at the Society's arrival between sessions; starting the servers starts time.
-call "%~dp0WorldClock.bat" run >nul
+set "SOCIETY=caselab"
+if /i "%GUILD:~0,6%"=="guild-" set "SOCIETY=%GUILD%"
+call "%~dp0WorldClock.bat" run %SOCIETY% >nul
 exit /b 0

@@ -250,4 +250,89 @@ public sealed class CaseRunTests : IDisposable
         });
         Assert.Equal(["f5", "f14"], (await store.GetAsync(Society, packet.MysteryId))!.Ledger.Select(e => e.FactId));
     }
+
+    /// <summary>A lever of two deeds in order, seen once one fact is known: by day at the mill, then by night anywhere.</summary>
+    private string GiveTheCaseAWayToEnd()
+    {
+        var needed = packet.Facts.First(f => !Disclosure.OpeningFacts(packet).Contains(f.Id)).Id;
+        packet.ResolutionLevers =
+        [
+            new ResolutionLever
+            {
+                Id = "r9",
+                Description = "The wheel is mended and the miller forgiven.",
+                SolveDepth = SolveDepths.Deep,
+                RequiresFactIds = [needed],
+                DeedOrder = DeedOrders.Listed,
+                RequiredDeeds =
+                [
+                    new LeverDeed { Id = "r9-d1", Description = "Mend the wheel.", Place = "mill", Time = "day", Witnesses = [Miller] },
+                    new LeverDeed { Id = "r9-d2", Description = "Speak the words.", Time = "night", PerformedBy = new DeedPerformers { Who = [DeedPerformers.Players] } },
+                ],
+                Consequences = new LeverConsequences
+                {
+                    World = ["The mill grinds again."],
+                    Attitudes = [new AttitudeChange { CharacterId = Miller, Delta = 3 }],
+                    Fates = [new CharacterFate { CharacterId = Miller, Status = "departed", Reason = "He goes to his sister." }],
+                },
+            },
+        ];
+        return needed;
+    }
+
+    [Fact]
+    public async Task A_case_ends_when_the_deeds_of_one_way_are_done_and_stays_ended_for_that_guild_only()
+    {
+        var needed = GiveTheCaseAWayToEnd();
+        var behaviour = Behaviour();
+        await behaviour.ClockAsync(Society, packet.MysteryId, new ClockChange { SkipTo = "10:00" });
+        await Writer().RecordStandingAsync(Miller, Report(-1));
+
+        // Before the players know what it takes, they are shown no way, and a deed they name is not theirs to do.
+        Assert.Empty((await behaviour.EndingAsync(Society, packet.MysteryId)).Result!.Ways);
+        var early = (await behaviour.DeedAsync(Society, packet.MysteryId, new DeedReport { DeedId = "r9-d1", PlaceId = "mill", CharacterId = Ylva })).Result!;
+        Assert.False(early.Done);
+
+        await Runs().ChangeAsync(Society, packet.MysteryId, run =>
+        {
+            run.Ledger.Add(new LedgerEntry { FactId = needed });
+            return true;
+        });
+        var way = Assert.Single((await behaviour.EndingAsync(Society, packet.MysteryId)).Result!.Ways);
+        Assert.Equal([true, false], way.Deeds.Select(d => d.Open));
+
+        // The wrong place, the wrong order and the wrong time are each refused, in words.
+        Assert.Equal("This is not the place for it.", (await behaviour.DeedAsync(Society, packet.MysteryId, new DeedReport { DeedId = "r9-d1", PlaceId = "inn" })).Result!.Why);
+        Assert.Equal("Something else must be done first.", (await behaviour.DeedAsync(Society, packet.MysteryId, new DeedReport { DeedId = "r9-d2" })).Result!.Why);
+
+        var first = (await behaviour.DeedAsync(Society, packet.MysteryId, new DeedReport { DeedId = "r9-d1", PlaceId = "mill", CharacterId = Ylva })).Result!;
+        Assert.True(first.Done);
+        Assert.Equal([Miller], first.Bring);
+        Assert.Null(first.Outcome);
+        Assert.StartsWith("This is not the time for it", (await behaviour.DeedAsync(Society, packet.MysteryId, new DeedReport { DeedId = "r9-d2" })).Result!.Why, StringComparison.Ordinal);
+
+        // The last deed ends it: the outcome is told, time stops, and the miller thinks better of them.
+        await behaviour.ClockAsync(Society, packet.MysteryId, new ClockChange { SkipTo = "23:00" });
+        var last = (await behaviour.DeedAsync(Society, packet.MysteryId, new DeedReport { DeedId = "r9-d2", CharacterId = Ylva })).Result!;
+        Assert.True(last.Done);
+        Assert.Equal(SolveDepths.Deep, last.Outcome!.SolveDepth);
+        Assert.Equal(["The mill grinds again."], last.Outcome.World);
+        Assert.Equal("departed", Assert.Single(last.Outcome.Fates).Status);
+
+        // Another session: it is still ended, and nothing more can be done or happens.
+        var after = (await Behaviour().EndingAsync(Society, packet.MysteryId)).Result!;
+        Assert.True(after.Ended);
+        Assert.Equal("The wheel is mended and the miller forgiven.", after.Outcome!.Description);
+        var run = await Runs().GetAsync(Society, packet.MysteryId);
+        Assert.Equal(WorldClock.Paused, run.Clock!.Mode);
+        Assert.Equal(2, run.Npcs[Miller].People[Ylva].Attitude);
+        Assert.Equal("The case is closed.", (await Behaviour().DeedAsync(Society, packet.MysteryId, new DeedReport { DeedId = "r9-d1", PlaceId = "mill" })).Result!.Why);
+        await Behaviour().ClockAsync(Society, packet.MysteryId, new ClockChange { Mode = WorldClock.Running });
+        Assert.Empty((await Behaviour().BeatsAsync(Society, packet.MysteryId, new BeatTick())).Result!);
+
+        // Another guild playing the same mystery meets it from the start.
+        var other = (await Behaviour().EndingAsync("guild-other", packet.MysteryId)).Result!;
+        Assert.False(other.Ended);
+        Assert.Empty(other.Ways);
+    }
 }

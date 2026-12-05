@@ -233,6 +233,10 @@ public interface ICasePacketStore
 {
     Task<ResultBase<StoredCase>> SaveAsync(StoredCase stored, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The case with this id. <paramref name="societyId"/> is who asks: the Society it was written for, or a guild
+    /// that plays it. A mystery's id is its own, so a guild finds a mystery whoever it was written for.
+    /// </summary>
     Task<ResultBase<StoredCase>> GetAsync(string societyId, string mysteryId, CancellationToken cancellationToken = default);
 
     Task<ResultBase<List<CaseSummary>>> ListAsync(string societyId, CancellationToken cancellationToken = default);
@@ -270,7 +274,12 @@ public sealed class FileCasePacketStore(IOptions<MysteryOptions> options) : ICas
         var path = Path.Combine(Root, Safe(societyId), Safe(mysteryId) + ".json");
         if (!File.Exists(path))
         {
-            return ret.Fail("No such case.", ErrorCodes.NotFound);
+            // A guild plays a mystery that was written under another name (the catalogue's): its id is enough.
+            path = Directory.Exists(Root) ? Directory.EnumerateFiles(Root, Safe(mysteryId) + ".json", SearchOption.AllDirectories).FirstOrDefault() : null;
+            if (path is null)
+            {
+                return ret.Fail("No such case.", ErrorCodes.NotFound);
+            }
         }
 
         try

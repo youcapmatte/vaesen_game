@@ -164,7 +164,7 @@ public sealed class BeatHappened
 /// The clock of a run's world, the weeks of the people in its case, its clues, its beats and the players' notes, for
 /// the game server (BH-100). All of it that changes is in the case run, so it is there again the next day.
 /// </summary>
-public sealed class BehaviourService(ICasePacketStore cases, IContentStore content, IOptions<MysteryOptions> options, CaseRuns runs, Knowledge.KnowledgeWriter writer)
+public sealed partial class BehaviourService(ICasePacketStore cases, IContentStore content, IOptions<MysteryOptions> options, CaseRuns runs, Knowledge.KnowledgeWriter writer)
 {
     /// <summary>The clock moved on to this moment. Pure, so it can be tested without waiting.</summary>
     public static WorldClock Advance(WorldClock clock, DateTime nowUtc)
@@ -356,9 +356,9 @@ public sealed class BehaviourService(ICasePacketStore cases, IContentStore conte
         var changed = await runs.ChangeAsync(societyId, mysteryId, run =>
         {
             happened = [];
-            if (run.Clock is not { Mode: WorldClock.Running } saved)
+            if (run.Ending is not null || run.Clock is not { Mode: WorldClock.Running } saved)
             {
-                // Nothing happens while time stands still, or before the run has begun.
+                // Nothing happens while time stands still, before the run has begun, or once the case is closed.
                 return false;
             }
 

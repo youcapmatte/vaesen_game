@@ -13,6 +13,7 @@
 #include "Interfaces/IHttpResponse.h"
 #include "Npc/VaesenNpcSubsystem.h"
 #include "Player/VaesenPlayerController.h"
+#include "Player/VaesenPlayerState.h"
 #include "Serialization/JsonWriter.h"
 #include "World/VaesenWorldTime.h"
 #include "Serialization/JsonReader.h"
@@ -72,6 +73,19 @@ const FVaesenNpcCase* UVaesenNpcBehaviourSubsystem::FindCase() const
 	{
 		return !Case.Map.IsEmpty() && MapName.Contains(Case.Map) && !Case.SocietyId.IsEmpty() && !Case.MysteryId.IsEmpty();
 	});
+}
+
+FString UVaesenNpcBehaviourSubsystem::SocietyOf(const FVaesenNpcCase& Case) const
+{
+	const UVaesenNpcSubsystem* const Npcs = GetWorld()->GetSubsystem<UVaesenNpcSubsystem>();
+	const FString Guild = Npcs ? Npcs->GetGuildId() : FString();
+	return Guild.IsEmpty() ? Case.SocietyId : Guild;
+}
+
+FString UVaesenNpcBehaviourSubsystem::CaseUrl(const FVaesenNpcCase& Case, const TCHAR* What) const
+{
+	return FString::Printf(TEXT("%s/api/behaviour/%s/cases/%s/%s"), *UVaesenSettings::Get()->ApiBaseUrl,
+		*FGenericPlatformHttp::UrlEncode(SocietyOf(Case)), *FGenericPlatformHttp::UrlEncode(Case.MysteryId), What);
 }
 
 void UVaesenNpcBehaviourSubsystem::OnWorldBeginPlay(UWorld& InWorld)
@@ -138,7 +152,7 @@ void UVaesenNpcBehaviourSubsystem::FetchCase()
 	bCaseInFlight = true;
 	const auto Request = FHttpModule::Get().CreateRequest();
 	Request->SetURL(FString::Printf(TEXT("%s/api/behaviour/%s/cases/%s"), *UVaesenSettings::Get()->ApiBaseUrl,
-		*FGenericPlatformHttp::UrlEncode(Case->SocietyId), *FGenericPlatformHttp::UrlEncode(Case->MysteryId)));
+		*FGenericPlatformHttp::UrlEncode(SocietyOf(*Case)), *FGenericPlatformHttp::UrlEncode(Case->MysteryId)));
 	Request->SetVerb(TEXT("GET"));
 	Request->OnProcessRequestComplete().BindWeakLambda(this, [this](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
 	{
@@ -224,7 +238,7 @@ void UVaesenNpcBehaviourSubsystem::FetchClock()
 	bClockInFlight = true;
 	const auto Request = FHttpModule::Get().CreateRequest();
 	Request->SetURL(FString::Printf(TEXT("%s/api/behaviour/%s/clock?mysteryId=%s"), *UVaesenSettings::Get()->ApiBaseUrl,
-		*FGenericPlatformHttp::UrlEncode(Case->SocietyId), *FGenericPlatformHttp::UrlEncode(Case->MysteryId)));
+		*FGenericPlatformHttp::UrlEncode(SocietyOf(*Case)), *FGenericPlatformHttp::UrlEncode(Case->MysteryId)));
 	Request->SetVerb(TEXT("GET"));
 	Request->OnProcessRequestComplete().BindWeakLambda(this, [this](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
 	{
@@ -552,6 +566,12 @@ void UVaesenNpcBehaviourSubsystem::Think()
 		}
 
 		Task.bInConversation = false;
+		if (Now < Task.CalledUntil)
+		{
+			// Brought somewhere for a deed: it stays until that is over.
+			Task.ProgressAt = Now;
+			continue;
+		}
 
 		FName Tag, Node;
 		FVector Spot;
@@ -702,7 +722,7 @@ void UVaesenNpcBehaviourSubsystem::AskForBeats()
 	bBeatsInFlight = true;
 	const auto Request = FHttpModule::Get().CreateRequest();
 	Request->SetURL(FString::Printf(TEXT("%s/api/behaviour/%s/cases/%s/beats"), *UVaesenSettings::Get()->ApiBaseUrl,
-		*FGenericPlatformHttp::UrlEncode(Case->SocietyId), *FGenericPlatformHttp::UrlEncode(Case->MysteryId)));
+		*FGenericPlatformHttp::UrlEncode(SocietyOf(*Case)), *FGenericPlatformHttp::UrlEncode(Case->MysteryId)));
 	Request->SetVerb(TEXT("POST"));
 	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
 	Request->SetContentAsString(Body);
@@ -825,7 +845,7 @@ void UVaesenNpcBehaviourSubsystem::AskForClue(AVaesenPlayerController& Player, c
 
 	const auto Request = FHttpModule::Get().CreateRequest();
 	Request->SetURL(FString::Printf(TEXT("%s/api/behaviour/%s/cases/%s/found"), *UVaesenSettings::Get()->ApiBaseUrl,
-		*FGenericPlatformHttp::UrlEncode(Case->SocietyId), *FGenericPlatformHttp::UrlEncode(Case->MysteryId)));
+		*FGenericPlatformHttp::UrlEncode(SocietyOf(*Case)), *FGenericPlatformHttp::UrlEncode(Case->MysteryId)));
 	Request->SetVerb(TEXT("POST"));
 	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
 	Request->SetContentAsString(Body);
@@ -854,7 +874,37 @@ void UVaesenNpcBehaviourSubsystem::AskForClue(AVaesenPlayerController& Player, c
 	Request->ProcessRequest();
 }
 
-bool UVaesenNpcBehaviourSubsystem::FetchNotes(TFunction<void(const FString& Title, const TArray<FString>& Lines)> OnDone)
+namespace
+{
+	/** How a case ended, as lines for the players to read. */
+	TArray<FString> OutcomeLines(const FJsonObject& Outcome)
+	{
+		TArray<FString> Lines;
+		Lines.Add(Outcome.GetStringField(TEXT("description")));
+		const TArray<TSharedPtr<FJsonValue>>* World = nullptr;
+		if (Outcome.TryGetArrayField(TEXT("world"), World))
+		{
+			for (const TSharedPtr<FJsonValue>& Line : *World)
+			{
+				Lines.Add(Line->AsString());
+			}
+		}
+
+		const TArray<TSharedPtr<FJsonValue>>* Fates = nullptr;
+		if (Outcome.TryGetArrayField(TEXT("fates"), Fates))
+		{
+			for (const TSharedPtr<FJsonValue>& Value : *Fates)
+			{
+				const TSharedPtr<FJsonObject> Fate = Value->AsObject();
+				Lines.Add(FString::Printf(TEXT("%s: %s"), *Fate->GetStringField(TEXT("name")), *Fate->GetStringField(TEXT("reason"))));
+			}
+		}
+
+		return Lines;
+	}
+}
+
+bool UVaesenNpcBehaviourSubsystem::FetchNotes(TFunction<void(const FString& Title, const TArray<FString>& Lines, const TArray<FString>& DeedIds, const TArray<FString>& DeedLabels)> OnDone)
 {
 	const FVaesenNpcCase* const Case = IsServer() ? FindCase() : nullptr;
 	if (!Case)
@@ -862,17 +912,18 @@ bool UVaesenNpcBehaviourSubsystem::FetchNotes(TFunction<void(const FString& Titl
 		return false;
 	}
 
+	// The notes, and then where the case stands with its ending: both are the players' to see.
+	const FString EndingUrl = CaseUrl(*Case, TEXT("ending"));
 	const auto Request = FHttpModule::Get().CreateRequest();
-	Request->SetURL(FString::Printf(TEXT("%s/api/behaviour/%s/cases/%s/notes"), *UVaesenSettings::Get()->ApiBaseUrl,
-		*FGenericPlatformHttp::UrlEncode(Case->SocietyId), *FGenericPlatformHttp::UrlEncode(Case->MysteryId)));
+	Request->SetURL(CaseUrl(*Case, TEXT("notes")));
 	Request->SetVerb(TEXT("GET"));
-	Request->OnProcessRequestComplete().BindWeakLambda(this, [OnDone = MoveTemp(OnDone)](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
+	Request->OnProcessRequestComplete().BindWeakLambda(this, [this, EndingUrl, OnDone = MoveTemp(OnDone)](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected) mutable
 	{
 		const TSharedPtr<FJsonObject> Result = bConnected && Response.IsValid() && EHttpResponseCodes::IsOk(Response->GetResponseCode()) ? BehaviourResultOf(Response) : nullptr;
 		TArray<FString> Lines;
 		if (!Result.IsValid())
 		{
-			OnDone(TEXT("Case notes"), { TEXT("The notes could not be fetched just now.") });
+			OnDone(TEXT("Case notes"), { TEXT("The notes could not be fetched just now.") }, {}, {});
 			return;
 		}
 
@@ -886,10 +937,177 @@ bool UVaesenNpcBehaviourSubsystem::FetchNotes(TFunction<void(const FString& Titl
 			}
 		}
 
-		OnDone(Result->GetStringField(TEXT("title")), Lines);
+		const auto Ending = FHttpModule::Get().CreateRequest();
+		Ending->SetURL(EndingUrl);
+		Ending->SetVerb(TEXT("GET"));
+		Ending->OnProcessRequestComplete().BindWeakLambda(this, [Title = Result->GetStringField(TEXT("title")), Lines = MoveTemp(Lines), OnDone = MoveTemp(OnDone)](FHttpRequestPtr, FHttpResponsePtr Answer, bool bReached) mutable
+		{
+			const TSharedPtr<FJsonObject> Stands = bReached && Answer.IsValid() && EHttpResponseCodes::IsOk(Answer->GetResponseCode()) ? BehaviourResultOf(Answer) : nullptr;
+			TArray<FString> DeedIds, DeedLabels;
+			const TSharedPtr<FJsonObject>* Outcome = nullptr;
+			const TArray<TSharedPtr<FJsonValue>>* Ways = nullptr;
+			// How it ended, or what could end it, comes first: the notes below it grow long.
+			TArray<FString> Notes = MoveTemp(Lines);
+			Lines.Reset();
+			if (Stands.IsValid() && Stands->TryGetObjectField(TEXT("outcome"), Outcome))
+			{
+				Lines.Add(TEXT("— How it ended —"));
+				Lines.Append(OutcomeLines(**Outcome));
+			}
+			else if (Stands.IsValid() && Stands->TryGetArrayField(TEXT("ways"), Ways) && !Ways->IsEmpty())
+			{
+				Lines.Add(TEXT("— What could end it —"));
+				for (int32 Index = 0; Index < Ways->Num(); ++Index)
+				{
+					if (Index > 0)
+					{
+						Lines.Add(TEXT("Or:"));
+					}
+
+					for (const TSharedPtr<FJsonValue>& Value : (*Ways)[Index]->AsObject()->GetArrayField(TEXT("deeds")))
+					{
+						const TSharedPtr<FJsonObject> Deed = Value->AsObject();
+						const FString Description = Deed->GetStringField(TEXT("description"));
+						const bool bDone = Deed->GetBoolField(TEXT("done"));
+						Lines.Add(FString::Printf(TEXT("%s %s"), bDone ? TEXT("[done]") : TEXT("[ ]"), *Description));
+						if (!bDone && Deed->GetBoolField(TEXT("open")))
+						{
+							DeedIds.Add(Deed->GetStringField(TEXT("deedId")));
+							DeedLabels.Add(Description);
+						}
+					}
+				}
+			}
+
+			if (!Lines.IsEmpty() && !Notes.IsEmpty())
+			{
+				Lines.Add(TEXT("— What you know —"));
+			}
+
+			Lines.Append(Notes);
+			OnDone(Title, Lines, DeedIds, DeedLabels);
+		});
+		Ending->ProcessRequest();
 	});
 	Request->ProcessRequest();
 	return true;
+}
+
+void UVaesenNpcBehaviourSubsystem::DoDeed(AVaesenPlayerController& Player, const FString& DeedId)
+{
+	const FVaesenNpcCase* const Case = IsServer() ? FindCase() : nullptr;
+	const APawn* const Pawn = Player.GetPawn();
+	if (!Case || !Pawn)
+	{
+		return;
+	}
+
+	if (!bMapRead)
+	{
+		ReadMap();
+	}
+
+	const AVaesenPlayerState* const State = Player.GetPlayerState<AVaesenPlayerState>();
+	FString Body;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Body);
+	Writer->WriteObjectStart();
+	Writer->WriteValue(TEXT("deedId"), DeedId);
+	Writer->WriteValue(TEXT("placeId"), PlaceAt(Pawn->GetActorLocation()));
+	Writer->WriteValue(TEXT("characterId"), State ? State->GetVoiceIdentity() : FString());
+	Writer->WriteObjectEnd();
+	Writer->Close();
+
+	const auto Request = FHttpModule::Get().CreateRequest();
+	Request->SetURL(CaseUrl(*Case, TEXT("deeds")));
+	Request->SetVerb(TEXT("POST"));
+	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
+	Request->SetContentAsString(Body);
+	Request->OnProcessRequestComplete().BindWeakLambda(this, [this, DeedId, WeakPlayer = TWeakObjectPtr<AVaesenPlayerController>(&Player)](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
+	{
+		AVaesenPlayerController* const Doer = WeakPlayer.Get();
+		const TSharedPtr<FJsonObject> Result = bConnected && Response.IsValid() && EHttpResponseCodes::IsOk(Response->GetResponseCode()) ? BehaviourResultOf(Response) : nullptr;
+		bool bDone = false;
+		if (!Result.IsValid() || !Result->TryGetBoolField(TEXT("done"), bDone) || !bDone)
+		{
+			FString Why = TEXT("That cannot be done just now.");
+			if (Result.IsValid())
+			{
+				Result->TryGetStringField(TEXT("why"), Why);
+			}
+
+			UE_LOG(LogVaesenNpcBehaviour, Log, TEXT("Deed %s was not carried out: %s"), *DeedId, *Why);
+			if (Doer)
+			{
+				Doer->ClientNotice(Why);
+			}
+			return;
+		}
+
+		UE_LOG(LogVaesenNpcBehaviour, Log, TEXT("Deed %s was carried out."), *DeedId);
+		TArray<FString> Bring;
+		Result->TryGetStringArrayField(TEXT("bring"), Bring);
+		FString PlaceId, AffordanceId;
+		Result->TryGetStringField(TEXT("placeId"), PlaceId);
+		Result->TryGetStringField(TEXT("affordanceId"), AffordanceId);
+		BringTo(Bring, PlaceId, AffordanceId);
+
+		// Everyone in the guild's world is told: what was done, and how it ended if this ended it.
+		const TSharedPtr<FJsonObject>* Outcome = nullptr;
+		const bool bEnded = Result->TryGetObjectField(TEXT("outcome"), Outcome);
+		const FString Done = TEXT("Done: ") + Result->GetStringField(TEXT("description"));
+		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+		{
+			if (AVaesenPlayerController* const Told = Cast<AVaesenPlayerController>(It->Get()))
+			{
+				Told->ClientNotice(Done);
+				if (bEnded)
+				{
+					Told->ClientShowNotes(TEXT("The case is closed"), OutcomeLines(**Outcome), {}, {});
+				}
+			}
+		}
+
+		if (bEnded)
+		{
+			// Time has stopped with it.
+			UE_LOG(LogVaesenNpcBehaviour, Log, TEXT("The case has ended (%s)."), *(*Outcome)->GetStringField(TEXT("leverId")));
+			FetchClock();
+		}
+	});
+	Request->ProcessRequest();
+}
+
+void UVaesenNpcBehaviourSubsystem::BringTo(const TArray<FString>& CastIds, const FString& PlaceId, const FString& AffordanceId)
+{
+	const FMarker* Marker = AffordanceId.IsEmpty() ? nullptr : Markers.Find(FName(*(TEXT("place:") + AffordanceId)));
+	Marker = Marker ? Marker : Markers.Find(FName(*(TEXT("place:") + PlaceId)));
+	if (!Marker)
+	{
+		return;
+	}
+
+	const double Now = GetWorld()->GetTimeSeconds();
+	int32 Brought = 0;
+	for (TActorIterator<AVaesenBaseCharacter> It(GetWorld()); It; ++It)
+	{
+		AVaesenBaseCharacter& Npc = **It;
+		if (!Npc.IsNpc() || !(CastIds.Contains(Npc.GetNpcId()) || CastIds.Contains(TEXT("npc-") + Npc.GetNpcId())))
+		{
+			continue;
+		}
+
+		// Side by side at the spot, facing as its marker does. Afterwards they find their own way back into their day.
+		FTask& Task = Tasks.FindOrAdd(Npc.GetNpcId());
+		Task.Npc = &Npc;
+		Task.Target = NAME_None;
+		Task.Node = Marker->Node;
+		Task.Spot = Marker->Location + FRotator(0.0, Marker->Yaw, 0.0).RotateVector(FVector(0.0, 120.0 * (Brought - (CastIds.Num() - 1) * 0.5), 0.0));
+		Task.Yaw = Marker->Yaw;
+		Task.CalledUntil = Now + CalledSeconds;
+		Place(Npc, Task);
+		++Brought;
+		UE_LOG(LogVaesenNpcBehaviour, Log, TEXT("'%s' was brought to %s for a deed."), *Npc.GetNpcId(), *PlaceId);
+	}
 }
 
 TArray<FString> UVaesenNpcBehaviourSubsystem::Describe() const

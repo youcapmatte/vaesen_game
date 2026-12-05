@@ -18,6 +18,7 @@ public sealed class WorldSessionService(
     ICharacterStore characters,
     IGuildStore guilds,
     IGuildService guildService,
+    IAccountStore accounts,
     TimeProvider timeProvider,
     IOptions<SessionsOptions> options)
 {
@@ -34,8 +35,9 @@ public sealed class WorldSessionService(
     public async Task<JoinWorldResult> JoinAsync(string worldId, string playerId, CancellationToken cancellationToken)
     {
         var world = FindWorld(worldId);
-        if (world is null || world.IsGuildHub)
+        if (world is null || world.IsPerGuild)
         {
+            // A guild's own world is entered with a character (enter, travel), never by its id alone.
             return JoinWorldResult.UnknownWorld();
         }
 
@@ -131,6 +133,14 @@ public sealed class WorldSessionService(
         if (!await subscriptions.HasActiveSubscriptionAsync(accountId, cancellationToken))
         {
             return JoinWorldResult.NoSubscription();
+        }
+
+        // The level of a mystery: the player must have bought it. Each player is asked as they travel, so everyone
+        // who is there owns it. The run they come to is their guild's.
+        if (!string.IsNullOrWhiteSpace(world.MysteryId)
+            && (await accounts.GetAsync(accountId, cancellationToken).ConfigureAwait(false))?.OwnsMystery(world.MysteryId) != true)
+        {
+            return JoinWorldResult.MysteryNotOwned(world);
         }
 
         var sessionName = world.GetSessionName(guild.Id);
@@ -255,6 +265,7 @@ public enum JoinWorldStatus
     CharacterNotFound,
     NotYourCharacter,
     NoHub,
+    MysteryNotOwned,
 }
 
 public sealed record JoinWorldResult(JoinWorldStatus Status, WorldDefinition? World, PlayerSessionInfo? PlayerSession)
@@ -269,5 +280,6 @@ public sealed record JoinWorldResult(JoinWorldStatus Status, WorldDefinition? Wo
     public static JoinWorldResult NoSubscription() => new(JoinWorldStatus.NoSubscription, null, null);
     public static JoinWorldResult CharacterNotFound() => new(JoinWorldStatus.CharacterNotFound, null, null);
     public static JoinWorldResult NotYourCharacter() => new(JoinWorldStatus.NotYourCharacter, null, null);
+    public static JoinWorldResult MysteryNotOwned(WorldDefinition world) => new(JoinWorldStatus.MysteryNotOwned, world, null);
     public static JoinWorldResult NoHub() => new(JoinWorldStatus.NoHub, null, null);
 }

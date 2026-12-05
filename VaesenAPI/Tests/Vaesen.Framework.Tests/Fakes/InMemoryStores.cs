@@ -29,6 +29,9 @@ public sealed class InMemoryDatabase : IAccountStore, ICharacterStore, IGuildSto
     public Task<Account?> GetByAuth0UserIdAsync(string auth0UserId, CancellationToken cancellationToken = default) =>
         Task.FromResult(Read<Account>(Owner("AUTH0", auth0UserId)));
 
+    public Task<ResultBase> UpdateAsync(Account account, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Commit([Update(account)], []));
+
     public Task<ItemAction<Account>> CreateAsync(Account account, CancellationToken cancellationToken = default)
     {
         var reservations = new List<(string, string, string, string)>

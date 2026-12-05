@@ -339,6 +339,19 @@ void UVaesenNpcSubsystem::SampleGaze()
 	}
 }
 
+FString UVaesenNpcSubsystem::GetGuildId() const
+{
+	FString Guild;
+	if (FParse::Value(FCommandLine::Get(), TEXT("Guild="), Guild) && !Guild.IsEmpty())
+	{
+		return Guild;
+	}
+
+	const FString Room = GetVoiceRoom();
+	const int32 At = Room.Find(TEXT("guild-"), ESearchCase::CaseSensitive);
+	return At == INDEX_NONE ? FString() : Room.Mid(At);
+}
+
 void UVaesenNpcSubsystem::SendReport()
 {
 	const UWorld* const World = GetWorld();

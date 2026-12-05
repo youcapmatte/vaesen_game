@@ -54,6 +54,28 @@ public sealed class BehaviourController(BehaviourService behaviour) : Controller
     }
 
     /// <summary>
+    /// Where the run stands with its ending: the deeds of the ways to end it that the players know enough to see, or,
+    /// once it has ended, how. For the game to show the players.
+    /// </summary>
+    [HttpGet("{societyId}/cases/{mysteryId}/ending")]
+    public async Task<ActionResult<ResultBase<CaseEndingView>>> Ending(string societyId, string mysteryId, CancellationToken cancellationToken)
+    {
+        var result = await behaviour.EndingAsync(societyId, mysteryId, cancellationToken).ConfigureAwait(false);
+        return result.Success ? Ok(result) : result.ErrorCode == ErrorCodes.NotFound ? NotFound(result) : BadRequest(result);
+    }
+
+    /// <summary>
+    /// A player carries out a deed towards ending the case. The answer says whether it was done (and if not, why, in
+    /// words for the player), whom the game server is to have there for it, and, if it ended the case, how.
+    /// </summary>
+    [HttpPost("{societyId}/cases/{mysteryId}/deeds")]
+    public async Task<ActionResult<ResultBase<DeedOutcome>>> Deed(string societyId, string mysteryId, [FromBody] DeedReport? report, CancellationToken cancellationToken)
+    {
+        var result = await behaviour.DeedAsync(societyId, mysteryId, report ?? new DeedReport(), cancellationToken).ConfigureAwait(false);
+        return result.Success ? Ok(result) : result.ErrorCode == ErrorCodes.NotFound ? NotFound(result) : BadRequest(result);
+    }
+
+    /// <summary>
     /// Starts the case over for this Society: its clock, what the players have learned, what people think of them and
     /// remember, and the beats that had happened are all gone.
     /// </summary>

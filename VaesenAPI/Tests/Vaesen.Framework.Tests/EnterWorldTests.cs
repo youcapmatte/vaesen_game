@@ -194,6 +194,37 @@ public sealed class EnterWorldTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Travel_ToTheLevelOfAMystery_NeedsThePlayerToOwnIt_AndGoesToTheGuildsOwnInstance()
+    {
+        const string Mystery = "mystery-fab4b607-d275-460c-bb12-215de2037fae";
+        _factory.GameLift.Activate(HubSession);
+        await EnterAsync();
+
+        // Not bought: no carriage.
+        var refused = await _client.PostAsJsonAsync("/api/sessions/worlds/gruvbo/travel", new { characterId = _character.Id });
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Equal("mystery_required", (await refused.ReadResultAsync<JoinWorldResponse>()).ErrorCode);
+        Assert.DoesNotContain(_factory.GameLift.CreatedSessionNames, name => name.StartsWith("gruvbo", StringComparison.Ordinal));
+
+        // Bought (twice is once): the carriage goes to the guild's own Gruvbo, not one shared with other guilds.
+        await _admin.PutAsync($"/api/accounts/{_player.Id}/mysteries/{Mystery}", null);
+        var bought = (await (await _admin.PutAsync($"/api/accounts/{_player.Id}/mysteries/{Mystery}", null)).ReadResultAsync<Account>()).Result!;
+        Assert.Equal([Mystery], bought.OwnedMysteryIds);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _admin.PutAsync($"/api/accounts/{_player.Id}/mysteries/not-a-mystery", null)).StatusCode);
+
+        var starting = await _client.PostAsJsonAsync("/api/sessions/worlds/gruvbo/travel", new { characterId = _character.Id });
+        Assert.Equal(HttpStatusCode.Accepted, starting.StatusCode);
+        Assert.Contains($"gruvbo-{_guild.Id}", _factory.GameLift.CreatedSessionNames);
+        _factory.GameLift.Activate($"gruvbo-{_guild.Id}");
+        var there = await _client.PostAsJsonAsync("/api/sessions/worlds/gruvbo/travel", new { characterId = _character.Id });
+        Assert.Equal(HttpStatusCode.OK, there.StatusCode);
+        Assert.Equal($"gruvbo-{_guild.Id}", (await GetCharacterAsync()).LastLocation!.SessionName);
+
+        // A guild's own world is not joined by its id alone.
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.PostAsync("/api/sessions/worlds/gruvbo/join", null)).StatusCode);
+    }
+
+    [Fact]
     public async Task Inventory_SavedByTheServer_IsThereWhenTheCharacterJoinsAgain()
     {
         // A character that has never played has none saved: the game gives it what a new character gets.

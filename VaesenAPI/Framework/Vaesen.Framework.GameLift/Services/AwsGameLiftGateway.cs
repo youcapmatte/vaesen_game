@@ -12,6 +12,9 @@ public sealed class AwsGameLiftGateway(IAmazonGameLift gameLift, IOptions<Sessio
     public const string MapProperty = "map";
     public const string GuildIdProperty = "guildId";
 
+    /// <summary>The mystery played in the instance, for the level of a case.</summary>
+    public const string MysteryIdProperty = "mysteryId";
+
     private GameLiftOptions GameLift => options.Value.GameLift;
 
     public async Task<GameSessionInfo?> FindWorldSessionAsync(string sessionName, CancellationToken cancellationToken)
@@ -52,6 +55,11 @@ public sealed class AwsGameLiftGateway(IAmazonGameLift gameLift, IOptions<Sessio
         if (!string.IsNullOrEmpty(guildId))
         {
             properties.Add(new GameProperty { Key = GuildIdProperty, Value = guildId });
+        }
+
+        if (!string.IsNullOrEmpty(world.MysteryId))
+        {
+            properties.Add(new GameProperty { Key = MysteryIdProperty, Value = world.MysteryId });
         }
 
         var response = await gameLift.CreateGameSessionAsync(new CreateGameSessionRequest

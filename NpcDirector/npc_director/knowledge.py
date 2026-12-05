@@ -32,6 +32,24 @@ class CaseRef:
     character_id: str
 
 
+def guild_of_room(room: str) -> str | None:
+    """
+    The guild whose instance a voice room is, or None where it is nobody's. A guild's own instance (its hub, the level
+    of a case it plays) is named "{world}-{guild id}", and a guild's id is "guild-{guid}".
+    """
+    at = room.find("guild-")
+    return room[at:] if at >= 0 and len(room) > at + len("guild-") else None
+
+
+def for_room(ref: CaseRef, room: str) -> CaseRef:
+    """
+    The same cast member in the run the room's guild plays. A run of a case is the guild's, so an NPC in a guild's
+    instance reads and writes that guild's run; in a room that is nobody's it keeps the Society its file names.
+    """
+    guild = guild_of_room(room)
+    return CaseRef(guild, ref.mystery_id, ref.character_id) if guild else ref
+
+
 @dataclass(frozen=True)
 class PlayState:
     """What is true of the conversation as far as disclosure goes. Code fills it in; the model never does."""

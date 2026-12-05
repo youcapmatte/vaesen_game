@@ -208,14 +208,9 @@ void AVaesenPlayerController::Notes()
 		return;
 	}
 
-	const ULocalPlayer* const LocalPlayer = GetLocalPlayer();
 	if (NotesShown)
 	{
-		if (LocalPlayer && LocalPlayer->ViewportClient)
-		{
-			LocalPlayer->ViewportClient->RemoveViewportWidgetContent(NotesShown.ToSharedRef());
-		}
-		NotesShown.Reset();
+		CloseNotes();
 		return;
 	}
 
@@ -234,19 +229,67 @@ void AVaesenPlayerController::ServerAskNotes_Implementation()
 
 	NotesAskedAt = World->GetTimeSeconds();
 	UVaesenNpcBehaviourSubsystem* const Behaviour = World->GetSubsystem<UVaesenNpcBehaviourSubsystem>();
-	if (!Behaviour || !Behaviour->FetchNotes([WeakThis = TWeakObjectPtr<AVaesenPlayerController>(this)](const FString& Title, const TArray<FString>& Lines)
+	if (!Behaviour || !Behaviour->FetchNotes([WeakThis = TWeakObjectPtr<AVaesenPlayerController>(this)](const FString& Title, const TArray<FString>& Lines, const TArray<FString>& DeedIds, const TArray<FString>& DeedLabels)
 	{
 		if (AVaesenPlayerController* const This = WeakThis.Get())
 		{
-			This->ClientShowNotes(Title, Lines);
+			This->ClientShowNotes(Title, Lines, DeedIds, DeedLabels);
 		}
 	}))
 	{
-		ClientShowNotes(TEXT("Case notes"), { TEXT("There is no case in this place.") });
+		ClientShowNotes(TEXT("Case notes"), { TEXT("There is no case in this place.") }, {}, {});
 	}
 }
 
-void AVaesenPlayerController::ClientShowNotes_Implementation(const FString& Title, const TArray<FString>& Lines)
+void AVaesenPlayerController::CloseNotes()
+{
+	const ULocalPlayer* const LocalPlayer = GetLocalPlayer();
+	if (NotesShown && LocalPlayer && LocalPlayer->ViewportClient)
+	{
+		LocalPlayer->ViewportClient->RemoveViewportWidgetContent(NotesShown.ToSharedRef());
+	}
+
+	NotesShown.Reset();
+	if (bNotesCursor)
+	{
+		bNotesCursor = false;
+		if (!IsInventoryOpen())
+		{
+			SetInputMode(FInputModeGameOnly());
+			SetShowMouseCursor(false);
+			ResetIgnoreLookInput();
+		}
+	}
+}
+
+void AVaesenPlayerController::Deed(int32 Number)
+{
+	if (IsLocalController() && NotesDeedIds.IsValidIndex(Number - 1))
+	{
+		// On the next frame, as the notes are asked for: a call made while an editor script runs never reaches the server.
+		GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, DeedId = NotesDeedIds[Number - 1]]()
+		{
+			ServerDoDeed(DeedId);
+		}));
+	}
+}
+
+void AVaesenPlayerController::ServerDoDeed_Implementation(const FString& DeedId)
+{
+	UWorld* const World = GetWorld();
+	if (World->GetTimeSeconds() - DeedAskedAt < 1.0 || DeedId.Len() > 64)
+	{
+		return;
+	}
+
+	DeedAskedAt = World->GetTimeSeconds();
+	if (UVaesenNpcBehaviourSubsystem* const Behaviour = World->GetSubsystem<UVaesenNpcBehaviourSubsystem>())
+	{
+		Behaviour->DoDeed(*this, DeedId);
+	}
+}
+
+void AVaesenPlayerController::ClientShowNotes_Implementation(const FString& Title, const TArray<FString>& Lines, const TArray<FString>& DeedIds, const TArray<FString>& DeedLabels)
 {
 	const ULocalPlayer* const LocalPlayer = GetLocalPlayer();
 	if (!LocalPlayer || !LocalPlayer->ViewportClient)
@@ -254,13 +297,31 @@ void AVaesenPlayerController::ClientShowNotes_Implementation(const FString& Titl
 		return;
 	}
 
-	if (NotesShown)
-	{
-		LocalPlayer->ViewportClient->RemoveViewportWidgetContent(NotesShown.ToSharedRef());
-	}
-
-	NotesShown = SNew(SVaesenNotes).Title(Title).Lines(Lines);
+	CloseNotes();
+	NotesDeedIds = DeedIds;
+	NotesShown = SNew(SVaesenNotes).Title(Title).Lines(Lines).DeedIds(DeedIds).DeedLabels(DeedLabels)
+		.OnDeedChosen_Lambda([WeakThis = TWeakObjectPtr<AVaesenPlayerController>(this)](const FString& DeedId)
+		{
+			if (AVaesenPlayerController* const This = WeakThis.Get())
+			{
+				// The answer comes as a notice, or as how the case ended; the notes are out of the way for it.
+				This->ServerDoDeed(DeedId);
+				This->CloseNotes();
+			}
+		});
 	LocalPlayer->ViewportClient->AddViewportWidgetContent(NotesShown.ToSharedRef(), SubtitleZOrder + 1);
+
+	if (!DeedIds.IsEmpty() && !IsInventoryOpen())
+	{
+		// Something to click: the cursor comes out, keys still walk, and the view holds still meanwhile.
+		bNotesCursor = true;
+		FInputModeGameAndUI InputMode;
+		InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		InputMode.SetHideCursorDuringCapture(false);
+		SetInputMode(InputMode);
+		SetShowMouseCursor(true);
+		SetIgnoreLookInput(true);
+	}
 }
 
 SVaesenSubtitles* AVaesenPlayerController::GetSubtitles()

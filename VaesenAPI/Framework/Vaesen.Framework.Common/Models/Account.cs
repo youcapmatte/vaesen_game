@@ -33,6 +33,15 @@ public sealed class Account : BaseCore
     /// </summary>
     [JsonProperty("guildIds")]
     public List<string> GuildIds { get; set; } = [];
+
+    /// <summary>
+    /// The mysteries this account has bought ("mystery-{guid}"). A mystery is bought by the player, not by a guild:
+    /// everyone who travels to a case must own it, and whoever owns it may play it with any guild they are in.
+    /// </summary>
+    [JsonProperty("ownedMysteryIds")]
+    public List<string> OwnedMysteryIds { get; set; } = [];
+
+    public bool OwnsMystery(string mysteryId) => OwnedMysteryIds.Contains(mysteryId, StringComparer.Ordinal);
 }
 
 /// <summary>

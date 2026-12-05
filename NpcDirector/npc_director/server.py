@@ -41,6 +41,7 @@ that the director works out whom a line was said to (addressing.py). "now" and "
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import hmac
 import logging
 import time
@@ -51,6 +52,7 @@ from aiohttp import web
 from npc_director.claude import NpcModel, Triage
 from npc_director.config import Config
 from npc_director.instance import Instance
+from npc_director.knowledge import for_room
 from npc_director.mind import Holding
 from npc_director.npc import Listener
 from npc_director.persona import load_persona
@@ -187,6 +189,9 @@ class Director:
                     self._unknown.add(npc_id)
                     logger.warning("No NPC file for '%s' in %s; it stays mute.", npc_id, self._config.npcs_folder)
                 return
+            if persona.case is not None:
+                # The run of a case is the guild's whose instance this is.
+                persona = dataclasses.replace(persona, case=for_room(persona.case, room))
             assert self._http is not None
             instance = self._instances.get(room)
             if instance is None:

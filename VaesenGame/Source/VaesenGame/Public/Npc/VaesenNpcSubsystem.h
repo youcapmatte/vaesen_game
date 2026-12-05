@@ -65,6 +65,19 @@ class VAESENGAME_API UVaesenNpcSubsystem : public UTickableWorldSubsystem
 	GENERATED_BODY()
 
 public:
+	/**
+	 * The instance's voice room: its GameLift game session name, as the API names it for players, or -VoiceRoom= on
+	 * the command line when testing without GameLift.
+	 */
+	FString GetVoiceRoom() const;
+
+	/**
+	 * The guild whose instance this is ("guild-{guid}"), or empty where it is nobody's. A guild's own instance is
+	 * named "{world}-{guild id}" (its hub, the level of a case it plays), so the guild is read from that name;
+	 * -Guild= on the command line says it outright when testing.
+	 */
+	FString GetGuildId() const;
+
 	/** What an NPC is called in the voice room: "npc-{NpcId}". */
 	static FString GetVoiceIdentity(const FString& NpcId);
 
@@ -125,7 +138,6 @@ private:
 
 	bool IsServer() const;
 	void SampleGaze();
-	FString GetVoiceRoom() const;
 	void SpawnDevNpcs();
 	void SendReport();
 	void HandleReportResponse(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bConnected);

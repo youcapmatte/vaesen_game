@@ -57,8 +57,22 @@ public:
 	UFUNCTION(Server, Reliable)
 	void ServerAskNotes();
 
+	/**
+	 * The notes, and under them the deeds towards ending the case that can be carried out now (ids, and what each
+	 * is in words). With deeds to choose from the cursor comes out, as for the inventory.
+	 */
 	UFUNCTION(Client, Reliable)
-	void ClientShowNotes(const FString& Title, const TArray<FString>& Lines);
+	void ClientShowNotes(const FString& Title, const TArray<FString>& Lines, const TArray<FString>& DeedIds, const TArray<FString>& DeedLabels);
+
+	/**
+	 * Carries out one of the deeds the notes list, where the character stands: its button in the notes, or
+	 * "Deed 1" in the console (numbered as the notes number them). The server asks the engine whether it is done.
+	 */
+	UFUNCTION(Exec)
+	void Deed(int32 Number);
+
+	UFUNCTION(Server, Reliable)
+	void ServerDoDeed(const FString& DeedId);
 
 protected:
 	virtual void BeginPlay() override;
@@ -92,6 +106,18 @@ private:
 
 	/** When this player last asked for the notes (server, world seconds): one ask a second is plenty. */
 	double NotesAskedAt = -10.0;
+
+	/** The deeds the notes last listed, in their order. */
+	TArray<FString> NotesDeedIds;
+
+	/** Whether the notes brought the cursor out (they list deeds to choose from). */
+	bool bNotesCursor = false;
+
+	/** When this player last tried a deed (server, world seconds). */
+	double DeedAskedAt = -10.0;
+
+	/** Takes the notes off the screen, and puts the cursor away if they brought it out. */
+	void CloseNotes();
 
 	/** The subtitles, put on the viewport if they aren't yet. Null without a viewport. */
 	SVaesenSubtitles* GetSubtitles();

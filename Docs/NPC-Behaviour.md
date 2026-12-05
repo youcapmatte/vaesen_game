@@ -136,9 +136,36 @@ Outside the specification, built because playing needed them: clues at places, c
 - **The Society**: `caselab`, the generation lab's, in that config and in each person's file in `NpcDirector/npcs`.
 - **The level**: the map script holds Gruvbo's layout by hand; only the markers come from the level definition.
 
+## 12. The ending, and whose run it is
+
+Built on 5 December 2026.
+
+### The ending
+
+A case packet already names its **resolution levers**: the ways the trouble can be ended, the facts the players must hold to see each, the deeds each takes (where, at what time of day, by whom and before whom) and what each does to the world. The ending plays those.
+
+- `GET api/behaviour/{society}/cases/{mystery}/ending` gives the deeds of every lever whose facts the players hold (opening facts count), each with whether it is done and whether its turn has come. It never gives what a lever leads to. Once the case has ended it gives the outcome and no deeds.
+- `POST .../deeds` with `{deedId, placeId, characterId}` carries one out. The engine refuses, in words for the player, when the case is closed, the lever is not seen, the deed is done, it is not its turn (levers whose deeds are in listed order), the player is not at its place, or the time word does not hold on the run's clock. Otherwise it is recorded in the run (`doneDeeds`), and the answer names the cast members the deed is done by or before.
+- When every deed of one lever is done the run has **ended**: `ending` holds the lever, its depth and when; the clock is paused; each attitude change of the lever is added to that person's standing with every investigator they have met (kept within -2 to 2); beats no longer fire. The answer carries the outcome: the lever's description, what it did to the world, and who died or left.
+- Deeds of different levers may be mixed; the first lever to have all its deeds done is the ending.
+
+In the game (`UVaesenNpcBehaviourSubsystem::FetchNotes`, `DoDeed`, `BringTo`; `SVaesenNotes`; `AVaesenPlayerController::Deed`, `ServerDoDeed`): the notes put "What could end it" first, with a button for each deed whose turn it is; the cursor comes out while they are open with buttons. The server sends the deed with the place the player stands at. Done, every player is told, and the cast the answer names are put side by side at the deed's spot and kept there two minutes (`CalledSeconds`). At the end every player gets the outcome as a panel.
+
+Not built: acting any of it out, persuading people to come, removing those who die or leave, an NPC knowing that the case has ended, and anything that checks for the wolf or the weekday (a deed's time is one word: "night").
+
+### Whose run it is
+
+- **The run is the guild's.** The `{society}` in every route is the id of the guild that plays. A guild's instance of a world is named `{world}-{guild id}`; the game server reads its guild from that name (`UVaesenNpcSubsystem::GetGuildId`, or `-Guild=` on the command line) and the director does the same for the voice room (`knowledge.for_room`), so the NPC files' `societyId` only counts in a room that is nobody's. Where there is no guild the run is the one named in `DefaultGame.ini` ("caselab").
+- **A mystery is found by its id.** The packet store looks under the asking Society's folder first and then anywhere, so a guild plays a mystery that was written for the catalogue.
+- **The level of a mystery is the guild's own instance.** A world of kind `GuildCase` (Gruvbo, in `appsettings.json`) has a `MysteryId` and one game session per guild, like the hub.
+- **Every player must own the mystery.** `Account.ownedMysteryIds`; `POST api/sessions/worlds/{world}/travel` answers 403 `mystery_required` for a player who does not own the world's mystery. Each player is asked as they travel, so everyone who is there owns it. `PUT api/accounts/{id}/mysteries/{mysteryId}` (admin) gives one; that is what a shop would call. `Scripts\GrantMystery.bat` does it by username.
+- **Playing it again.** The same player with another guild comes to that guild's run, which starts from the beginning. A guild's own run stays ended; `Scripts\WorldClock.bat restart <guild id>` deletes it, for development.
+
+Checked in play on 5 December 2026 with a server named as a test guild's Gruvbo and a stand-in for the character table: the guild got its own run of the catalogue's mystery; with the facts of two levers put in its ledger the notes listed both ways; the first deed was refused at the inn and done at Hyttbacken; each deed brought its people; the third closed the case, showed the outcome, and stopped the clock (`VaesenGame/Saved/GreyboxShots/ending_notes.png`, `ending_closed.png`). Not checked: clicking a button with the mouse (the console command was used, which calls the same function), the carriage refusing a player who does not own the mystery in a running game (covered by an API test), DynamoDB, and the director in a guild's room (covered by a unit test).
+
 ## 11. The case run: what is saved
 
-Built on 5 December 2026. Everything that changes while a Society plays a case is in one record, the **case run**, one per Society and case. Restarting the API, the director or a game server loses none of it.
+Built on 5 December 2026. Everything that changes while a Society plays a case is in one record, the **case run**, one per guild and case (section 12). Restarting the API, the director or a game server loses none of it.
 
 ### What a run holds
 

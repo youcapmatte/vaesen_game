@@ -4,13 +4,15 @@
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/Input/SButton.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
 
 void SVaesenNotes::Construct(const FArguments& InArgs)
 {
-	SetVisibility(EVisibility::HitTestInvisible);
+	const bool bHasDeeds = !InArgs._DeedIds.IsEmpty();
+	SetVisibility(bHasDeeds ? EVisibility::SelfHitTestInvisible : EVisibility::HitTestInvisible);
 
 	const TSharedRef<SVerticalBox> List = SNew(SVerticalBox);
 	List->AddSlot()
@@ -23,6 +25,43 @@ void SVaesenNotes::Construct(const FArguments& InArgs)
 			.ColorAndOpacity(FLinearColor(0.95f, 0.9f, 0.78f))
 			.AutoWrapText(true)
 		];
+
+	if (bHasDeeds)
+	{
+		List->AddSlot()
+			.AutoHeight()
+			.Padding(0.0f, 8.0f, 0.0f, 6.0f)
+			[
+				SNew(STextBlock)
+				.Text(FText::FromString(TEXT("Do now, where you stand:")))
+				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 12))
+				.ColorAndOpacity(FLinearColor(0.95f, 0.9f, 0.78f))
+			];
+	}
+
+	for (int32 Index = 0; Index < InArgs._DeedIds.Num(); ++Index)
+	{
+		const FString DeedId = InArgs._DeedIds[Index];
+		const FOnVaesenDeedChosen OnChosen = InArgs._OnDeedChosen;
+		List->AddSlot()
+			.AutoHeight()
+			.Padding(0.0f, 0.0f, 0.0f, 6.0f)
+			[
+				SNew(SButton)
+				.OnClicked_Lambda([DeedId, OnChosen]()
+				{
+					OnChosen.ExecuteIfBound(DeedId);
+					return FReply::Handled();
+				})
+				[
+					SNew(STextBlock)
+					.Text(FText::FromString(FString::Printf(TEXT("%d. %s"), Index + 1, InArgs._DeedLabels.IsValidIndex(Index) ? *InArgs._DeedLabels[Index] : *DeedId)))
+					.Font(FCoreStyle::GetDefaultFontStyle("Regular", 11))
+					.ColorAndOpacity(FLinearColor(0.98f, 0.95f, 0.85f))
+					.AutoWrapText(true)
+				]
+			];
+	}
 
 	if (InArgs._Lines.IsEmpty())
 	{
@@ -52,6 +91,7 @@ void SVaesenNotes::Construct(const FArguments& InArgs)
 	ChildSlot
 	[
 		SNew(SOverlay)
+		.Visibility(EVisibility::SelfHitTestInvisible)
 		+ SOverlay::Slot()
 		.HAlign(HAlign_Left)
 		.VAlign(VAlign_Top)

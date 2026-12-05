@@ -10,7 +10,8 @@ namespace Vaesen.Framework.Mystery.Models;
 /// finds the village tomorrow as they left it: the day and hour, what they have learned, what each person there
 /// thinks of each of them and remembers of their talks, the rolls they have passed, and what the case has let happen.
 ///
-/// The Society is the group's own (a guild's id, once guilds start their own cases), so each group has its own run.
+/// The run is the guild's: the Society here is the guild's id, so each guild has its own run of a case, and a player
+/// who plays the same case again with another guild meets it from the start. A run that has ended stays ended.
 /// </summary>
 public sealed class CaseRun : BaseCore
 {
@@ -36,9 +37,19 @@ public sealed class CaseRun : BaseCore
     [JsonProperty("npcs")]
     public Dictionary<string, NpcRunState> Npcs { get; set; } = [];
 
+    /// <summary>The deeds of the case's resolution levers that have been carried out, in order.</summary>
+    [JsonProperty("doneDeeds")]
+    public List<DoneDeed> DoneDeeds { get; set; } = [];
+
+    /// <summary>How the case ended for this guild. Null while it is still being played.</summary>
+    [JsonProperty("ending")]
+    public CaseEnding? Ending { get; set; }
+
     public static string IdFor(string societyId, string mysteryId) => $"caserun-{societyId}-{mysteryId}";
 
     public bool Knows(string factId) => Ledger.Exists(e => e.FactId == factId);
+
+    public bool HasDone(string deedId) => DoneDeeds.Exists(d => d.DeedId == deedId);
 
     public bool HasFired(string beatId) => FiredBeats.Exists(b => b.BeatId == beatId);
 
@@ -72,6 +83,48 @@ public sealed class FiredBeat
     public bool Witnessed { get; set; }
 
     public const string Climax = "climax";
+}
+
+/// <summary>A deed of a resolution lever that the players have carried out.</summary>
+public sealed class DoneDeed
+{
+    /// <summary>"r3-d1": the lever's id and the deed's number.</summary>
+    [JsonProperty("deedId")]
+    public string DeedId { get; set; } = "";
+
+    /// <summary>The investigator who did it (the character's id).</summary>
+    [JsonProperty("by")]
+    public string By { get; set; } = "";
+
+    [JsonProperty("day")]
+    public int Day { get; set; }
+
+    [JsonProperty("minute")]
+    public int Minute { get; set; }
+}
+
+/// <summary>How a run ended: the resolution lever whose deeds were all carried out.</summary>
+public sealed class CaseEnding
+{
+    [JsonProperty("leverId")]
+    public string LeverId { get; set; } = "";
+
+    /// <summary>One of <see cref="SolveDepths"/>.</summary>
+    [JsonProperty("solveDepth")]
+    public string SolveDepth { get; set; } = "";
+
+    /// <summary>The in-world day, weekday and minute it ended.</summary>
+    [JsonProperty("day")]
+    public int Day { get; set; }
+
+    [JsonProperty("weekday")]
+    public string Weekday { get; set; } = "";
+
+    [JsonProperty("minute")]
+    public int Minute { get; set; }
+
+    [JsonProperty("endedAtUtc")]
+    public DateTime EndedAtUtc { get; set; }
 }
 
 /// <summary>What one cast member carries from this run.</summary>

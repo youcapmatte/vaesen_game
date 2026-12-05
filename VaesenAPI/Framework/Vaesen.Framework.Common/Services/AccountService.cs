@@ -14,6 +14,12 @@ public interface IAccountService
     Task<ResultBase<Account>> GetByUsernameAsync(string username, CancellationToken cancellationToken = default);
 
     Task<ResultBase<Account>> GetByAuth0UserIdAsync(string auth0UserId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Records that the account has bought a mystery. What a shop calls once it has been paid; there is no shop yet,
+    /// so for now this is how a mystery is given to an account. Giving one twice changes nothing.
+    /// </summary>
+    Task<ResultBase<Account>> GrantMysteryAsync(string accountId, string mysteryId, CancellationToken cancellationToken = default);
 }
 
 public sealed partial class AccountService : IAccountService
@@ -70,6 +76,25 @@ public sealed partial class AccountService : IAccountService
         }
 
         return Found(await _accounts.GetAsync(accountId, cancellationToken).ConfigureAwait(false));
+    }
+
+    public async Task<ResultBase<Account>> GrantMysteryAsync(string accountId, string mysteryId, CancellationToken cancellationToken = default)
+    {
+        var ret = new ResultBase<Account>();
+        if (string.IsNullOrWhiteSpace(mysteryId) || !mysteryId.StartsWith("mystery-", StringComparison.Ordinal) || mysteryId.Length > 80)
+        {
+            return ret.Fail("Not a mystery id (expected 'mystery-{guid}').", ErrorCodes.Invalid);
+        }
+
+        var found = await GetAsync(accountId, cancellationToken).ConfigureAwait(false);
+        if (!found.Success || found.Result is not { } account || account.OwnsMystery(mysteryId))
+        {
+            return found;
+        }
+
+        account.OwnedMysteryIds.Add(mysteryId);
+        var saved = await _accounts.UpdateAsync(account, cancellationToken).ConfigureAwait(false);
+        return saved.Success ? ret.Ok(account) : ret.Fail(saved.ErrorMessage, saved.ErrorCode);
     }
 
     public async Task<ResultBase<Account>> GetByUsernameAsync(string username, CancellationToken cancellationToken = default) =>
