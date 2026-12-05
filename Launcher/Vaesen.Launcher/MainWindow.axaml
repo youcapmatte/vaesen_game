@@ -1,0 +1,186 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Vaesen.Launcher"
+        x:Class="Vaesen.Launcher.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="Vaesen"
+        Width="980" Height="560"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        Background="#0D1311">
+
+  <Window.Resources>
+    <FontFamily x:Key="TitleFont">Georgia, Palatino, Times New Roman, DejaVu Serif, serif</FontFamily>
+    <SolidColorBrush x:Key="Ink">#E9E4D8</SolidColorBrush>
+    <SolidColorBrush x:Key="InkMuted">#9AA39C</SolidColorBrush>
+    <SolidColorBrush x:Key="Amber">#D9A441</SolidColorBrush>
+    <SolidColorBrush x:Key="Good">#4ADE80</SolidColorBrush>
+    <SolidColorBrush x:Key="Bad">#F87171</SolidColorBrush>
+  </Window.Resources>
+
+  <Window.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource Ink}" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="{StaticResource InkMuted}" />
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="Foreground" Value="{StaticResource InkMuted}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Margin" Value="0,14,0,6" />
+    </Style>
+
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="{StaticResource Amber}" />
+      <Setter Property="Foreground" Value="#17130A" />
+      <Setter Property="FontSize" Value="20" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="MinWidth" Value="220" />
+      <Setter Property="Height" Value="64" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#E8B75A" />
+      <Setter Property="Foreground" Value="#17130A" />
+    </Style>
+    <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#C08F35" />
+      <Setter Property="Foreground" Value="#17130A" />
+    </Style>
+    <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#3A3F3B" />
+      <Setter Property="Foreground" Value="#8A908B" />
+    </Style>
+
+    <Style Selector="Button.quiet">
+      <Setter Property="Background" Value="#1FFFFFFF" />
+      <Setter Property="Foreground" Value="{StaticResource Ink}" />
+      <Setter Property="Padding" Value="14,8" />
+      <Setter Property="CornerRadius" Value="6" />
+    </Style>
+
+    <Style Selector="Ellipse.dot">
+      <Setter Property="Fill" Value="{StaticResource Bad}" />
+    </Style>
+    <Style Selector="Ellipse.dot.active">
+      <Setter Property="Fill" Value="{StaticResource Good}" />
+    </Style>
+    <Style Selector="TextBlock.subscription">
+      <Setter Property="Foreground" Value="{StaticResource Bad}" />
+    </Style>
+    <Style Selector="TextBlock.subscription.active">
+      <Setter Property="Foreground" Value="{StaticResource Good}" />
+    </Style>
+
+    <Style Selector="ProgressBar">
+      <Setter Property="Foreground" Value="{StaticResource Amber}" />
+      <Setter Property="Background" Value="#26FFFFFF" />
+      <Setter Property="Height" Value="6" />
+      <Setter Property="MinHeight" Value="6" />
+      <Setter Property="CornerRadius" Value="3" />
+    </Style>
+  </Window.Styles>
+
+  <Grid>
+    <!-- Backdrop: dusk over a dark forest floor -->
+    <Border>
+      <Border.Background>
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Offset="0" Color="#16231E" />
+          <GradientStop Offset="0.55" Color="#0D1311" />
+          <GradientStop Offset="1" Color="#090C0B" />
+        </LinearGradientBrush>
+      </Border.Background>
+    </Border>
+    <Border>
+      <Border.Background>
+        <RadialGradientBrush Center="78%,18%" GradientOrigin="78%,18%" RadiusX="55%" RadiusY="70%">
+          <GradientStop Offset="0" Color="#33D9A441" />
+          <GradientStop Offset="1" Color="#00D9A441" />
+        </RadialGradientBrush>
+      </Border.Background>
+    </Border>
+
+    <Grid RowDefinitions="Auto,*,Auto" Margin="40,28,40,32">
+
+      <!-- Top: subscription and settings -->
+      <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="12">
+        <Border Background="#1FFFFFFF" CornerRadius="6" Padding="14,8">
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <TextBlock Classes="muted" Text="Subscription" VerticalAlignment="Center" />
+            <Ellipse Classes="dot" Classes.active="{Binding IsSubscriptionActive}" Width="8" Height="8" VerticalAlignment="Center" />
+            <TextBlock x:Name="SubscriptionStatus" Classes="subscription" Classes.active="{Binding IsSubscriptionActive}"
+                       Text="{Binding SubscriptionText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+          </StackPanel>
+        </Border>
+        <Button Classes="quiet" Content="Settings" Command="{Binding ToggleSettingsCommand}" />
+      </StackPanel>
+
+      <!-- Middle: title -->
+      <StackPanel Grid.Row="1" VerticalAlignment="Center" Spacing="10">
+        <TextBlock Text="VAESEN" FontFamily="{StaticResource TitleFont}" FontSize="92" LetterSpacing="14" />
+        <TextBlock Classes="muted" Text="Mysteries of the mythic North" FontSize="18" LetterSpacing="2" Margin="6,0,0,0" />
+      </StackPanel>
+
+      <!-- Bottom: status, progress and the one big button -->
+      <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="32">
+        <StackPanel Grid.Column="0" VerticalAlignment="Bottom" Spacing="6">
+          <TextBlock x:Name="Status" Text="{Binding StatusText}" FontSize="18" FontWeight="SemiBold" />
+          <TextBlock Classes="muted" Text="{Binding DetailText}" FontSize="13" TextTrimming="CharacterEllipsis" />
+          <ProgressBar Margin="0,8,0,0" Minimum="0" Maximum="100"
+                       Value="{Binding ProgressPercent}"
+                       IsIndeterminate="{Binding IsProgressIndeterminate}"
+                       IsVisible="{Binding IsProgressVisible}" />
+          <StackPanel Orientation="Horizontal" Spacing="14" Margin="0,8,0,0">
+            <TextBlock Classes="muted" Text="{Binding InstalledVersionText}" FontSize="12" />
+            <TextBlock Classes="muted" Text="{Binding LauncherVersionText}" FontSize="12" />
+          </StackPanel>
+        </StackPanel>
+
+        <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Spacing="8">
+          <Button Classes="quiet" Content="Pause" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                  Command="{Binding CancelCommand}" IsVisible="{Binding IsWorking}" />
+          <Button x:Name="PrimaryButton" Classes="primary" Content="{Binding PrimaryText}" Command="{Binding PrimaryCommand}" />
+        </StackPanel>
+      </Grid>
+    </Grid>
+
+    <!-- Settings panel -->
+    <Border IsVisible="{Binding IsSettingsOpen}" Background="#99000000" />
+    <Border IsVisible="{Binding IsSettingsOpen}" HorizontalAlignment="Right" Width="440"
+            Background="#141B18" BorderBrush="#26FFFFFF" BorderThickness="1,0,0,0" Padding="28,24">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+          <Button Classes="quiet" Content="Close" Command="{Binding ToggleSettingsCommand}" />
+          <Button Classes="quiet" Content="Save" Command="{Binding SaveSettingsCommand}" Background="{StaticResource Amber}" Foreground="#17130A" />
+        </StackPanel>
+
+        <StackPanel>
+          <TextBlock Text="Settings" FontSize="22" FontWeight="SemiBold" />
+
+          <TextBlock Classes="label" Text="Install folder" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBox Grid.Column="0" Text="{Binding InstallDirectory}" />
+            <Button Grid.Column="1" Classes="quiet" Content="Browse…" Click="OnBrowseClick" />
+          </Grid>
+          <TextBlock Classes="muted" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
+                     Text="Changing the folder does not move a game that is already installed." />
+
+          <TextBlock Classes="label" Text="Update server (address or folder)" />
+          <TextBox Text="{Binding UpdateUrl}" PlaceholderText="Default" />
+
+          <TextBlock Classes="label" Text="Extra launch options" />
+          <TextBox Text="{Binding LaunchArguments}" />
+
+          <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,24,0,0">
+            <Button Classes="quiet" Content="Check for updates" Command="{Binding CheckCommand}" />
+            <Button Classes="quiet" Content="Verify files" Command="{Binding VerifyCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+  </Grid>
+</Window>
