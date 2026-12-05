@@ -151,7 +151,9 @@ A case packet already names its **resolution levers**: the ways the trouble can 
 
 In the game (`UVaesenNpcBehaviourSubsystem::FetchNotes`, `DoDeed`, `BringTo`; `SVaesenNotes`; `AVaesenPlayerController::Deed`, `ServerDoDeed`): the notes put "What could end it" first, with a button for each deed whose turn it is; the cursor comes out while they are open with buttons. The server sends the deed with the place the player stands at. Done, every player is told, and the cast the answer names are put side by side at the deed's spot and kept there two minutes (`CalledSeconds`). At the end every player gets the outcome as a panel.
 
-Not built: acting any of it out, persuading people to come, removing those who die or leave, an NPC knowing that the case has ended, and anything that checks for the wolf or the weekday (a deed's time is one word: "night").
+The people of the case know it is over. Once a run has ended, every cast member's context pack (`NpcContextService.Ended`) closes with "How it ended": when, what the Society did, what came of it, who died or left, and, for someone whose attitude the ending moves, how it left them. It goes in the part of the pack that follows the state of play, so the cached part is unchanged, and the director picks it up within a minute, when its pack is next fetched. It opens nothing a person keeps to themselves. Word is taken to have reached everyone, Blom at the castle included. Read for two people of Gruvbo against the real case on 5 December 2026; not heard in a voiced talk.
+
+Not built: acting any of it out, persuading people to come, removing those who die or leave, and anything that checks for the wolf or the weekday (a deed's time is one word: "night").
 
 ### Whose run it is
 

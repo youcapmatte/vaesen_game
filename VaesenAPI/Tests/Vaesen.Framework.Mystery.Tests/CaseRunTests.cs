@@ -272,7 +272,7 @@ public sealed class CaseRunTests : IDisposable
                 Consequences = new LeverConsequences
                 {
                     World = ["The mill grinds again."],
-                    Attitudes = [new AttitudeChange { CharacterId = Miller, Delta = 3 }],
+                    Attitudes = [new AttitudeChange { CharacterId = Miller, Change = "His wheel turns again.", Delta = 3 }],
                     Fates = [new CharacterFate { CharacterId = Miller, Status = "departed", Reason = "He goes to his sister." }],
                 },
             },
@@ -329,6 +329,16 @@ public sealed class CaseRunTests : IDisposable
         Assert.Equal("The case is closed.", (await Behaviour().DeedAsync(Society, packet.MysteryId, new DeedReport { DeedId = "r9-d1", PlaceId = "mill" })).Result!.Why);
         await Behaviour().ClockAsync(Society, packet.MysteryId, new ClockChange { Mode = WorldClock.Running });
         Assert.Empty((await Behaviour().BeatsAsync(Society, packet.MysteryId, new BeatTick())).Result!);
+
+        // The people of the case know it is over, and what it was to them; in another guild's run they do not.
+        var contexts = new NpcContextService(new OneCase(packet), new OnePack(), new FileWorldStore(Options.Create(new MysteryOptions { WorldPath = Path.Combine(folder, "worlds") })), Settings, Behaviour(), Runs());
+        var told = (await contexts.GetAsync(Miller, new NpcContextRequest { SocietyId = Society, MysteryId = packet.MysteryId })).Result!;
+        Assert.Contains("# How it ended", told.Dynamic, StringComparison.Ordinal);
+        Assert.Contains("The mill grinds again.", told.Dynamic, StringComparison.Ordinal);
+        Assert.Contains("You think better of the Society for it.", told.Dynamic, StringComparison.Ordinal);
+        Assert.DoesNotContain("How it ended", told.Prefix, StringComparison.Ordinal);
+        var untold = (await contexts.GetAsync(Miller, new NpcContextRequest { SocietyId = "guild-other", MysteryId = packet.MysteryId })).Result!;
+        Assert.DoesNotContain("How it ended", untold.Dynamic, StringComparison.Ordinal);
 
         // Another guild playing the same mystery meets it from the start.
         var other = (await Behaviour().EndingAsync("guild-other", packet.MysteryId)).Result!;

@@ -148,10 +148,53 @@ public sealed class NpcContextService(ICasePacketStore cases, IContentStore cont
             CharacterId = compiled.CharacterId,
             Name = compiled.Name,
             Prefix = compiled.Prefix,
-            Dynamic = compiled.Dynamic + Remembered(packet, run?.Npcs.GetValueOrDefault(characterId)),
+            Dynamic = compiled.Dynamic + Remembered(packet, run?.Npcs.GetValueOrDefault(characterId)) + Ended(packet, run?.Ending, characterId),
             Facts = compiled.Facts,
             SttKeywords = compiled.SttKeywords,
         });
+    }
+
+    /// <summary>
+    /// Once the run has ended: how, what it changed, and what it was to this character. Word of it is taken to have
+    /// reached everyone in the case. It lifts nothing of what the character keeps to themselves.
+    /// </summary>
+    private static string Ended(CasePacket packet, CaseEnding? ending, string characterId)
+    {
+        var lever = ending is null ? null : packet.ResolutionLevers.FirstOrDefault(l => l.Id == ending.LeverId);
+        if (ending is null || lever is null)
+        {
+            return "";
+        }
+
+        var text = new System.Text.StringBuilder();
+        text.AppendLine().AppendLine("# How it ended");
+        text.AppendLine($"The trouble is over. The Society ended it on {ending.Weekday} at {Behaviour.DayTimes.Format(ending.Minute)}, and word of it has reached you. Everything above that speaks of the trouble as going on, or as still to come, is now the past: speak of it as something that has happened.");
+        text.AppendLine($"What it took, as the task was set down for the Society, and they did it: {lever.Description}");
+        if (lever.Consequences.World.Count > 0)
+        {
+            text.AppendLine("What came of it:");
+            foreach (var line in lever.Consequences.World)
+            {
+                text.AppendLine($"- {line}");
+            }
+        }
+
+        foreach (var fate in lever.Consequences.Fates.Where(f => f.CharacterId != characterId))
+        {
+            var name = packet.FindCast(fate.CharacterId)?.Name ?? "Someone";
+            var what = fate.Status == CharacterStatuses.Dead ? "is dead" : "has left the parish";
+            text.AppendLine($"- {name} {what}{(string.IsNullOrWhiteSpace(fate.Reason) ? "." : $": {fate.Reason}")}");
+        }
+
+        var own = lever.Consequences.Attitudes.FirstOrDefault(a => a.CharacterId == characterId);
+        if (own is not null && !string.IsNullOrWhiteSpace(own.Change))
+        {
+            var feeling = own.Delta > 0 ? "You think better of the Society for it." : own.Delta < 0 ? "You think worse of the Society for it." : "";
+            text.AppendLine($"How it left you (this is written about you, from outside): {own.Change} {feeling}".TrimEnd());
+        }
+
+        text.AppendLine("You know of the ending what someone in your place would have heard or seen, in your own words and with your own feelings about it. What you keep to yourself, you still keep.");
+        return text.ToString();
     }
 
     /// <summary>
