@@ -105,6 +105,7 @@ void UVaesenLoadingScreenSubsystem::Deinitialize()
 
 	RemoveWidget();
 	PreloadedMap = nullptr;
+	PreloadedWorld = nullptr;
 	Phase = EPhase::Hidden;
 	Super::Deinitialize();
 }
@@ -183,8 +184,11 @@ void UVaesenLoadingScreenSubsystem::BeginPreload()
 
 			if (Result == EAsyncLoadingResult::Succeeded && Package)
 			{
-				// Keep it in memory until the travel picks it up (LoadMap reuses a loaded package).
+				// Keep it in memory until the travel picks it up (LoadMap reuses a loaded package). The world is held as
+				// well: a package does not keep what is in it, and LoadMap collects garbage before it looks. Outside the
+				// editor that left an empty package behind, and the travel failed with "Failed to load package".
 				PreloadedMap = Package;
+				PreloadedWorld = UWorld::FindWorldInPackage(Package);
 			}
 			else
 			{
@@ -261,6 +265,7 @@ void UVaesenLoadingScreenSubsystem::HandlePostLoadMap(UWorld* World)
 	}
 
 	PreloadedMap = nullptr;
+	PreloadedWorld = nullptr;
 	if (!World)
 	{
 		UE_LOG(LogVaesenLoading, Warning, TEXT("Map load failed."));
@@ -281,6 +286,7 @@ void UVaesenLoadingScreenSubsystem::HandleTravelFailure(UWorld* World, ETravelFa
 	{
 		UE_LOG(LogVaesenLoading, Warning, TEXT("Travel failed (%s): %s"), ETravelFailure::ToString(FailureType), *Error);
 		PreloadedMap = nullptr;
+		PreloadedWorld = nullptr;
 		FinishLoading();
 	}
 }
@@ -294,6 +300,7 @@ void UVaesenLoadingScreenSubsystem::HandleNetworkFailure(UWorld* World, UNetDriv
 	{
 		UE_LOG(LogVaesenLoading, Warning, TEXT("Network failure while loading (%s): %s"), ENetworkFailure::ToString(FailureType), *Error);
 		PreloadedMap = nullptr;
+		PreloadedWorld = nullptr;
 		FinishLoading();
 	}
 }

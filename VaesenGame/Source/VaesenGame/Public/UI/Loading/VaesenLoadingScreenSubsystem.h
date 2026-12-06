@@ -96,6 +96,10 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UPackage> PreloadedMap;
 
+	/** The world in PreloadedMap. Held too, or garbage collection during the travel takes it out of the package. */
+	UPROPERTY(Transient)
+	TObjectPtr<UWorld> PreloadedWorld;
+
 	TSharedPtr<SWidget> ViewportContent;
 
 	EPhase Phase = EPhase::Hidden;
