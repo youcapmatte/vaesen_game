@@ -19,7 +19,8 @@
 # Settings come from parameters or the environment (set them in Scripts\Config.local.bat):
 #   VAESEN_RELEASE_BUCKET   the S3 bucket behind the update address (default vaesen-game-builds, served by
 #                           CloudFront at https://d1hhrw115qinj1.cloudfront.net)
-#   VAESEN_API_URL          the API to record the release in (default http://localhost:5230)
+#   VAESEN_API_URL          the API to record the release in (default http://localhost:5230; the deployed test API
+#                           is https://vaesen-api.norsegamingstudio.com, the one Shipping clients talk to)
 #   VAESEN_ADMIN_TOKEN      access token with the vaesen:admin scope (not needed against a Development API)
 #   AWS_PROFILE             AWS CLI profile (default vaesen); run "aws sso login" first
 #
@@ -50,6 +51,8 @@ $Root = Split-Path $PSScriptRoot -Parent
 if (-not $PublishDir) { $PublishDir = [IO.Path]::Combine($Root, 'Builds', 'Publish') }
 $ApiUrl = $ApiUrl.TrimEnd('/')
 $Scheduled = $PSBoundParameters.ContainsKey('ReleaseDate') -and $ReleaseDate.ToUniversalTime() -gt [datetime]::UtcNow
+# The deployed test API asks every caller for the key the game sends (ApiAccessKey in DefaultGame.ini); a local API ignores it.
+$AccessKey = if ([IO.File]::ReadAllText([IO.Path]::Combine($Root, 'VaesenGame', 'Config', 'DefaultGame.ini')) -match '(?m)^ApiAccessKey=(.+)$') { $Matches[1].Trim() }
 
 function Step([string]$Text) { Write-Host "`n== $Text" -ForegroundColor Cyan }
 
@@ -59,8 +62,9 @@ function Invoke-Aws {
 }
 
 function Invoke-Api([string]$Method, [string]$Path, $Body) {
-    $request = @{ Method = $Method; Uri = "$ApiUrl$Path"; ContentType = 'application/json' }
-    if ($AdminToken) { $request.Headers = @{ Authorization = "Bearer $AdminToken" } }
+    $request = @{ Method = $Method; Uri = "$ApiUrl$Path"; ContentType = 'application/json'; Headers = @{} }
+    if ($AdminToken) { $request.Headers.Authorization = "Bearer $AdminToken" }
+    if ($AccessKey) { $request.Headers.'X-Vaesen-Key' = $AccessKey }
     if ($null -ne $Body) { $request.Body = ($Body | ConvertTo-Json) }
     try {
         return (Invoke-RestMethod @request).result

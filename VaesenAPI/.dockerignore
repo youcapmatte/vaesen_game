@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+**/.vs/
+Tests/
+Tools/
+docs/
+*.md
+docker-compose.yml
+livekit.yaml

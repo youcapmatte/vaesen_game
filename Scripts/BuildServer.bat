@@ -9,5 +9,7 @@ if "%PLATFORM%"=="" set "PLATFORM=Win64"
 set "CONFIG=%~2"
 if "%CONFIG%"=="" set "CONFIG=Development"
 
+if /i "%PLATFORM%"=="Linux" call "%~dp0UseLinuxToolchain.bat" NoCook || exit /b 1
+
 call "%UBT%" %PROJECT_NAME%Server %PLATFORM% %CONFIG% -Project="%UPROJECT%" -WaitMutex
 exit /b %ERRORLEVEL%

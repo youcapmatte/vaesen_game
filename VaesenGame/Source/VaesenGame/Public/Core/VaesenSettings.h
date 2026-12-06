@@ -47,9 +47,30 @@ public:
 
 	virtual FName GetCategoryName() const override { return TEXT("Game"); }
 
-	/** Base URL of Vaesen.Api, e.g. "http://localhost:5230" in development. */
+	/** Base URL of Vaesen.Api in the editor and Development builds, e.g. "http://localhost:5230". */
 	UPROPERTY(Config, EditAnywhere, Category = "API")
 	FString ApiBaseUrl;
+
+	/** Base URL of the deployed Vaesen.Api; Shipping builds (what players install) use it. Empty = ApiBaseUrl. */
+	UPROPERTY(Config, EditAnywhere, Category = "API")
+	FString LiveApiBaseUrl;
+
+	/**
+	 * Sent as X-Vaesen-Key with every API request. The deployed test API turns away requests without it
+	 * (Access:Key in Vaesen.Api); a local API doesn't ask for one. It ships inside the client, so it keeps
+	 * strangers out but is not a secret.
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "API")
+	FString ApiAccessKey;
+
+	/**
+	 * The API this build talks to, without a trailing slash: -ApiBaseUrl= on the command line (how a server on a
+	 * GameLift fleet is pointed at the deployed API), else LiveApiBaseUrl in Shipping builds, else ApiBaseUrl.
+	 */
+	FString GetApiBaseUrl() const;
+
+	/** Adds the headers every API request carries (the access key, when there is one). */
+	void AddApiHeaders(class IHttpRequest& Request) const;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Maps", meta = (AllowedClasses = "/Script/Engine.World"))
 	TSoftObjectPtr<UWorld> LoginMap;

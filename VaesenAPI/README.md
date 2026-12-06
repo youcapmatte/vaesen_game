@@ -67,6 +67,12 @@ the platform's minimum, or when a minimum exists and the client does not say wha
 
 Releases are recorded by `Scripts\ReleaseClient.bat`; see `Launcher\README.md`.
 
+## Deployed test environment
+
+`https://vaesen-api.norsegamingstudio.com` (see `Infra\README.md`). It runs in the Development environment, so the
+dev login works, and asks every caller for `Access:Key` in the `X-Vaesen-Key` header (401 `access_key_required`
+without it; `/health` is open). Locally `Access:Key` is empty and nothing is asked.
+
 ## Running
 
 ```powershell

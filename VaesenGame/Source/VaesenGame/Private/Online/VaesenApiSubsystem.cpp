@@ -574,10 +574,8 @@ void UVaesenApiSubsystem::Logout()
 TSharedRef<IHttpRequest, ESPMode::ThreadSafe> UVaesenApiSubsystem::CreateRequest(const FString& Verb, const FString& Path) const
 {
 	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request = FHttpModule::Get().CreateRequest();
-	FString BaseUrl = UVaesenSettings::Get()->ApiBaseUrl;
-	BaseUrl.RemoveFromEnd(TEXT("/"));
-
-	Request->SetURL(BaseUrl + Path);
+	Request->SetURL(UVaesenSettings::Get()->GetApiBaseUrl() + Path);
+	UVaesenSettings::Get()->AddApiHeaders(*Request);
 	Request->SetVerb(Verb);
 	Request->SetHeader(TEXT("Accept"), TEXT("application/json"));
 	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));

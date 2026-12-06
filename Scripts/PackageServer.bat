@@ -1,7 +1,7 @@
 @echo off
 rem Builds, cooks and packages the dedicated server into Builds\Server\<Platform>\<Config>.
 rem Usage: PackageServer.bat [Win64|Linux] [Development|Shipping]
-rem Linux requires the UE 5.8 cross-compile toolchain, v26_clang-20.1.8 (LINUX_MULTIARCH_ROOT).
+rem Linux is cross-compiled: run SetupLinuxToolchain.bat once first.
 setlocal
 call "%~dp0Config.bat" || exit /b 1
 
@@ -10,6 +10,8 @@ if "%PLATFORM%"=="" set "PLATFORM=Win64"
 set "CONFIG=%~2"
 if "%CONFIG%"=="" set "CONFIG=Development"
 set "OUT_DIR=%BUILDS_DIR%\Server\%PLATFORM%\%CONFIG%"
+
+if /i "%PLATFORM%"=="Linux" call "%~dp0UseLinuxToolchain.bat" || exit /b 1
 
 call "%UAT%" BuildCookRun ^
     -project="%UPROJECT%" ^
