@@ -4,6 +4,8 @@
 #   DeployServer.bat                           upload it, start a fleet, repoint the alias, remove the old fleet
 #   DeployServer.bat -BuildId build-...          start a fleet from a build that is already uploaded
 #   DeployServer.bat -KeepOldFleet             ... but leave the fleet the alias pointed at running
+#   DeployServer.bat -OldFleetFirst            remove the old fleet before starting the new one: for an account that
+#                                              may have only one fleet. No one can play for about 25 minutes.
 #   DeployServer.bat -Stop                     scale the current fleet to no instances (nothing to pay for; no one can play)
 #   DeployServer.bat -Start                    ... and back to one
 #
@@ -30,6 +32,7 @@ param(
     [string]$Region = $(if ($env:GAMELIFT_REGION) { $env:GAMELIFT_REGION } else { 'eu-central-1' }),
     [string]$AwsProfile = $(if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { 'vaesen' }),
     [switch]$KeepOldFleet,
+    [switch]$OldFleetFirst,
     [switch]$Stop,
     [switch]$Start
 )
@@ -123,6 +126,17 @@ while ($build.Status -eq 'INITIALIZED') {
 }
 if ($build.Status -ne 'READY') { throw "Build $($build.BuildId) is $($build.Status)." }
 Write-Host "Build $($build.BuildId) is ready ($([math]::Round($build.SizeOnDisk / 1MB)) MB)."
+
+# ---- The old fleet first, where the account's limit leaves no room for two --------------------------------------
+if ($OldFleetFirst -and $oldFleetId) {
+    Step "Deleting the old fleet $oldFleetId first: no one can play until the new one is up"
+    Invoke-Aws gamelift update-fleet-capacity --fleet-id $oldFleetId --desired-instances 0 --min-size 0 --max-size 0 | Out-Null
+    Invoke-Aws gamelift delete-fleet --fleet-id $oldFleetId | Out-Null
+    # It counts against the limit until it is gone.
+    while ((Invoke-Aws gamelift list-fleets).FleetIds -contains $oldFleetId) { Start-Sleep -Seconds 15 }
+    Write-Host 'The old fleet is gone.'
+    $oldFleetId = $null
+}
 
 # ---- 3. Fleet ----------------------------------------------------------------------------------------------------
 Step "Creating a fleet: $InstanceType, $Processes server process(es)"
