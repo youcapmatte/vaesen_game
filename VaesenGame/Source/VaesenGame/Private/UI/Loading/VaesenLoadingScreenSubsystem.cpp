@@ -345,6 +345,7 @@ bool UVaesenLoadingScreenSubsystem::ShowWidget(const FString& MapPackageName, bo
 
 	ViewportContent = Widget->TakeWidget();
 	Viewport->AddViewportWidgetContent(ViewportContent.ToSharedRef(), VaesenLoading::ZOrder);
+	ShownIn = Viewport;
 	ShownAt = FPlatformTime::Seconds();
 	Widget->OnLoadingScreenShown();
 
@@ -359,12 +360,29 @@ void UVaesenLoadingScreenSubsystem::RemoveWidget()
 {
 	if (ViewportContent.IsValid())
 	{
-		if (UGameViewportClient* Viewport = GetGameInstance()->GetGameViewportClient())
+		// From the viewport it was put in. A screen that stays in the viewport after this covers the game for good:
+		// nothing updates it and nothing takes it out again.
+		UGameViewportClient* Viewport = ShownIn.Get();
+		if (!Viewport)
+		{
+			Viewport = GetGameInstance()->GetGameViewportClient();
+		}
+		if (!Viewport && GEngine)
+		{
+			Viewport = GEngine->GameViewport;
+		}
+
+		if (Viewport)
 		{
 			Viewport->RemoveViewportWidgetContent(ViewportContent.ToSharedRef());
 		}
+		else
+		{
+			UE_LOG(LogVaesenLoading, Error, TEXT("No viewport to take the loading screen out of."));
+		}
 	}
 	ViewportContent.Reset();
+	ShownIn.Reset();
 	Widget = nullptr;
 }
 
