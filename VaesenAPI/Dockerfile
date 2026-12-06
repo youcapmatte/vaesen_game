@@ -7,6 +7,7 @@ COPY Framework/Vaesen.Framework.Core/Vaesen.Framework.Core.csproj Framework/Vaes
 COPY Framework/Vaesen.Framework.Common/Vaesen.Framework.Common.csproj Framework/Vaesen.Framework.Common/
 COPY Framework/Vaesen.Framework.GameLift/Vaesen.Framework.GameLift.csproj Framework/Vaesen.Framework.GameLift/
 COPY Framework/Vaesen.Framework.Voice/Vaesen.Framework.Voice.csproj Framework/Vaesen.Framework.Voice/
+COPY Framework/Vaesen.Framework.Mystery/Vaesen.Framework.Mystery.csproj Framework/Vaesen.Framework.Mystery/
 COPY Api/Vaesen.Api/Vaesen.Api.csproj Api/Vaesen.Api/
 RUN dotnet restore Api/Vaesen.Api/Vaesen.Api.csproj
 
@@ -20,6 +21,9 @@ RUN dotnet publish Api/Vaesen.Api/Vaesen.Api.csproj -c Release -o /app --no-rest
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app .
+# The cases that can be played (the Gruvbo case), where the file store looks: .data/cases under the working directory.
+# Kept in Api/Vaesen.Api/Cases: a developer's own .data is not in git. What a guild does in a case is in the database.
+COPY --from=build /src/Api/Vaesen.Api/Cases/ .data/cases/
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 USER $APP_UID

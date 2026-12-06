@@ -84,7 +84,7 @@ FString UVaesenNpcBehaviourSubsystem::SocietyOf(const FVaesenNpcCase& Case) cons
 
 FString UVaesenNpcBehaviourSubsystem::CaseUrl(const FVaesenNpcCase& Case, const TCHAR* What) const
 {
-	return FString::Printf(TEXT("%s/api/behaviour/%s/cases/%s/%s"), *UVaesenSettings::Get()->ApiBaseUrl,
+	return FString::Printf(TEXT("%s/api/behaviour/%s/cases/%s/%s"), *UVaesenSettings::Get()->GetApiBaseUrl(),
 		*FGenericPlatformHttp::UrlEncode(SocietyOf(Case)), *FGenericPlatformHttp::UrlEncode(Case.MysteryId), What);
 }
 
@@ -151,7 +151,8 @@ void UVaesenNpcBehaviourSubsystem::FetchCase()
 
 	bCaseInFlight = true;
 	const auto Request = FHttpModule::Get().CreateRequest();
-	Request->SetURL(FString::Printf(TEXT("%s/api/behaviour/%s/cases/%s"), *UVaesenSettings::Get()->ApiBaseUrl,
+	UVaesenSettings::Get()->AddApiHeaders(*Request);
+	Request->SetURL(FString::Printf(TEXT("%s/api/behaviour/%s/cases/%s"), *UVaesenSettings::Get()->GetApiBaseUrl(),
 		*FGenericPlatformHttp::UrlEncode(SocietyOf(*Case)), *FGenericPlatformHttp::UrlEncode(Case->MysteryId)));
 	Request->SetVerb(TEXT("GET"));
 	Request->OnProcessRequestComplete().BindWeakLambda(this, [this](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
@@ -237,7 +238,8 @@ void UVaesenNpcBehaviourSubsystem::FetchClock()
 
 	bClockInFlight = true;
 	const auto Request = FHttpModule::Get().CreateRequest();
-	Request->SetURL(FString::Printf(TEXT("%s/api/behaviour/%s/clock?mysteryId=%s"), *UVaesenSettings::Get()->ApiBaseUrl,
+	UVaesenSettings::Get()->AddApiHeaders(*Request);
+	Request->SetURL(FString::Printf(TEXT("%s/api/behaviour/%s/clock?mysteryId=%s"), *UVaesenSettings::Get()->GetApiBaseUrl(),
 		*FGenericPlatformHttp::UrlEncode(SocietyOf(*Case)), *FGenericPlatformHttp::UrlEncode(Case->MysteryId)));
 	Request->SetVerb(TEXT("GET"));
 	Request->OnProcessRequestComplete().BindWeakLambda(this, [this](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
@@ -721,7 +723,8 @@ void UVaesenNpcBehaviourSubsystem::AskForBeats()
 
 	bBeatsInFlight = true;
 	const auto Request = FHttpModule::Get().CreateRequest();
-	Request->SetURL(FString::Printf(TEXT("%s/api/behaviour/%s/cases/%s/beats"), *UVaesenSettings::Get()->ApiBaseUrl,
+	UVaesenSettings::Get()->AddApiHeaders(*Request);
+	Request->SetURL(FString::Printf(TEXT("%s/api/behaviour/%s/cases/%s/beats"), *UVaesenSettings::Get()->GetApiBaseUrl(),
 		*FGenericPlatformHttp::UrlEncode(SocietyOf(*Case)), *FGenericPlatformHttp::UrlEncode(Case->MysteryId)));
 	Request->SetVerb(TEXT("POST"));
 	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
@@ -844,7 +847,8 @@ void UVaesenNpcBehaviourSubsystem::AskForClue(AVaesenPlayerController& Player, c
 	Writer->Close();
 
 	const auto Request = FHttpModule::Get().CreateRequest();
-	Request->SetURL(FString::Printf(TEXT("%s/api/behaviour/%s/cases/%s/found"), *UVaesenSettings::Get()->ApiBaseUrl,
+	UVaesenSettings::Get()->AddApiHeaders(*Request);
+	Request->SetURL(FString::Printf(TEXT("%s/api/behaviour/%s/cases/%s/found"), *UVaesenSettings::Get()->GetApiBaseUrl(),
 		*FGenericPlatformHttp::UrlEncode(SocietyOf(*Case)), *FGenericPlatformHttp::UrlEncode(Case->MysteryId)));
 	Request->SetVerb(TEXT("POST"));
 	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
@@ -915,6 +919,7 @@ bool UVaesenNpcBehaviourSubsystem::FetchNotes(TFunction<void(const FString& Titl
 	// The notes, and then where the case stands with its ending: both are the players' to see.
 	const FString EndingUrl = CaseUrl(*Case, TEXT("ending"));
 	const auto Request = FHttpModule::Get().CreateRequest();
+	UVaesenSettings::Get()->AddApiHeaders(*Request);
 	Request->SetURL(CaseUrl(*Case, TEXT("notes")));
 	Request->SetVerb(TEXT("GET"));
 	Request->OnProcessRequestComplete().BindWeakLambda(this, [this, EndingUrl, OnDone = MoveTemp(OnDone)](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected) mutable
@@ -938,6 +943,7 @@ bool UVaesenNpcBehaviourSubsystem::FetchNotes(TFunction<void(const FString& Titl
 		}
 
 		const auto Ending = FHttpModule::Get().CreateRequest();
+		UVaesenSettings::Get()->AddApiHeaders(*Ending);
 		Ending->SetURL(EndingUrl);
 		Ending->SetVerb(TEXT("GET"));
 		Ending->OnProcessRequestComplete().BindWeakLambda(this, [Title = Result->GetStringField(TEXT("title")), Lines = MoveTemp(Lines), OnDone = MoveTemp(OnDone)](FHttpRequestPtr, FHttpResponsePtr Answer, bool bReached) mutable
@@ -1018,6 +1024,7 @@ void UVaesenNpcBehaviourSubsystem::DoDeed(AVaesenPlayerController& Player, const
 	Writer->Close();
 
 	const auto Request = FHttpModule::Get().CreateRequest();
+	UVaesenSettings::Get()->AddApiHeaders(*Request);
 	Request->SetURL(CaseUrl(*Case, TEXT("deeds")));
 	Request->SetVerb(TEXT("POST"));
 	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
