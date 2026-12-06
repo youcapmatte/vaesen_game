@@ -7,12 +7,38 @@
 #include "Dom/JsonObject.h"
 #include "GenericPlatform/GenericPlatformHttp.h"
 #include "JsonObjectConverter.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
 #define LOCTEXT_NAMESPACE "VaesenApi"
 
 DEFINE_LOG_CATEGORY(LogVaesenApi);
+
+namespace VaesenClientBuild
+{
+	/** This build's platform as Vaesen.Api names it (GamePlatforms): the API keeps released versions per platform. */
+	const TCHAR* GetPlatform()
+	{
+#if PLATFORM_WINDOWS
+		return TEXT("Win64");
+#elif PLATFORM_MAC
+		return TEXT("Mac");
+#elif PLATFORM_LINUX
+		return TEXT("Linux");
+#else
+		return TEXT("");
+#endif
+	}
+
+	/** ProjectVersion from DefaultGame.ini ([/Script/EngineSettings.GeneralProjectSettings]); Scripts/ReleaseClient sets it. */
+	FString GetVersion()
+	{
+		FString Version;
+		GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"), TEXT("ProjectVersion"), Version, GGameIni);
+		return Version;
+	}
+}
 
 namespace VaesenApiEnvelope
 {
@@ -568,13 +594,20 @@ void UVaesenApiSubsystem::Logout()
 TSharedRef<IHttpRequest, ESPMode::ThreadSafe> UVaesenApiSubsystem::CreateRequest(const FString& Verb, const FString& Path) const
 {
 	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request = FHttpModule::Get().CreateRequest();
-	FString BaseUrl = UVaesenSettings::Get()->ApiBaseUrl;
-	BaseUrl.RemoveFromEnd(TEXT("/"));
-
-	Request->SetURL(BaseUrl + Path);
+	Request->SetURL(UVaesenSettings::Get()->GetApiBaseUrl() + Path);
+	UVaesenSettings::Get()->AddApiHeaders(*Request);
 	Request->SetVerb(Verb);
 	Request->SetHeader(TEXT("Accept"), TEXT("application/json"));
 	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
+
+	// Lets the API turn away a client older than the platform's minimum version (426 "update_required" on entering a world).
+	Request->SetHeader(TEXT("X-Vaesen-Platform"), VaesenClientBuild::GetPlatform());
+	const FString Version = VaesenClientBuild::GetVersion();
+	if (!Version.IsEmpty())
+	{
+		Request->SetHeader(TEXT("X-Vaesen-Version"), Version);
+	}
+
 	const FString& AccessToken = GetSession()->GetAccessToken();
 	if (!AccessToken.IsEmpty())
 	{

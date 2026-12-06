@@ -10,7 +10,7 @@ namespace Vaesen.Framework.Tests.Fakes;
 /// In-memory stand-in for the DynamoDB repositories, with the same rules: reads return copies, writes check versions
 /// and unique values, and multi-item writes are all or nothing. Register one instance for all store interfaces.
 /// </summary>
-public sealed class InMemoryDatabase : IAccountStore, ICharacterStore, IGuildStore
+public sealed class InMemoryDatabase : IAccountStore, ICharacterStore, IGuildStore, IConfigStore<GameVersion>
 {
     private readonly Dictionary<string, BaseCore> _items = new(StringComparer.Ordinal);
 
@@ -122,6 +122,27 @@ public sealed class InMemoryDatabase : IAccountStore, ICharacterStore, IGuildSto
             [Update(character), Update(guild)],
             [],
             releases: [("CHARNAME", character.Name.Trim().ToLowerInvariant(), character.Id)]));
+    }
+
+    // ---- Configs --------------------------------------------------------------------------------------------
+
+    Task<Config<GameVersion>?> IConfigStore<GameVersion>.GetAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(Read<Config<GameVersion>>(Config<GameVersion>.FixedId));
+
+    Task<ItemAction<Config<GameVersion>>> IConfigStore<GameVersion>.SaveAsync(Config<GameVersion> config, CancellationToken cancellationToken)
+    {
+        var result = Commit([config.Version == 0 ? Create(config) : Update(config)], []);
+        var ret = new ItemAction<Config<GameVersion>>();
+        if (result.Success)
+        {
+            ret.Ok(config);
+        }
+        else
+        {
+            ret.Fail(result.ErrorMessage, result.ErrorCode);
+        }
+
+        return Task.FromResult(ret);
     }
 
     // ---- Storage --------------------------------------------------------------------------------------------

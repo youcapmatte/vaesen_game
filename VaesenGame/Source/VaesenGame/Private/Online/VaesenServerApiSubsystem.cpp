@@ -61,7 +61,8 @@ void UVaesenServerApiSubsystem::GetCharacter(const FString& CharacterId, TFuncti
 {
 	const FString Path = FString::Printf(TEXT("/api/sessions/server/characters/%s"), *FGenericPlatformHttp::UrlEncode(CharacterId));
 	const auto Request = FHttpModule::Get().CreateRequest();
-	Request->SetURL(UVaesenSettings::Get()->ApiBaseUrl + Path);
+	Request->SetURL(UVaesenSettings::Get()->GetApiBaseUrl() + Path);
+	UVaesenSettings::Get()->AddApiHeaders(*Request);
 	Request->SetVerb(TEXT("GET"));
 	Request->OnProcessRequestComplete().BindLambda([Path, OnComplete = MoveTemp(OnComplete)](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
 	{
@@ -94,7 +95,8 @@ void UVaesenServerApiSubsystem::Send(const FString& Verb, const FString& Path, c
 {
 	// No machine credentials yet: the API leaves these endpoints open in Development.
 	const auto Request = FHttpModule::Get().CreateRequest();
-	Request->SetURL(UVaesenSettings::Get()->ApiBaseUrl + Path);
+	Request->SetURL(UVaesenSettings::Get()->GetApiBaseUrl() + Path);
+	UVaesenSettings::Get()->AddApiHeaders(*Request);
 	Request->SetVerb(Verb);
 	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
 	Request->SetContentAsString(Body);

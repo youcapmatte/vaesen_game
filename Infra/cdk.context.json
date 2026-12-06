@@ -1,0 +1,11 @@
+{
+  "availability-zones:account=851725162772:region=eu-central-1": [
+    "eu-central-1a",
+    "eu-central-1b",
+    "eu-central-1c"
+  ],
+  "hosted-zone:account=851725162772:domainName=norsegamingstudio.com:region=eu-central-1": {
+    "Id": "/hostedzone/Z064608623NHCL6CCU0MS",
+    "Name": "norsegamingstudio.com."
+  }
+}

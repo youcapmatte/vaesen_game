@@ -1,5 +1,32 @@
 #include "Core/VaesenSettings.h"
 
+#include "Interfaces/IHttpRequest.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+
+FString UVaesenSettings::GetApiBaseUrl() const
+{
+	FString Url;
+	if (!FParse::Value(FCommandLine::Get(), TEXT("ApiBaseUrl="), Url) || Url.IsEmpty())
+	{
+#if UE_BUILD_SHIPPING
+		Url = LiveApiBaseUrl.IsEmpty() ? ApiBaseUrl : LiveApiBaseUrl;
+#else
+		Url = ApiBaseUrl;
+#endif
+	}
+	Url.RemoveFromEnd(TEXT("/"));
+	return Url;
+}
+
+void UVaesenSettings::AddApiHeaders(IHttpRequest& Request) const
+{
+	if (!ApiAccessKey.IsEmpty())
+	{
+		Request.SetHeader(TEXT("X-Vaesen-Key"), ApiAccessKey);
+	}
+}
+
 UVaesenSettings::UVaesenSettings()
 {
 	ApiBaseUrl = TEXT("http://localhost:5230");

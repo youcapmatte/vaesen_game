@@ -77,6 +77,7 @@ builder.Services.AddOpenApi("v1", options =>
 var app = builder.Build();
 
 app.UseMiddleware<ResultExceptionMiddleware>();
+app.UseMiddleware<AccessKeyMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {
