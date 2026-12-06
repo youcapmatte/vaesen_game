@@ -16,6 +16,9 @@ public interface IUpdateSource
 
     /// <summary>Opens an object for reading from <paramref name="offset"/>. <see cref="ObjectStream.Offset"/> says where it really starts.</summary>
     Task<ObjectStream> OpenObjectAsync(string sha256, long offset, CancellationToken ct);
+
+    /// <summary>Opens any other file by its path under the root, or gives null when it is not there.</summary>
+    Task<Stream?> OpenFileAsync(string path, CancellationToken ct);
 }
 
 public sealed record ObjectStream(Stream Stream, long Offset) : IAsyncDisposable
@@ -103,6 +106,28 @@ public sealed class HttpUpdateSource(Uri root, HttpClient http) : IUpdateSource
         }
     }
 
+    public async Task<Stream?> OpenFileAsync(string path, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(root, path));
+        request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
+        var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        try
+        {
+            if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden)
+            {
+                response.Dispose();
+                return null;
+            }
+            response.EnsureSuccessStatusCode();
+            return new ResponseStream(response, await response.Content.ReadAsStreamAsync(ct));
+        }
+        catch
+        {
+            response.Dispose();
+            throw;
+        }
+    }
+
     /// <summary>Keeps the response alive for as long as its body is being read.</summary>
     private sealed class ResponseStream(HttpResponseMessage response, Stream inner) : Stream
     {
@@ -147,6 +172,14 @@ public sealed class FolderUpdateSource(string root) : IUpdateSource
             FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.Asynchronous | FileOptions.SequentialScan);
         stream.Seek(offset, SeekOrigin.Begin);
         return Task.FromResult(new ObjectStream(stream, offset));
+    }
+
+    public Task<Stream?> OpenFileAsync(string path, CancellationToken ct)
+    {
+        var full = Path.Combine(root, path);
+        return Task.FromResult<Stream?>(File.Exists(full)
+            ? new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.Asynchronous | FileOptions.SequentialScan)
+            : null);
     }
 }
 

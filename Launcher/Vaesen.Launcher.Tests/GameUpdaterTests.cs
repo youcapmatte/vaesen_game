@@ -200,6 +200,8 @@ public class GameUpdaterTests
         public Task<GameManifest> GetManifestAsync(string channel, string platform, CancellationToken ct) =>
             inner.GetManifestAsync(channel, platform, ct);
 
+        public Task<Stream?> OpenFileAsync(string path, CancellationToken ct) => inner.OpenFileAsync(path, ct);
+
         public async Task<ObjectStream> OpenObjectAsync(string sha256, long offset, CancellationToken ct)
         {
             ObjectsOpened++;

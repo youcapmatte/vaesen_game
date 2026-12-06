@@ -14,9 +14,13 @@ public class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var settings = LauncherSettings.Load();
-            var viewModel = new MainViewModel(settings, new PlaceholderSubscriptionService(), () => settings.Save());
+            var viewModel = new MainViewModel(settings, new PlaceholderSubscriptionService(), () => settings.Save(),
+                () => settings.EffectiveUpdateUrl.Length == 0
+                    ? null
+                    : LauncherUpdater.ForRunningLauncher(UpdateSource.Create(settings.EffectiveUpdateUrl), MainViewModel.LauncherVersion),
+                updater => updater.InstallAndRestart());
             desktop.MainWindow = new MainWindow { DataContext = viewModel };
-            _ = viewModel.RefreshAsync();
+            _ = viewModel.StartAsync();
         }
         base.OnFrameworkInitializationCompleted();
     }

@@ -21,7 +21,14 @@ public enum LauncherState
     Failed,
 }
 
-public partial class MainViewModel(LauncherSettings settings, ISubscriptionService subscriptions, Action saveSettings) : ObservableObject
+/// <param name="createLauncherUpdater">Gives the updater for the launcher itself, or null when it cannot update (a development build).</param>
+/// <param name="installAndRestart">Puts the downloaded launcher in place, starts it and closes this one.</param>
+public partial class MainViewModel(
+    LauncherSettings settings,
+    ISubscriptionService subscriptions,
+    Action saveSettings,
+    Func<LauncherUpdater?>? createLauncherUpdater = null,
+    Action<LauncherUpdater>? installAndRestart = null) : ObservableObject
 {
     private UpdateCheck? _check;
     private GameManifest? _installed;
@@ -49,8 +56,17 @@ public partial class MainViewModel(LauncherSettings settings, ISubscriptionServi
     [ObservableProperty] private string _updateUrl = settings.UpdateUrl;
     [ObservableProperty] private string _launchArguments = settings.LaunchArguments;
 
-    public string LauncherVersionText { get; } =
-        "Launcher " + (Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "");
+    /// <summary>The running launcher's version, as major.minor.patch.</summary>
+    public static Version LauncherVersion
+    {
+        get
+        {
+            var version = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0);
+            return new Version(version.Major, version.Minor, Math.Max(0, version.Build));
+        }
+    }
+
+    public string LauncherVersionText { get; } = "Launcher " + LauncherVersion;
 
     public bool IsWorking => State == LauncherState.Working;
 
@@ -66,6 +82,64 @@ public partial class MainViewModel(LauncherSettings settings, ISubscriptionServi
     private bool IsIdle => State is not (LauncherState.Checking or LauncherState.Working or LauncherState.Running);
 
     private GameInstallation Installation => new(settings.InstallDirectory);
+
+    /// <summary>What the launcher does when it opens: updates itself if a newer launcher is out, then looks at the game.</summary>
+    public async Task StartAsync()
+    {
+        if (!await UpdateLauncherAsync())
+            await RefreshAsync();
+    }
+
+    /// <summary>Replaces the launcher with a newer one and restarts it. False when there was nothing to do or it did not work.</summary>
+    private async Task<bool> UpdateLauncherAsync()
+    {
+        if (createLauncherUpdater is null || installAndRestart is null)
+            return false;
+        _work = new CancellationTokenSource();
+        var token = _work.Token;
+        try
+        {
+            var updater = createLauncherUpdater();
+            if (updater is null)
+                return false;
+            updater.CleanUp();
+            var update = await Task.Run(() => updater.CheckAsync(token), token);
+            if (update is null)
+                return false;
+
+            State = LauncherState.Working;
+            StatusText = $"Updating the launcher to {update.Version}…";
+            DetailText = "";
+            ProgressPercent = 0;
+            IsProgressIndeterminate = false;
+            IsProgressVisible = true;
+            var progress = new Progress<UpdateProgress>(p =>
+            {
+                ProgressPercent = p.BytesTotal == 0 ? 0 : 100.0 * p.BytesDone / p.BytesTotal;
+                DetailText = $"{ByteSize.Format(p.BytesDone)} of {ByteSize.Format(p.BytesTotal)}";
+            });
+            await Task.Run(() => updater.DownloadAsync(update, progress, token), token);
+
+            StatusText = "Restarting the launcher…";
+            DetailText = "";
+            IsProgressIndeterminate = true;
+            installAndRestart(updater);
+            return true;
+        }
+        catch (Exception e) when (e is OperationCanceledException or HttpRequestException or IOException or InvalidDataException
+                                      or UnauthorizedAccessException or UriFormatException or InvalidOperationException
+                                      or System.Text.Json.JsonException or System.ComponentModel.Win32Exception)
+        {
+            // The launcher that is running still works: carry on with it and try again next time it opens.
+            IsProgressVisible = false;
+            return false;
+        }
+        finally
+        {
+            _work.Dispose();
+            _work = null;
+        }
+    }
 
     /// <summary>Asks for the subscription and compares what is installed with what is published.</summary>
     public async Task RefreshAsync()

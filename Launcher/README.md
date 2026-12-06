@@ -131,10 +131,29 @@ on macOS). The game installs to `%LOCALAPPDATA%\Vaesen\Game` unless changed.
 Gives one self-contained file of about 47 MB per platform in `publish\<runtime>` (`win-x64`, `linux-x64`, `osx-arm64`,
 `osx-x64`); no .NET install is needed on the player's machine.
 
+## How the launcher updates itself
+
+When it opens, before it looks at the game, the launcher reads `{root}/launcher-updates/latest.json` from the update
+host (`LauncherUpdater.cs`). If that names a version above its own with a file for its runtime, it downloads the file
+next to itself (`VaesenLauncher.exe.new`), checks size and SHA-256, runs it once with `--self-test` to see that it starts, moves the running file aside (`.old`), moves the
+new one into place and starts it. The `.old` file is deleted the next time the launcher opens. If any step fails,
+the launcher that is running carries on and tries again next time. A launcher run from the build output
+(`dotnet run`) never updates itself.
+
+To release a launcher: raise `<Version>` in `Vaesen.Launcher\Vaesen.Launcher.csproj`, then
+
+```powershell
+.\Publish.ps1 -Upload
+```
+
+That builds all four runtimes and uploads them under `launcher-updates/<version>/`, then rewrites `latest.json`.
+These files are public, like the game builds. The download site (`NexusTable\Infra\publish-launcher.ps1`) keeps its
+own private copy under `launcher/` for first installs; run that too so new players get the same version.
+Launcher 0.1.0 has no self-update: it has to be downloaded again once.
+
 Not done yet:
 
 - The macOS and Linux builds compile here but have not been run on those systems.
 - macOS wants an `.app` bundle that is signed and notarized, Windows a signed exe; otherwise the OS warns on first start.
-- The launcher does not update itself.
 - The manifest is not signed: its integrity rests on HTTPS to the update host.
-- The game is only packaged for Win64 today, so `Mac` and `Linux` manifests do not exist yet.
+- The game is packaged for Win64 and Linux; there is no `Mac` manifest yet.
