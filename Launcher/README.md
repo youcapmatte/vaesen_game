@@ -131,6 +131,15 @@ on macOS). The game installs to `%LOCALAPPDATA%\Vaesen\Game` unless changed.
 Gives one self-contained file of about 47 MB per platform in `publish\<runtime>` (`win-x64`, `linux-x64`, `osx-arm64`,
 `osx-x64`); no .NET install is needed on the player's machine.
 
+## Where the launcher lives on Windows
+
+The download is one file with a long name (`VaesenLauncher-0.2.2-win-x64.exe`). The first time it runs it copies
+itself to `%LOCALAPPDATA%\Vaesen\Launcher\VaesenLauncher.exe`, adds **Vaesen Launcher** to the Start menu (which is
+what Windows search finds, with the icon) and carries on from the installed copy (`LauncherInstaller.cs`). The
+download can be deleted afterwards. Running an old download again starts the installed launcher; a newer download
+replaces it. If installing fails, the launcher runs from where it is. There is no uninstaller yet, and macOS and
+Linux have no menu entry.
+
 ## How the launcher updates itself
 
 When it opens, before it looks at the game, the launcher reads `{root}/launcher-updates/latest.json` from the update

@@ -64,12 +64,19 @@ public sealed class LauncherUpdater(IUpdateSource source, Version current, strin
         var path = Environment.ProcessPath;
         if (current is null || path is null)
             return null;
-        if (!Path.GetFileNameWithoutExtension(path).Equals("VaesenLauncher", StringComparison.OrdinalIgnoreCase))
-            return null;
-        // A published launcher is one file; the build output has its assemblies beside it.
-        if (File.Exists(Path.ChangeExtension(path, ".dll")))
+        if (!IsPublishedLauncher(path))
             return null;
         return new LauncherUpdater(source, current, CurrentRuntime, path);
+    }
+
+    /// <summary>Whether a process path is a launcher as players get it, not a development run.</summary>
+    public static bool IsPublishedLauncher(string path)
+    {
+        // The download site hands the file out as VaesenLauncher-<version>-<runtime>; "dotnet" is a development run.
+        if (!Path.GetFileName(path).StartsWith("VaesenLauncher", StringComparison.OrdinalIgnoreCase))
+            return false;
+        // A published launcher is one file; the build output has its assemblies beside it.
+        return !File.Exists(Path.ChangeExtension(path, ".dll"));
     }
 
     /// <summary>Removes what an earlier update left behind. The old launcher may still be closing: then next time.</summary>
