@@ -12,7 +12,7 @@
 # What it does, in order:
 #   1. Writes the version to ProjectVersion in VaesenGame\Config\DefaultGame.ini (the client reports it to the API).
 #   2. Packages the client (PackageClient.bat), unless -BuildDir points at a packaged build.
-#   3. Turns the build into manifest + objects in Builds\Publish (Launcher\Vaesen.Launcher.Publisher).
+#   3. Turns the build into manifest + objects in Builds\Publish (Launcher\NorseGames.Launcher.Publisher).
 #   4. Uploads new objects, then the manifest, to the bucket. Only changed files are uploaded.
 #   5. Records the release in the API: POST /api/game-version/{platform}/releases.
 #
@@ -160,8 +160,8 @@ if (-not (Test-Path (Join-Path $BuildDir $Executable))) {
 
 # ---- 3. Manifest + objects -------------------------------------------------------------------------------------
 Step "Publishing $BuildDir to $PublishDir"
-dotnet run --project ([IO.Path]::Combine($Root, 'Launcher', 'Vaesen.Launcher.Publisher')) -c Release -- `
-    --build $BuildDir --out $PublishDir --version $Version --platform $Platform --channel $Channel --executable $Executable
+dotnet run --project ([IO.Path]::Combine($Root, 'Launcher', 'NorseGames.Launcher.Publisher')) -c Release -- `
+    --catalog ([IO.Path]::Combine($Root, 'Launcher', 'Catalog', "$Channel.json")) --game vaesen --build $BuildDir --out $PublishDir --version $Version --platform $Platform --channel $Channel --executable $Executable
 if ($LASTEXITCODE -ne 0) { throw 'Publishing failed.' }
 
 $manifest = Get-Content (Join-Path $PublishDir $VersionKey) -Raw | ConvertFrom-Json
@@ -185,6 +185,8 @@ else {
     else {
         Invoke-Aws s3 cp (Join-Path $PublishDir $ManifestKey) "s3://$Bucket/$ManifestKey" --cache-control 'no-cache' --content-type 'application/json'
     }
+    # The list of games the launcher shows (Launcher\Catalog\<channel>.json).
+    Invoke-Aws s3 cp (Join-Path $PublishDir "catalog/$Channel.json") "s3://$Bucket/catalog/$Channel.json" --cache-control 'no-cache' --content-type 'application/json'
 }
 
 # ---- 5. Record the release --------------------------------------------------------------------------------------

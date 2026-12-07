@@ -1,0 +1,15 @@
+{
+  "formatVersion": 1,
+  "channel": "live",
+  "games": [
+    {
+      "id": "vaesen",
+      "name": "Vaesen",
+      "tagline": "Mysteries of the mythic North",
+      "hostPath": "",
+      "platforms": [ "Win64", "Linux", "Mac" ],
+      "sortOrder": 1,
+      "visible": true
+    }
+  ]
+}

@@ -9,8 +9,8 @@
 #   launcher-updates/<version>/<runtime>/<file>     the launcher files, first
 #   launcher-updates/latest.json                    version, and each file's key, size and SHA-256, last
 #
-# on the game's update host (bucket vaesen-game-builds behind CloudFront), which is public. <version> is <Version>
-# in Vaesen.Launcher.csproj: raise it for every release, since launchers only take a version above their own.
+# on the games' update host (bucket vaesen-game-builds behind CloudFront), which is public. <version> is <Version>
+# in NorseGames.Launcher.csproj: raise it for every release, since launchers only take a version above their own.
 # The download site has its own private copy: NexusTable\Infra\publish-launcher.ps1.
 # Needs the AWS CLI and "aws sso login --profile vaesen".
 param(
@@ -30,7 +30,7 @@ if (-not $NoBuild) {
     foreach ($runtime in $Runtimes) {
         $out = Join-Path $PSScriptRoot "publish\$runtime"
         if (Test-Path $out) { Remove-Item -Recurse -Force $out }
-        dotnet publish (Join-Path $PSScriptRoot 'Vaesen.Launcher') -c Release -r $runtime --self-contained `
+        dotnet publish (Join-Path $PSScriptRoot 'NorseGames.Launcher') -c Release -r $runtime --self-contained `
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
             -p:EnableCompressionInSingleFile=true -p:DebugType=none -o $out -nologo -v q
         if ($LASTEXITCODE -ne 0) { throw "Publishing $runtime failed." }
@@ -46,7 +46,7 @@ function Invoke-Aws([string]$What, [string[]]$Arguments) {
     $output
 }
 
-$project = Join-Path $PSScriptRoot 'Vaesen.Launcher\Vaesen.Launcher.csproj'
+$project = Join-Path $PSScriptRoot 'NorseGames.Launcher\NorseGames.Launcher.csproj'
 $version = ([xml](Get-Content $project -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "<Version> in $project has to be major.minor.patch, not '$version'." }
 
@@ -77,7 +77,7 @@ $release = [ordered]@{
     published = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
     files     = @($files | Select-Object runtime, key, size, sha256)
 }
-$releaseFile = Join-Path ([IO.Path]::GetTempPath()) "vaesen-launcher-update-$([guid]::NewGuid()).json"
+$releaseFile = Join-Path ([IO.Path]::GetTempPath()) "norse-games-launcher-update-$([guid]::NewGuid()).json"
 try {
     # Without a byte order mark, which Windows PowerShell's Set-Content would add.
     [IO.File]::WriteAllText($releaseFile, ($release | ConvertTo-Json -Depth 4), (New-Object Text.UTF8Encoding $false))

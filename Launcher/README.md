@@ -1,53 +1,80 @@
-# Vaesen Launcher
+# Norse Games launcher
 
-Desktop launcher for Windows, macOS and Linux (Avalonia, .NET 10). It installs and updates the game, shows the
-subscription status and starts the game.
+Desktop launcher for Windows, macOS and Linux (Avalonia, .NET 10). It is Norse Games' launcher, not one game's:
+it lists the games, and for each one installs and updates it, shows the subscription status and starts it. Vaesen
+is the first game in it.
 
 ```
-Vaesen.Launcher.slnx
-Vaesen.Launcher.Core/        No UI: manifest, update sources, updater, game start, settings, subscription
-Vaesen.Launcher/             The Avalonia window (MainWindow.axaml) and its view model
-Vaesen.Launcher.Publisher/   Command-line tool that turns a packaged build into what the update host serves
-Vaesen.Launcher.Tests/       Updater tests (folder and HTTP), and tests that drive the real window headless
-Publish.ps1                  Builds the launcher as one file per platform
+NorseGames.Launcher.slnx
+NorseGames.Launcher.Core/        No UI: game catalog, manifest, update sources, updater, game start, settings, subscription
+NorseGames.Launcher/             The Avalonia window (MainWindow.axaml) and its view models
+NorseGames.Launcher.Publisher/   Command-line tool that turns a packaged build into what the update host serves
+NorseGames.Launcher.Tests/       Updater tests (folder and HTTP), and tests that drive the real window headless
+Publish.ps1                      Builds the launcher as one file per platform
 ```
 
 ## Running
 
 ```powershell
-dotnet run --project Vaesen.Launcher
+dotnet run --project NorseGames.Launcher
 ```
 
 ```powershell
 dotnet test
 ```
 
-The window tests save screenshots to `Vaesen.Launcher.Tests\bin\Debug\net10.0\Screenshots`.
+The window tests save screenshots to `NorseGames.Launcher.Tests\bin\Debug\net10.0\Screenshots`.
+
+## The launcher and its games
+
+The window has the list of games on the left and the chosen game's page on the right. `MainViewModel` is the
+launcher: the list, which game is shown, the launcher's own settings (the update server) and its own updates.
+Each game has a `GameViewModel`: its state, the Install/Update/Play button, its subscription and its options
+(install folder, launch options, verify files). Games install, update and run independently of each other.
+
+The games come from the catalog, a document on the update host: `catalog/<channel>.json`. Its source is
+`Launcher\Catalog\<channel>.json` in this repository. The launcher opens with the catalog it read last (kept
+next to its settings), then reads the host's and makes its list match. Until it has read one it lists Vaesen,
+the one game it had before there was a catalog. To add a game, with no new launcher:
+
+1. Add an entry to `Launcher\Catalog\live.json`: `id` (lowercase letters, digits and `-`; never changes), `name`,
+   `tagline`, `sortOrder`, and optionally `platforms` (`Win64`, `Linux`, `Mac`; all when left out) and
+   `visible: false` to hold it back. Its builds go under `games/<id>/` on the host unless `hostPath` says otherwise.
+2. Publish its builds with `--catalog Catalog\live.json --game <id>` (`NorseGames.Launcher.Publisher`). The
+   publisher writes the catalog next to the build, and `ReleaseClient.ps1` uploads it after the manifest.
+
+A picture for the list is still built in (`NorseGames.Launcher\Assets\Games\<id>.png`, 256×256); a game without
+one shows the first letter of its name.
+
+Every game page looks the same for now (the name as headline, the tagline, one backdrop); art per game is not there yet.
 
 ## How updates work
 
 The update host is plain static files, the same layout in an S3 bucket behind CloudFront and in a local folder:
 
 ```
-{root}/{channel}/{platform}/manifest.json                      version, executable, and every file with size and SHA-256
-{root}/{channel}/{platform}/versions/{version}/manifest.json   the same for every build published, kept for rollback
-{root}/objects/{aa}/{sha256}                                    file contents, named by their hash
+{root}/{game}/{channel}/{platform}/manifest.json                      version, executable, and every file with size and SHA-256
+{root}/{game}/{channel}/{platform}/versions/{version}/manifest.json   the same for every build published, kept for rollback
+{root}/objects/{aa}/{sha256}                                           file contents, named by their hash
+{root}/launcher-updates/                                               the launcher itself, see below
 ```
 
-`channel` is `live`; `platform` is Unreal's name: `Win64`, `Mac` or `Linux`.
+`{game}` is the game's `HostPath`: `games/<id>`. Vaesen was there before the launcher had more than one game and
+stays at the root, so its manifests are `{root}/live/Win64/manifest.json` as before and nothing on the host had to
+move. `channel` is `live`; `platform` is Unreal's name: `Win64`, `Mac` or `Linux`. Objects are shared by all games.
 
-- The launcher fetches the manifest for its platform and compares it with the one saved at the last install
+- For each game the launcher fetches the manifest for its platform and compares it with the one saved at the last install
   (`<install folder>\.launcher\installed.json`).
 - Only files whose hash changed are downloaded. Each is checked against its SHA-256 before it replaces the old file.
 - Downloads go to `.launcher\downloads\<sha>.part` and are resumed with an HTTP Range request after a pause,
   a dropped connection or a restart.
 - Files the new build no longer has are deleted.
-- **Verify files** (Settings) hashes everything on disk and downloads again what is damaged or missing.
+- **Verify files** (the game's Options) hashes everything on disk and downloads again what is damaged or missing.
 - If the host cannot be reached, an installed game can still be played.
 
 Objects never change once uploaded, so they can be cached forever; only `manifest.json` must not be cached.
 
-## Releasing a game build
+## Releasing a Vaesen build
 
 One command packages the client, uploads it and records the release:
 
@@ -73,7 +100,7 @@ What it does:
 1. Writes the version to `ProjectVersion` in `VaesenGame\Config\DefaultGame.ini`. The client sends it to the API with
    every request; commit the change with the release.
 2. Packages the client (`Scripts\PackageClient.bat Shipping <Platform>`).
-3. Runs `Vaesen.Launcher.Publisher`, which writes into `Builds\Publish`: the objects, `manifest.json`, and a copy
+3. Runs `NorseGames.Launcher.Publisher --game vaesen`, which writes into `Builds\Publish`: the objects, `manifest.json`, and a copy
    under `versions\<version>\manifest.json` that is kept for rollback. `.pdb` files and Unreal's `Manifest_*.txt`
    are left out.
 4. Uploads to S3, objects first and the manifest last, so players never see a manifest whose files are not there yet.
@@ -105,7 +132,8 @@ Settings as the update server.
 
 ## Where the update address comes from
 
-In order: the `VAESEN_UPDATE_URL` environment variable, the address in Settings, then
+In order: the `NORSEGAMES_UPDATE_URL` environment variable (`VAESEN_UPDATE_URL` still works), the address in
+Settings, then
 `LauncherSettings.DefaultUpdateUrl`, which is the CloudFront address below.
 
 | | |
@@ -113,14 +141,15 @@ In order: the `VAESEN_UPDATE_URL` environment variable, the address in Settings,
 | S3 bucket | `vaesen-game-builds` (eu-central-1), private: only CloudFront can read it |
 | CloudFront | distribution `E2FWC5BFOBCWP4`, `https://d1hhrw115qinj1.cloudfront.net`, Europe and North America edges |
 
-Settings are saved in `%APPDATA%\Vaesen\Launcher\settings.json` (`~/.config` on Linux, `~/Library/Application Support`
-on macOS). The game installs to `%LOCALAPPDATA%\Vaesen\Game` unless changed.
+Settings are saved in `%APPDATA%\Norse Games\Launcher\settings.json` (`~/.config` on Linux,
+`~/Library/Application Support` on macOS): the update server, the game shown last, and per game the install folder
+and launch options. A game installs to `%LOCALAPPDATA%\Norse Games\Games\<name>` unless changed.
 
 ## Subscription
 
-`ISubscriptionService` answers whether the account may play; Play is disabled when it may not.
-`PlaceholderSubscriptionService` always answers Active. When sign-in exists, replace it with one that calls VaesenAPI
-(where it is registered: `App.axaml.cs`).
+`ISubscriptionService` answers whether the account may play a given game; that game's Play is disabled when it
+may not. `PlaceholderSubscriptionService` always answers Active. When sign-in exists, replace it with one that asks
+the game's API (VaesenAPI for Vaesen; where it is registered: `App.axaml.cs`).
 
 ## Building the launcher for release
 
@@ -133,23 +162,39 @@ Gives one self-contained file of about 47 MB per platform in `publish\<runtime>`
 
 ## Where the launcher lives on Windows
 
-The download is one file with a long name (`VaesenLauncher-0.2.2-win-x64.exe`). The first time it runs it copies
-itself to `%LOCALAPPDATA%\Vaesen\Launcher\VaesenLauncher.exe`, adds **Vaesen Launcher** to the Start menu (which is
+The download is one file with a long name (`NorseGamesLauncher-0.3.0-win-x64.exe`). The first time it runs it copies
+itself to `%LOCALAPPDATA%\Norse Games\Launcher\NorseGamesLauncher.exe`, adds **Norse Games** to the Start menu (which is
 what Windows search finds, with the icon) and carries on from the installed copy (`LauncherInstaller.cs`). The
 download can be deleted afterwards. Running an old download again starts the installed launcher; a newer download
 replaces it. If installing fails, the launcher runs from where it is. There is no uninstaller yet, and macOS and
 Linux have no menu entry.
 
+## Taking over from the Vaesen Launcher
+
+Up to 0.2.x this was the Vaesen Launcher. Machines that have it move over by themselves (`LegacyVaesenLauncher.cs`):
+
+1. The installed Vaesen Launcher finds 0.3.0 in `launcher-updates/latest.json` like any other update, downloads it
+   into its own place (`%LOCALAPPDATA%\Vaesen\Launcher\VaesenLauncher.exe`) and starts it.
+2. That file is the Norse Games launcher under the old name. It installs itself to
+   `%LOCALAPPDATA%\Norse Games\Launcher`, adds **Norse Games** to the Start menu and starts from there.
+3. The installed launcher removes the old program file and the **Vaesen Launcher** Start menu entry.
+4. The first time settings are read, the old ones (`%APPDATA%\Vaesen\Launcher\settings.json`) are carried over: the
+   update server, and for Vaesen the install folder and launch options. A game in the old default folder
+   (`%LOCALAPPDATA%\Vaesen\Game`) stays there and is not downloaded again.
+
+On macOS and Linux the launcher is not installed anywhere, so the file keeps the name it was downloaded under;
+only the settings move. A file named `VaesenLauncher…` therefore still counts as a published launcher.
+
 ## How the launcher updates itself
 
 When it opens, before it looks at the game, the launcher reads `{root}/launcher-updates/latest.json` from the update
 host (`LauncherUpdater.cs`). If that names a version above its own with a file for its runtime, it downloads the file
-next to itself (`VaesenLauncher.exe.new`), checks size and SHA-256, runs it once with `--self-test` to see that it starts, moves the running file aside (`.old`), moves the
+next to itself (`NorseGamesLauncher.exe.new`), checks size and SHA-256, runs it once with `--self-test` to see that it starts, moves the running file aside (`.old`), moves the
 new one into place and starts it. The `.old` file is deleted the next time the launcher opens. If any step fails,
 the launcher that is running carries on and tries again next time. A launcher run from the build output
 (`dotnet run`) never updates itself.
 
-To release a launcher: raise `<Version>` in `Vaesen.Launcher\Vaesen.Launcher.csproj`, then
+To release a launcher: raise `<Version>` in `NorseGames.Launcher\NorseGames.Launcher.csproj`, then
 
 ```powershell
 .\Publish.ps1 -Upload
@@ -162,7 +207,14 @@ Launcher 0.1.0 has no self-update: it has to be downloaded again once.
 
 Not done yet:
 
+- The download site (NexusTable) still reads the version from `Launcher\Vaesen.Launcher\Vaesen.Launcher.csproj` and
+  names the download `VaesenLauncher-<version>-<runtime>`: `Infra\publish-launcher.ps1` and
+  `Web\common\server\launcher\launcher.ts` need the new names. Until then pass `-Version` to the script; a download
+  under the old name still installs as Norse Games.
+- Norse Games has no icon of its own: the window, the exe and the Start menu entry use Vaesen's (`Assets\vaesen.ico`).
+- Game pictures are built in: a new game shows its first letter until the catalog can point to art on the host.
+
 - The macOS and Linux builds compile here but have not been run on those systems.
 - macOS wants an `.app` bundle that is signed and notarized, Windows a signed exe; otherwise the OS warns on first start.
 - The manifest is not signed: its integrity rests on HTTPS to the update host.
-- The game is packaged for Win64 and Linux; there is no `Mac` manifest yet.
+- Vaesen is packaged for Win64 and Linux; there is no `Mac` manifest yet.

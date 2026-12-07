@@ -1,6 +1,0 @@
-<Solution>
-  <Project Path="Vaesen.Launcher.Core/Vaesen.Launcher.Core.csproj" />
-  <Project Path="Vaesen.Launcher.Publisher/Vaesen.Launcher.Publisher.csproj" />
-  <Project Path="Vaesen.Launcher.Tests/Vaesen.Launcher.Tests.csproj" />
-  <Project Path="Vaesen.Launcher/Vaesen.Launcher.csproj" />
-</Solution>

@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="NorseGames.Launcher.Core/NorseGames.Launcher.Core.csproj" />
+  <Project Path="NorseGames.Launcher.Publisher/NorseGames.Launcher.Publisher.csproj" />
+  <Project Path="NorseGames.Launcher.Tests/NorseGames.Launcher.Tests.csproj" />
+  <Project Path="NorseGames.Launcher/NorseGames.Launcher.csproj" />
+</Solution>
