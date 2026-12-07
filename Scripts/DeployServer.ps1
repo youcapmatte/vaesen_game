@@ -6,6 +6,8 @@
 #   DeployServer.bat -KeepOldFleet             ... but leave the fleet the alias pointed at running
 #   DeployServer.bat -OldFleetFirst            remove the old fleet before starting the new one: for an account that
 #                                              may have only one fleet. No one can play for about 25 minutes.
+#   DeployServer.bat -Restart                  start the current fleet's servers again with today's settings (the NPC
+#                                              director's address and key), without a new build or fleet
 #   DeployServer.bat -Stop                     scale the current fleet to no instances (nothing to pay for; no one can play)
 #   DeployServer.bat -Start                    ... and back to one
 #
@@ -19,7 +21,8 @@
 #   5. Deletes the fleet the alias pointed at before.
 #
 # The servers are told which API to talk to on their command line (-ApiBaseUrl=, default LiveApiBaseUrl in
-# DefaultGame.ini). Needs the AWS CLI and "aws sso login --profile vaesen".
+# DefaultGame.ini), and where the NPC director is (-DirectorUrl; its key is read from the secret Infra made,
+# vaesen-test/director-key). Without that secret the servers start with no director and NPCs stay mute. Needs the AWS CLI and "aws sso login --profile vaesen".
 [CmdletBinding()]
 param(
     [string]$BuildDir,
@@ -29,10 +32,13 @@ param(
     [ValidateRange(1, 10)][int]$Processes = 3,
     [string]$ApiUrl,
     [string]$AliasName = 'vaesen-test',
+    [string]$DirectorUrl = 'https://vaesen-npc.norsegamingstudio.com',
+    [string]$DirectorKeySecret = 'vaesen-test/director-key',
     [string]$Region = $(if ($env:GAMELIFT_REGION) { $env:GAMELIFT_REGION } else { 'eu-central-1' }),
     [string]$AwsProfile = $(if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { 'vaesen' }),
     [switch]$KeepOldFleet,
     [switch]$OldFleetFirst,
+    [switch]$Restart,
     [switch]$Stop,
     [switch]$Start
 )
@@ -59,9 +65,63 @@ function New-JsonFile($Value) {
     return "file://$file"
 }
 
+# What a fleet runs: one server per port, told which API and which NPC director to talk to.
+function Get-RuntimeConfiguration([string]$LaunchPath, [string]$Api) {
+    # The director's key is not in the build: it is made with the director (Infra) and handed over here. These are
+    # settings of UVaesenNpcSubsystem, overridden on the command line (possible in a Development server).
+    $director = ''
+    $key = aws secretsmanager get-secret-value --secret-id $DirectorKeySecret --query SecretString --output text --region $Region --profile $AwsProfile 2>$null
+    if ($LASTEXITCODE -eq 0 -and $key -and $DirectorUrl) {
+        $section = '[/Script/VaesenGame.VaesenNpcSubsystem]'
+        $director = " -ini:Game:$section`:DirectorUrl=$DirectorUrl,$section`:DirectorKey=$key"
+        Write-Host "NPC director: $DirectorUrl"
+    }
+    else {
+        Write-Host "No NPC director: the secret $DirectorKeySecret is not there. NPCs stay mute." -ForegroundColor Yellow
+    }
+    $lastPort = $FirstPort + $Processes - 1
+    return @{
+        # A world's map has to load before its session counts as started.
+        GameSessionActivationTimeoutSeconds = 300
+        MaxConcurrentGameSessionActivations = $Processes
+        ServerProcesses                     = @($FirstPort..$lastPort | ForEach-Object {
+                @{
+                    LaunchPath           = $LaunchPath
+                    Parameters           = "VaesenGame -port=$_ -log -ApiBaseUrl=$Api$director"
+                    ConcurrentExecutions = 1
+                }
+            })
+    }
+}
+
 $alias = (Invoke-Aws gamelift list-aliases --name $AliasName).Aliases | Select-Object -First 1
 if (-not $alias) { throw "There is no GameLift alias '$AliasName' in $Region. Deploy Infra first (cdk deploy)." }
 $oldFleetId = $alias.RoutingStrategy.FleetId
+
+# ---- Restart: the current fleet's servers again, with today's settings ------------------------------------------
+if ($Restart) {
+    if (-not $oldFleetId) { throw "The alias '$AliasName' doesn't point at a fleet yet." }
+    $current = (Invoke-Aws gamelift describe-runtime-configuration --fleet-id $oldFleetId).RuntimeConfiguration
+    $Processes = @($current.ServerProcesses).Count
+    if (-not $ApiUrl -and $current.ServerProcesses[0].Parameters -match '-ApiBaseUrl=(\S+)') { $ApiUrl = $Matches[1] }
+    if (-not $ApiUrl) { throw 'No API address: pass -ApiUrl.' }
+    Step "Restarting the servers of fleet $oldFleetId"
+    $runtime = Get-RuntimeConfiguration $current.ServerProcesses[0].LaunchPath $ApiUrl
+    Invoke-Aws gamelift update-runtime-configuration --fleet-id $oldFleetId --runtime-configuration (New-JsonFile $runtime) | Out-Null
+    # Running servers keep the settings they started with: replace the instance. Worlds that are running end.
+    Invoke-Aws gamelift update-fleet-capacity --fleet-id $oldFleetId --desired-instances 0 --min-size 0 --max-size 1 | Out-Null
+    do {
+        Start-Sleep -Seconds 15
+        $counts = (Invoke-Aws gamelift describe-fleet-capacity --fleet-ids $oldFleetId).FleetCapacity[0].InstanceCounts
+    } while ($counts.ACTIVE + $counts.PENDING + $counts.TERMINATING -gt 0)
+    Invoke-Aws gamelift update-fleet-capacity --fleet-id $oldFleetId --desired-instances 1 --min-size 0 --max-size 1 | Out-Null
+    do {
+        Start-Sleep -Seconds 15
+        $counts = (Invoke-Aws gamelift describe-fleet-capacity --fleet-ids $oldFleetId).FleetCapacity[0].InstanceCounts
+    } while ($counts.ACTIVE -lt 1)
+    Write-Host "The servers are up again with the new settings." -ForegroundColor Green
+    return
+}
 
 # ---- Stop / Start: scale the current fleet ----------------------------------------------------------------------
 if ($Stop -or $Start) {
@@ -141,18 +201,7 @@ if ($OldFleetFirst -and $oldFleetId) {
 # ---- 3. Fleet ----------------------------------------------------------------------------------------------------
 Step "Creating a fleet: $InstanceType, $Processes server process(es)"
 $lastPort = $FirstPort + $Processes - 1
-$runtime = @{
-    # A world's map has to load before its session counts as started.
-    GameSessionActivationTimeoutSeconds = 300
-    MaxConcurrentGameSessionActivations = $Processes
-    ServerProcesses                     = @($FirstPort..$lastPort | ForEach-Object {
-            @{
-                LaunchPath           = $launchPath
-                Parameters           = "VaesenGame -port=$_ -log -ApiBaseUrl=$ApiUrl"
-                ConcurrentExecutions = 1
-            }
-        })
-}
+$runtime = Get-RuntimeConfiguration $launchPath $ApiUrl
 $inbound = @(@{ FromPort = $FirstPort; ToPort = $lastPort; IpRange = '0.0.0.0/0'; Protocol = 'UDP' })
 $fleet = (Invoke-Aws gamelift create-fleet --name "vaesen-test-$label" --description "Vaesen test servers, build $label" `
         --build-id $build.BuildId --ec2-instance-type $InstanceType --fleet-type ON_DEMAND --compute-type EC2 `

@@ -76,10 +76,12 @@ def trust_from_attitude(attitude: int) -> int:
 
 
 class Knowledge:
-    def __init__(self, http: aiohttp.ClientSession, api_url: str, token: str = "", now: Callable[[], float] = time.monotonic) -> None:
+    def __init__(self, http: aiohttp.ClientSession, api_url: str, token: str = "", now: Callable[[], float] = time.monotonic, key: str = "") -> None:
         self._http = http
         self._url = api_url.rstrip("/")
         self._headers = {"Authorization": f"Bearer {token}"} if token else {}
+        if key:
+            self._headers["X-Vaesen-Key"] = key
         self._packs: dict[tuple[CaseRef, PlayState], tuple[Pack, float]] = {}
         self._now = now
 

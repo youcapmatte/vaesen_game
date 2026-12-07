@@ -124,7 +124,7 @@ class NpcSession:
         self._rules: RuleSet = rules or VaesenRules()
         self._rng = rng or random.Random()
         # For an NPC of a case: where its context pack comes from, and the checks each person has passed with it.
-        self._knowledge = Knowledge(http, config.api_url, config.api_token) if persona.case is not None else None
+        self._knowledge = Knowledge(http, config.api_url, config.api_token, key=config.api_key) if persona.case is not None else None
         self._rolls: dict[str, set[str]] = {}
         # Reads what the NPC said for the facts it stated, after it has spoken (KB-121). Made when first needed.
         self._reveal_check = reveal_check

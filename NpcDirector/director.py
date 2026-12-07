@@ -35,9 +35,9 @@ def main() -> int:
         return 1
 
     logging.getLogger("npc-director").info(
-        "NPC director on http://127.0.0.1:%s, voice server %s, NPCs from %s", config.port, config.livekit_url, config.npcs_folder
+        "NPC director on http://%s:%s, voice server %s, NPCs from %s", config.host, config.port, config.livekit_url, config.npcs_folder
     )
-    web.run_app(Director(config).app(), host="127.0.0.1", port=config.port, print=None)
+    web.run_app(Director(config).app(), host=config.host, port=config.port, print=None)
     return 0
 
 

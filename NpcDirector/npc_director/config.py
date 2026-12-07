@@ -30,6 +30,10 @@ class Config:
     # outside development, where the API asks for game-server credentials.
     api_url: str = "http://127.0.0.1:5230"
     api_token: str = ""
+    # The key a deployed test API asks every caller for (X-Vaesen-Key, ApiAccessKey in the game). Empty: not sent.
+    api_key: str = ""
+    # The address the director listens on. 0.0.0.0 where game servers reach it from other machines.
+    host: str = "127.0.0.1"
 
     def missing(self) -> list[str]:
         """The services the director can't work without, that have no key."""
@@ -56,4 +60,6 @@ def load_config() -> Config:
         tts_model=os.getenv("NPC_TTS_MODEL", "eleven_flash_v2_5"),
         api_url=os.getenv("VAESEN_API_URL", "http://127.0.0.1:5230"),
         api_token=os.getenv("VAESEN_API_TOKEN", ""),
+        api_key=os.getenv("VAESEN_API_KEY", ""),
+        host=os.getenv("DIRECTOR_HOST", "127.0.0.1"),
     )
