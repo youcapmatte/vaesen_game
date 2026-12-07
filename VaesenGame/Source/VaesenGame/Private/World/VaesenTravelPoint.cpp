@@ -8,6 +8,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Misc/PackageName.h"
 #include "Online/VaesenApiSubsystem.h"
+#include "Player/VaesenPlayerController.h"
 #include "Core/VaesenSessionSubsystem.h"
 #include "UI/Loading/VaesenLoadingScreenSubsystem.h"
 
@@ -21,9 +22,18 @@ AVaesenTravelPoint::AVaesenTravelPoint()
 
 void AVaesenTravelPoint::Say(const FString& Text, float Seconds) const
 {
-	if (GEngine)
+	// One line that is replaced as it changes, where subtitles are: debug messages are not in a shipping build.
+	const UWorld* const World = GetWorld();
+	if (AVaesenPlayerController* const Player = World ? Cast<AVaesenPlayerController>(World->GetFirstPlayerController()) : nullptr)
 	{
-		// One line that is replaced as it changes, keyed by this actor.
+		if (Text != Said)
+		{
+			Said = Text;
+			Player->ShowNotice(TEXT("travel"), Text);
+		}
+	}
+	else if (GEngine)
+	{
 		GEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID()), Seconds, FColor::White, Text);
 	}
 }
@@ -65,6 +75,11 @@ void AVaesenTravelPoint::Tick(float DeltaSeconds)
 
 	if (!bBoarding)
 	{
+		if (Stood > 0.0f)
+		{
+			// Stepped away: the countdown goes.
+			Say(FString(), 0.0f);
+		}
 		Stood = 0.0f;
 		return;
 	}

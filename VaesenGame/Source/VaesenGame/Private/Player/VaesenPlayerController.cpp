@@ -178,7 +178,19 @@ void AVaesenPlayerController::ShowSubtitle(const AActor* Speaker, const FString&
 	}
 	if (SVaesenSubtitles* const Shown = GetSubtitles())
 	{
-		Shown->Say(Speaker->GetName(), Name, Text);
+		Shown->Say(Speaker->GetName(), Name, Text, Speaker, this);
+	}
+}
+
+void AVaesenPlayerController::ShowNotice(const FString& Key, const FString& Text)
+{
+	if (!Subtitles && Text.IsEmpty())
+	{
+		return;
+	}
+	if (SVaesenSubtitles* const Shown = IsLocalController() ? GetSubtitles() : nullptr)
+	{
+		Shown->Say(Key, FString(), Text);
 	}
 }
 

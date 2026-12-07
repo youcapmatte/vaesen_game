@@ -54,6 +54,9 @@ private:
 	void Leave();
 	void Say(const FString& Text, float Seconds) const;
 
+	/** The line last shown, so the same one is not shown again every frame. */
+	mutable FString Said;
+
 	float Stood = 0.0f;
 	bool bLeaving = false;
 	float RetryIn = 0.0f;

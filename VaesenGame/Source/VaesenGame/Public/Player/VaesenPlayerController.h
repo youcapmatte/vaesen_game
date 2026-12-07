@@ -48,6 +48,12 @@ public:
 	void ClientNotice(const FString& Text);
 
 	/**
+	 * Shows a line to this player that nobody says: the carriage counting down, why it did not leave. A new line with
+	 * the same Key replaces the last, and an empty Text takes it away. Local controllers only.
+	 */
+	void ShowNotice(const FString& Key, const FString& Text);
+
+	/**
 	 * Opens or closes the case notes: what the players have learned in the case of this world so far. Bound to J, and
 	 * "Notes" in the console. The server fetches them from the engine's ledger; the client only shows them.
 	 */
