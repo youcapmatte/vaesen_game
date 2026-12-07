@@ -1,0 +1,1642 @@
+"""Turns map data into what the VaesenBuildUppsala commandlet builds L_Uppsala from.
+
+    python -I Scripts/Uppsala/BuildUppsalaData.py
+
+Reads (fetch them first with FetchUppsalaData.py):
+    VaesenGame/Data/Uppsala/raw/osm_uppsala.json     OpenStreetMap of today: streets, river, building outlines
+    VaesenGame/Data/Uppsala/raw/terrain/*.png        terrain heights (Terrarium tiles)
+    Scripts/Uppsala/uppsala_1880.json                what the town of the 1880s was: its extent, its buildings, its trades
+    Scripts/Editor/CreateGyllencreutzGreybox.py      the guild's castle, for the same castle outside the town (castle_shape.py)
+
+Writes to VaesenGame/Data/Uppsala/build/:
+    height.r16       landscape heights, 2017 x 2017, 2 m apart
+    ground.bgra      what the ground is (street, yard, field, park...), 4096 x 4096
+    mesh_*.vmsh      the buildings, one mesh per 252 m square, and the water, bridges and door
+    town.json        where every mesh, door, label, light, start and travel point goes
+    preview.png      the town from above, to look at without the editor
+
+Everything is in metres here, north and east of the origin; town.json and the meshes are in Unreal's centimetres with
+X north and Y east. Only the standard library is used.
+"""
+import array
+import hashlib
+import json
+import math
+import random
+import os
+import struct
+import sys
+import zlib
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DATA = os.path.join(ROOT, "VaesenGame", "Data", "Uppsala")
+RAW = os.path.join(DATA, "raw")
+OUT = os.path.join(DATA, "build")
+ERA = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "uppsala_1880.json"), encoding="utf-8"))
+
+LAT0, LON0 = ERA["origin"]
+SIZE = ERA["sizeMeters"]
+HALF = SIZE / 2.0
+M_LAT = 111412.0
+M_LON = 111320.0 * math.cos(math.radians(LAT0))
+
+GRID = 2017          # landscape vertices a side (32 components of 63 squares: the most the importer makes)
+GRID_M = SIZE / (GRID - 1.0)     # metres between them
+TEX = 4096           # ground texture pixels a side
+TEX_S = TEX / SIZE   # pixels per metre
+TILE = 252.0         # metres a side of a building mesh
+
+WALL_T = 0.35
+DOOR_W = 1.2
+DOOR_H = 2.2
+ROOM_H = 3.0
+
+# Colours (r, g, b).
+C_FIELD = (150, 152, 96)
+C_MEADOW = (118, 142, 84)
+C_FOREST = (62, 88, 58)
+C_TOWN = (146, 132, 108)
+C_PARK = (96, 128, 78)
+C_CEMETERY = (84, 108, 76)
+C_STREET = (112, 110, 106)
+C_SQUARE = (128, 124, 116)
+C_ROAD = (134, 112, 82)
+C_RAIL = (58, 54, 52)
+C_WATER = (52, 84, 110)
+
+C_WALL = (176, 172, 162)
+C_WALL_WOOD = (150, 122, 94)
+C_WALL_ENTER = (196, 176, 138)
+C_WALL_SHOP = (206, 170, 110)
+C_WALL_LANDMARK = (214, 204, 172)
+C_ROOF = (84, 78, 74)
+C_ROOF_LANDMARK = (72, 96, 88)
+C_FLOOR = (128, 104, 78)
+C_INSIDE = (198, 190, 174)
+C_BRIDGE = (150, 146, 138)
+C_DOOR = (96, 62, 36)
+C_CHIMNEY = (120, 84, 70)
+
+# What makes the town look lived in. Smoke and birds are meshes that their materials move (see CreateUppsalaGreybox.py):
+# nothing runs for them on a server, and they are seen from as far as the town is.
+WIND = 70.0             # the way the smoke leans: the bearing the wind blows towards
+SMOKING = 55            # of a hundred chimneys, how many smoke
+SMOKE_HALF = 4.0        # metres: the widest a plume gets to either side (a corner's green says how much of it)
+BIRD_LONG, BIRD_WIDE = 0.6, 0.9     # metres from a bird's middle to its beak and to a wing tip
+FLOCK_RADIUS = 70.0     # metres: the circle a flock flies (the material's, too)
+NOISE = 256             # pixels a side of the picture the smoke is made uneven with
+
+
+def load_castle_shape():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("castle_shape", os.path.join(os.path.dirname(os.path.abspath(__file__)), "castle_shape.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.load()
+
+
+def project(lat, lon):
+    """(north, east) in metres from the origin."""
+    return (lat - LAT0) * M_LAT, (lon - LON0) * M_LON
+
+
+def stable(key):
+    """A number that is always the same for the same key (Python's own hash changes between runs)."""
+    return int(hashlib.md5(str(key).encode("utf-8")).hexdigest()[:8], 16)
+
+
+# ---------------------------------------------------------------- PNG
+
+def png_read(path):
+    """8-bit grey, RGB or RGBA PNG, not interlaced -> (width, height, channels, rows of bytes)."""
+    data = open(path, "rb").read()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n", path
+    pos, idat, width, height, channels = 8, [], 0, 0, 0
+    while pos < len(data):
+        length, kind = struct.unpack(">I4s", data[pos:pos + 8])
+        body = data[pos + 8:pos + 8 + length]
+        pos += 12 + length
+        if kind == b"IHDR":
+            width, height, depth, colour, _, _, interlace = struct.unpack(">IIBBBBB", body)
+            assert depth == 8 and interlace == 0 and colour in (0, 2, 6), (path, depth, colour, interlace)
+            channels = {0: 1, 2: 3, 6: 4}[colour]
+        elif kind == b"IDAT":
+            idat.append(body)
+    raw = zlib.decompress(b"".join(idat))
+    stride = width * channels
+    rows, prev = [], bytearray(stride)
+    for y in range(height):
+        start = y * (stride + 1)
+        kind = raw[start]
+        line = bytearray(raw[start + 1:start + 1 + stride])
+        if kind == 1:
+            for i in range(channels, stride):
+                line[i] = (line[i] + line[i - channels]) & 255
+        elif kind == 2:
+            for i in range(stride):
+                line[i] = (line[i] + prev[i]) & 255
+        elif kind == 3:
+            for i in range(stride):
+                left = line[i - channels] if i >= channels else 0
+                line[i] = (line[i] + ((left + prev[i]) >> 1)) & 255
+        elif kind == 4:
+            for i in range(stride):
+                a = line[i - channels] if i >= channels else 0
+                b = prev[i]
+                c = prev[i - channels] if i >= channels else 0
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        rows.append(line)
+        prev = line
+    return width, height, channels, rows
+
+
+def png_write(path, width, height, rgba):
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
+    stride = width * 4
+    raw = bytearray()
+    for y in range(height):
+        raw.append(0)
+        raw += rgba[y * stride:(y + 1) * stride]
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(bytes(raw), 6)) + chunk(b"IEND", b""))
+
+
+# ---------------------------------------------------------------- plane geometry (points are (north, east))
+
+def area2(poly):
+    s = 0.0
+    for i in range(len(poly)):
+        a, b = poly[i], poly[(i + 1) % len(poly)]
+        s += a[0] * b[1] - b[0] * a[1]
+    return s
+
+
+def centroid(poly):
+    return sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly)
+
+
+def inside(pt, poly):
+    n, e = pt
+    hit = False
+    j = len(poly) - 1
+    for i in range(len(poly)):
+        a, b = poly[i], poly[j]
+        if (a[0] > n) != (b[0] > n) and e < a[1] + (n - a[0]) * (b[1] - a[1]) / (b[0] - a[0]):
+            hit = not hit
+        j = i
+    return hit
+
+
+def clean(poly, tolerance=0.05):
+    """Without the closing point, repeated points and points on a straight line."""
+    pts = []
+    for p in poly:
+        if not pts or math.hypot(p[0] - pts[-1][0], p[1] - pts[-1][1]) > tolerance:
+            pts.append(p)
+    if len(pts) > 1 and math.hypot(pts[0][0] - pts[-1][0], pts[0][1] - pts[-1][1]) <= tolerance:
+        pts.pop()
+    changed = True
+    while changed and len(pts) > 3:
+        changed = False
+        for i in range(len(pts)):
+            a, b, c = pts[i - 1], pts[i], pts[(i + 1) % len(pts)]
+            if abs((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) < 0.02:
+                del pts[i]
+                changed = True
+                break
+    return pts
+
+
+def hull(points):
+    pts = sorted(set(points))
+    if len(pts) < 3:
+        return pts
+    def half(seq):
+        out = []
+        for p in seq:
+            while len(out) >= 2 and (out[-1][0] - out[-2][0]) * (p[1] - out[-2][1]) - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0]) <= 0:
+                out.pop()
+            out.append(p)
+        return out
+    lower, upper = half(pts), half(reversed(pts))
+    return lower[:-1] + upper[:-1]
+
+
+class Rect:
+    """A rectangle on the ground: centre, the direction of its long side, and half its length and width."""
+
+    def __init__(self, centre, axis, half_length, half_width):
+        self.c, self.a = centre, axis
+        self.b = (-axis[1], axis[0])
+        self.L, self.W = half_length, half_width
+
+    def at(self, p, q):
+        return self.c[0] + self.a[0] * p + self.b[0] * q, self.c[1] + self.a[1] * p + self.b[1] * q
+
+    def corners(self, grow=0.0):
+        L, W = self.L + grow, self.W + grow
+        return [self.at(-L, -W), self.at(L, -W), self.at(L, W), self.at(-L, W)]
+
+    @property
+    def area(self):
+        return 4 * self.L * self.W
+
+
+def rect_of(at, size, bearing):
+    b = math.radians(bearing)
+    return Rect(project(*at), (math.cos(b), math.sin(b)), size[0] / 2.0, size[1] / 2.0)
+
+
+def bounding_rect(poly):
+    """The smallest rectangle round a polygon."""
+    h = hull(poly)
+    best = None
+    for i in range(len(h)):
+        a, b = h[i], h[(i + 1) % len(h)]
+        d = math.hypot(b[0] - a[0], b[1] - a[1])
+        if d < 1e-6:
+            continue
+        ax = ((b[0] - a[0]) / d, (b[1] - a[1]) / d)
+        bx = (-ax[1], ax[0])
+        ps = [p[0] * ax[0] + p[1] * ax[1] for p in h]
+        qs = [p[0] * bx[0] + p[1] * bx[1] for p in h]
+        p0, p1, q0, q1 = min(ps), max(ps), min(qs), max(qs)
+        size = (p1 - p0) * (q1 - q0)
+        if best is None or size < best[0]:
+            best = (size, ax, bx, p0, p1, q0, q1)
+    if best is None:
+        return None
+    _, ax, bx, p0, p1, q0, q1 = best
+    pc, qc = (p0 + p1) / 2, (q0 + q1) / 2
+    centre = (ax[0] * pc + bx[0] * qc, ax[1] * pc + bx[1] * qc)
+    if (p1 - p0) >= (q1 - q0):
+        return Rect(centre, ax, (p1 - p0) / 2, (q1 - q0) / 2)
+    return Rect(centre, bx, (q1 - q0) / 2, (p1 - p0) / 2)
+
+
+def triangulate(poly):
+    """Ear clipping. Index triples into poly."""
+    idx = list(range(len(poly)))
+    if area2(poly) < 0:
+        idx.reverse()
+    tris = []
+    while len(idx) > 3:
+        m = len(idx)
+        found = -1
+        worst, worst_k = None, 0
+        for k in range(m):
+            a, b, c = poly[idx[k - 1]], poly[idx[k]], poly[idx[(k + 1) % m]]
+            cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
+            if worst is None or abs(cr) < worst:
+                worst, worst_k = abs(cr), k
+            if cr <= 1e-9:
+                continue
+            ok = True
+            for j in idx:
+                p = poly[j]
+                if p is a or p is b or p is c:
+                    continue
+                d1 = (p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])
+                d2 = (p[0] - b[0]) * (c[1] - b[1]) - (p[1] - b[1]) * (c[0] - b[0])
+                d3 = (p[0] - c[0]) * (a[1] - c[1]) - (p[1] - c[1]) * (a[0] - c[0])
+                if d1 <= 0 and d2 <= 0 and d3 <= 0:
+                    ok = False
+                    break
+            if ok:
+                found = k
+                break
+        if found < 0:
+            del idx[worst_k]     # a knot ear clipping cannot undo: lose the flattest corner and go on
+            continue
+        tris.append((idx[found - 1], idx[found], idx[(found + 1) % m]))
+        del idx[found]
+    if len(idx) == 3:
+        tris.append(tuple(idx))
+    return tris
+
+
+def scan(points, width, height, emit):
+    """Calls emit(y, x0, x1) for every run of pixels whose centres lie inside the polygon (pixel centres at +0.5)."""
+    ys = [p[1] for p in points]
+    y0 = max(0, int(math.ceil(min(ys) - 0.5)))
+    y1 = min(height - 1, int(math.floor(max(ys) - 0.5)))
+    count = len(points)
+    for y in range(y0, y1 + 1):
+        yc = y + 0.5
+        xs = []
+        for i in range(count):
+            ax, ay = points[i]
+            bx, by = points[(i + 1) % count]
+            if (ay <= yc < by) or (by <= yc < ay):
+                xs.append(ax + (yc - ay) * (bx - ax) / (by - ay))
+        xs.sort()
+        for k in range(0, len(xs) - 1, 2):
+            a = max(0, int(math.ceil(xs[k] - 0.5)))
+            b = min(width, int(math.floor(xs[k + 1] - 0.5)) + 1)
+            if b > a:
+                emit(y, a, b)
+
+
+def thick_line(points, width):
+    """A line as polygons: a quad per stretch and an octagon at every point, so corners are filled."""
+    polys = []
+    r = width / 2.0
+    for i in range(len(points) - 1):
+        a, b = points[i], points[i + 1]
+        d = math.hypot(b[0] - a[0], b[1] - a[1])
+        if d < 1e-6:
+            continue
+        nx, ny = -(b[1] - a[1]) / d * r, (b[0] - a[0]) / d * r
+        polys.append([(a[0] + nx, a[1] + ny), (b[0] + nx, b[1] + ny), (b[0] - nx, b[1] - ny), (a[0] - nx, a[1] - ny)])
+    for p in points:
+        polys.append([(p[0] + r * math.cos(t * math.pi / 4), p[1] + r * math.sin(t * math.pi / 4)) for t in range(8)])
+    return polys
+
+
+# ---------------------------------------------------------------- OpenStreetMap
+
+class Osm:
+    def __init__(self, path):
+        self.elements = json.load(open(path, encoding="utf-8"))["elements"]
+        self.by_id = {e["type"][0] + str(e["id"]): e for e in self.elements}
+
+    @staticmethod
+    def line(element):
+        return [project(p["lat"], p["lon"]) for p in element.get("geometry", [])]
+
+    @staticmethod
+    def rings(element):
+        """Closed outlines of a way or of a multipolygon relation's outer members, joined end to end."""
+        if element["type"] == "way":
+            pts = Osm.line(element)
+            return [pts] if len(pts) >= 4 and pts[0] == pts[-1] else []
+        parts = [Osm.line(m) for m in element.get("members", []) if m.get("role") in ("outer", "") and m.get("geometry")]
+        parts = [p for p in parts if len(p) >= 2]
+        rings = []
+        while parts:
+            ring = parts.pop(0)
+            grown = True
+            while grown and ring[0] != ring[-1]:
+                grown = False
+                for i, other in enumerate(parts):
+                    if other[0] == ring[-1]:
+                        ring = ring + other[1:]
+                    elif other[-1] == ring[-1]:
+                        ring = ring + other[-2::-1]
+                    elif other[-1] == ring[0]:
+                        ring = other + ring[1:]
+                    elif other[0] == ring[0]:
+                        ring = other[::-1] + ring[1:]
+                    else:
+                        continue
+                    del parts[i]
+                    grown = True
+                    break
+            if len(ring) >= 4:
+                rings.append(ring)
+        return rings
+
+
+# ---------------------------------------------------------------- terrain
+
+class Terrain:
+    """Heights in metres above the sea at the landscape's vertices; rows go north, columns east."""
+
+    def __init__(self):
+        self.rows = []
+
+    def load(self, folder):
+        names = [n for n in os.listdir(folder) if n.endswith(".png")]
+        keys = sorted(tuple(int(v) for v in n[:-4].split("_")) for n in names)
+        zoom = keys[0][0]
+        xs, ys = sorted({k[1] for k in keys}), sorted({k[2] for k in keys})
+        width, height = len(xs) * 256, len(ys) * 256
+        mosaic = [array.array("f", bytes(4 * width)) for _ in range(height)]
+        for z, x, y in keys:
+            w, h, ch, rows = png_read(os.path.join(folder, f"{z}_{x}_{y}.png"))
+            assert w == 256 and h == 256 and ch >= 3
+            for r in range(256):
+                line, target, off = rows[r], mosaic[(y - ys[0]) * 256 + r], (x - xs[0]) * 256
+                for c in range(256):
+                    target[off + c] = line[c * ch] * 256.0 + line[c * ch + 1] + line[c * ch + 2] / 256.0 - 32768.0
+        # The source is a surface model about 30 m coarse, with houses and trees in it. Take the lowest ground
+        # within some 70 m of every point (that loses the roofs), then smooth what is left.
+        reach = 7
+        for row in mosaic:
+            src = row[:]
+            for c in range(width):
+                row[c] = min(src[max(0, c - reach):c + reach + 1])
+        columns = [array.array("f", (mosaic[r][c] for r in range(height))) for c in range(width)]
+        for c in range(width):
+            src = columns[c]
+            for r in range(height):
+                mosaic[r][c] = min(src[max(0, r - reach):r + reach + 1])
+        for _ in range(4):
+            for row in mosaic:
+                src = row[:]
+                for c in range(2, width - 2):
+                    row[c] = (src[c - 2] + src[c - 1] + src[c] + src[c + 1] + src[c + 2]) / 5.0
+            columns = [array.array("f", (mosaic[r][c] for r in range(height))) for c in range(width)]
+            for c in range(width):
+                src = columns[c]
+                for r in range(2, height - 2):
+                    mosaic[r][c] = (src[r - 2] + src[r - 1] + src[r] + src[r + 1] + src[r + 2]) / 5.0
+
+        scale = (2 ** zoom) * 256.0
+        col_i, col_f = [], []
+        for ei in range(GRID):
+            lon = LON0 + (-HALF + ei * GRID_M) / M_LON
+            gx = (lon + 180.0) / 360.0 * scale - xs[0] * 256 - 0.5
+            col_i.append(int(gx))
+            col_f.append(gx - int(gx))
+        assert 0 <= col_i[0] and col_i[-1] + 1 < width, "terrain tiles do not cover the map east to west"
+        for ni in range(GRID):
+            lat = LAT0 + (-HALF + ni * GRID_M) / M_LAT
+            gy = (1.0 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2.0 * scale - ys[0] * 256 - 0.5
+            y0 = int(gy)
+            assert 0 <= y0 and y0 + 1 < height, "terrain tiles do not cover the map north to south"
+            fy = gy - y0
+            top, bottom = mosaic[y0], mosaic[y0 + 1]
+            row = array.array("f", bytes(4 * GRID))
+            for ei in range(GRID):
+                x0, fx = col_i[ei], col_f[ei]
+                row[ei] = (top[x0] * (1 - fx) + top[x0 + 1] * fx) * (1 - fy) + (bottom[x0] * (1 - fx) + bottom[x0 + 1] * fx) * fy
+            self.rows.append(row)
+
+    def at(self, n, e):
+        x = min(max((e + HALF) / GRID_M, 0.0), GRID - 1.001)
+        y = min(max((n + HALF) / GRID_M, 0.0), GRID - 1.001)
+        x0, y0 = int(x), int(y)
+        fx, fy = x - x0, y - y0
+        a, b = self.rows[y0], self.rows[y0 + 1]
+        return (a[x0] * (1 - fx) + a[x0 + 1] * fx) * (1 - fy) + (b[x0] * (1 - fx) + b[x0 + 1] * fx) * fy
+
+    def over(self, points):
+        hs = [self.at(n, e) for n, e in points]
+        return min(hs), max(hs)
+
+    def cells(self, poly, emit):
+        """emit(row, col0, col1) for the vertices inside a polygon."""
+        scan([((e + HALF) / GRID_M + 0.5, (n + HALF) / GRID_M + 0.5) for n, e in poly], GRID, GRID, emit)
+
+    def write(self, path):
+        out = array.array("H", bytes(2 * GRID * GRID))
+        k = 0
+        for ei in range(GRID):          # the landscape's rows run along Y (east), its columns along X (north)
+            for ni in range(GRID):
+                out[k] = min(65535, max(0, int(round(32768 + self.rows[ni][ei] * 128.0))))
+                k += 1
+        if sys.byteorder != "little":
+            out.byteswap()
+        with open(path, "wb") as f:
+            out.tofile(f)
+
+
+# ---------------------------------------------------------------- the ground texture
+
+class Canvas:
+    """The ground from above, north up: 4 bytes a pixel (r, g, b, 255)."""
+
+    def __init__(self, colour):
+        self.buf = bytearray(bytes(colour) + b"\xff") * (TEX * TEX)
+
+    def fill(self, poly, colour):
+        px = bytes(colour) + b"\xff"
+        buf = self.buf
+        def emit(y, a, b):
+            buf[(y * TEX + a) * 4:(y * TEX + b) * 4] = px * (b - a)
+        scan([((e + HALF) * TEX_S, (HALF - n) * TEX_S) for n, e in poly], TEX, TEX, emit)
+
+    def line(self, points, width, colour):
+        for poly in thick_line(points, width):
+            self.fill(poly, colour)
+
+    def write_engine(self, path):
+        """As the landscape material reads it: U along X (north), V along Y (east), BGRA."""
+        stride = TEX * 4
+        with open(path, "wb") as f:
+            for e in range(TEX):
+                row = bytearray(stride)
+                row[2::4] = self.buf[e * 4 + 0::stride][::-1]
+                row[1::4] = self.buf[e * 4 + 1::stride][::-1]
+                row[0::4] = self.buf[e * 4 + 2::stride][::-1]
+                row[3::4] = b"\xff" * TEX
+                f.write(row)
+
+    def write_preview(self, path):
+        half = TEX // 2
+        out = bytearray(half * half * 4)
+        for y in range(half):
+            row = self.buf[(y * 2) * TEX * 4:(y * 2 + 1) * TEX * 4]
+            for ch in range(4):
+                out[y * half * 4 + ch:(y + 1) * half * 4:4] = row[ch::8]
+        png_write(path, half, half, out)
+
+
+# ---------------------------------------------------------------- meshes
+
+class Mesh:
+    """Triangles with a colour each, around an origin (north, east). Written in Unreal's units and winding."""
+
+    def __init__(self, name, origin=(0.0, 0.0), collide=True):
+        self.name, self.origin, self.collide, self.hidden = name, origin, collide, False
+        self.look = None        # the name of one of the town's looks (smoke, birds, sway...): shown with that material instead of the grey-box one
+        self.place = True       # False: only made into a mesh, for something else to use
+        self.data = bytearray()
+        self.count = 0
+
+    def tri(self, p0, p1, p2, out, colour):
+        """p are (north, east, up); out is roughly the way the face looks."""
+        ux, uy, uz = p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]
+        vx, vy, vz = p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]
+        nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+        length = math.sqrt(nx * nx + ny * ny + nz * nz)
+        if length < 1e-9:
+            return
+        nx, ny, nz = nx / length, ny / length, nz / length
+        if nx * out[0] + ny * out[1] + nz * out[2] > 0:
+            p1, p2 = p2, p1          # Unreal's front face has (p2 - p0) x (p1 - p0) pointing out
+        else:
+            nx, ny, nz = -nx, -ny, -nz
+        on, oe = self.origin
+        for p in (p0, p1, p2):
+            self.data += struct.pack("<6f4B", (p[0] - on) * 100.0, (p[1] - oe) * 100.0, p[2] * 100.0, nx, ny, nz,
+                                     colour[0], colour[1], colour[2], 255)
+        self.count += 3
+
+    def raw(self, corners):
+        """A triangle as it is given: three of ((north, east, up), (red, green, blue, alpha)). For the meshes whose
+        corners carry numbers for their material rather than colours."""
+        on, oe = self.origin
+        for p, c in corners:
+            self.data += struct.pack("<6f4B", (p[0] - on) * 100.0, (p[1] - oe) * 100.0, p[2] * 100.0, 0.0, 0.0, 1.0, *c)
+        self.count += 3
+
+    def quad(self, a, b, c, d, out, colour):
+        self.tri(a, b, c, out, colour)
+        self.tri(a, c, d, out, colour)
+
+    def solid(self, bottom, top, side, top_colour=None, with_bottom=False):
+        """A block between two rings of the same number of corners, each face looking away from the middle."""
+        count = len(bottom)
+        every = bottom + top
+        mid = [sum(p[i] for p in every) / len(every) for i in range(3)]
+        def away(*pts):
+            c = [sum(p[i] for p in pts) / len(pts) for i in range(3)]
+            return c[0] - mid[0], c[1] - mid[1], c[2] - mid[2]
+        for i in range(count):
+            j = (i + 1) % count
+            self.quad(bottom[i], bottom[j], top[j], top[i], away(bottom[i], bottom[j], top[j], top[i]), side)
+        for i in range(1, count - 1):
+            self.tri(top[0], top[i], top[i + 1], (0, 0, 1), top_colour or side)
+            if with_bottom:
+                self.tri(bottom[0], bottom[i], bottom[i + 1], (0, 0, -1), side)
+
+    def box(self, rect, p0, p1, q0, q1, z0, z1, side, top_colour=None, with_bottom=False):
+        ring = [rect.at(p0, q0), rect.at(p1, q0), rect.at(p1, q1), rect.at(p0, q1)]
+        self.solid([(n, e, z0) for n, e in ring], [(n, e, z1) for n, e in ring], side, top_colour, with_bottom)
+
+    def gable(self, rect, z, rise, colour, wall, overhang=0.3):
+        """A pitched roof on a rectangle, ridge along its long side."""
+        L, W = rect.L + overhang, rect.W + overhang
+        a, b, c, d = [(n, e, z) for n, e in (rect.at(-L, -W), rect.at(L, -W), rect.at(L, W), rect.at(-L, W))]
+        r0, r1 = rect.at(-L, 0) + (z + rise,), rect.at(L, 0) + (z + rise,)
+        self.quad(a, b, r1, r0, (-rect.b[0], -rect.b[1], 1), colour)
+        self.quad(d, c, r1, r0, (rect.b[0], rect.b[1], 1), colour)
+        self.tri(a, d, r0, (-rect.a[0], -rect.a[1], 0), wall)
+        self.tri(b, c, r1, (rect.a[0], rect.a[1], 0), wall)
+        self.quad(a, b, c, d, (0, 0, -1), colour)
+
+    def pyramid(self, rect, z, rise, colour):
+        ring = [(n, e, z) for n, e in rect.corners()]
+        tip = (rect.c[0], rect.c[1], z + rise)
+        for i in range(4):
+            a, b = ring[i], ring[(i + 1) % 4]
+            self.tri(a, b, tip, ((a[0] + b[0]) / 2 - rect.c[0], (a[1] + b[1]) / 2 - rect.c[1], 0.5), colour)
+
+    def cone(self, ring, tip, colour):
+        mid = [sum(p[i] for p in ring) / len(ring) for i in range(3)]
+        for i in range(len(ring)):
+            a, b = ring[i], ring[(i + 1) % len(ring)]
+            self.tri(a, b, tip, tuple((a[k] + b[k] + tip[k]) / 3.0 - (mid[k] * 2 + tip[k]) / 3.0 for k in range(3)), colour)
+        for i in range(1, len(ring) - 1):
+            self.tri(ring[0], ring[i], ring[i + 1], tuple(mid[k] - tip[k] for k in range(3)), colour)
+
+    def extrude(self, poly, z0, z1, side, top_colour):
+        sign = 1.0 if area2(poly) > 0 else -1.0
+        for i in range(len(poly)):
+            a, b = poly[i], poly[(i + 1) % len(poly)]
+            out = ((b[1] - a[1]) * sign, -(b[0] - a[0]) * sign, 0)
+            self.quad((a[0], a[1], z0), (b[0], b[1], z0), (b[0], b[1], z1), (a[0], a[1], z1), out, side)
+        for i, j, k in triangulate(poly):
+            self.tri((poly[i][0], poly[i][1], z1), (poly[j][0], poly[j][1], z1), (poly[k][0], poly[k][1], z1), (0, 0, 1), top_colour)
+
+    def write(self, folder):
+        with open(os.path.join(folder, f"mesh_{self.name}.vmsh"), "wb") as f:
+            f.write(b"VMSH" + struct.pack("<i", self.count))
+            f.write(self.data)
+
+
+# ---------------------------------------------------------------- the town
+
+class Town:
+    def __init__(self):
+        self.osm = Osm(os.path.join(RAW, "osm_uppsala.json"))
+        self.terrain = Terrain()
+        self.boundary = [project(*p) for p in ERA["townBoundary"]["polygon"]]
+        self.park_boundary = [project(*p) for p in ERA["parkBoundary"]["polygon"]]
+        self.centre = project(*ERA["townCentre"])
+        self.tiles = {}
+        self.extra_meshes = []
+        self.smoke, self.birds = Mesh("smoke", collide=False), Mesh("birds", collide=False)
+        self.smoke.look, self.birds.look = "smoke", "birds"
+        self.doors, self.labels, self.lights, self.travel, self.starts = [], [], [], [], []
+        self.stands = []          # where carriages are had (AVaesenCarriageStand)
+        self.animals = []         # cats, dogs and hens (AVaesenAnimal)
+        # For town_life.py: what was built where.
+        self.walls = []           # (rectangle, foot, top, can be entered) of every house built as a rectangle
+        self.outlines = []        # (outline, foot, top) of every other building
+        self.peaks = []           # (middle, highest point, title) of every landmark
+        self.fronts = []          # (door, the way out of it, floor, title, trade) of every house that can be entered
+        self.looks = {}           # the materials the moving meshes are shown with, by name
+        self.segments = {}        # 50 m cell -> road stretches, to find the street a door should face
+        self.footprints = []      # (polygon, bounds) of every building kept
+        self.footgrid = {}
+        self.preview = []         # (polygon, colour)
+        self.stats = {}
+
+    def count(self, what, by=1):
+        self.stats[what] = self.stats.get(what, 0) + by
+
+    def in_map(self, pt, margin=0.0):
+        return abs(pt[0]) < HALF - margin and abs(pt[1]) < HALF - margin
+
+    def in_town(self, pt):
+        return inside(pt, self.boundary)
+
+    def in_outer(self, pt, key=None):
+        """In the outer town (uppsala_1880.json, outerTown). With a key: whether the house of that key stands, for
+        the houses thin out towards the fields."""
+        outer = ERA["outerTown"]
+        if self.in_town(pt) or not self.in_map(pt, outer["edgeMeters"]):
+            return False
+        far = math.hypot(pt[0] - self.centre[0], pt[1] - self.centre[1])
+        if far >= outer["endMeters"]:
+            return False
+        if far <= outer["fullMeters"] or key is None:
+            return True
+        return stable(("outer", key)) % 1000 < 1000.0 * (outer["endMeters"] - far) / (outer["endMeters"] - outer["fullMeters"])
+
+    def tile(self, pt):
+        key = (int((pt[0] + HALF) // TILE), int((pt[1] + HALF) // TILE))
+        if key not in self.tiles:
+            origin = (-HALF + (key[0] + 0.5) * TILE, -HALF + (key[1] + 0.5) * TILE)
+            self.tiles[key] = Mesh(f"town_{key[0]:02d}_{key[1]:02d}", origin)
+        return self.tiles[key]
+
+    @staticmethod
+    def ue(n, e, z):
+        return [round(n * 100.0, 1), round(e * 100.0, 1), round(z * 100.0, 1)]
+
+    @staticmethod
+    def bearing(direction):
+        return math.degrees(math.atan2(direction[1], direction[0]))
+
+    # ---- animals
+
+    def animal(self, kind, at, key, tethered=False):
+        self.animals.append({"kind": kind, "location": self.ue(at[0], at[1], self.terrain.at(*at) + 0.1), "tethered": tethered,
+                             "yaw": stable(("yaw", kind, key)) % 360, "seed": stable((kind, key)) % 1000000 + 1})
+        self.count(kind + "s")
+
+    def build_animals(self):
+        """Cats and dogs about the streets of the town, and a dog, a cat or two and hens on every farm. Each has a
+        temperament of its own (AVaesenAnimal) and keeps near where it is put."""
+        dice = random.Random(1881)
+        ns, es = [p[0] for p in self.boundary], [p[1] for p in self.boundary]
+        for kind, wanted in (("cat", 45), ("dog", 22)):
+            placed = tries = 0
+            while placed < wanted and tries < 4000:
+                tries += 1
+                pt = (dice.uniform(min(ns), max(ns)), dice.uniform(min(es), max(es)))
+                if not self.in_town(pt) or not self.in_map(pt, 50):
+                    continue
+                road = self.nearest_road(pt, 80.0)
+                if not road:
+                    continue
+                # By the side of the street, where the houses are.
+                turn = dice.uniform(0.0, 2.0 * math.pi)
+                spot = (road[1][0] + math.cos(turn) * 3.0, road[1][1] + math.sin(turn) * 3.0)
+                if self.built_on(spot):
+                    continue
+                self.animal(kind, spot, placed)
+                placed += 1
+        for farm in ERA["farms"]:
+            at = project(*farm["at"])
+            if not self.in_map(at, 80) or self.in_town(at):
+                continue
+            yard = random.Random(stable(("yard", farm["title"])))
+            def somewhere(reach):
+                for _ in range(40):
+                    spot = (at[0] + yard.uniform(-reach, reach), at[1] + yard.uniform(-reach, reach))
+                    if not self.built_on(spot):
+                        return spot
+                return None
+            for kind, many, reach in (("dog", 1, 18.0), ("cat", 1 + yard.randrange(2), 20.0), ("hen", 4 + yard.randrange(4), 9.0)):
+                for index in range(many):
+                    spot = somewhere(reach)
+                    if spot:
+                        self.animal(kind, spot, (farm["title"], index))
+
+    # ---- carriages
+
+    def stand(self, at, facing, name):
+        """A carriage stand here: a carriage stands at it, and new ones are brought to the row of places ahead of it."""
+        z = self.terrain.at(*at)
+        self.stands.append({"location": self.ue(at[0], at[1], z + 0.05), "yaw": round(facing, 1), "name": name})
+        self.label(at, z + 4.6, "Carriages", "Take one and drive", 60)
+        self.count("carriage stands")
+
+    def stand_near(self, at, name):
+        """A stand on the street nearest this place, along it."""
+        road = self.nearest_road(at, 150.0)
+        if not road or self.built_on(road[1]):
+            print(f"  no street for a carriage stand at {name}")
+            return
+        spot = road[1]
+        # The way the street runs there: towards the next point of it a little further on.
+        best = None
+        for turn in range(0, 360, 15):
+            way = (math.cos(math.radians(turn)), math.sin(math.radians(turn)))
+            ahead = self.nearest_road((spot[0] + way[0] * 25.0, spot[1] + way[1] * 25.0), 30.0)
+            if ahead and (best is None or ahead[0] < best[0]):
+                best = (ahead[0], turn)
+        self.stand(spot, float(best[1]) if best else 0.0, name)
+
+    # ---- smoke and birds
+
+    def chimney(self, mesh, at, z, key, tall=1.3):
+        """A chimney through the roof at this point, its top that much over z. More than half of them smoke."""
+        stack = Rect(at, (1.0, 0.0), 0.4, 0.4)
+        mesh.box(stack, -0.4, 0.4, -0.4, 0.4, z - 1.5, z + tall, C_CHIMNEY)
+        self.count("chimneys")
+        seed = stable(("chimney", key))
+        if seed % 100 < SMOKING:
+            self.plume((at[0], at[1], z + tall), seed)
+
+    def plume(self, top, seed, scale=1.0):
+        """Smoke from this point: a ribbon that rises, widens and leans with the wind. It is flat, lying east and
+        west; the material turns it to face whoever looks, moves the smoke up it and fades it out. A corner's red is
+        its side of the ribbon, green its width, blue how far up the plume it is, alpha the plume's own number."""
+        wind = (math.cos(math.radians(WIND)), math.sin(math.radians(WIND)))
+        height = (14.0 + seed % 9) * scale
+        own = (seed >> 8) % 256
+        rings = []
+        for i in range(8):
+            t = i / 7.0
+            drift = height * 0.55 * t ** 1.6
+            half = min(SMOKE_HALF, (0.3 + 3.2 * t ** 0.8) * scale)
+            rings.append((top[0] + wind[0] * drift, top[1] + wind[1] * drift, top[2] + height * t, half, int(round(t * 255))))
+        def corner(ring, side):
+            n, e, z, half, up = ring
+            return (n, e + side * half, z), (255 if side > 0 else 0, int(round(half / SMOKE_HALF * 255)), up, own)
+        for low, high in zip(rings, rings[1:]):
+            a, b, c, d = corner(low, -1), corner(low, 1), corner(high, 1), corner(high, -1)
+            self.smoke.raw((a, b, c))
+            self.smoke.raw((a, c, d))
+        self.count("smoking chimneys")
+
+    def flock(self, at, z, key, birds=None):
+        """Birds that circle this place at this height: jackdaws, as over Uppsala to this day. Each is two triangles
+        lying flat with its beak to the north; the material flies the flock round and turns each bird the way it
+        goes. A corner's red and green are where on the bird it is (along and across), blue the bird's own number,
+        alpha the flock's."""
+        dice = random.Random(stable(("flock", key)))
+        own = dice.randrange(256)
+        for _ in range(birds or dice.randint(16, 36)):
+            n, e, up = at[0] + dice.gauss(0.0, 13.0), at[1] + dice.gauss(0.0, 13.0), z + dice.gauss(0.0, 4.0)
+            bird = dice.randrange(256)
+            def corner(along, across):
+                return ((n + along * BIRD_LONG, e + across * BIRD_WIDE, up),
+                        (int(round((along + 1) * 127.5)), int(round((across + 1) * 127.5)), bird, own))
+            beak, tail = corner(1.0, 0.0), corner(-0.7, 0.0)
+            self.birds.raw((beak, corner(-0.25, -1.0), tail))
+            self.birds.raw((beak, tail, corner(-0.25, 1.0)))
+            self.count("birds")
+        self.count("flocks")
+
+    def build_life(self):
+        """Flocks over the town and the fields, beside those at the churches and the castle."""
+        dice = random.Random(1880)
+        for index in range(14):
+            at = (dice.uniform(-HALF + 300, HALF - 300), dice.uniform(-HALF + 300, HALF - 300))
+            self.flock(at, self.terrain.at(*at) + dice.uniform(35.0, 80.0), index)
+
+    def write_noise(self, path):
+        """The picture the smoke is made uneven with: soft blots that repeat at its edges."""
+        dice = random.Random(7)
+        total = [0.0] * (NOISE * NOISE)
+        for cells, weight in ((4, 0.5), (8, 0.27), (16, 0.15), (32, 0.08)):
+            lattice = [[dice.random() for _ in range(cells)] for _ in range(cells)]
+            step = cells / NOISE
+            for y in range(NOISE):
+                fy = y * step
+                y0, ty = int(fy) % cells, fy - int(fy)
+                ty = ty * ty * (3.0 - 2.0 * ty)
+                row0, row1 = lattice[y0], lattice[(y0 + 1) % cells]
+                for x in range(NOISE):
+                    fx = x * step
+                    x0, tx = int(fx) % cells, fx - int(fx)
+                    tx = tx * tx * (3.0 - 2.0 * tx)
+                    x1 = (x0 + 1) % cells
+                    low = row0[x0] + (row0[x1] - row0[x0]) * tx
+                    high = row1[x0] + (row1[x1] - row1[x0]) * tx
+                    total[y * NOISE + x] += (low + (high - low) * ty) * weight
+        low, high = min(total), max(total)
+        pixels = bytearray()
+        for value in total:
+            v = int(round(255 * (value - low) / (high - low)))
+            pixels += bytes((v, v, v, 255))
+        with open(path, "wb") as f:
+            f.write(pixels)
+
+    # ---- terrain and water
+
+    def build_terrain(self):
+        self.terrain.load(os.path.join(RAW, "terrain"))
+        lows = [min(r) for r in self.terrain.rows]
+        highs = [max(r) for r in self.terrain.rows]
+        print(f"terrain: {min(lows):.1f} to {max(highs):.1f} m above the sea")
+
+        self.water = []
+        keep_ponds = {f"r{i}" for i in ERA["keepPonds"]} | {f"w{i}" for i in ERA["keepPonds"]}
+        for key, el in self.osm.by_id.items():
+            tags = el.get("tags", {})
+            if tags.get("natural") != "water":
+                continue
+            if tags.get("water") != "river" and key not in keep_ponds:
+                continue
+            for ring in Osm.rings(el):
+                poly = clean(ring, 0.3)
+                if len(poly) >= 3 and any(self.in_map(p) for p in poly):
+                    self.water.append((poly, tags.get("water") == "river"))
+
+        # Where the map data has a river only as a line (the Fyris below the Sävja's mouth, and the smaller rivers),
+        # the line is given a river's width.
+        drawn = [(poly, min(p[0] for p in poly), max(p[0] for p in poly), min(p[1] for p in poly), max(p[1] for p in poly)) for poly, is_river in self.water if is_river]
+        def wet(pt):
+            return any(n0 <= pt[0] <= n1 and e0 <= pt[1] <= e1 and inside(pt, poly) for poly, n0, n1, e0, e1 in drawn)
+        widths = {"Fyrisån": 30.0, "Sävjaån": 10.0, "Hågaån": 5.0}
+        for el in self.osm.elements:
+            tags = el.get("tags", {})
+            if el["type"] != "way" or tags.get("waterway") != "river" or tags.get("name") not in widths or tags.get("tunnel"):
+                continue
+            pts = Osm.line(el)
+            for a, b in zip(pts, pts[1:]):
+                if (self.in_map(a) or self.in_map(b)) and not (wet(a) and wet(b)):
+                    for poly in thick_line([a, b], widths[tags["name"]]):
+                        self.water.append((poly, True))
+                        self.count("river drawn from its line, stretches")
+
+        # The river falls at two weirs. Each reach lies at the level the terrain model has for it.
+        weirs = sorted((project(*w)[0] for w in ERA["weirs"]), reverse=True)
+        samples = [[] for _ in range(len(weirs) + 1)]
+        rows = self.terrain.rows
+        def reach(n):
+            for i, w in enumerate(weirs):
+                if n > w:
+                    return i
+            return len(weirs)
+        for poly, is_river in self.water:
+            if not is_river:
+                continue
+            def emit(y, a, b):
+                samples[reach(-HALF + y * GRID_M)].extend(rows[y][a:b:3])
+            self.terrain.cells(poly, emit)
+        levels = ERA["riverLevels"]["levels"]
+        lowest = sorted(samples[-1])
+        offset = lowest[len(lowest) // 2] - levels[-1]
+        dry = levels[-1] + 0.9          # no ground lies lower than the banks of the lowest reach
+        for row in rows:
+            for x in range(GRID):
+                row[x] = max(dry, row[x] - offset)
+        print(f"terrain lowered by {offset:.1f} m to put the river's lowest reach at {levels[-1]} m")
+        self.reach, self.levels = reach, levels
+
+        mask = bytearray(GRID * GRID)
+        for poly, is_river in self.water:
+            if is_river:
+                def emit(y, a, b):
+                    bed = levels[reach(-HALF + y * GRID_M)] - 1.6
+                    row = rows[y]
+                    for x in range(a, b):
+                        row[x] = bed
+                        mask[y * GRID + x] = 1
+            else:
+                level = self.terrain.over(poly)[0]
+                def emit(y, a, b, level=level):
+                    row = rows[y]
+                    for x in range(a, b):
+                        row[x] = level - 1.0
+                        mask[y * GRID + x] = 1
+            self.terrain.cells(poly, emit)
+        # Quays: the ground beside the water stands clear of it.
+        for y in range(3, GRID - 3):
+            base = y * GRID
+            if not any(mask[base:base + GRID]):
+                continue
+            quay = levels[reach(-HALF + y * GRID_M)] + 0.5
+            for x in range(3, GRID - 3):
+                if mask[base + x]:
+                    for dy in range(-3, 4):
+                        row = rows[y + dy]
+                        other = (y + dy) * GRID
+                        for dx in range(-3, 4):
+                            if not mask[other + x + dx] and row[x + dx] < quay:
+                                row[x + dx] = quay
+
+        mesh = Mesh("water", collide=False)
+        for poly, is_river in self.water:
+            if is_river:
+                zs = [levels[reach(p[0])] for p in poly]
+            else:
+                zs = [self.terrain.over(poly)[0] + 1.0 - 0.3] * len(poly)
+            for i, j, k in triangulate(poly):
+                mesh.tri((poly[i][0], poly[i][1], zs[i]), (poly[j][0], poly[j][1], zs[j]), (poly[k][0], poly[k][1], zs[k]), (0, 0, 1), C_WATER)
+        self.extra_meshes.append(mesh)
+
+    # ---- ground, streets and bridges
+
+    def add_segments(self, points):
+        for i in range(len(points) - 1):
+            a, b = points[i], points[i + 1]
+            steps = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) // 25))
+            for s in range(steps + 1):
+                t = s / steps
+                key = (int((a[0] + (b[0] - a[0]) * t) // 50), int((a[1] + (b[1] - a[1]) * t) // 50))
+                self.segments.setdefault(key, set()).add((a, b))
+
+    def nearest_road(self, pt, reach=60.0):
+        """(distance, point on the road) or None."""
+        best = None
+        cells = int(reach // 50) + 1
+        cn, ce = int(pt[0] // 50), int(pt[1] // 50)
+        seen = set()
+        for dn in range(-cells, cells + 1):
+            for de in range(-cells, cells + 1):
+                for seg in self.segments.get((cn + dn, ce + de), ()):
+                    if seg in seen:
+                        continue
+                    seen.add(seg)
+                    a, b = seg
+                    dx, dy = b[0] - a[0], b[1] - a[1]
+                    length2 = dx * dx + dy * dy
+                    t = 0.0 if length2 == 0 else min(1.0, max(0.0, ((pt[0] - a[0]) * dx + (pt[1] - a[1]) * dy) / length2))
+                    q = (a[0] + dx * t, a[1] + dy * t)
+                    d = math.hypot(pt[0] - q[0], pt[1] - q[1])
+                    if d <= reach and (best is None or d < best[0]):
+                        best = (d, q)
+        return best
+
+    def build_ground(self):
+        canvas = self.canvas = Canvas(C_FIELD)
+        osm = self.osm
+
+        for el in osm.elements:
+            tags = el.get("tags", {})
+            colour = C_FOREST if tags.get("landuse") == "forest" or tags.get("natural") == "wood" else C_MEADOW if tags.get("landuse") == "meadow" else None
+            if colour:
+                for ring in Osm.rings(el):
+                    canvas.fill(ring, colour)
+        canvas.fill(self.boundary, C_TOWN)
+
+        self.green = []       # parks and graveyards in town: nothing is built there
+        for el in osm.elements:
+            tags = el.get("tags", {})
+            graves = tags.get("landuse") == "cemetery" or tags.get("amenity") == "grave_yard"
+            if not graves and tags.get("leisure") not in ("park", "garden"):
+                continue
+            for ring in Osm.rings(el):
+                if inside(centroid(ring), self.park_boundary):
+                    canvas.fill(ring, C_CEMETERY if graves else C_PARK)
+                    ns, es = [p[0] for p in ring], [p[1] for p in ring]
+                    self.green.append((ring, min(ns), max(ns), min(es), max(es)))
+
+        bridges = [(b, project(*b["at"])) for b in ERA["bridges"]]
+        country = set(ERA["countryRoads"]["names"])
+        town_kinds = {"primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "pedestrian",
+                      "primary_link", "secondary_link", "tertiary_link"}
+        widths = {"primary": 10.0, "secondary": 10.0, "tertiary": 9.0}
+        streets, roads, squares = [], [], []
+        self.bridge_ways = {b["name"]: [] for b, _ in bridges}
+        for el in osm.elements:
+            tags = el.get("tags", {})
+            kind = tags.get("highway")
+            if el["type"] != "way" or not kind:
+                continue
+            if tags.get("tunnel") or tags.get("layer", "0").startswith("-"):
+                continue
+            pts = Osm.line(el)
+            if len(pts) < 2 or not any(self.in_map(p) for p in pts):
+                continue
+            mid = pts[len(pts) // 2]
+            if tags.get("bridge"):
+                c = centroid(pts)
+                near = [b for b, at in bridges if math.hypot(c[0] - at[0], c[1] - at[1]) < 40.0]
+                if not near:
+                    continue        # a bridge that was not there yet: the street ends at the water
+                self.bridge_ways[near[0]["name"]].append(pts)
+            if kind not in town_kinds:
+                continue
+            if tags.get("area") == "yes" and pts[0] == pts[-1]:
+                if self.in_town(mid):
+                    squares.append(pts)
+                continue
+            if self.in_town(mid) or self.in_town(pts[0]) or self.in_town(pts[-1]):
+                streets.append((pts, widths.get(kind, 7.5)))
+            elif tags.get("name") in country or self.in_outer(mid):
+                roads.append((pts, 6.0))
+        for pts in squares:
+            canvas.fill(pts, C_SQUARE)
+        for pts, width in roads:
+            canvas.line(pts, width, C_ROAD)
+            self.add_segments(pts)
+        for pts, width in streets:
+            canvas.line(pts, width, C_STREET)
+            self.add_segments(pts)
+        # Kept, to be drawn again over the yards of the outer town's houses.
+        self.ways = [(pts, width, C_ROAD) for pts, width in roads] + [(pts, width, C_STREET) for pts, width in streets]
+        self.count("streets", len(streets))
+        self.count("country roads", len(roads))
+
+        for el in osm.elements:
+            tags = el.get("tags", {})
+            if el["type"] == "way" and tags.get("railway") in ("rail", "narrow_gauge") and not tags.get("service") and not tags.get("tunnel"):
+                canvas.line(Osm.line(el), 3.5, C_RAIL)
+                self.ways.append((Osm.line(el), 3.5, C_RAIL))
+
+    def paint_water(self):
+        for poly, _ in self.water:
+            self.canvas.fill(poly, C_WATER)
+
+    def build_bridges(self):
+        mesh = Mesh("bridges")
+        for bridge in ERA["bridges"]:
+            ways = self.bridge_ways.get(bridge["name"]) or []
+            if not ways:
+                print(f"  no bridge found in the map data for {bridge['name']}")
+                continue
+            pts = max(ways, key=lambda w: math.hypot(w[-1][0] - w[0][0], w[-1][1] - w[0][1]))
+            a, b = pts[0], pts[-1]
+            d = math.hypot(b[0] - a[0], b[1] - a[1])
+            ax = ((b[0] - a[0]) / d, (b[1] - a[1]) / d)
+            a = (a[0] - ax[0] * 5.0, a[1] - ax[1] * 5.0)
+            b = (b[0] + ax[0] * 5.0, b[1] + ax[1] * 5.0)
+            za, zb = self.terrain.at(*a) + 0.12, self.terrain.at(*b) + 0.12
+            half = bridge["width"] / 2.0
+            side = (-ax[1], ax[0])
+            def ring(at, z, q0, q1):
+                return [(at[0] + side[0] * q0, at[1] + side[1] * q0, z), (at[0] + side[0] * q1, at[1] + side[1] * q1, z)]
+            def span(q0, q1, low, high, colour):
+                a0, a1 = ring(a, za + low, q0, q1)
+                b0, b1 = ring(b, zb + low, q0, q1)
+                c0, c1 = ring(a, za + high, q0, q1)
+                d0, d1 = ring(b, zb + high, q0, q1)
+                mesh.solid([a0, a1, b1, b0], [c0, c1, d1, d0], colour, with_bottom=True)
+            span(-half, half, -0.9, 0.0, C_BRIDGE)
+            span(-half - 0.3, -half, -0.9, 0.9, C_BRIDGE)
+            span(half, half + 0.3, -0.9, 0.9, C_BRIDGE)
+            mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            self.canvas.line([a, b], bridge["width"], C_STREET)
+            self.labels.append({"location": self.ue(mid[0], mid[1], (za + zb) / 2 + 3.5), "title": bridge["name"], "subtitle": "Bridge", "range": 8000})
+            self.preview.append(([(a[0] + side[0] * half, a[1] + side[1] * half), (b[0] + side[0] * half, b[1] + side[1] * half),
+                                  (b[0] - side[0] * half, b[1] - side[1] * half), (a[0] - side[0] * half, a[1] - side[1] * half)], (200, 196, 186)))
+            self.count("bridges")
+        self.extra_meshes.append(mesh)
+
+    # ---- buildings
+
+    def register(self, poly):
+        ns, es = [p[0] for p in poly], [p[1] for p in poly]
+        index = len(self.footprints)
+        self.footprints.append((poly, min(ns), max(ns), min(es), max(es)))
+        for n in range(int(min(ns) // 50), int(max(ns) // 50) + 1):
+            for e in range(int(min(es) // 50), int(max(es) // 50) + 1):
+                self.footgrid.setdefault((n, e), []).append(index)
+        return index
+
+    def built_on(self, pt, skip=-1):
+        for index in self.footgrid.get((int(pt[0] // 50), int(pt[1] // 50)), ()):
+            poly, n0, n1, e0, e1 = self.footprints[index]
+            if index != skip and n0 <= pt[0] <= n1 and e0 <= pt[1] <= e1 and inside(pt, poly):
+                return True
+        return False
+
+    def label(self, pt, z, title, subtitle, reach):
+        self.labels.append({"location": self.ue(pt[0], pt[1], z), "title": title, "subtitle": subtitle, "range": int(reach * 100)})
+
+    def door_side(self, rect, index):
+        """Which wall the door goes in: the one that faces the nearest street and has nothing built in front of it.
+        Returns (side, floor height, height of the ground outside) or None."""
+        sample = [rect.at(p * rect.L, q * rect.W) for p in (-1, 0, 1) for q in (-1, 0, 1)]
+        low, high = self.terrain.over(sample)
+        floor = high + 0.08
+        best = None
+        for side, (tangent_half, depth, normal, along) in enumerate((
+                (rect.L, rect.W, rect.b, rect.a), (rect.L, rect.W, (-rect.b[0], -rect.b[1]), rect.a),
+                (rect.W, rect.L, rect.a, rect.b), (rect.W, rect.L, (-rect.a[0], -rect.a[1]), rect.b))):
+            if tangent_half < DOOR_W / 2 + WALL_T + 0.4:
+                continue
+            door = (rect.c[0] + normal[0] * depth, rect.c[1] + normal[1] * depth)
+            front = (door[0] + normal[0] * 1.5, door[1] + normal[1] * 1.5)
+            further = (door[0] + normal[0] * 3.5, door[1] + normal[1] * 3.5)
+            if not self.in_map(front, 20) or self.built_on(front, index) or self.built_on(further, index):
+                continue
+            ground = self.terrain.at(*front)
+            if floor - ground > 0.85:
+                continue
+            road = self.nearest_road(door, 45.0)
+            if not road:
+                continue
+            if best is None or road[0] < best[0]:
+                best = (road[0], side, floor, ground)
+        return best[1:] if best else None
+
+    def shell(self, mesh, rect, height, door, wall_colour, roof_colour, title=None, locked=False, trade=None):
+        """A house that can be walked into: walls with a doorway, a floor, a ceiling, a roof, a door and a light."""
+        side, floor, ground = door
+        L, W, t = rect.L, rect.W, WALL_T
+        top, base = floor + height, floor - 2.2
+        half_door = DOOR_W / 2
+        # side 0: +b wall, 1: -b wall (along a); 2: +a wall, 3: -a wall (along b)
+        def wall(which, r0, r1, z0, z1):
+            if which == 0:
+                mesh.box(rect, r0, r1, W - t, W, z0, z1, wall_colour, with_bottom=True)
+            elif which == 1:
+                mesh.box(rect, r0, r1, -W, -W + t, z0, z1, wall_colour, with_bottom=True)
+            elif which == 2:
+                mesh.box(rect, L - t, L, r0, r1, z0, z1, wall_colour, with_bottom=True)
+            else:
+                mesh.box(rect, -L, -L + t, r0, r1, z0, z1, wall_colour, with_bottom=True)
+        for which in range(4):
+            lo, hi = (-L, L) if which < 2 else (-W + t, W - t)
+            if which != side:
+                wall(which, lo, hi, base, top)
+                continue
+            wall(which, lo, -half_door, base, top)
+            wall(which, half_door, hi, base, top)
+            wall(which, -half_door, half_door, floor + DOOR_H, top)
+            wall(which, -half_door, half_door, base, floor)
+        mesh.box(rect, -L + t, L - t, -W + t, W - t, base, floor, C_FLOOR)
+        mesh.box(rect, -L + t, L - t, -W + t, W - t, floor + ROOM_H, floor + ROOM_H + 0.2, C_INSIDE, with_bottom=True)
+        rise = min(4.0, rect.W * 0.7)
+        mesh.gable(rect, top, rise, roof_colour, wall_colour)
+        self.chimney(mesh, rect.at(L * (0.45 if stable(rect.c) % 2 else -0.45), 0.0), top + rise, rect.c)
+
+        normal = (rect.b, (-rect.b[0], -rect.b[1]), rect.a, (-rect.a[0], -rect.a[1]))[side]
+        along = rect.a if side < 2 else rect.b
+        depth = W if side < 2 else L
+        middle = (rect.c[0] + normal[0] * (depth - t / 2), rect.c[1] + normal[1] * (depth - t / 2))
+        hinge = (middle[0] - along[0] * half_door, middle[1] - along[1] * half_door)
+        self.walls.append((rect, floor, top, True))
+        self.fronts.append((middle, normal, floor, title or "", trade))
+        turned = (-along[1], along[0])          # the door's direction after a quarter turn of positive yaw
+        swing = 1 if turned[0] * -normal[0] + turned[1] * -normal[1] > 0 else -1
+        self.doors.append({"location": self.ue(hinge[0], hinge[1], floor), "yaw": round(self.bearing(along), 2), "swing": swing,
+                           "locked": bool(locked), "name": title or ""})
+        if floor - ground > 0.3:        # a step up to the door
+            out = (rect.c[0] + normal[0] * (depth + 0.5), rect.c[1] + normal[1] * (depth + 0.5))
+            step = Rect(out, along, 0.9, 0.5)
+            mesh.box(step, -step.L, step.L, -step.W, step.W, base, floor - (floor - ground) / 2, C_BRIDGE)
+        self.lights.append({"location": self.ue(rect.c[0], rect.c[1], floor + ROOM_H - 0.4), "radius": int((max(L, W) + 2.0) * 130)})
+        self.count("doors")
+        if locked:
+            self.count("locked doors")
+        return middle, floor
+
+    def block(self, mesh, rect, height, wall_colour, roof_colour, roof=True, chimney=True):
+        low, high = self.terrain.over(rect.corners())
+        top = (low + high) / 2 + height
+        mesh.box(rect, -rect.L, rect.L, -rect.W, rect.W, low - 1.0, top, wall_colour, roof_colour)
+        rise = min(4.5, rect.W * 0.7) if roof else 0.0
+        self.walls.append((rect, (low + high) / 2, top, False))
+        if roof:
+            mesh.gable(rect, top, rise, roof_colour, wall_colour)
+        if chimney:
+            # One on a house, one towards each end of a long one.
+            for p in ((-0.5, 0.5) if rect.L > 14.0 else (0.45 if stable(rect.c) % 2 else -0.45,)):
+                self.chimney(mesh, rect.at(rect.L * p, 0.0), top + rise, (rect.c, p))
+        return top
+
+    def build_buildings(self):
+        skip_kinds = {"roof", "garage", "garages", "carport", "kiosk", "parking", "service", "container", "greenhouse",
+                      "bicycle_parking", "construction", "no", "ruins", "bunker", "transformer_tower", "static_caravan"}
+        landmarks = {b["osm"]: b for b in ERA["landmarks"]["buildings"]}
+        candidates = []
+        for key, el in self.osm.by_id.items():
+            tags = el.get("tags", {})
+            if "building" not in tags:
+                continue
+            rings = Osm.rings(el)
+            if not rings:
+                continue
+            poly = clean(max(rings, key=lambda r: abs(area2(r))))
+            if len(poly) < 3:
+                continue
+            c = centroid(poly)
+            if not self.in_map(c, 15):
+                continue
+            mark = landmarks.get(key)
+            if not mark:
+                if tags["building"] in skip_kinds or tags.get("location") == "underground":
+                    continue
+                if not self.in_town(c):
+                    # The outer town: houses of a house's size, fewer and fewer towards the fields.
+                    if not 30.0 <= abs(area2(poly)) / 2.0 <= ERA["outerTown"]["largestHouse"] or not self.in_outer(c, key):
+                        continue
+                n0, n1, e0, e1 = self.castle_ground
+                if n0 <= c[0] <= n1 and e0 <= c[1] <= e1:
+                    self.count("houses left out of the castle's grounds")
+                    continue
+                if any(n0 <= c[0] <= n1 and e0 <= c[1] <= e1 and inside(c, ring) for ring, n0, n1, e0, e1 in self.green):
+                    self.count("houses left out of parks")
+                    continue
+            candidates.append((key, poly, c, abs(area2(poly)) / 2.0, mark))
+        missing = set(landmarks) - {c[0] for c in candidates}
+        for key in sorted(missing):
+            print(f"  landmark not in the map data: {key} {landmarks[key]['title']}")
+
+        houses = []
+        for key, poly, c, size, mark in candidates:
+            index = self.register(poly)
+            houses.append((key, poly, c, size, mark, index))
+            if not mark and not self.in_town(c):
+                # A yard of trodden earth round each house of the outer town.
+                rect = bounding_rect(poly)
+                if rect:
+                    self.canvas.fill(rect.corners(6.0), C_TOWN)
+                self.count("houses of the outer town")
+        for pts, width, colour in self.ways:
+            self.canvas.line(pts, width, colour)
+
+        # Houses that could be walked into: plain rectangles of a house's size with a free wall towards a street.
+        open_houses = {}
+        for key, poly, c, size, mark, index in houses:
+            if mark or not 40.0 <= size <= 650.0:
+                continue
+            rect = bounding_rect(poly)
+            if not rect or rect.area > size * 1.3 or rect.W < 2.6:
+                continue
+            door = self.door_side(rect, index)
+            if door:
+                open_houses[key] = (rect, door)
+
+        # The trades take the nearest such house each.
+        trades = {}
+        for trade in ERA["establishments"]["list"]:
+            at = project(*trade["near"])
+            free = [(math.hypot(r.c[0] - at[0], r.c[1] - at[1]), k) for k, (r, _) in open_houses.items() if k not in trades]
+            if not free or min(free)[0] > 400.0:
+                print(f"  no house found for {trade['title']}")
+                continue
+            trades[min(free)[1]] = trade
+        self.count("trades and public houses", len(trades))
+
+        for key, poly, c, size, mark, index in houses:
+            mesh = self.tile(c)
+            seed = stable(key)
+            far = math.hypot(c[0] - self.centre[0], c[1] - self.centre[1])
+            if size < 50:
+                storeys = 1
+            elif far < 500:
+                storeys = 3 if seed % 100 < 30 else 2 if seed % 100 < 85 else 1
+            else:
+                storeys = 2 if seed % 100 < 40 else 1
+            height = storeys * 3.0 + 0.5
+            if mark:
+                self.landmark(mesh, poly, c, mark)
+                self.preview.append((poly, (176, 40, 40)))
+                self.count("landmarks")
+                continue
+            trade = trades.get(key)
+            old = self.in_town(c)
+            chosen = key in open_houses and (trade or (seed >> 8) % 100 < (34 if old else 7))
+            if chosen:
+                rect, door = open_houses[key]
+                locked = trade.get("locked", False) if trade else (seed >> 16) % 100 < 35
+                middle, floor = self.shell(mesh, rect, height, door, C_WALL_SHOP if trade else C_WALL_ENTER, C_ROOF,
+                                           trade["title"] if trade else "", locked, trade)
+                if trade:
+                    self.label(middle, floor + 3.4, trade["title"], trade["subtitle"], 70)
+                self.preview.append((rect.corners(), (214, 140, 40) if trade else (150, 96, 44)))
+                self.count("houses that can be entered")
+                continue
+            rect = bounding_rect(poly)
+            if rect and rect.area <= size * 1.25 and size < 900:
+                self.block(mesh, rect, height, C_WALL if size >= 50 and (old or seed % 5 == 0) else C_WALL_WOOD, C_ROOF, chimney=size >= 50)     # the small ones are sheds
+                self.preview.append((rect.corners(), (70, 66, 62)))
+            else:
+                low, high = self.terrain.over(poly)
+                mesh.extrude(poly, low - 1.0, high + height, C_WALL, C_ROOF)
+                self.outlines.append((poly, high, high + height))
+                if inside(c, poly):
+                    self.chimney(mesh, c, high + height, key)
+                self.preview.append((poly, (70, 66, 62)))
+            self.count("houses")
+
+    def landmark(self, mesh, poly, c, mark):
+        low, high = self.terrain.over(poly)
+        top = high + mark["height"]
+        mesh.extrude(poly, low - 1.0, top, C_WALL_LANDMARK, C_ROOF_LANDMARK)
+        rect = bounding_rect(poly)
+        style = mark.get("style")
+        peak = top
+        if style in ("cathedral", "church") and rect:
+            # The west end has the tower(s); the long side runs east and west.
+            west = -1.0 if (rect.a[1] > 0) else 1.0
+            nave = Rect(rect.c, rect.a, rect.L * 0.96, rect.W * (0.45 if style == "cathedral" else 0.8))
+            mesh.gable(nave, top, mark["height"] * 0.35, C_ROOF_LANDMARK, C_WALL_LANDMARK, 0.0)
+            if style == "cathedral":
+                for q in (-1, 1):
+                    tower = Rect(rect.at(west * (rect.L - 6.5), q * (rect.W * 0.42)), rect.a, 6.0, 6.0)
+                    mesh.box(tower, -6, 6, -6, 6, top - 1, top + 34, C_WALL_LANDMARK, C_ROOF_LANDMARK)
+                    mesh.pyramid(tower, top + 34, 32, C_ROOF_LANDMARK)
+                peak = top + 66
+                self.flock(rect.c, peak - 6.0, mark["title"], 40)
+            else:
+                tower = Rect(rect.at(west * (rect.L - 3.5), 0), rect.a, 3.5, 3.5)
+                mesh.box(tower, -3.5, 3.5, -3.5, 3.5, top - 1, top + 10, C_WALL_LANDMARK, C_ROOF_LANDMARK)
+                mesh.pyramid(tower, top + 10, 9, C_ROOF_LANDMARK)
+                peak = top + 19
+                self.flock(rect.c, peak + 6.0, mark["title"])
+        elif style == "cupola" and rect:
+            drum = Rect(rect.c, rect.a, 4.5, 4.5)
+            mesh.box(drum, -4.5, 4.5, -4.5, 4.5, top - 0.5, top + 5, C_WALL_LANDMARK, C_ROOF_LANDMARK)
+            mesh.pyramid(drum, top + 5, 5, C_ROOF_LANDMARK)
+            peak = top + 10
+        self.label(c, peak + 4.0, mark["title"], mark["subtitle"], mark.get("range", 200))
+        self.outlines.append((poly, high, top))
+        self.peaks.append((c, peak, mark["title"]))
+        if "Centralstation" in mark["title"]:
+            self.stand_near(c, mark["title"])
+
+    def build_placed(self):
+        for item in ERA["placed"]["buildings"]:
+            rect = rect_of(item["at"], item["size"], item["bearing"])
+            if not self.in_map(rect.c, 30):
+                print(f"  outside the map: {item.get('title') or item.get('attach')}")
+                continue
+            mesh = self.tile(rect.c)
+            index = self.register(rect.corners())
+            door = self.door_side(rect, index) if item.get("enter") else None
+            if door:
+                middle, floor = self.shell(mesh, rect, item["height"], door, C_WALL_ENTER, C_ROOF, item.get("title", ""))
+                top = floor + item["height"]
+            else:
+                top = self.block(mesh, rect, item["height"], C_WALL_LANDMARK, C_ROOF_LANDMARK)
+            if item.get("label"):
+                self.label(rect.c, top + 7.0, item["title"], item["subtitle"], item.get("range", 200))
+            self.preview.append((rect.corners(), (176, 40, 40)))
+            self.count("placed buildings")
+
+    def build_farms(self):
+        for farm in ERA["farms"]:
+            at = project(*farm["at"])
+            if not self.in_map(at, 80) or self.in_town(at):
+                print(f"  farm outside the countryside of the map: {farm['title']}")
+                continue
+            seed = stable(farm["title"])
+            turn = math.radians(seed % 180)
+            axis = (math.cos(turn), math.sin(turn))
+            side = (-axis[1], axis[0])
+            road = self.nearest_road(at, 600.0)
+            if road:        # a track from the farm to the road
+                self.canvas.line([at, road[1]], 3.5, C_ROAD)
+                self.add_segments([at, road[1]])
+            mesh = self.tile(at)
+            yard = [(at[0] + axis[0] * p + side[0] * q, at[1] + axis[1] * p + side[1] * q) for p, q in ((-30, -24), (30, -24), (30, 24), (-30, 24))]
+            self.canvas.fill(yard, C_TOWN)
+            house = Rect((at[0] + side[0] * 14, at[1] + side[1] * 14), axis, 8.0, 4.5)
+            barn = Rect((at[0] - side[0] * 14, at[1] - side[1] * 14), axis, 13.0, 5.5)
+            shed = Rect((at[0] + axis[0] * 22, at[1] + axis[1] * 22), side, 5.0, 3.0)
+            for rect in (house, barn, shed):
+                self.register(rect.corners())
+            door = self.door_side(house, len(self.footprints) - 3)
+            if door:
+                middle, floor = self.shell(mesh, house, 4.0, door, C_WALL_ENTER, C_ROOF, farm["title"], (seed >> 8) % 100 < 30)
+                self.preview.append((house.corners(), (150, 96, 44)))
+            else:
+                self.block(mesh, house, 4.0, C_WALL_WOOD, C_ROOF)
+                self.preview.append((house.corners(), (70, 66, 62)))
+            self.block(mesh, barn, 5.0, C_WALL_WOOD, C_ROOF, chimney=False)
+            self.block(mesh, shed, 3.0, C_WALL_WOOD, C_ROOF, chimney=False)
+            self.preview.append((barn.corners(), (70, 66, 62)))
+            self.preview.append((shed.corners(), (70, 66, 62)))
+            self.label(at, self.terrain.at(*at) + 9.0, farm["title"], "Farm", 250)
+            self.count("farms")
+
+    def build_castle(self):
+        """Castle Gyllencreutz outside the town: the castle of L_Gyllencreutz (see castle_shape.py) on its hill, behind
+        its fence. Going in through the gate travels to the guild's own castle."""
+        site = ERA["castleGyllencreutz"]
+        at = project(*site["at"])
+        # On a point of the landscape's grid, so that the same heights serve the guild's own castle level.
+        at = (round(at[0] / GRID_M) * GRID_M, round(at[1] / GRID_M) * GRID_M)
+        shape = load_castle_shape()
+        if site["gateBearing"] % 360 != 180:
+            raise RuntimeError("The castle's gate must face south (gateBearing 180): L_Gyllencreutz shows the town around it unturned")
+        turn = math.radians(site["gateBearing"] + 180.0)       # the castle's own gate faces south
+        cos, sin = math.cos(turn), math.sin(turn)
+        def world(x, y):
+            return at[0] + x * cos - y * sin, at[1] + x * sin + y * cos
+        south, west, north, east = shape.fence
+        level = self.terrain.at(*world(south - 6.0, 0.0))
+
+        # The ground: level inside the fence with the hill in the middle, easing into the land around.
+        reach = max(-south, north, -west, east) + 60.0
+        rows = self.terrain.rows
+        for ni in range(max(0, int((at[0] - reach + HALF) / GRID_M)), min(GRID, int((at[0] + reach + HALF) / GRID_M) + 2)):
+            n = -HALF + ni * GRID_M - at[0]
+            row = rows[ni]
+            for ei in range(max(0, int((at[1] - reach + HALF) / GRID_M)), min(GRID, int((at[1] + reach + HALF) / GRID_M) + 2)):
+                e = -HALF + ei * GRID_M - at[1]
+                x, y = n * cos + e * sin, -n * sin + e * cos
+                out = math.hypot(max(south - 3.0 - x, 0.0, x - north - 3.0), max(west - 3.0 - y, 0.0, y - east - 3.0))
+                if out >= 45.0:
+                    continue
+                target = level + (shape.ground(x, y) - shape.base if out <= 0.0 else 0.0)
+                t = out / 45.0
+                weight = 1.0 - t * t * (3.0 - 2.0 * t)
+                row[ei] = row[ei] * (1.0 - weight) + target * weight
+
+        solid, trim, stops = Mesh("castle", at), Mesh("castle_trim", at, collide=False), Mesh("castle_stops", at)
+        stops.hidden = True
+        sides = 16
+        circle = [(0.5 * math.cos(i * 2 * math.pi / sides), 0.5 * math.sin(i * 2 * math.pi / sides)) for i in range(sides)]
+        for block in shape.blocks:
+            mesh = stops if block.hidden else solid if block.collide else trim
+            linear = shape.colours.get(block.look, (0.3, 0.3, 0.3))
+            colour = tuple(min(255, int(round(255.0 * (c ** (1.0 / 2.2))))) for c in linear)
+            def put(x, y, z, block=block):
+                px, py, pz = block.point(x, y, z)
+                n, e = world(px, py)
+                return n, e, level + pz
+            if block.kind == "cube":
+                ring = ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5))
+                mesh.solid([put(x, y, -0.5) for x, y in ring], [put(x, y, 0.5) for x, y in ring], colour, with_bottom=True)
+            elif block.kind == "cylinder":
+                mesh.solid([put(x, y, -0.5) for x, y in circle], [put(x, y, 0.5) for x, y in circle], colour, with_bottom=True)
+            elif block.kind == "cone":
+                mesh.cone([put(x, y, -0.5) for x, y in circle], put(0.0, 0.0, 0.5), colour)
+        self.extra_meshes += [solid, trim, stops]
+        # Smoke from the castle's chimneys and birds round its roofs. The guild's own castle level shows the town's
+        # smoke and birds too, so these are seen there as well.
+        stacks, roof = {}, level
+        for block in shape.blocks:
+            px, py, pz = block.point(0.0, 0.0, 0.5)
+            roof = max(roof, level + pz)
+            if block.folder == "Castle/Chimneys":
+                spot = (round(px, 1), round(py, 1))
+                stacks[spot] = max(stacks.get(spot, -1e9), pz)
+        for index, ((px, py), pz) in enumerate(sorted(stacks.items())):
+            if index % 3 != 2:      # two in three of them
+                self.plume(world(px, py) + (level + pz,), stable(("castle chimney", index)), 1.3)
+        self.flock(at, roof + 8.0, "Castle Gyllencreutz", 44)
+        self.peaks.append((at, roof, "Castle Gyllencreutz"))
+        self.count("castle blocks", len(shape.blocks))
+
+        # For L_Gyllencreutz: the same land with that level's castle in the middle of it. The top of the hill is left
+        # open there (the dungeon is under it), as CreateGyllencreutzGreybox.py has it.
+        g = shape.globals
+        self.hub = {"at": at, "level": level, "base": shape.base,
+                    "pit": (g["XA"], g["XB"], g["YH"], g["HILL"] - 0.08, -0.6),
+                    "fence": [south, west, north, east]}
+
+        fence = [world(south, west), world(north, west), world(north, east), world(south, east)]
+        # No house within 30 m of the fence, nor on the way out of the gate.
+        self.castle_ground = (at[0] + south - 60.0, at[0] + north + 30.0, at[1] + west - 30.0, at[1] + east + 30.0)
+        self.register(fence)
+        self.canvas.fill(fence, C_PARK)
+        self.preview.append((fence, (120, 60, 140)))
+        gate = world(south, 0.0)
+        self.travel.append({"location": self.ue(gate[0], gate[1], level + 1.0), "worldId": site["worldId"], "displayName": site["title"],
+                            "radius": 270, "seconds": 0.4})
+        self.label(gate, level + 11.0, site["title"], site["subtitle"], 500)
+        facing = self.bearing((-cos, -sin))        # out of the gate, away from the castle
+        for i in range(8):          # arriving from the castle: on the road outside the gate, facing away from it
+            spot = world(south - 11.0 - 3.0 * (i // 4), (i % 4 - 1.5) * 2.5)
+            self.starts.append({"location": self.ue(spot[0], spot[1], self.terrain.at(*spot) + 1.1), "yaw": round(facing, 1)})
+        # The castle's carriages: outside the fence east of the gate, in a row along it.
+        self.stand(world(south - 6.0, 11.0), self.bearing((-sin, cos)), site["title"])
+        outside = world(south - 20.0, 0.0)
+        road = self.nearest_road(outside, 1200.0)
+        way = [world(south + 14.0, 0.0), outside] + ([road[1]] if road else [])
+        self.canvas.line(way, 5.0, C_ROAD)
+        self.ways.append((way, 5.0, C_ROAD))
+        self.add_segments(way[1:])
+
+    def build_areas(self):
+        for area in ERA["areas"]:
+            at = project(*area["at"])
+            if self.in_map(at):
+                self.label(at, self.terrain.at(*at) + 6.0, area["title"], area["subtitle"], area["range"])
+                if area["title"] == "Stora torget":
+                    self.stand_near(at, area["title"])
+
+    # ---- output
+
+    def write(self):
+        os.makedirs(OUT, exist_ok=True)
+        for name in os.listdir(OUT):
+            if name.startswith("mesh_"):
+                os.remove(os.path.join(OUT, name))
+        self.terrain.write(os.path.join(OUT, "height.r16"))
+        self.canvas.write_engine(os.path.join(OUT, "ground.bgra"))
+        self.write_noise(os.path.join(OUT, "smoke_noise.bgra"))
+
+        door = Mesh("door")
+        door.solid([(0, -0.03, 0.02), (DOOR_W - 0.04, -0.03, 0.02), (DOOR_W - 0.04, 0.03, 0.02), (0, 0.03, 0.02)],
+                   [(0, -0.03, DOOR_H - 0.02), (DOOR_W - 0.04, -0.03, DOOR_H - 0.02), (DOOR_W - 0.04, 0.03, DOOR_H - 0.02), (0, 0.03, DOOR_H - 0.02)],
+                   C_DOOR, with_bottom=True)
+        meshes = []
+        for mesh in list(self.tiles.values()) + self.extra_meshes + [self.smoke, self.birds, door]:
+            if mesh.count == 0:
+                continue
+            mesh.write(OUT)
+            meshes.append({"name": mesh.name, "file": f"mesh_{mesh.name}.vmsh", "collide": mesh.collide, "place": mesh.name != "door" and mesh.place, "hidden": mesh.hidden, "look": mesh.look,
+                           "location": self.ue(mesh.origin[0], mesh.origin[1], 0.0), "triangles": mesh.count // 3})
+        # The heights again for L_Gyllencreutz, with the hill's top opened.
+        at, level = self.hub["at"], self.hub["level"]
+        xa, xb, yh, rim, deep = self.hub["pit"]
+        kept = {}
+        for ni in range(int((at[0] + xa + HALF) / GRID_M), int((at[0] + xb + HALF) / GRID_M) + 1):
+            x = -HALF + ni * GRID_M - at[0]
+            for ei in range(int((at[1] - yh + HALF) / GRID_M), int((at[1] + yh + HALF) / GRID_M) + 1):
+                y = -HALF + ei * GRID_M - at[1]
+                kept[(ni, ei)] = self.terrain.rows[ni][ei]
+                self.terrain.rows[ni][ei] = level + (deep if xa < x < xb and -yh < y < yh else rim)
+        self.terrain.write(os.path.join(OUT, "height_hub.r16"))
+        for (ni, ei), value in kept.items():
+            self.terrain.rows[ni][ei] = value
+        hub = {"heightFile": "height_hub.r16",
+               # Where this map's origin is in L_Gyllencreutz, whose own origin is the castle and whose road is at height 0.
+               "originCm": self.ue(-at[0], -at[1], self.hub["base"] - level),
+               "fenceCm": [v * 100.0 for v in self.hub["fence"]],
+               "leaveOut": ["castle", "castle_trim", "castle_stops"]}
+
+        town = {
+            "hub": hub,
+            "sizeCm": SIZE * 100, "height": {"file": "height.r16", "size": GRID, "spacingCm": GRID_M * 100},
+            "ground": {"file": "ground.bgra", "size": TEX},
+            "noise": {"file": "smoke_noise.bgra", "size": NOISE}, "looks": self.looks,
+            "lamps": self.lamps, "sounds": self.sounds, "movers": self.movers, "spinners": self.spinners, "flames": self.flames,
+            "meshes": meshes, "doorMesh": "door", "doors": self.doors, "labels": self.labels, "lights": self.lights,
+            "travel": self.travel, "playerStarts": self.starts, "carriageStands": self.stands, "animals": self.animals,
+        }
+        with open(os.path.join(OUT, "town.json"), "w", encoding="utf-8") as f:
+            json.dump(town, f, ensure_ascii=False, separators=(",", ":"))
+
+        for poly, colour in self.preview:
+            self.canvas.fill(poly, colour)
+        for label in self.labels:
+            n, e = label["location"][0] / 100.0, label["location"][1] / 100.0
+            r = 5.0 if label["range"] >= 20000 else 3.0
+            self.canvas.fill([(n - r, e - r), (n + r, e - r), (n + r, e + r), (n - r, e + r)], (250, 240, 60))
+        self.canvas.write_preview(os.path.join(OUT, "preview.png"))
+
+        triangles = sum(m["triangles"] for m in meshes)
+        print(f"wrote {len(meshes)} meshes ({triangles} triangles), {len(self.doors)} doors, {len(self.labels)} labels, "
+              f"{len(self.lights)} lights, {len(self.starts)} starts to {OUT}")
+        for what in sorted(self.stats):
+            print(f"  {what}: {self.stats[what]}")
+
+
+def main():
+    town = Town()
+    town.build_terrain()
+    town.build_ground()
+    town.build_castle()
+    town.build_buildings()
+    town.build_placed()
+    town.build_farms()
+    town.build_areas()
+    town.build_life()
+    town.build_animals()
+    town.paint_water()
+    town.build_bridges()
+    # Everything else that makes the town look lived in (town_life.py).
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import town_life
+    town_life.build(town, sys.modules[__name__])
+    town.write()
+    # The stand-in sounds, the first time (MakeSounds.py makes them all anew).
+    import MakeSounds
+    MakeSounds.main(only_missing=True)
+
+
+if __name__ == "__main__":
+    main()

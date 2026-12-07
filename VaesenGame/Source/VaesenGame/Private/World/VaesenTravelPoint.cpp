@@ -54,14 +54,30 @@ void AVaesenTravelPoint::Tick(float DeltaSeconds)
 		return;
 	}
 
-	if (!Pawn || FVector::Dist2D(Pawn->GetActorLocation(), GetActorLocation()) > Radius)
+	// A place to stand at, or (with LeaveBox) a place to stay in.
+	const bool bKeepsIn = LeaveBox.X > 0.0 && LeaveBox.Y > 0.0;
+	bool bBoarding = false;
+	if (Pawn)
+	{
+		const FVector Offset = Pawn->GetActorLocation() - GetActorLocation();
+		bBoarding = bKeepsIn ? FMath::Abs(Offset.X) > LeaveBox.X || FMath::Abs(Offset.Y) > LeaveBox.Y : Offset.Size2D() <= Radius;
+	}
+
+	if (!bBoarding)
 	{
 		Stood = 0.0f;
 		return;
 	}
 
 	Stood += DeltaSeconds;
-	Say(FString::Printf(TEXT("Leaving for %s in %d... (step away to stay)"), *Name, FMath::Max(1, FMath::CeilToInt32(BoardSeconds - Stood))), 0.3f);
+	if (bKeepsIn)
+	{
+		Say(FString::Printf(TEXT("Leaving for %s..."), *Name), 0.3f);
+	}
+	else
+	{
+		Say(FString::Printf(TEXT("Leaving for %s in %d... (step away to stay)"), *Name, FMath::Max(1, FMath::CeilToInt32(BoardSeconds - Stood))), 0.3f);
+	}
 	if (Stood >= BoardSeconds)
 	{
 		bLeaving = true;

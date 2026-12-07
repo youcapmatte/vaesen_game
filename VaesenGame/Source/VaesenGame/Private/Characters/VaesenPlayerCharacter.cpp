@@ -11,6 +11,7 @@
 #include "Player/VaesenPlayerState.h"
 #include "Retargeter/IKRetargeter.h"
 #include "EnhancedInputComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -30,6 +31,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Net/UnrealNetwork.h"
+#include "World/VaesenCarriage.h"
 
 namespace VaesenPlayerCharacter
 {
@@ -84,6 +86,8 @@ void AVaesenPlayerCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 
 	// The owner switches view mode itself; everyone else learns it from the server.
 	DOREPLIFETIME_CONDITION(AVaesenPlayerCharacter, bFirstPerson, COND_SkipOwner);
+	DOREPLIFETIME(AVaesenPlayerCharacter, Carriage);
+	DOREPLIFETIME(AVaesenPlayerCharacter, CarriageSeat);
 }
 
 void AVaesenPlayerCharacter::BeginPlay()
@@ -126,7 +130,7 @@ void AVaesenPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIn
 	}
 	if (JumpAction)
 	{
-		EnhancedInput->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
+		EnhancedInput->BindAction(JumpAction, ETriggerEvent::Started, this, &AVaesenPlayerCharacter::JumpPressed);
 		EnhancedInput->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
 	}
 	if (ZoomAction)
@@ -159,9 +163,78 @@ void AVaesenPlayerCharacter::Move(const FInputActionValue& Value)
 	}
 
 	const FVector2D Input = Value.Get<FVector2D>();
+	if (IsSeated())
+	{
+		// A passenger sits still.
+		return;
+	}
+
 	const FRotator YawRotation(0.f, Controller->GetControlRotation().Yaw, 0.f);
 	AddMovementInput(FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X), Input.Y);
 	AddMovementInput(FRotationMatrix(YawRotation).GetUnitAxis(EAxis::Y), Input.X);
+}
+
+void AVaesenPlayerCharacter::JumpPressed()
+{
+	if (IsSeated())
+	{
+		ServerLeaveSeat();
+	}
+	else
+	{
+		Jump();
+	}
+}
+
+void AVaesenPlayerCharacter::SetSeat(AVaesenCarriage* InCarriage, int32 Seat)
+{
+	if (HasAuthority())
+	{
+		Carriage = InCarriage;
+		CarriageSeat = static_cast<uint8>(FMath::Clamp(Seat, 0, 255));
+		ApplySeat();
+		ForceNetUpdate();
+	}
+}
+
+void AVaesenPlayerCharacter::OnRep_Seat()
+{
+	ApplySeat();
+}
+
+void AVaesenPlayerCharacter::ApplySeat()
+{
+	UCharacterMovementComponent* const Movement = GetCharacterMovement();
+	USceneComponent* const Seat = Carriage ? Carriage->GetSeat(CarriageSeat) : nullptr;
+	if (Seat)
+	{
+		// Fastened to the seat: the carriage carries the character, which neither moves nor is in anyone's way.
+		SeatedIn = Carriage;
+		Movement->StopMovementImmediately();
+		Movement->DisableMovement();
+		// The seat decides where the character is, on the server as here: what the two think is not compared.
+		Movement->bIgnoreClientMovementErrorChecksAndCorrection = true;
+		GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		AttachToComponent(Seat, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+	}
+	else if (SeatedIn.IsValid() || GetAttachParentActor())
+	{
+		SeatedIn.Reset();
+		DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+		// Upright again, whatever slope the carriage stood on.
+		SetActorRotation(FRotator(0.0, GetActorRotation().Yaw, 0.0));
+		GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		Movement->bIgnoreClientMovementErrorChecksAndCorrection = false;
+		Movement->SetMovementMode(MOVE_Falling);
+	}
+}
+
+void AVaesenPlayerCharacter::ServerLeaveSeat_Implementation()
+{
+	if (Carriage)
+	{
+		Carriage->Leave(this);
+	}
 }
 
 void AVaesenPlayerCharacter::Look(const FInputActionValue& Value)

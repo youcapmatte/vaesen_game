@@ -1,0 +1,50 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Kismet/BlueprintFunctionLibrary.h"
+#include "VaesenGreyboxLibrary.generated.h"
+
+class UMaterial;
+class UMaterialExpression;
+class UMaterialInterface;
+class UMaterialParameterCollection;
+class UStaticMesh;
+class UTexture2D;
+
+/**
+ * Makes assets out of what a script worked out, for grey-box maps too big to be built from stretched cubes
+ * (Scripts/Editor/CreateUppsalaGreybox.py): the editor's own scripting can place meshes and textures but not make them
+ * from numbers.
+ */
+UCLASS()
+class UVaesenGreyboxLibrary : public UBlueprintFunctionLibrary
+{
+	GENERATED_BODY()
+
+public:
+	/**
+	 * Makes (or makes anew) a static mesh asset from a .vmsh file: "VMSH", the number of corners (int32), then for
+	 * each corner its place in centimetres (3 floats), its normal (3 floats) and its colour (4 bytes, as on screen).
+	 * Every three corners are a triangle, front face as Unreal has it. The colour ends up as the vertex colour.
+	 *
+	 * bCollide: the mesh stops players exactly as it looks (its triangles are its collision, from both sides), so a
+	 * house with a doorway can be walked into. Returns null (and logs why) if the file doesn't fit.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Vaesen|Greybox")
+	static UStaticMesh* CreateStaticMeshFromFile(const FString& File, const FString& PackagePath, UMaterialInterface* Material, bool bCollide);
+
+	/** Makes (or makes anew) a square texture asset from raw pixels: Size x Size, 4 bytes each (blue, green, red, alpha), row by row. */
+	UFUNCTION(BlueprintCallable, Category = "Vaesen|Greybox")
+	static UTexture2D* CreateTextureFromFile(const FString& File, const FString& PackagePath, int32 Size, bool bTile = false);
+
+	/**
+	 * Makes (or finds) a material parameter collection with a scalar of each of these names, 0 to begin with: what a
+	 * map's ambience tells its materials the hour and the weather through.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Vaesen|Greybox")
+	static UMaterialParameterCollection* CreateParameterCollection(const FString& PackagePath, const TArray<FName>& Scalars);
+
+	/** Adds a node to Material that reads the scalar called Name from Collection. */
+	UFUNCTION(BlueprintCallable, Category = "Vaesen|Greybox")
+	static UMaterialExpression* AddCollectionParameter(UMaterial* Material, UMaterialParameterCollection* Collection, FName Name, int32 X, int32 Y);
+};

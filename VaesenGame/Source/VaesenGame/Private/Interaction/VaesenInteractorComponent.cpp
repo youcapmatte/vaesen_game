@@ -80,7 +80,16 @@ void UVaesenInteractorComponent::PerformInteractionCheck()
 	{
 		if (const AActor* HitActor = Hit.GetActor())
 		{
-			UVaesenInteractionComponent* Interactable = HitActor->FindComponentByClass<UVaesenInteractionComponent>();
+			// An actor with several (a carriage: its driver's box and its cab) is used by the one nearest what was hit.
+			UVaesenInteractionComponent* Interactable = nullptr;
+			TInlineComponentArray<UVaesenInteractionComponent*> Choices(HitActor);
+			for (UVaesenInteractionComponent* const Choice : Choices)
+			{
+				if (!Interactable || FVector::DistSquared(Choice->GetComponentLocation(), Hit.ImpactPoint) < FVector::DistSquared(Interactable->GetComponentLocation(), Hit.ImpactPoint))
+				{
+					Interactable = Choice;
+				}
+			}
 			if (Interactable && Interactable->CanInteract(Character))
 			{
 				Found = Interactable;
