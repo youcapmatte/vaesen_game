@@ -187,6 +187,7 @@ bool UVaesenGameLiftSubsystem::InitGameLift()
 	ProcessParameters->OnStartGameSession.BindLambda([WeakThis](Aws::GameLift::Server::Model::GameSession GameSession)
 	{
 		const FString SessionId = UTF8_TO_TCHAR(GameSession.GetGameSessionId());
+		const FString SessionName = UTF8_TO_TCHAR(GameSession.GetName());
 		FString WorldId;
 		FString Map;
 
@@ -206,10 +207,11 @@ bool UVaesenGameLiftSubsystem::InitGameLift()
 			}
 		}
 
-		AsyncTask(ENamedThreads::GameThread, [WeakThis, SessionId, WorldId, Map]()
+		AsyncTask(ENamedThreads::GameThread, [WeakThis, SessionId, SessionName, WorldId, Map]()
 		{
 			if (UVaesenGameLiftSubsystem* This = WeakThis.Get())
 			{
+				This->GameSessionName = SessionName;
 				This->HandleStartGameSession(SessionId, WorldId, Map);
 			}
 		});

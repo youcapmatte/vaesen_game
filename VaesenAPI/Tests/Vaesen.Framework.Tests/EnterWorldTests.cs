@@ -161,6 +161,108 @@ public sealed class EnterWorldTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Travel_TakesTheCharacterToAnotherWorld_AndALateLeaveFromTheOldOneChangesNothing()
+    {
+        _factory.GameLift.Activate(HubSession);
+        await EnterAsync();
+        _factory.GameLift.Activate("town");
+
+        // The carriage: the character travels to a shared world, which becomes where it is.
+        var travel = await _client.PostAsJsonAsync("/api/sessions/worlds/town/travel", new { characterId = _character.Id });
+        Assert.Equal(HttpStatusCode.OK, travel.StatusCode);
+        Assert.Equal(("town", "town"), ((await GetCharacterAsync()).LastLocation!.WorldId, (await GetCharacterAsync()).LastLocation!.SessionName));
+
+        // The hub's server then reports that the character left it. It is in the town by now: nothing changes.
+        var late = await _admin.PostAsJsonAsync($"/api/sessions/server/characters/{_character.Id}/left", new { sessionName = HubSession });
+        Assert.Equal(HttpStatusCode.OK, late.StatusCode);
+        Assert.Null((await GetCharacterAsync()).LastLocation!.LeftAt);
+        var guild = (await (await _admin.GetAsync($"/api/guilds/{_guild.Id}")).ReadResultAsync<Guild>()).Result!;
+        Assert.Equal(_player.Id, guild.GetPlayerOf(_character.Id));
+
+        // When the town's own server reports it gone, it is gone.
+        await _admin.PostAsJsonAsync($"/api/sessions/server/characters/{_character.Id}/left", new { sessionName = "town" });
+        Assert.NotNull((await GetCharacterAsync()).LastLocation!.LeftAt);
+
+        // And the carriage home goes to the guild's own hub.
+        await ClaimAsync(_player);
+        var home = await _client.PostAsJsonAsync("/api/sessions/worlds/gyllencreutz/travel", new { characterId = _character.Id });
+        Assert.Equal(HttpStatusCode.OK, home.StatusCode);
+        Assert.Equal(HubSession, (await GetCharacterAsync()).LastLocation!.SessionName);
+
+        // Someone else's character cannot be taken anywhere, nor anyone to a world that is not there.
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.PostAsJsonAsync("/api/sessions/worlds/no-such-world/travel", new { characterId = _character.Id })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Travel_ToTheLevelOfAMystery_NeedsThePlayerToOwnIt_AndGoesToTheGuildsOwnInstance()
+    {
+        const string Mystery = "mystery-fab4b607-d275-460c-bb12-215de2037fae";
+        _factory.GameLift.Activate(HubSession);
+        await EnterAsync();
+
+        // Not bought: no carriage.
+        var refused = await _client.PostAsJsonAsync("/api/sessions/worlds/gruvbo/travel", new { characterId = _character.Id });
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Equal("mystery_required", (await refused.ReadResultAsync<JoinWorldResponse>()).ErrorCode);
+        Assert.DoesNotContain(_factory.GameLift.CreatedSessionNames, name => name.StartsWith("gruvbo", StringComparison.Ordinal));
+
+        // Bought (twice is once): the carriage goes to the guild's own Gruvbo, not one shared with other guilds.
+        await _admin.PutAsync($"/api/accounts/{_player.Id}/mysteries/{Mystery}", null);
+        var bought = (await (await _admin.PutAsync($"/api/accounts/{_player.Id}/mysteries/{Mystery}", null)).ReadResultAsync<Account>()).Result!;
+        Assert.Equal([Mystery], bought.OwnedMysteryIds);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _admin.PutAsync($"/api/accounts/{_player.Id}/mysteries/not-a-mystery", null)).StatusCode);
+
+        var starting = await _client.PostAsJsonAsync("/api/sessions/worlds/gruvbo/travel", new { characterId = _character.Id });
+        Assert.Equal(HttpStatusCode.Accepted, starting.StatusCode);
+        Assert.Contains($"gruvbo-{_guild.Id}", _factory.GameLift.CreatedSessionNames);
+        _factory.GameLift.Activate($"gruvbo-{_guild.Id}");
+        var there = await _client.PostAsJsonAsync("/api/sessions/worlds/gruvbo/travel", new { characterId = _character.Id });
+        Assert.Equal(HttpStatusCode.OK, there.StatusCode);
+        Assert.Equal($"gruvbo-{_guild.Id}", (await GetCharacterAsync()).LastLocation!.SessionName);
+
+        // A guild's own world is not joined by its id alone.
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.PostAsync("/api/sessions/worlds/gruvbo/join", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Inventory_SavedByTheServer_IsThereWhenTheCharacterJoinsAgain()
+    {
+        // A character that has never played has none saved: the game gives it what a new character gets.
+        Assert.Null((await GetCharacterAsync()).Inventory);
+
+        var saved = await _admin.PutAsJsonAsync($"/api/sessions/server/characters/{_character.Id}/inventory", new
+        {
+            carried = new object[]
+            {
+                new { item = "/Game/Items/BP_Item_LampOil.BP_Item_LampOil_C", quantity = 2 },
+                new { item = "/Game/Items/BP_Item_HerbPouch.BP_Item_HerbPouch_C", quantity = 1, contents = new[] { new { item = "/Game/Items/BP_Item_Yarrow.BP_Item_Yarrow_C", quantity = 5 } } },
+            },
+            equipped = new[] { new { slot = "MainHand", item = "/Game/Items/BP_Item_Lantern.BP_Item_Lantern_C" } },
+            quickSlots = new string?[] { "/Game/Items/BP_Item_LampOil.BP_Item_LampOil_C", null },
+        });
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+
+        // What the server reads when the character joins a world.
+        var joined = (await (await _admin.GetAsync($"/api/sessions/server/characters/{_character.Id}")).ReadResultAsync<Character>()).Result!;
+        Assert.Equal(2, joined.Inventory!.Carried[0].Quantity);
+        Assert.Equal(5, joined.Inventory.Carried[1].Contents![0].Quantity);
+        Assert.Equal(("MainHand", "/Game/Items/BP_Item_Lantern.BP_Item_Lantern_C"), (joined.Inventory.Equipped[0].Slot, joined.Inventory.Equipped[0].Item));
+        Assert.Equal(new string?[] { "/Game/Items/BP_Item_LampOil.BP_Item_LampOil_C", null }, joined.Inventory.QuickSlots);
+
+        // Saving again replaces it, an empty inventory included; saving does not disturb where the character is.
+        _factory.GameLift.Activate(HubSession);
+        await EnterAsync();
+        await _admin.PutAsJsonAsync($"/api/sessions/server/characters/{_character.Id}/inventory", new { carried = Array.Empty<object>() });
+        var after = await GetCharacterAsync();
+        Assert.Empty(after.Inventory!.Carried);
+        Assert.Equal(HubSession, after.LastLocation!.SessionName);
+
+        // Nonsense is refused, and so is a character that is not there.
+        Assert.Equal(HttpStatusCode.BadRequest, (await _admin.PutAsJsonAsync($"/api/sessions/server/characters/{_character.Id}/inventory", new { carried = new[] { new { item = "", quantity = 1 } } })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _admin.PutAsJsonAsync("/api/sessions/server/characters/character-00000000-0000-0000-0000-000000000000/inventory", new { carried = Array.Empty<object>() })).StatusCode);
+    }
+
+    [Fact]
     public async Task Heartbeat_KeepsTheClaim()
     {
         var other = (await (await _admin.PostAsJsonAsync("/api/accounts", new { username = "Johan" })).ReadResultAsync<Account>()).Result!;

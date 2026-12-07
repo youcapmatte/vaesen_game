@@ -14,15 +14,22 @@ Framework/
     Api/                      ToActionResult (ResultBase -> HTTP status), [DevelopmentOnly]
     Services/                 CoreServiceExtensions.AddCoreServices
   Vaesen.Framework.Common/    Accounts, guilds, characters, billing, dev login
-    Models/ Repositorys/ Services/ Api/ (AccountController, GuildController, CharacterController, IdentityController, DevController)
+    Models/ Repositorys/ Services/ Api/ (AccountController, GuildController, CharacterController, GameVersionController, IdentityController, DevController)
     Services/CommonServiceExtensions.AddCommonServices (+ AddDevServices in Development)
   Vaesen.Framework.GameLift/  Worlds and joining them via GameLift
     Models/ Services/ Api/ (SessionController)
     Services/GameLiftServiceExtensions.AddGameLiftServices
+  Vaesen.Framework.Mystery/   The mystery engine: canon content, assignment, generation on the Anthropic API, validator
+    Content/vaesen/           The Vaesen content pack (creatures, places, levels, conflicts, canonical characters)
+    Services/MysteryServiceExtensions.AddMysteryServices; see its README.md
 Api/
   Vaesen.Api/                 Program.cs + appsettings: registers the framework libraries and their controllers
 Tests/
   Vaesen.Framework.Tests/     Endpoint tests (in-memory stores), mapping tests, store contract tests
+  Vaesen.Framework.Mystery.Tests/  Content, assignment, validator, pipeline (scripted model) and Anthropic client tests
+Tools/
+  Vaesen.Mystery.CaseLab/     Generate and inspect mysteries offline
+  Vaesen.Mystery.ContentTool/ Validate, approve and generate canon content
 docs/
   DynamoDB.md                 Table design, AWS setup, repositories
 ```
@@ -41,6 +48,37 @@ Every response has the same shape:
 ```json
 { "success": true, "result": { ... }, "errorMessage": "", "errorCode": null }
 ```
+
+## Game versions
+
+`Config<GameVersion>` is one document (`config-gameversion`) with every client build released, per platform
+(`Win64`, `Mac`, `Linux`). `Config<T>` and `ConfigRepository<T>` (Framework.Core) can hold other one-of-a-kind settings
+the same way.
+
+Each release has a `version`, a `releaseDate` (defaults to when it was recorded; a later date schedules it),
+`required`, `withdrawn`, `notes` and the build's size. Nothing else is stored: per platform,
+
+- **latest** is the newest release whose date has passed and that is not withdrawn;
+- **minimum** is the newest such release that is `required`. Older clients are turned away.
+
+| Endpoint | Who | |
+|---|---|---|
+| `GET /api/game-version` | anyone | All platforms: latest, minimum, releases |
+| `GET /api/game-version/{platform}` | anyone | One platform |
+| `POST /api/game-version/{platform}/releases` | admin | Record a release: `{ version, releaseDate?, required, notes, sizeBytes, fileCount }` |
+| `PUT /api/game-version/{platform}/releases/{version}` | admin | Change `releaseDate`, `required`, `withdrawn` or `notes` |
+
+The game client sends `X-Vaesen-Platform` and `X-Vaesen-Version` (its ProjectVersion) with every request.
+`POST /api/sessions/enter` and `.../join` answer **426** with `errorCode` `update_required` when the version is below
+the platform's minimum, or when a minimum exists and the client does not say what it is.
+
+Releases are recorded by `Scripts\ReleaseClient.bat`; see `Launcher\README.md`.
+
+## Deployed test environment
+
+`https://vaesen-api.norsegamingstudio.com` (see `Infra\README.md`). It runs in the Development environment, so the
+dev login works, and asks every caller for `Access:Key` in the `X-Vaesen-Key` header (401 `access_key_required`
+without it; `/health` is open). Locally `Access:Key` is empty and nothing is asked.
 
 ## Running
 

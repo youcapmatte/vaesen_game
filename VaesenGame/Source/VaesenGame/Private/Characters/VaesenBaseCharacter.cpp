@@ -5,6 +5,24 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Inventory/VaesenEquipmentComponent.h"
 #include "Items/VaesenItemTypes.h"
+#include "Net/UnrealNetwork.h"
+#include "Player/VaesenPlayerController.h"
+
+void AVaesenBaseCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AVaesenBaseCharacter, NpcId);
+}
+
+void AVaesenBaseCharacter::MulticastSay_Implementation(const FString& Speaker, const FString& Text)
+{
+	// Each game client has one local player; the server has none to show anything to.
+	const UWorld* const World = GetWorld();
+	if (AVaesenPlayerController* const Player = World ? Cast<AVaesenPlayerController>(World->GetFirstPlayerController()) : nullptr)
+	{
+		Player->ShowSubtitle(this, Speaker, Text);
+	}
+}
 
 AVaesenBaseCharacter::AVaesenBaseCharacter()
 {

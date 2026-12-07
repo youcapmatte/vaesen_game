@@ -123,6 +123,13 @@ private:
 	/** Reloads the roster in the background (no throbber), keeping the selection. Skipped while busy. */
 	void RefreshRoster();
 	void ShowRoster(const TArray<FVaesenRosterEntry>& LoadedRoster, const FString& CharacterIdToSelect);
+
+	/**
+	 * -DevCharacter="Ylva Falk" presses Play on that character as soon as the roster shows it, once per run. With -DevPlayer
+	 * it takes a client from the command line into the world, for tests with several clients.
+	 */
+	void TryDevAutoPlay();
+	static bool bDevAutoPlayDone;
 	FString GetRosterLabel(const FVaesenRosterEntry& Entry) const;
 	bool CanPlay(const FVaesenRosterEntry& Entry) const;
 	const FVaesenGuild* GetSelectedGuild() const;

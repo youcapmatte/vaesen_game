@@ -26,6 +26,8 @@ public static class CoreServiceExtensions
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<ISecurityService, SecurityService>();
         services.AddScoped<ResultExceptionMiddleware>();
+        services.Configure<AccessOptions>(configuration.GetSection(AccessOptions.SectionName));
+        services.AddSingleton<AccessKeyMiddleware>();
 
         // Region and credentials for every AWS client: the "AWS" config section, the AWS profile or the ECS task role.
         services.AddDefaultAWSOptions(configuration.GetAWSOptions());

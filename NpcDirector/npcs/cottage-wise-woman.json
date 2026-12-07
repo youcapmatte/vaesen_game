@@ -1,0 +1,37 @@
+{
+  "name": "Kristina Olsdotter",
+  "alsoCalled": [
+    "the wise woman",
+    "wise woman"
+  ],
+  "role": "Wise woman by the tarn, herbalist and midwife, at The Cottage by the Tarn, Gruvbo.",
+  "forwardness": 0.3,
+  "attitude": 0,
+  "keywords": [
+    "wise",
+    "woman",
+    "tarn",
+    "herbalist",
+    "midwife"
+  ],
+  "voice": {
+    "voiceId": "Xb7hH8MSUJpSbSDYk0k2",
+    "stability": 0.55,
+    "similarity": 0.75,
+    "style": 0.05,
+    "speed": 0.85
+  },
+  "case": {
+    "societyId": "caselab",
+    "mysteryId": "mystery-fab4b607-d275-460c-bb12-215de2037fae",
+    "characterId": "npc-cottage-wise-woman"
+  },
+  "deflection": "[wary] That's not a thing I'll speak of.",
+  "keyterms": [
+    "Gruvbo",
+    "Östansjö",
+    "Hyttbacken",
+    "Storgruvan",
+    "the Society"
+  ]
+}

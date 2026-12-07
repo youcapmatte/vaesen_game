@@ -64,6 +64,14 @@ public sealed class EnterWorldRequest
     public string? CharacterId { get; set; }
 }
 
+/// <summary>Body of the game server's report that a character left it.</summary>
+public sealed class CharacterLeftRequest
+{
+    /// <summary>The instance the server runs (its game session name, which is also its voice room), where it knows it.</summary>
+    [JsonProperty("sessionName")]
+    public string? SessionName { get; set; }
+}
+
 /// <summary>POST api/sessions/server/heartbeat: the characters in a game server's world right now.</summary>
 public sealed class ServerHeartbeatRequest
 {

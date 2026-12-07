@@ -32,8 +32,20 @@ def main():
         if not nodes:
             print("No open Unreal Editor with Remote Execution found (is it running, with Remote Execution on?).")
             return 1
-        remote.open_command_connection(nodes[0]["node_id"])
-        result = remote.run_command(command, unattended=True, exec_mode=remote_execution.MODE_EXEC_FILE)
+        # A game server started from the editor build answers too. A script meant for the editor must never run in
+        # one (it can bring it down), so each process that answers is first asked whether it is an editor.
+        probe = "import unreal; print('IS_EDITOR' if unreal.get_editor_subsystem(unreal.LevelEditorSubsystem) is not None else 'NOT_EDITOR')"
+        result = None
+        for node in nodes:
+            remote.open_command_connection(node["node_id"])
+            answer = remote.run_command(probe, unattended=True, exec_mode=remote_execution.MODE_EXEC_STATEMENT)
+            if any("IS_EDITOR" in entry.get("output", "") for entry in answer.get("output", [])):
+                result = remote.run_command(command, unattended=True, exec_mode=remote_execution.MODE_EXEC_FILE)
+                break
+            remote.close_command_connection()
+        if result is None:
+            print("Only game processes answered; no open Unreal Editor to run the script in.")
+            return 1
         for entry in result.get("output", []):
             print(entry.get("output", "").rstrip())
         if not result.get("success"):

@@ -1,0 +1,36 @@
+{
+  "name": "Ivar Lund",
+  "alsoCalled": [
+    "the old soldier",
+    "old soldier"
+  ],
+  "role": "Old soldier, now night watchman at the mine, at A room at the Ore Wagon, Gruvbo.",
+  "forwardness": 0.3,
+  "attitude": 0,
+  "keywords": [
+    "soldier",
+    "night",
+    "watchman",
+    "mine"
+  ],
+  "voice": {
+    "voiceId": "nPczCjzI2devNBz1zQrb",
+    "stability": 0.55,
+    "similarity": 0.75,
+    "style": 0.05,
+    "speed": 0.85
+  },
+  "case": {
+    "societyId": "caselab",
+    "mysteryId": "mystery-fab4b607-d275-460c-bb12-215de2037fae",
+    "characterId": "npc-inn-old-soldier"
+  },
+  "deflection": "[wary] That's not a thing I'll speak of.",
+  "keyterms": [
+    "Gruvbo",
+    "Östansjö",
+    "Hyttbacken",
+    "Storgruvan",
+    "the Society"
+  ]
+}

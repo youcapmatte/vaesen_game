@@ -95,6 +95,9 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Equipment")
 	bool EquipNew(TSubclassOf<UVaesenEquippableItem> ItemClass);
 
+	/** Server: takes everything off, into nowhere. For putting back what a character wore when it last played. */
+	void ClearAll();
+
 	// --- Requests from the player's machine (the server checks them) ---
 
 	/** Equips the item in slot SlotIndex of Inventory (the player's own, or a container they have open). */

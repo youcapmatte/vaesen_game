@@ -40,7 +40,57 @@ public sealed class Character : BaseCore
     [JsonProperty("lastLocation", NullValueHandling = NullValueHandling.Ignore)]
     public CharacterLocation? LastLocation { get; set; }
 
+    /// <summary>
+    /// What the character carries, wears and has on its quick keys, as the game server last saved it. Null before it has
+    /// played with saving in place: it then starts with what a new character is given.
+    /// </summary>
+    [JsonProperty("inventory", NullValueHandling = NullValueHandling.Ignore)]
+    public CharacterInventory? Inventory { get; set; }
+
     public static string FullName(string firstName, string lastName) => $"{firstName} {lastName}";
+}
+
+/// <summary>
+/// A character's belongings. An item is named by the game's class for it
+/// ("/Game/Vaesen/Blueprints/Items/BP_Item_LampOil.BP_Item_LampOil_C"); the API does not know what the items are.
+/// </summary>
+public sealed class CharacterInventory
+{
+    public const int MaxStacks = 200;
+
+    /// <summary>The stacks carried, in the order the player has them.</summary>
+    [JsonProperty("carried")]
+    public List<ItemStack> Carried { get; set; } = [];
+
+    /// <summary>What is worn or held, by slot ("Head", "MainHand").</summary>
+    [JsonProperty("equipped")]
+    public List<EquippedItem> Equipped { get; set; } = [];
+
+    /// <summary>The kind of item on each quick key; null for an empty one.</summary>
+    [JsonProperty("quickSlots")]
+    public List<string?> QuickSlots { get; set; } = [];
+}
+
+public sealed class ItemStack
+{
+    [JsonProperty("item")]
+    public string Item { get; set; } = "";
+
+    [JsonProperty("quantity")]
+    public int Quantity { get; set; } = 1;
+
+    /// <summary>For a pouch: what is in it.</summary>
+    [JsonProperty("contents", NullValueHandling = NullValueHandling.Ignore)]
+    public List<ItemStack>? Contents { get; set; }
+}
+
+public sealed class EquippedItem
+{
+    [JsonProperty("slot")]
+    public string Slot { get; set; } = "";
+
+    [JsonProperty("item")]
+    public string Item { get; set; } = "";
 }
 
 /// <summary>Where a character is (or was last): which world instance, and when it entered and left.</summary>

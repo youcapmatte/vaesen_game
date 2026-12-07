@@ -41,4 +41,16 @@ public:
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override { return new FVaesenRetargetAnimInstanceProxy(this); }
 	virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* InProxy) override { delete static_cast<FVaesenRetargetAnimInstanceProxy*>(InProxy); }
+
+private:
+	/**
+	 * Keeps the retargeter loaded. The node that uses it is in the proxy, which the garbage collector doesn't look
+	 * into: without this a game (not the editor, which keeps assets) frees the retargeter at the first collection,
+	 * about a minute in, and the animation thread then reads freed memory.
+	 */
+	UPROPERTY(Transient)
+	TObjectPtr<UIKRetargeter> HeldRetargeter;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> HeldSource;
 };

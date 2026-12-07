@@ -1,6 +1,7 @@
 using Amazon.DynamoDBv2;
 using Microsoft.Extensions.Options;
 using Vaesen.Framework.Common.Models;
+using Vaesen.Framework.Core.Models;
 using Vaesen.Framework.Core.Data;
 
 namespace Vaesen.Framework.Common.Repositorys;
@@ -20,6 +21,9 @@ public interface IAccountStore
     /// Fails with <see cref="AccountRepository.UsernameTaken"/> or <see cref="AccountRepository.Auth0UserTaken"/>.
     /// </summary>
     Task<ItemAction<Account>> CreateAsync(Account account, CancellationToken cancellationToken = default);
+
+    /// <summary>Saves a change to an account whose username and Auth0 user are as they were.</summary>
+    Task<ResultBase> UpdateAsync(Account account, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -82,5 +86,11 @@ public sealed class AccountRepository : BaseRepository<Account>, IAccountStore
         }
 
         return CreateItemAsync(account, reservations, cancellationToken);
+    }
+
+    public async Task<ResultBase> UpdateAsync(Account account, CancellationToken cancellationToken = default)
+    {
+        var saved = await UpdateItemAsync(account, cancellationToken).ConfigureAwait(false);
+        return saved.Success ? new ResultBase().Ok() : new ResultBase().Fail(saved.ErrorMessage, saved.ErrorCode);
     }
 }

@@ -1,5 +1,6 @@
 using Vaesen.Framework.Common.Models;
 using Vaesen.Framework.Common.Repositorys;
+using Vaesen.Framework.Core.Data;
 using Vaesen.Framework.Core.Models;
 
 namespace Vaesen.Framework.Tests.Persistence;
@@ -15,6 +16,8 @@ public abstract class StoreContract
     protected abstract IGuildStore Guilds { get; }
 
     protected abstract ICharacterStore Characters { get; }
+
+    protected abstract IConfigStore<GameVersion> GameVersions { get; }
 
     protected virtual void SkipIfUnavailable()
     {
@@ -355,5 +358,35 @@ public abstract class StoreContract
         Assert.Null(await Characters.GetAsync(new Character().Id));
         Assert.Null(await Characters.GetByNameAsync(Unique("Nobody", 16)));
         Assert.Empty(await Characters.ListByGuildAsync(new Guild().Id));
+    }
+
+    [SkippableFact]
+    public async Task Config_IsOneDocument_SavedWithVersionChecks()
+    {
+        SkipIfUnavailable();
+
+        // The table is shared by the tests of a run, so the document may exist already.
+        var config = await GameVersions.GetAsync() ?? new Config<GameVersion>();
+        var platform = Unique("Platform");
+        config.Value.Platforms[platform] = new PlatformReleases
+        {
+            Releases = [new GameRelease { Version = "1.2.3", ReleaseDate = new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc), Required = true }],
+        };
+        Assert.True((await GameVersions.SaveAsync(config)).Success);
+
+        var first = await GameVersions.GetAsync();
+        var second = await GameVersions.GetAsync();
+        Assert.Equal(Config<GameVersion>.FixedId, first!.Id);
+        var release = Assert.Single(first.Value.Platforms[platform].Releases);
+        Assert.Equal("1.2.3", release.Version);
+        Assert.True(release.Required);
+        Assert.Equal(new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc), release.ReleaseDate);
+
+        // Two writers that read the same version: the second one loses.
+        first.Value.Platforms[platform].Releases[0].Withdrawn = true;
+        Assert.True((await GameVersions.SaveAsync(first)).Success);
+        var stale = await GameVersions.SaveAsync(second!);
+        Assert.False(stale.Success);
+        Assert.Equal(ErrorCodes.Conflict, stale.ErrorCode);
     }
 }

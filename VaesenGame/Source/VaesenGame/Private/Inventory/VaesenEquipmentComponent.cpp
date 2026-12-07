@@ -190,6 +190,18 @@ bool UVaesenEquipmentComponent::EquipNew(TSubclassOf<UVaesenEquippableItem> Item
 	return true;
 }
 
+void UVaesenEquipmentComponent::ClearAll()
+{
+	if (!GetOwner()->HasAuthority())
+	{
+		return;
+	}
+	while (!Equipped.IsEmpty())
+	{
+		SetEquipped(Equipped.Last().Slot, nullptr);
+	}
+}
+
 void UVaesenEquipmentComponent::SetEquipped(EVaesenEquipmentSlot Slot, UVaesenEquippableItem* Item)
 {
 	const int32 Index = Equipped.IndexOfByPredicate([Slot](const FVaesenEquippedItem& Each) { return Each.Slot == Slot; });

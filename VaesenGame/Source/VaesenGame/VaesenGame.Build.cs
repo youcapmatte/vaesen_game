@@ -8,9 +8,9 @@ public class VaesenGame : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "AIModule", "UMG", "DeveloperSettings", "HTTP", "SlateCore", "GameplayTags" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "AIModule", "NavigationSystem", "UMG", "DeveloperSettings", "HTTP", "SlateCore", "GameplayTags" });
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "Json", "JsonUtilities", "RenderCore", "RHI", "HairStrandsCore", "IKRig" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "Json", "JsonUtilities", "RenderCore", "RHI", "HairStrandsCore", "IKRig", "VaesenVoice" });
 
 		// The GameLift Server SDK is only compiled into the dedicated server target; clients and the editor never link it.
 		if (Target.Type == TargetType.Server)

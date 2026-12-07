@@ -1,6 +1,7 @@
 #include "Game/VaesenGameModeBase.h"
 
 #include "Characters/VaesenPlayerCharacter.h"
+#include "Dom/JsonObject.h"
 #include "Engine/GameInstance.h"
 #include "Game/VaesenGameState.h"
 #include "GameFramework/Controller.h"
@@ -108,17 +109,33 @@ void AVaesenGameModeBase::LoadCharacterAppearance(AVaesenPlayerState* PlayerStat
 	}
 	// The look comes from the API record, never from the client. Characters made before the creator have none and get
 	// a generated look (the same one every time); so does a character the API can't be asked about.
-	ServerApi->GetCharacterAppearance(CharacterId, [WeakPlayerState = TWeakObjectPtr<AVaesenPlayerState>(PlayerState), CharacterId](const FVaesenAppearance& Loaded)
+	ServerApi->GetCharacter(CharacterId, [WeakPlayerState = TWeakObjectPtr<AVaesenPlayerState>(PlayerState), CharacterId](const TSharedPtr<FJsonObject>& Record)
 	{
 		AVaesenPlayerState* const State = WeakPlayerState.Get();
 		if (!State)
 		{
 			return;
 		}
+		FVaesenAppearance Loaded;
+		const TSharedPtr<FJsonObject>* Look = nullptr;
+		if (Record.IsValid() && Record->TryGetObjectField(TEXT("appearance"), Look))
+		{
+			Loaded = FVaesenAppearance::FromJson(*Look);
+		}
 		State->SetCharacterAppearance(Loaded.IsSet() ? Loaded : AVaesenPlayerCharacter::MakeFallbackAppearance(GetTypeHash(CharacterId)));
+
+		// What it carries is only known (and from then on saved) when the API answered: a character the API could not
+		// be asked about plays with what a new one is given, and none of that is written over what the API holds.
+		if (Record.IsValid())
+		{
+			const TSharedPtr<FJsonObject>* Belongings = nullptr;
+			State->SetSavedInventory(Record->TryGetObjectField(TEXT("inventory"), Belongings) ? *Belongings : nullptr);
+		}
+
 		if (AVaesenPlayerCharacter* const Character = State->GetPawn<AVaesenPlayerCharacter>())
 		{
 			Character->ApplyCharacterAppearance();
+			Character->ApplySavedInventory();
 		}
 	});
 }

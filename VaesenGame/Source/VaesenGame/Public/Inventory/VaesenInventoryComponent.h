@@ -184,6 +184,15 @@ public:
 	 */
 	bool MoveItem(int32 FromIndex, UVaesenInventoryComponent* To, int32 ToIndex, int32 Amount = -1);
 
+	/** Empties it, for putting back what a character had when it last played. */
+	void ClearAll();
+
+	/**
+	 * Puts a new stack of this kind at the end, whatever the capacity: what was saved is what the character had. Into
+	 * Pouch if given (one of this inventory's). Returns the stack.
+	 */
+	UVaesenItem* RestoreStack(TSubclassOf<UVaesenItem> ItemClass, int32 Quantity, UVaesenPouchItem* Pouch = nullptr);
+
 	/** Tips a pouch's contents out into this inventory's slots, as far as they fit. */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Inventory")
 	void EmptyPouch(UVaesenPouchItem* Pouch);

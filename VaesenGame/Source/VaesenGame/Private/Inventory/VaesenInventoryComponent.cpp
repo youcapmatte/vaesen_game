@@ -763,6 +763,40 @@ void UVaesenInventoryComponent::OnRep_Slots()
 	NotifyChanged();
 }
 
+void UVaesenInventoryComponent::ClearAll()
+{
+	if (!GetOwner()->HasAuthority())
+	{
+		return;
+	}
+	for (int32 Index = Slots.Num() - 1; Index >= 0; --Index)
+	{
+		if (Slots.IsValidIndex(Index))
+		{
+			SetSlot(Index, nullptr);
+		}
+	}
+}
+
+UVaesenItem* UVaesenInventoryComponent::RestoreStack(TSubclassOf<UVaesenItem> ItemClass, int32 Quantity, UVaesenPouchItem* Pouch)
+{
+	if (!GetOwner()->HasAuthority() || !ItemClass || Quantity <= 0)
+	{
+		return nullptr;
+	}
+	// From the class defaults: a pouch comes empty, and gets its saved contents after.
+	UVaesenItem* const Item = MakeStack(ItemClass->GetDefaultObject<UVaesenItem>(), Quantity);
+	if (Pouch)
+	{
+		AddToPouchContents(Pouch, Item);
+	}
+	else
+	{
+		SetSlot(Slots.Num(), Item);
+	}
+	return Item;
+}
+
 void UVaesenInventoryComponent::NotifyChanged()
 {
 	OnInventoryUpdated.Broadcast();

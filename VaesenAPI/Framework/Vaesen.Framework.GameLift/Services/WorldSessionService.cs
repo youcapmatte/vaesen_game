@@ -18,6 +18,7 @@ public sealed class WorldSessionService(
     ICharacterStore characters,
     IGuildStore guilds,
     IGuildService guildService,
+    IAccountStore accounts,
     TimeProvider timeProvider,
     IOptions<SessionsOptions> options)
 {
@@ -29,12 +30,14 @@ public sealed class WorldSessionService(
 
     private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
 
+
     /// <summary>Joins a shared world by id (one session for everyone).</summary>
     public async Task<JoinWorldResult> JoinAsync(string worldId, string playerId, CancellationToken cancellationToken)
     {
         var world = FindWorld(worldId);
-        if (world is null || world.IsGuildHub)
+        if (world is null || world.IsPerGuild)
         {
+            // A guild's own world is entered with a character (enter, travel), never by its id alone.
             return JoinWorldResult.UnknownWorld();
         }
 
@@ -99,12 +102,76 @@ public sealed class WorldSessionService(
     }
 
     /// <summary>A game server reports that a character left its world (logged out or lost the connection).</summary>
-    public async Task<bool> CharacterLeftAsync(string characterId, CancellationToken cancellationToken)
+    /// <summary>
+    /// Takes a character its player is playing from where it is to a shared world, such as the level of a case: the
+    /// carriage from the hub. As <see cref="JoinAsync"/>, but for a character, so the world becomes where the character
+    /// is (and its voice room).
+    /// </summary>
+    public async Task<JoinWorldResult> TravelAsync(string accountId, string characterId, string worldId, CancellationToken cancellationToken)
+    {
+        // Any world can be travelled to, the guild's hub included: that is the carriage home.
+        var world = FindWorld(worldId);
+        if (world is null)
+        {
+            return JoinWorldResult.UnknownWorld();
+        }
+
+        var character = Character.IsValidId<Character>(characterId)
+            ? await characters.GetAsync(characterId, cancellationToken).ConfigureAwait(false)
+            : null;
+        if (character is null)
+        {
+            return JoinWorldResult.CharacterNotFound();
+        }
+
+        var guild = await guilds.GetAsync(character.GuildId, cancellationToken).ConfigureAwait(false);
+        if (guild is null || !string.Equals(guild.GetPlayerOf(character.Id), accountId, StringComparison.Ordinal))
+        {
+            return JoinWorldResult.NotYourCharacter();
+        }
+
+        if (!await subscriptions.HasActiveSubscriptionAsync(accountId, cancellationToken))
+        {
+            return JoinWorldResult.NoSubscription();
+        }
+
+        // The level of a mystery: the player must have bought it. Each player is asked as they travel, so everyone
+        // who is there owns it. The run they come to is their guild's.
+        if (!string.IsNullOrWhiteSpace(world.MysteryId)
+            && (await accounts.GetAsync(accountId, cancellationToken).ConfigureAwait(false))?.OwnsMystery(world.MysteryId) != true)
+        {
+            return JoinWorldResult.MysteryNotOwned(world);
+        }
+
+        var sessionName = world.GetSessionName(guild.Id);
+        var result = await JoinInstanceAsync(world, sessionName, guild.Id, character.Id, cancellationToken).ConfigureAwait(false);
+        if (result.Status == JoinWorldStatus.Ready)
+        {
+            await SetLocationAsync(character, new CharacterLocation { WorldId = world.Id, SessionName = sessionName, EnteredAt = Now }, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        return result with { SessionName = sessionName };
+    }
+
+    /// <summary>
+    /// A game server reports that a character left it. <paramref name="sessionName"/> is the instance the server runs,
+    /// where it knows it: a character that travelled between worlds enters the new one before the old one's server
+    /// reports it gone, and that late report must not close its new location or free it for another player.
+    /// </summary>
+    public async Task<bool> CharacterLeftAsync(string characterId, string? sessionName, CancellationToken cancellationToken)
     {
         var character = await characters.GetAsync(characterId, cancellationToken).ConfigureAwait(false);
         if (character is null)
         {
             return false;
+        }
+
+        if (!string.IsNullOrEmpty(sessionName) && character.LastLocation is { LeftAt: null } current
+            && !string.Equals(current.SessionName, sessionName, StringComparison.Ordinal))
+        {
+            // It left that server for another instance, where it still is.
+            return true;
         }
 
         if (character.LastLocation is { LeftAt: null } location)
@@ -198,6 +265,7 @@ public enum JoinWorldStatus
     CharacterNotFound,
     NotYourCharacter,
     NoHub,
+    MysteryNotOwned,
 }
 
 public sealed record JoinWorldResult(JoinWorldStatus Status, WorldDefinition? World, PlayerSessionInfo? PlayerSession)
@@ -212,5 +280,6 @@ public sealed record JoinWorldResult(JoinWorldStatus Status, WorldDefinition? Wo
     public static JoinWorldResult NoSubscription() => new(JoinWorldStatus.NoSubscription, null, null);
     public static JoinWorldResult CharacterNotFound() => new(JoinWorldStatus.CharacterNotFound, null, null);
     public static JoinWorldResult NotYourCharacter() => new(JoinWorldStatus.NotYourCharacter, null, null);
+    public static JoinWorldResult MysteryNotOwned(WorldDefinition world) => new(JoinWorldStatus.MysteryNotOwned, world, null);
     public static JoinWorldResult NoHub() => new(JoinWorldStatus.NoHub, null, null);
 }

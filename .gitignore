@@ -44,3 +44,29 @@ Thumbs.db
 
 # Per-machine script settings (GameLift Anywhere fleet, compute name, ...)
 Scripts/Config.local.bat
+Scripts/Config.local.sh
+
+# ---- Nexus Table ----
+NexusTable/**/bin/
+NexusTable/**/obj/
+NexusTable/**/node_modules/
+NexusTable/**/.next/
+NexusTable/**/.data/
+NexusTable/**/next-env.d.ts
+!NexusTable/Web/.env.example
+NexusTable/**/__pycache__/
+NexusTable/**/.venv/
+NexusTable/**/.pytest_cache/
+!NexusTable/GmAgent/.env.example
+NexusTable/Infra/cdk.out/
+NexusTable/Infra/cdk.context.json
+NexusTable/Infra/secrets.*.json
+!NexusTable/Infra/secrets.example.json
+
+# LiveKit C++ SDK and what is built from it; Scripts/SetupVoice.bat fetches and builds them
+VaesenGame/Plugins/VaesenVoice/Source/ThirdParty/LiveKit/sdk/
+VaesenGame/Plugins/VaesenVoice/Source/ThirdParty/LiveKit/build/
+VaesenGame/Plugins/VaesenVoice/Source/ThirdParty/LiveKit/Win64/
+
+# Cases and worlds the game API keeps on disk while developing
+VaesenAPI/**/.data/

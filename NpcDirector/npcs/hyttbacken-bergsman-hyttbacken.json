@@ -1,0 +1,36 @@
+{
+  "name": "Halvar Berggren",
+  "alsoCalled": [
+    "the Hyttbacken master",
+    "Hyttbacken master"
+  ],
+  "role": "Bergsman of Hyttbacken, who sold half his share to the company, at Hyttbacken Bergsmansgård, Gruvbo.",
+  "forwardness": 0.3,
+  "attitude": 0,
+  "keywords": [
+    "bergsman",
+    "hyttbacken",
+    "share",
+    "company"
+  ],
+  "voice": {
+    "voiceId": "JBFqnCBsd6RMkjVDRZzb",
+    "stability": 0.55,
+    "similarity": 0.75,
+    "style": 0.05,
+    "speed": 0.95
+  },
+  "case": {
+    "societyId": "caselab",
+    "mysteryId": "mystery-fab4b607-d275-460c-bb12-215de2037fae",
+    "characterId": "npc-hyttbacken-bergsman-hyttbacken"
+  },
+  "deflection": "[wary] That's not a thing I'll speak of.",
+  "keyterms": [
+    "Gruvbo",
+    "Östansjö",
+    "Hyttbacken",
+    "Storgruvan",
+    "the Society"
+  ]
+}

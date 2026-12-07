@@ -68,6 +68,7 @@ Every model is stored by the generic `BaseRepository<T>` as **its JSON document*
 | Model (Account, Character, ...) | `{id}`, e.g. `account-3f2b...` | `ITEM` | set by the repository, if indexed | | the model's JSON fields (`username`, `subscription`, `createdAt`, `version`, ...), `Type` |
 | Guild | `guild-...` | `ITEM` | | | `name`, `memberAccountIds`, `characterIds`, `characterAssignments` (`characterId`, `accountId`, `assignedAt`), ... |
 | Character | `character-...` | `ITEM` | `GUILD#{guildId}` | `CHAR#{name}` | `guildId`, `name`, `firstName`, `lastName`, `class`, `healthPoints`, ... |
+| Config (one per type) | `config-{type}`, e.g. `config-gameversion` | `ITEM` | | | `value` (the settings document), `Type = Config<GameVersion>` |
 | Reservation (unique value) | `USERNAME#{lowercase}`, `AUTH0#{auth0UserId}`, `GUILDNAME#{lowercase}`, `CHARNAME#{lowercase}` | `USERNAME`, `AUTH0`, `GUILDNAME`, `CHARNAME` | | | `OwnerId` (the id holding it), `Type = Reservation` |
 
 Every item has a `Type` attribute (`Account`, `Character`, `Reservation`). It isn't needed by the API, but it makes the console readable and helps if you ever export data.

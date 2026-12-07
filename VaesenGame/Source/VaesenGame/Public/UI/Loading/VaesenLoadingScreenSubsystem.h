@@ -6,6 +6,7 @@
 #include "Tickable.h"
 #include "VaesenLoadingScreenSubsystem.generated.h"
 
+class UGameViewportClient;
 class UNetDriver;
 class UPackage;
 class UVaesenLoadingScreenWidget;
@@ -96,7 +97,14 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UPackage> PreloadedMap;
 
+	/** The world in PreloadedMap. Held too, or garbage collection during the travel takes it out of the package. */
+	UPROPERTY(Transient)
+	TObjectPtr<UWorld> PreloadedWorld;
+
 	TSharedPtr<SWidget> ViewportContent;
+
+	/** The viewport ViewportContent was added to, so it is taken out of that one whatever the game instance answers later. */
+	TWeakObjectPtr<UGameViewportClient> ShownIn;
 
 	EPhase Phase = EPhase::Hidden;
 	/** The next map load is one we started without a loading screen. */

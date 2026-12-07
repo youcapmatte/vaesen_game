@@ -1,0 +1,35 @@
+{
+  "name": "Stina Mårtensdotter",
+  "alsoCalled": [
+    "the mistress of Östansjö",
+    "mistress of Östansjö"
+  ],
+  "role": "Farm wife of Östansjö, at Östansjö Bergsmansgård, Gruvbo.",
+  "forwardness": 0.3,
+  "attitude": 0,
+  "keywords": [
+    "farm",
+    "wife",
+    "östansjö"
+  ],
+  "voice": {
+    "voiceId": "pFZP5JQG7iQjIQuC4Bku",
+    "stability": 0.55,
+    "similarity": 0.75,
+    "style": 0.05,
+    "speed": 0.9
+  },
+  "case": {
+    "societyId": "caselab",
+    "mysteryId": "mystery-fab4b607-d275-460c-bb12-215de2037fae",
+    "characterId": "npc-farm-farm-wife"
+  },
+  "deflection": "[wary] That's not a thing I'll speak of.",
+  "keyterms": [
+    "Gruvbo",
+    "Östansjö",
+    "Hyttbacken",
+    "Storgruvan",
+    "the Society"
+  ]
+}

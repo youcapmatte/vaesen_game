@@ -4,6 +4,9 @@ using Vaesen.Framework.Common.Models;
 using Vaesen.Framework.Common.Repositorys;
 using Vaesen.Framework.Common.Services;
 using Vaesen.Framework.Core.Models;
+using Vaesen.Framework.Tests.Fakes;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Vaesen.Framework.Tests;
 
@@ -209,6 +212,48 @@ public sealed class GuildsTests : IAsyncLifetime
         Assert.Equal(GuildService.CharacterTaken, result.ErrorCode);
         Assert.Contains("PlayerX", result.ErrorMessage);
         Assert.Equal(x.Id, (await GetGuildAsync(guild.Id)).GetPlayerOf(y.Id));
+    }
+
+    [Fact]
+    public async Task AssignPlayer_WhenAnotherPlayersClaimLandsFirst_IsMadeAgain()
+    {
+        // Two players press Play at the same moment: both read the guild, K's claim is saved first, and X's save
+        // meets a newer version. X did nothing wrong and must not be turned away.
+        var racing = await UseRacingStoreAsync();
+        var (x, k, guild, y, i) = await CreateGuildWithTwoPlayersAsync();
+        racing.BeforeNextSave = () => AssignAsync(guild, i, k);
+
+        var response = await AssignAsync(guild, y, x);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var final = await GetGuildAsync(guild.Id);
+        Assert.Equal(x.Id, final.GetPlayerOf(y.Id));
+        Assert.Equal(k.Id, final.GetPlayerOf(i.Id));
+    }
+
+    [Fact]
+    public async Task AssignPlayer_WhenAnotherPlayerTakesTheSameCharacterFirst_IsRefusedAsTaken()
+    {
+        var racing = await UseRacingStoreAsync();
+        var (x, k, guild, y, _) = await CreateGuildWithTwoPlayersAsync();
+        racing.BeforeNextSave = () => AssignAsync(guild, y, k);
+
+        var response = await AssignAsync(guild, y, x);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(GuildService.CharacterTaken, (await response.ReadResultAsync<Guild>()).ErrorCode);
+        Assert.Equal(k.Id, (await GetGuildAsync(guild.Id)).GetPlayerOf(y.Id));
+    }
+
+    /// <summary>Starts the API again with a guild store in which a save can be overtaken; the tests' client talks to it.</summary>
+    private async Task<RacingGuildStore> UseRacingStoreAsync()
+    {
+        RacingGuildStore? racing = null;
+        var factory = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton<IGuildStore>(provider => racing = new RacingGuildStore((IGuildStore)provider.GetRequiredService<IAccountStore>()))));
+        _client = factory.CreateClient();
+        await _client.GetAsync($"{Guilds}/guild-00000000-0000-4000-8000-000000000000");    // Any request: the store is made on first use.
+        return racing!;
     }
 
     [Fact]

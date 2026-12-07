@@ -68,6 +68,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Quick Slots")
 	void RequestUse(int32 Index);
 
+	/** Server: the kinds of item on the keys as they were when the character last played (null = an empty key). */
+	void RestoreSlots(const TArray<TSubclassOf<UVaesenItem>>& ItemClasses);
+
 	/** The slots changed: assigned, cleared, more or fewer of them (on the server and the owning player). */
 	UPROPERTY(BlueprintAssignable, Category = "Quick Slots")
 	FVaesenQuickSlotsChanged OnQuickSlotsChanged;

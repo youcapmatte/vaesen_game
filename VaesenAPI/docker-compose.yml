@@ -16,5 +16,18 @@ services:
     volumes:
       - dynamodb-data:/home/dynamodblocal/data
 
+  # In-game voice (Docs/NPC-Dialogue.md). Clients on this PC reach it at ws://127.0.0.1:7880.
+  # For clients on other PCs, set LIVEKIT_NODE_IP to this PC's LAN address (and Voice:Url in the API to match).
+  livekit:
+    image: livekit/livekit-server:v1.9
+    container_name: vaesen-livekit
+    command: "--config /etc/livekit.yaml --node-ip ${LIVEKIT_NODE_IP:-127.0.0.1}"
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "7882:7882/udp"
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+
 volumes:
   dynamodb-data:

@@ -1,0 +1,32 @@
+{
+  "name": "Vilho Jakobsson",
+  "alsoCalled": [],
+  "role": "Farmhand and part-time mine labourer, at Östansjö Bergsmansgård.",
+  "forwardness": 0.3,
+  "attitude": 0,
+  "keywords": [
+    "farmhand",
+    "mine",
+    "labourer"
+  ],
+  "voice": {
+    "voiceId": "bIHbv24MWmeRgasZH58o",
+    "stability": 0.55,
+    "similarity": 0.75,
+    "style": 0.05,
+    "speed": 1.0
+  },
+  "case": {
+    "societyId": "caselab",
+    "mysteryId": "mystery-fab4b607-d275-460c-bb12-215de2037fae",
+    "characterId": "npc-farm-farmhand"
+  },
+  "deflection": "[wary] That's not a thing I'll speak of.",
+  "keyterms": [
+    "Gruvbo",
+    "Östansjö",
+    "Hyttbacken",
+    "Storgruvan",
+    "the Society"
+  ]
+}

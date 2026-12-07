@@ -20,6 +20,12 @@ public interface ICharacterService
 
     /// <summary>Deletes the character: it leaves its guild, whoever played it stops, and its name becomes free again.</summary>
     Task<ResultBase<Character>> DeleteAsync(string characterId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Saves what the character carries, wears and has on its quick keys, as the game server reports it. Whatever was
+    /// saved before is replaced.
+    /// </summary>
+    Task<ResultBase<Character>> SaveInventoryAsync(string characterId, CharacterInventory inventory, CancellationToken cancellationToken = default);
 }
 
 public sealed class CharacterService : ICharacterService
@@ -36,6 +42,44 @@ public sealed class CharacterService : ICharacterService
     }
 
     public IReadOnlyList<string> GetClasses() => _options.Value.EffectiveClasses;
+
+    public async Task<ResultBase<Character>> SaveInventoryAsync(string characterId, CharacterInventory inventory, CancellationToken cancellationToken = default)
+    {
+        var ret = new ResultBase<Character>();
+        ArgumentNullException.ThrowIfNull(inventory);
+        var stacks = inventory.Carried.Sum(s => 1 + (s.Contents?.Count ?? 0));
+        if (stacks > CharacterInventory.MaxStacks || inventory.Equipped.Count > 32 || inventory.QuickSlots.Count > 16
+            || inventory.Carried.Concat(inventory.Carried.SelectMany(s => s.Contents ?? [])).Any(s => string.IsNullOrWhiteSpace(s.Item) || s.Item.Length > 300 || s.Quantity < 1)
+            || inventory.Equipped.Any(e => string.IsNullOrWhiteSpace(e.Item) || string.IsNullOrWhiteSpace(e.Slot)))
+        {
+            return ret.Fail("That is not an inventory that can be saved.", ErrorCodes.Invalid);
+        }
+
+        // Where the character is can be saved at the same moment (it travels, it leaves): on a conflict, read again.
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            var loaded = await GetAsync(characterId, cancellationToken).ConfigureAwait(false);
+            if (!loaded.Success)
+            {
+                return loaded;
+            }
+
+            var character = loaded.Result!;
+            character.Inventory = inventory;
+            var saved = await _characters.UpdateAsync(character, character.Name, cancellationToken).ConfigureAwait(false);
+            if (saved.Success)
+            {
+                return ret.Ok(character);
+            }
+
+            if (saved.ErrorCode != ErrorCodes.Conflict)
+            {
+                return ret.Fail(saved.ErrorMessage, saved.ErrorCode);
+            }
+        }
+
+        return ret.Fail("The character kept changing; its inventory was not saved.", ErrorCodes.Conflict);
+    }
 
     public async Task<ResultBase<Character>> GetAsync(string characterId, CancellationToken cancellationToken = default)
     {

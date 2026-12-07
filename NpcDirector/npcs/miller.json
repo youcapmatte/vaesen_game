@@ -1,0 +1,22 @@
+{
+  "name": "Per Holm",
+  "alsoCalled": ["the miller", "miller", "Holm"],
+  "role": "Miller of Forsby: the grain mill at the rapids, its wheel and race.",
+  "forwardness": 0.3,
+  "attitude": 0,
+  "keywords": ["mill", "wheel", "race", "flour", "dam"],
+  "voice": {
+    "voiceId": "N2lVS1w4EtoT3dr4eOWO",
+    "stability": 0.6,
+    "similarity": 0.75,
+    "style": 0.05,
+    "speed": 0.9
+  },
+  "case": {
+    "societyId": "society-test",
+    "mysteryId": "mystery-00000000-0000-4000-8000-000000000001",
+    "characterId": "npc-case-miller"
+  },
+  "deflection": "[wary] What's that to you?",
+  "keyterms": ["Forsby", "Näck", "the Society"]
+}

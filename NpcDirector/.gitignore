@@ -1,0 +1,5 @@
+.venv/
+__pycache__/
+.env.local
+.pytest_cache/
+evals/

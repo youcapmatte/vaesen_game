@@ -21,6 +21,10 @@
 #include "Interaction/VaesenInteractorComponent.h"
 #include "Inventory/VaesenEquipmentComponent.h"
 #include "Inventory/VaesenInventoryComponent.h"
+#include "Inventory/VaesenInventorySave.h"
+#include "Online/VaesenServerApiSubsystem.h"
+#include "Engine/GameInstance.h"
+#include "TimerManager.h"
 #include "Inventory/VaesenQuickSlotComponent.h"
 #include "Player/VaesenPlayerController.h"
 #include "Materials/MaterialInterface.h"
@@ -341,6 +345,54 @@ void AVaesenPlayerCharacter::PossessedBy(AController* NewController)
 {
 	Super::PossessedBy(NewController);
 	ApplyCharacterAppearance();
+	ApplySavedInventory();
+}
+
+void AVaesenPlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (bInventoryChanged)
+	{
+		SaveInventoryNow();
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void AVaesenPlayerCharacter::ApplySavedInventory()
+{
+	const AVaesenPlayerState* const State = GetPlayerState<AVaesenPlayerState>();
+	if (!HasAuthority() || !State || !State->IsInventoryLoaded() || State->GetCharacterId().IsEmpty() || !SavedInventoryCharacterId.IsEmpty())
+	{
+		return;
+	}
+	SavedInventoryCharacterId = State->GetCharacterId();
+
+	if (const TSharedPtr<FJsonObject>& Saved = State->GetSavedInventory())
+	{
+		VaesenInventorySave::Restore(*this, *Saved);
+	}
+
+	Inventory->OnInventoryUpdated.AddUniqueDynamic(this, &AVaesenPlayerCharacter::MarkInventoryChanged);
+	GetEquipment()->OnEquipmentChanged.AddUniqueDynamic(this, &AVaesenPlayerCharacter::MarkInventoryChanged);
+	QuickSlots->OnQuickSlotsChanged.AddUniqueDynamic(this, &AVaesenPlayerCharacter::MarkInventoryChanged);
+}
+
+void AVaesenPlayerCharacter::MarkInventoryChanged()
+{
+	bInventoryChanged = true;
+	if (!GetWorldTimerManager().IsTimerActive(SaveInventoryTimer))
+	{
+		GetWorldTimerManager().SetTimer(SaveInventoryTimer, this, &AVaesenPlayerCharacter::SaveInventoryNow, 3.0f, false);
+	}
+}
+
+void AVaesenPlayerCharacter::SaveInventoryNow()
+{
+	bInventoryChanged = false;
+	UVaesenServerApiSubsystem* const ServerApi = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVaesenServerApiSubsystem>() : nullptr;
+	if (ServerApi && !SavedInventoryCharacterId.IsEmpty())
+	{
+		ServerApi->SaveInventory(SavedInventoryCharacterId, VaesenInventorySave::ToJson(*this));
+	}
 }
 
 void AVaesenPlayerCharacter::ApplyCharacterAppearance()
@@ -359,6 +411,14 @@ void AVaesenPlayerCharacter::ApplyCharacterAppearance()
 	if (Look.IsSet())
 	{
 		Appearance->SetAppearance(Look);
+	}
+}
+
+void AVaesenPlayerCharacter::ApplyGeneratedAppearance(uint32 Seed)
+{
+	if (HasAuthority())
+	{
+		Appearance->SetAppearance(MakeFallbackAppearance(Seed));
 	}
 }
 

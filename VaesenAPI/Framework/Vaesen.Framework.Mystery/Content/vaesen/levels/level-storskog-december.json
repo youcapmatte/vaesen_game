@@ -1,0 +1,746 @@
+{
+  "region": "Inland Ångermanland, Norrland",
+  "settlementType": "hamlet",
+  "size": 1,
+  "wealth": 1,
+  "month": 12,
+  "terrain": [
+    "forest",
+    "river",
+    "marsh",
+    "mountain"
+  ],
+  "description": "Storskog is a scattering of homesteads along a great northern river, three days upstream from the coast, surrounded by forest that seems to have no end. Every winter the timber companies from the coastal sawmills send crews to fell trees on land they bought cheaply from the farmers, hauling logs down to the river ice to wait for the spring flood. Beyond the last farm there are only marshes, ridges and the camps.",
+  "seasonNotes": "December, the depth of winter. The sun barely clears the ridges for a few hours around noon and the rest is blue twilight and dark. Snow lies thigh-deep in the forest and the river is frozen hard enough for horses. The cold reaches thirty degrees below on still nights, and trees crack like gunshots in the frost. Felling and hauling go on by daylight; the crews come down to the chapel for Christmas only if the weather allows.",
+  "travel": "From Uppsala in December: post coach to Gävle (about 1 day), post sleigh up the coast to Härnösand (about 3 days), then sleigh on the river ice via Sollefteå to Storskog (about 2 days), roughly six days in all; in the open season (May-October) rail to Stockholm, coastal steamer to Härnösand, river steamer to Sollefteå and cart to Storskog, about five days.",
+  "geography": {
+    "realAnalogue": "Junsele (Ångermanälven valley above Sollefteå, inland Ångermanland)",
+    "fictional": true,
+    "province": "Ångermanland (Norrland)",
+    "county": "Västernorrlands län",
+    "parish": "Storskog (a chapel congregation under a larger upriver parish; the parish itself is fictional)",
+    "knownFor": [
+      "Timber: the coastal sawmills buy up the valley's forest and float its logs down the Ångermanälven each spring flood.",
+      "The hunger years of 1867-68, when Norrland farmers ate bark bread and some farms were left empty.",
+      "Settlers clearing new homesteads on crown forest land, with years free of tax.",
+      "Forests so wide and thinly peopled that the crown sheriff covers them mostly by sleigh in winter."
+    ],
+    "neighbours": [
+      {
+        "name": "Sollefteå",
+        "kind": "market town and court seat",
+        "distance": "about 60 km downriver, a day by sleigh on the ice road",
+        "offers": [
+          "district court (häradsrätt) for inland Ångermanland",
+          "crown sheriff",
+          "provincial doctor",
+          "market and general merchants",
+          "river-steamer landing in summer",
+          "parish savings bank"
+        ]
+      },
+      {
+        "name": "Härnösand",
+        "kind": "county seat and port",
+        "distance": "about 150 km downriver and coast, roughly two days from Sollefteå by sleigh and one by river steamer",
+        "offers": [
+          "governor's seat and county administration",
+          "cathedral chapter and grammar school",
+          "county hospital",
+          "Hernösands Enskilda Bank",
+          "newspaper Hernösands-Posten",
+          "telegraph office on the coast line",
+          "coastal steamers to Stockholm in the open season"
+        ]
+      },
+      {
+        "name": "Kramfors",
+        "kind": "sawmill district on the lower river",
+        "distance": "about 100 km downriver, on the way to Härnösand",
+        "offers": [
+          "sawmills and timber company offices",
+          "river steamer calls in season",
+          "labour hiring for the logging crews",
+          "a lay doctor and merchants"
+        ]
+      },
+      {
+        "name": "Sundsvall",
+        "kind": "port and sawmill town",
+        "distance": "about 120 km south-east of Härnösand by the coast road",
+        "offers": [
+          "telegraph on the coast line",
+          "great sawmills and timber merchants",
+          "coastal steamers in season",
+          "bank branches and shipping agents"
+        ]
+      },
+      {
+        "name": "Gävle",
+        "kind": "port, railway town and provincial town",
+        "distance": "about 300 km south of Härnösand by the coast road, three days by post sleigh",
+        "offers": [
+          "Gävle-Dala Railway to Falun",
+          "telegraph",
+          "banks and newspapers",
+          "coastal steamers in season",
+          "connection south by coach to Uppsala (rail from 1874)"
+        ]
+      }
+    ],
+    "authorities": {
+      "police": "The kronolänsman of the Storskog district sits at Sollefteå, about 60 km away. He covers a vast forest district and reaches Storskog only on sleigh rounds in winter or when sent for. In practice the village depends on its own church-warden and the logging boss.",
+      "court": "Häradsrätt for inland Ångermanland at Sollefteå, with a judge and twelve lay assessors. It sits in fixed sessions and extra sittings in winter, when the sleigh roads are best for witnesses. Appeals go to Härnösand.",
+      "doctor": "The provincial doctor for inland Ångermanland lives at Sollefteå. He is a day or more away and often has to be fetched by sleigh. He signs the death certificates and explains camp injuries, frostbite and fevers in natural terms.",
+      "post": "The post comes up the valley by farm-to-farm relay, about once a week in winter and less often in thaw or break-up. Letters are left at the Ferry Posting Farm and sent on from the chapel.",
+      "telegraph": "The nearest office is at Härnösand on the Norrland coast line, about 150 km away. The valley has no wire, so a telegram has to be carried up by sleigh or river boat, taking two to three days.",
+      "bank": "Hernösands Enskilda Bank at Härnösand finances the timber firms and sawmills. A parish savings bank at Sollefteå serves small farmers.",
+      "newspaper": "Hernösands-Posten, from Härnösand. It prints timber prices, court news and notices of the logging firms, and arrives days or weeks late."
+    }
+  },
+  "journey": {
+    "fromHeadquarters": "Uppsala",
+    "routes": [
+      {
+        "name": "Winter road: coach and sleigh via Gävle, Härnösand and the river ice",
+        "legs": [
+          {
+            "from": "Uppsala",
+            "to": "Gävle",
+            "mode": "coach",
+            "lineId": null,
+            "duration": "about one long day (c. 100 km) with changes of horses at the posting stations",
+            "cost": "about 8 riksdaler by post coach or 20-25 by hired carriage, food at the stations extra",
+            "schedule": "post coach a few days a week; hired carriage any day",
+            "months": [],
+            "notes": "The Uppsala-Gävle railway is only being built and opens in 1874, so the road is the only way. In December, snow may already make a sleigh necessary on the northern stretch."
+          },
+          {
+            "from": "Gävle",
+            "to": "Härnösand",
+            "mode": "sleigh",
+            "lineId": null,
+            "duration": "about three days (c. 300 km) by post sleigh, changing horses at each posting farm",
+            "cost": "about 25-30 riksdaler for a hired sleigh with posting fees; lodging and food extra",
+            "schedule": "post sleigh a few times a week; hired sleighs on demand, with horses ordered ahead at the posting farms",
+            "months": [
+              12,
+              1,
+              2,
+              3
+            ],
+            "notes": "The coastal steamers are stopped by ice and the sleigh is the only way. Posting farms at Hudiksvall and Sundsvall are the main stops, and fresh snow can slow the road to a walk."
+          },
+          {
+            "from": "Härnösand",
+            "to": "Sollefteå",
+            "mode": "sleigh",
+            "lineId": null,
+            "duration": "about one day (c. 90 km) by road and river ice",
+            "cost": "about 6-8 riksdaler for a hired sleigh and driver",
+            "schedule": "on demand; ask at the posting farm or the livery",
+            "months": [
+              12,
+              1,
+              2,
+              3
+            ],
+            "notes": "River steamers are laid up and the ice road is safe for horses from Advent until the end of March. Wind-swept stretches and open water near rapids and inflows are dangerous at dusk."
+          },
+          {
+            "from": "Sollefteå",
+            "to": "Storskog (the Ferry Posting Farm)",
+            "mode": "sleigh",
+            "lineId": null,
+            "duration": "about one long day (c. 60 km) upriver on the ice and forest road",
+            "cost": "about 4-5 riksdaler for a hired sleigh; the ferryman's horses can be hired for the last stretch",
+            "schedule": "on demand; log haulers also come down with empty sleighs",
+            "months": [
+              12,
+              1,
+              2,
+              3
+            ],
+            "notes": "Dark falls early in December, so travellers lodge on the way at a farm or a logging camp. A telegram or letter sent ahead may arrive after the traveller."
+          }
+        ]
+      },
+      {
+        "name": "Open-water route: railway to Stockholm, coastal steamer and river steamer",
+        "legs": [
+          {
+            "from": "Uppsala",
+            "to": "Stockholm",
+            "mode": "railway",
+            "lineId": "stockholm-uppsala-railway",
+            "duration": "about two and a half hours",
+            "cost": "about 2 riksdaler second class",
+            "schedule": "a few trains a day",
+            "months": [],
+            "notes": "Via Knivsta, Märsta and Rotebro. Runs all year, but the steamer connection is only in the open season."
+          },
+          {
+            "from": "Stockholm",
+            "to": "Härnösand",
+            "mode": "steamer",
+            "lineId": "stockholm-harnosand-steamer",
+            "duration": "about two days at sea, calling at Östhammar, Gävle, Hudiksvall and Sundsvall",
+            "cost": "about 20 riksdaler second class, meals extra",
+            "schedule": "once or twice a week in season",
+            "months": [
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ],
+            "notes": "Ice stops the route in winter. Sailings may be delayed by autumn gales."
+          },
+          {
+            "from": "Härnösand",
+            "to": "Sollefteå",
+            "mode": "steamer",
+            "lineId": "angermanalven-river-boat",
+            "duration": "about one long day",
+            "cost": "about 4 riksdaler",
+            "schedule": "a few sailings a week in the open season",
+            "months": [
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ],
+            "notes": "The small river steamer calls at Kramfors and landings on the way. Low water in late summer can strand it at the shallows."
+          },
+          {
+            "from": "Sollefteå",
+            "to": "Storskog (the Ferry Posting Farm)",
+            "mode": "cart",
+            "lineId": null,
+            "duration": "about one long day (c. 60 km) by farm road and river track",
+            "cost": "about 3-4 riksdaler for a hired cart and driver",
+            "schedule": "on demand; the ferryman keeps horses at the posting farm",
+            "months": [
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ],
+            "notes": "The road is poor and muddy in autumn rain. Mosquitoes and midges are bad in summer near the marshes."
+          }
+        ]
+      }
+    ],
+    "journeyScene": "The post coach rattles north out of Uppsala through flat farmland. By Gävle the snow is thicker and the sea smoky with ice. Then the hired sleigh runs for days up the coast through Hälsingland, with bells on the harness, steaming horses and posting farms where the hostler wakes at dawn to harness fresh ones. Beyond Härnösand the way turns up the frozen river between walls of black spruce, and the daylight shrinks to a few grey hours. Lamps glow only at far-apart farms and logging camps, and you pass haulers with groaning log sleighs who seem to say little and look hard at strangers.."
+  },
+  "publicFacts": [
+    "Most of the forest round Storskog was sold to a coastal sawmill company in the 1860s for a fraction of its worth; many farmers regret it.",
+    "The famine winter of 1867 is remembered here; people ate bark bread and two families died out.",
+    "Logging crews come up from the coast and from Finland each winter and leave with the spring flood.",
+    "The nearest priest serves the chapel only once a month; on other Sundays a lay reader holds the service.",
+    "The posting farm at the ferry keeps horses for travellers and sells brännvin, although it has no licence.",
+    "The river ice is reckoned safe for horses from Advent until the end of March.",
+    "Settlers have been clearing new homesteads on the crown forest land, where the government gives them years free of tax."
+  ],
+  "places": [
+    {
+      "id": "logging-camp",
+      "templateId": "logging-camp",
+      "name": "The Camp at Svartberget",
+      "ownerRole": "the logging boss, who runs the camp for a timber company",
+      "description": "The camp is a pair of low log huts half buried in snow at the foot of a black ridge, smoke rising straight up in the frozen air. Inside, a long fire burns down the middle and wet socks and mittens steam on poles above it. Outside the horses stand blanketed, breath freezing in their manes, beside sleds loaded with logs. The ring of axes and the shouts of the fellers carry a long way in the silence.",
+      "tags": [
+        "logging-camp",
+        "stream"
+      ],
+      "affordances": [
+        {
+          "id": "logging-camp-bunkhouse-1",
+          "tag": "bunkhouse",
+          "name": "Log hut 1",
+          "description": "A koja of unbarked logs, sleeping benches along the walls, a smoke hole in the roof and frost on the inside of the door.",
+          "lockable": false,
+          "contains": [
+            {
+              "id": "logging-camp-bunkhouse-1-hearth",
+              "tag": "hearth",
+              "name": "Long fire",
+              "description": "The long fire of the hut, kept burning all night.",
+              "lockable": false,
+              "contains": []
+            }
+          ]
+        },
+        {
+          "id": "logging-camp-bunkhouse-2",
+          "tag": "bunkhouse",
+          "name": "Log hut 2",
+          "description": "A koja of unbarked logs, sleeping benches along the walls, a smoke hole in the roof and frost on the inside of the door.",
+          "lockable": false,
+          "contains": [
+            {
+              "id": "logging-camp-bunkhouse-2-hearth",
+              "tag": "hearth",
+              "name": "Long fire",
+              "description": "The long fire of the hut, kept burning all night.",
+              "lockable": false,
+              "contains": []
+            }
+          ]
+        },
+        {
+          "id": "logging-camp-stable",
+          "tag": "stable",
+          "name": "Horse shelter",
+          "description": "A shelter for the hauling horses, open to the snow on one side.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "logging-camp-tool-shed",
+          "tag": "tool-shed",
+          "name": "Tool store",
+          "description": "Axes, bow saws, chains and sled runners.",
+          "lockable": false,
+          "contains": []
+        }
+      ]
+    },
+    {
+      "id": "croft",
+      "templateId": "croft",
+      "name": "Nybygget",
+      "ownerRole": "a settler family clearing new land",
+      "description": "A new settler's cabin stands in a raw clearing of stumps, its logs still pale, with snow banked to the windowsills for warmth. A single cow lows in the byre built against the house. The family burns birch, and the smell carries far through the trees. Ski tracks lead off in three directions into the forest.",
+      "tags": [
+        "croft",
+        "forest"
+      ],
+      "affordances": [
+        {
+          "id": "croft-kitchen",
+          "tag": "kitchen",
+          "name": "Cottage room",
+          "description": "One room: hearth, a box bed for the parents, a pull-out bench for the children, a table under the window.",
+          "lockable": false,
+          "contains": [
+            {
+              "id": "croft-kitchen-hearth",
+              "tag": "hearth",
+              "name": "Hearth",
+              "description": "The hearth, smoke-blackened, a pot simmering.",
+              "lockable": false,
+              "contains": []
+            },
+            {
+              "id": "croft-kitchen-chest",
+              "tag": "chest",
+              "name": "Clothes chest",
+              "description": "The family's one chest for Sunday clothes and papers.",
+              "lockable": false,
+              "contains": []
+            }
+          ]
+        },
+        {
+          "id": "croft-cowshed",
+          "tag": "cowshed",
+          "name": "Byre",
+          "description": "A byre built against the cottage for one cow and a few sheep.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "croft-cellar",
+          "tag": "cellar",
+          "name": "Earth cellar",
+          "description": "A turf-roofed earth cellar for potatoes.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "croft-well",
+          "tag": "well",
+          "name": "Well",
+          "description": "A shallow well or a spring-fed pit with a bucket.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "croft-garden",
+          "tag": "garden",
+          "name": "Potato patch",
+          "description": "A stony patch of potatoes, kale and tobacco plants.",
+          "lockable": false,
+          "contains": []
+        }
+      ]
+    },
+    {
+      "id": "farm",
+      "templateId": "farm",
+      "name": "Storskog Farm",
+      "ownerRole": "the farming family of Storskog, the oldest in the valley",
+      "description": "The old farm stands on a rise above the river, a long two-storey house with outbuildings forming a closed yard against the wind. Lamps burn in the windows through the short day. The farm's women are baking flatbread for Christmas, and the warmth and smell drift out whenever the door opens. Below, the river is a white road through the forest.",
+      "tags": [
+        "farm",
+        "fields",
+        "river"
+      ],
+      "affordances": [
+        {
+          "id": "farm-yard",
+          "tag": "yard",
+          "name": "Farmyard",
+          "description": "The yard between the buildings, trodden mud and a woodpile.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "farm-kitchen",
+          "tag": "kitchen",
+          "name": "Main room",
+          "description": "The everyday room: open hearth, long table, wall beds and the loom in the corner.",
+          "lockable": false,
+          "contains": [
+            {
+              "id": "farm-kitchen-hearth",
+              "tag": "hearth",
+              "name": "Open hearth",
+              "description": "The whitewashed corner hearth with its iron pot-hook.",
+              "lockable": false,
+              "contains": []
+            }
+          ]
+        },
+        {
+          "id": "farm-cowshed",
+          "tag": "cowshed",
+          "name": "Cowshed",
+          "description": "A low dark byre, warm with cattle breath.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "farm-stable",
+          "tag": "stable",
+          "name": "Stable",
+          "description": "A stable for the farm horse or horses.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "farm-barn",
+          "tag": "barn",
+          "name": "Barn",
+          "description": "A timber barn for the harvest.",
+          "lockable": false,
+          "contains": [
+            {
+              "id": "farm-barn-hayloft",
+              "tag": "hayloft",
+              "name": "Hayloft",
+              "description": "The hay store over the barn floor, reached by a ladder.",
+              "lockable": false,
+              "contains": []
+            }
+          ]
+        },
+        {
+          "id": "farm-drying-shed",
+          "tag": "drying-shed",
+          "name": "Threshing barn",
+          "description": "A threshing barn (loge) where the grain is threshed with flails through the autumn.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "farm-cellar",
+          "tag": "cellar",
+          "name": "Root cellar",
+          "description": "A root cellar dug into the slope, holding potatoes, turnips and the milk.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "farm-well",
+          "tag": "well",
+          "name": "Well",
+          "description": "A well with a sweep pole and a wooden bucket.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "farm-bathhouse",
+          "tag": "bathhouse",
+          "name": "Bathhouse",
+          "description": "A small log bastu with a stone oven, also used for drying malt and flax.",
+          "lockable": false,
+          "contains": []
+        }
+      ]
+    },
+    {
+      "id": "inn",
+      "templateId": "inn",
+      "name": "The Ferry Posting Farm",
+      "ownerRole": "the ferryman, who keeps the posting farm at the ferry",
+      "description": "At the ferry crossing a posting farm keeps a fire and a few horses, with a single guest room up a ladder. In winter the ferry is drawn up on the bank and the road runs straight across the ice, marked with spruce branches. The taproom is the farm's kitchen, where loggers sit with their caps on. A wolfskin is nailed to the barn wall.",
+      "tags": [
+        "inn",
+        "road",
+        "river",
+        "ford"
+      ],
+      "affordances": [
+        {
+          "id": "inn-taproom",
+          "tag": "taproom",
+          "name": "Taproom",
+          "description": "The public room: benches, a long scrubbed table, a tiled stove and the day's travellers.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "inn-kitchen",
+          "tag": "kitchen",
+          "name": "Kitchen",
+          "description": "A smoky kitchen with an open hearth, copper pans and a bread rack under the ceiling.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "inn-guest-room",
+          "tag": "guest-room",
+          "name": "Guest room",
+          "description": "A narrow room with a bed, a washstand and a window onto the yard.",
+          "lockable": false,
+          "contains": [
+            {
+              "id": "inn-guest-room-chest",
+              "tag": "chest",
+              "name": "Travelling chest",
+              "description": "A painted chest at the foot of the bed for a guest's things.",
+              "lockable": false,
+              "contains": []
+            }
+          ]
+        },
+        {
+          "id": "inn-stable",
+          "tag": "stable",
+          "name": "Posting stable",
+          "description": "Stalls for the posting horses, harness on pegs, the smell of hay and dung.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "inn-cellar",
+          "tag": "cellar",
+          "name": "Cellar",
+          "description": "A stone cellar for ale, potatoes and the inn's barrels.",
+          "lockable": false,
+          "contains": []
+        }
+      ]
+    },
+    {
+      "id": "church",
+      "templateId": "church",
+      "name": "Storskog Chapel",
+      "ownerRole": "the verger (klockare), who keeps the chapel between the comminister's visits",
+      "description": "A small wooden chapel, tarred black and roofed with shingles, stands on a knoll with a few snow-covered graves around it. The bell hangs in an open frame and its rope is stiff with frost. Inside, the pews are rough planks and the altar painting is the work of a travelling painter. On the Sundays without a priest the lay reader's voice sounds thin in the cold.",
+      "tags": [
+        "church",
+        "graveyard"
+      ],
+      "affordances": [
+        {
+          "id": "church-sacristy",
+          "tag": "sacristy",
+          "name": "Sacristy",
+          "description": "A small vaulted room off the chancel where the vicar robes.",
+          "lockable": false,
+          "contains": [
+            {
+              "id": "church-sacristy-cabinet",
+              "tag": "cabinet",
+              "name": "Vestment cupboard",
+              "description": "A tall cupboard of chasubles, the surplice and spare altar candles.",
+              "lockable": false,
+              "contains": []
+            },
+            {
+              "id": "church-sacristy-chest",
+              "tag": "chest",
+              "name": "Parish chest",
+              "description": "An ancient iron-banded chest with three locks for the communion silver and old deeds.",
+              "lockable": true,
+              "contains": []
+            }
+          ]
+        },
+        {
+          "id": "church-bell-tower",
+          "tag": "bell-tower",
+          "name": "Bell tower",
+          "description": "Steep ladders up to the bells, bird droppings on the beams, wind through the louvres.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "church-attic",
+          "tag": "attic",
+          "name": "Church loft",
+          "description": "The dusty space above the vaults, full of broken pews and old hatchments.",
+          "lockable": false,
+          "contains": []
+        }
+      ]
+    },
+    {
+      "id": "herbalist-cottage",
+      "templateId": "herbalist-cottage",
+      "name": "The Cottage by the Bog",
+      "ownerRole": "the wise woman of the valley",
+      "description": "A tiny cottage stands where the forest meets a frozen bog, so snowed in that only the chimney and a trodden path mark it. Inside, the air is thick with smoke and the smell of tar salve and dried yarrow. Reindeer hides cover the bench. The old woman who lives there sets bones for the loggers, who pay her in coffee and salt pork.",
+      "tags": [
+        "herbalist-cottage",
+        "woodland",
+        "forest",
+        "marsh"
+      ],
+      "affordances": [
+        {
+          "id": "herbalist-cottage-kitchen",
+          "tag": "kitchen",
+          "name": "Cottage room",
+          "description": "A single low room, dim and smelling of smoke and herbs.",
+          "lockable": false,
+          "contains": [
+            {
+              "id": "herbalist-cottage-kitchen-hearth",
+              "tag": "hearth",
+              "name": "Hearth",
+              "description": "A hearth with a brew always going.",
+              "lockable": false,
+              "contains": []
+            }
+          ]
+        },
+        {
+          "id": "herbalist-cottage-herb-store",
+          "tag": "herb-store",
+          "name": "Herb store",
+          "description": "Bunches of drying herbs from the rafters, jars of salve and dried roots.",
+          "lockable": false,
+          "contains": [
+            {
+              "id": "herbalist-cottage-herb-store-cabinet",
+              "tag": "cabinet",
+              "name": "Remedy cupboard",
+              "description": "A small cupboard of bottles, wrapped in rag and labelled in a crabbed hand.",
+              "lockable": false,
+              "contains": []
+            },
+            {
+              "id": "herbalist-cottage-herb-store-coffer",
+              "tag": "coffer",
+              "name": "Small box",
+              "description": "A small wooden box kept on a high shelf.",
+              "lockable": false,
+              "contains": []
+            }
+          ]
+        },
+        {
+          "id": "herbalist-cottage-garden",
+          "tag": "garden",
+          "name": "Herb garden",
+          "description": "A fenced garden of medicinal plants.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "herbalist-cottage-cellar",
+          "tag": "cellar",
+          "name": "Earth cellar",
+          "description": "A small earth cellar.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "herbalist-cottage-well",
+          "tag": "well",
+          "name": "Spring",
+          "description": "A spring-fed well with a cup on a string.",
+          "lockable": false,
+          "contains": []
+        }
+      ]
+    },
+    {
+      "id": "smithy",
+      "templateId": "smithy",
+      "name": "The Camp Smith",
+      "ownerRole": "the camp's smith",
+      "description": "A rough forge in a lean-to at the foot of the river bank, where the company smith mends chains, sled runners and horseshoes for the camps. The fire's glow is the only colour in the blue noon twilight. Iron frozen to the anvil has to be warmed before it will move. Horses wait in a row to have studs fitted for the ice.",
+      "tags": [
+        "smithy"
+      ],
+      "affordances": [
+        {
+          "id": "smithy-forge",
+          "tag": "forge",
+          "name": "Forge",
+          "description": "The hearth and bellows, the anvil on its stump, the quench trough.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "smithy-workshop",
+          "tag": "workshop",
+          "name": "Workshop",
+          "description": "The bench and racks of tongs, hammers and half-finished work.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "smithy-tool-shed",
+          "tag": "tool-shed",
+          "name": "Coal shed",
+          "description": "A shed of charcoal and bar iron from the works.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "smithy-kitchen",
+          "tag": "kitchen",
+          "name": "Smith's cottage",
+          "description": "The smith's one-room cottage across the yard.",
+          "lockable": false,
+          "contains": [
+            {
+              "id": "smithy-kitchen-chest",
+              "tag": "chest",
+              "name": "Smith's chest",
+              "description": "The smith's own chest of papers and good clothes.",
+              "lockable": false,
+              "contains": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "monthVariants": [],
+  "id": "level-storskog-december",
+  "version": 1,
+  "status": "draft",
+  "name": "Storskog Logging District"
+}

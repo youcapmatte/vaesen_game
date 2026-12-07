@@ -1,0 +1,35 @@
+{
+  "name": "Jakob Hansson",
+  "alsoCalled": [
+    "the old bergsman",
+    "old bergsman"
+  ],
+  "role": "Bergsman and freeholder of Östansjö, at Östansjö Bergsmansgård, Gruvbo.",
+  "forwardness": 0.3,
+  "attitude": 0,
+  "keywords": [
+    "bergsman",
+    "freeholder",
+    "östansjö"
+  ],
+  "voice": {
+    "voiceId": "pqHfZKP75CvOlQylNhV4",
+    "stability": 0.55,
+    "similarity": 0.75,
+    "style": 0.05,
+    "speed": 0.9
+  },
+  "case": {
+    "societyId": "caselab",
+    "mysteryId": "mystery-fab4b607-d275-460c-bb12-215de2037fae",
+    "characterId": "npc-farm-bergsman"
+  },
+  "deflection": "[wary] That's not a thing I'll speak of.",
+  "keyterms": [
+    "Gruvbo",
+    "Östansjö",
+    "Hyttbacken",
+    "Storgruvan",
+    "the Society"
+  ]
+}

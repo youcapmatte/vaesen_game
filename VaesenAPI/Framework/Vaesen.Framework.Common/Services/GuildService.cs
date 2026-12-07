@@ -276,7 +276,10 @@ public sealed partial class GuildService : IGuildService
         return saved.Success ? ret.Ok(character) : ret.Fail(saved.ErrorMessage, saved.ErrorCode);
     }
 
-    public async Task<ResultBase<Guild>> AssignPlayerAsync(string guildId, string characterId, AssignPlayerRequest request, CancellationToken cancellationToken = default)
+    public Task<ResultBase<Guild>> AssignPlayerAsync(string guildId, string characterId, AssignPlayerRequest request, CancellationToken cancellationToken = default) =>
+        RetryOnConflictAsync(() => AssignPlayerOnceAsync(guildId, characterId, request, cancellationToken));
+
+    private async Task<ResultBase<Guild>> AssignPlayerOnceAsync(string guildId, string characterId, AssignPlayerRequest request, CancellationToken cancellationToken)
     {
         var ret = new ResultBase<Guild>();
         var (guild, account, error) = await LoadGuildAndAccountAsync(guildId, request?.AccountId, cancellationToken).ConfigureAwait(false);
@@ -319,7 +322,10 @@ public sealed partial class GuildService : IGuildService
         return await SaveAsync(guild, [], cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task<ResultBase<Guild>> ReleasePlayerAsync(string guildId, string characterId, CancellationToken cancellationToken = default)
+    public Task<ResultBase<Guild>> ReleasePlayerAsync(string guildId, string characterId, CancellationToken cancellationToken = default) =>
+        RetryOnConflictAsync(() => ReleasePlayerOnceAsync(guildId, characterId, cancellationToken));
+
+    private async Task<ResultBase<Guild>> ReleasePlayerOnceAsync(string guildId, string characterId, CancellationToken cancellationToken)
     {
         var ret = new ResultBase<Guild>();
         var loaded = await GetAsync(guildId, cancellationToken).ConfigureAwait(false);
@@ -340,6 +346,23 @@ public sealed partial class GuildService : IGuildService
         }
 
         return await SaveAsync(guild, [], cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Claims and releases all change the one guild record, so two players who press Play at the same moment (or a
+    /// claim that meets a game server's release) collide on its version. Neither did anything wrong: the change is
+    /// made again on the record as it now is, where a claim on the same character is seen and refused as taken.
+    /// </summary>
+    private static async Task<ResultBase<Guild>> RetryOnConflictAsync(Func<Task<ResultBase<Guild>>> change)
+    {
+        const int Attempts = 4;
+        var result = await change().ConfigureAwait(false);
+        for (var attempt = 1; attempt < Attempts && !result.Success && result.ErrorCode == ErrorCodes.Conflict; attempt++)
+        {
+            result = await change().ConfigureAwait(false);
+        }
+
+        return result;
     }
 
     private async Task<ResultBase<Guild>> SaveAsync(Guild guild, IReadOnlyList<Account> changedAccounts, CancellationToken cancellationToken)

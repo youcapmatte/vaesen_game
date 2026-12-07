@@ -16,6 +16,8 @@
     <ProjectReference Include="..\..\Framework\Vaesen.Framework.Core\Vaesen.Framework.Core.csproj" />
     <ProjectReference Include="..\..\Framework\Vaesen.Framework.Common\Vaesen.Framework.Common.csproj" />
     <ProjectReference Include="..\..\Framework\Vaesen.Framework.GameLift\Vaesen.Framework.GameLift.csproj" />
+    <ProjectReference Include="..\..\Framework\Vaesen.Framework.Voice\Vaesen.Framework.Voice.csproj" />
+    <ProjectReference Include="..\..\Framework\Vaesen.Framework.Mystery\Vaesen.Framework.Mystery.csproj" />
   </ItemGroup>
 
 </Project>
