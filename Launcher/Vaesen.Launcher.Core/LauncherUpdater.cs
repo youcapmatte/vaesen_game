@@ -64,7 +64,8 @@ public sealed class LauncherUpdater(IUpdateSource source, Version current, strin
         var path = Environment.ProcessPath;
         if (current is null || path is null)
             return null;
-        if (!Path.GetFileNameWithoutExtension(path).Equals("VaesenLauncher", StringComparison.OrdinalIgnoreCase))
+        // The download site hands the file out as VaesenLauncher-<version>-<runtime>; "dotnet" is a development run.
+        if (!Path.GetFileName(path).StartsWith("VaesenLauncher", StringComparison.OrdinalIgnoreCase))
             return null;
         // A published launcher is one file; the build output has its assemblies beside it.
         if (File.Exists(Path.ChangeExtension(path, ".dll")))

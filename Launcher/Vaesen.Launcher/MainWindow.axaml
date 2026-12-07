@@ -4,6 +4,7 @@
         x:Class="Vaesen.Launcher.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="Vaesen"
+        Icon="/Assets/vaesen.ico"
         Width="980" Height="560"
         CanResize="False"
         WindowStartupLocation="CenterScreen"
