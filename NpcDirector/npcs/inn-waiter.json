@@ -1,0 +1,40 @@
+{
+  "name": "Sven Kruse",
+  "alsoCalled": [
+    "the waiter",
+    "waiter",
+    "Sven"
+  ],
+  "role": "Waiter at the Witch Cat Inn, between the kitchen hatch and the tables.",
+  "forwardness": 0.8,
+  "attitude": 1,
+  "keywords": [
+    "stairs",
+    "ghost",
+    "attic",
+    "locked room",
+    "bag"
+  ],
+  "voice": {
+    "voiceId": "bIHbv24MWmeRgasZH58o",
+    "stability": 0.45,
+    "similarity": 0.75,
+    "style": 0.2,
+    "speed": 1.1
+  },
+  "case": {
+    "societyId": "caselab",
+    "mysteryId": "mystery-7d0c5a9e-3b1f-4c2a-9e6d-da0ce0fd4ea5",
+    "characterId": "npc-inn-waiter"
+  },
+  "deflection": "[low] It is not for me to say.",
+  "keyterms": [
+    "Witch Cat",
+    "Sigtuna",
+    "Billby",
+    "Harjula",
+    "Uppsala",
+    "the Society",
+    "Sophia"
+  ]
+}

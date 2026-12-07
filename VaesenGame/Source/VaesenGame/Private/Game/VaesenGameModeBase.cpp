@@ -130,6 +130,12 @@ void AVaesenGameModeBase::LoadCharacterAppearance(AVaesenPlayerState* PlayerStat
 		{
 			const TSharedPtr<FJsonObject>* Belongings = nullptr;
 			State->SetSavedInventory(Record->TryGetObjectField(TEXT("inventory"), Belongings) ? *Belongings : nullptr);
+
+			int32 Willpower = 0;
+			if (Record->TryGetNumberField(TEXT("willpower"), Willpower))
+			{
+				State->SetWillpower(Willpower);
+			}
 		}
 
 		if (AVaesenPlayerCharacter* const Character = State->GetPawn<AVaesenPlayerCharacter>())

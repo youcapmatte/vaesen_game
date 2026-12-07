@@ -1,0 +1,39 @@
+{
+  "name": "Lisa Finkel",
+  "alsoCalled": [
+    "the chemist",
+    "chemist",
+    "Miss Finkel",
+    "Lisa"
+  ],
+  "role": "A chemist travelling from Uppsala, at a small table by the stairs of the Witch Cat Inn with her bag at her feet.",
+  "forwardness": 0.1,
+  "attitude": -1,
+  "keywords": [
+    "bag",
+    "ferry",
+    "samples",
+    "dream"
+  ],
+  "voice": {
+    "voiceId": "cgSgspJ2msm6clMCkdW9",
+    "stability": 0.6,
+    "similarity": 0.75,
+    "style": 0.05,
+    "speed": 1.05
+  },
+  "case": {
+    "societyId": "caselab",
+    "mysteryId": "mystery-7d0c5a9e-3b1f-4c2a-9e6d-da0ce0fd4ea5",
+    "characterId": "npc-inn-chemist"
+  },
+  "deflection": "[curtly] Why do you ask?",
+  "keyterms": [
+    "Witch Cat",
+    "Sigtuna",
+    "Billby",
+    "Harjula",
+    "Uppsala",
+    "the Society"
+  ]
+}

@@ -100,6 +100,13 @@ public sealed class CasePacket
     [JsonProperty("schedules", NullValueHandling = NullValueHandling.Ignore)]
     public CaseSchedules? Schedules { get; set; }
 
+    /// <summary>
+    /// The sights of the case that take a Fear check of those who see them. Null in a case that has none. Written by
+    /// hand: the generator does not make them.
+    /// </summary>
+    [JsonProperty("fearMoments", NullValueHandling = NullValueHandling.Ignore)]
+    public List<FearMoment>? FearMoments { get; set; }
+
     public CaseFact? FindFact(string? id) => Facts.Find(f => f.Id == id);
 
     public CaseChannel? FindChannel(string? id) => Channels.Find(c => c.Id == id);
@@ -842,6 +849,40 @@ public sealed class DecoyThread
 
     [JsonProperty("resolution")]
     public string Resolution { get; set; } = "";
+}
+
+/// <summary>
+/// Something in the case that frightens whoever sees it: each investigator who does rolls against their Willpower,
+/// once (<see cref="Behaviour.FearRules"/>). It can be met in more than one way (a beat seen as it happens, or what
+/// it left behind found later); whichever comes first for a character is the one they roll for.
+/// </summary>
+public sealed class FearMoment
+{
+    [JsonProperty("id")]
+    public string Id { get; set; } = "";
+
+    /// <summary>What it is, in a few words for the player ("the body in the stable").</summary>
+    [JsonProperty("name")]
+    public string Name { get; set; } = "";
+
+    /// <summary>How frightening: 1 (unnerving) to 3 (a horror).</summary>
+    [JsonProperty("value")]
+    public int Value { get; set; } = 1;
+
+    /// <summary>Beats that show it to those at their place when they happen.</summary>
+    [JsonProperty("beatIds")]
+    public List<string> BeatIds { get; set; } = [];
+
+    /// <summary>Clues (channels no person tells) that show it to whoever finds them.</summary>
+    [JsonProperty("channelIds")]
+    public List<string> ChannelIds { get; set; } = [];
+
+    /// <summary>Other moments that take the edge off this one: one step less for a character who has faced any of them.</summary>
+    [JsonProperty("easedByMomentIds")]
+    public List<string> EasedByMomentIds { get; set; } = [];
+
+    public const int MinValue = 1;
+    public const int MaxValue = 3;
 }
 
 /// <summary>An authored beat that fires when tension crosses its threshold, where and when it may.</summary>

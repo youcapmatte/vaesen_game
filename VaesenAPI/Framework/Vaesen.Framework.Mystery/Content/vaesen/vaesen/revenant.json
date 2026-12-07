@@ -1,0 +1,200 @@
+{
+  "id": "revenant",
+  "version": 1,
+  "status": "draft",
+  "name": "The Revenant (Gast, Gengångare)",
+  "family": "restless-dead",
+  "summary": "A dead person who walks again because of how they died or how they were put in the ground: murdered, unavenged, buried without rites or outside the churchyard. It does not know it is dead, or will not know it. It takes the living around it for the people of its own last day and goes on with that day's quarrel. It has a body when it wants one and none when it does not, and the house it haunts sickens with it.",
+  "requiredAffordances": [
+    "graveyard"
+  ],
+  "domain": "The place where its remains lie and the house or ground around it, as far as its own last day reached.",
+  "reasonModel": {
+    "nature": "A person, still: proud, hurt, confused, and furious in the way of someone interrupted in the middle of a sentence. It is not evil. It is wronged and has been left where it fell.",
+    "trigger": "Something wakes it: the grave is disturbed, the anniversary comes round, the killer's blood comes of age in the house, or a working laid on the body runs its term. Once awake it gathers strength through the dreams of those who sleep near it.",
+    "expression": "First dreams that are not the sleeper's own, a figure on the stairs, a whispered name. Then a living person, most often a young and gifted one, who speaks and works with the dead one's skill. The house rots. At last a sleep falls that no shaking breaks, the fires burn cold, and the sleepers rise to do what the dead one wants done.",
+    "resolution": "It can be spoken to, and it can be made to understand that the years have passed and that the people before it are not the ones who wronged it. That stops its hand. It does not give it rest. Rest comes only when what is left of the body is taken up and laid in consecrated ground."
+  },
+  "reasonKinds": [
+    "selfOriginatingGrievance",
+    "provokedOnly"
+  ],
+  "supportedFoci": [
+    "whoWhy",
+    "how"
+  ],
+  "resolutionShape": "negotiable",
+  "originSet": [],
+  "commonKnowledge": [
+    {
+      "id": "revenant-ck-ghost-of-recent-dead",
+      "text": "A ghost is the newly dead come back: whoever died last in the house, or whoever the household has on its conscience."
+    },
+    {
+      "id": "revenant-ck-priest-reads-it-away",
+      "text": "A priest can read a ghost out of a house with the right prayers, and that is the end of it."
+    },
+    {
+      "id": "revenant-ck-harmless",
+      "text": "The dead can frighten but cannot touch; a ghost is cold air and bad sleep."
+    },
+    {
+      "id": "revenant-ck-nerves",
+      "text": "The doctor and the schoolmaster say it is nerves, bad air from the cellar and too much reading."
+    }
+  ],
+  "deepLore": [
+    {
+      "id": "revenant-dl-does-not-know",
+      "text": "A gengångare does not know it is dead. It believes no time has passed since its last day and takes the living for the people who were with it then."
+    },
+    {
+      "id": "revenant-dl-unhallowed-grave",
+      "text": "The dead who walk are those put down outside the churchyard, without bell or earth cast by a priest: under a floor, in a bog, in a cellar. The place of the body is the heart of the haunting."
+    },
+    {
+      "id": "revenant-dl-consecrated-ground",
+      "text": "It is laid to rest when its remains are taken up and buried in consecrated ground. A priest may also hallow the ground where it lies, if he will."
+    },
+    {
+      "id": "revenant-dl-rules-sleepers",
+      "text": "It drinks the strength of the living and has power over the sleeping: it sends its own memories as dreams, lays a sleep that cannot be broken, and can make sleepers rise and walk for it."
+    },
+    {
+      "id": "revenant-dl-borrows-the-gifted",
+      "text": "It works through one living person above the others, one whose gifts are like its own, who wakes with skills never learned and hours missing."
+    },
+    {
+      "id": "revenant-dl-names-its-killers",
+      "text": "It says the names of those who wronged it, over and over, and so do the sleepers it rules."
+    },
+    {
+      "id": "revenant-dl-body-and-shade",
+      "text": "It can be a thing of cold flesh that claws and bites, or a shade that walks through a wall and through a person, leaving a cold that settles in the chest."
+    },
+    {
+      "id": "revenant-dl-bound-body",
+      "text": "A corpse that was bound with cunning craft when it was buried, to keep it down or to keep it for a purpose, comes back the harder when the binding wears through."
+    },
+    {
+      "id": "revenant-dl-told-the-truth",
+      "text": "Told plainly and without fear who it is, that it is dead and how long, it may listen. It will hold its hand then, and ask to be taken to hallowed earth."
+    }
+  ],
+  "giveawayTells": [
+    {
+      "id": "revenant-gt-cold-blue-fire",
+      "text": "Every flame in the house turns a dim blue and gives no warmth, and breath smokes beside a roaring hearth.",
+      "register": "atmosphere",
+      "alsoFits": []
+    },
+    {
+      "id": "revenant-gt-walks-through",
+      "text": "A man in the clothes of a lifetime ago comes up through the floor and passes straight through a living person.",
+      "register": "physical",
+      "alsoFits": []
+    },
+    {
+      "id": "revenant-gt-sleepers-rise",
+      "text": "Sleepers who cannot be woken get up all together and move like dancers on strings, murmuring the same few names.",
+      "register": "behaviour",
+      "alsoFits": []
+    },
+    {
+      "id": "revenant-gt-borrowed-voice",
+      "text": "A girl's voice drops in the middle of a sentence into a grown man's, with an accent nobody in the parish has.",
+      "register": "sound",
+      "alsoFits": []
+    }
+  ],
+  "ambiguousSigns": [
+    {
+      "id": "revenant-as-shared-nightmares",
+      "text": "People who sleep under the same roof wake from the same nightmare and are ashamed to say so.",
+      "register": "dream",
+      "alsoFits": ["mare", "myling", "witch"]
+    },
+    {
+      "id": "revenant-as-house-decays",
+      "text": "A sound house has gone to ruin in a single year: the roof leaks, beams rot, glass cracks, food spoils overnight.",
+      "register": "physical",
+      "alsoFits": ["nisse", "witch", "myling"]
+    },
+    {
+      "id": "revenant-as-figure-seen",
+      "text": "Someone is seen on the stairs or in the garden at dusk who is not a guest, and is gone when looked at straight.",
+      "register": "atmosphere",
+      "alsoFits": ["myling", "nisse", "vittra"]
+    },
+    {
+      "id": "revenant-as-whispered-name",
+      "text": "A name is whispered in an empty room, the name of someone long dead whom the family does not like to speak of.",
+      "register": "sound",
+      "alsoFits": ["myling", "witch"]
+    },
+    {
+      "id": "revenant-as-sudden-skill",
+      "text": "A young person shut away from books has begun to make things of a skill no one taught them.",
+      "register": "behaviour",
+      "alsoFits": ["nack", "skogsra", "witch"]
+    },
+    {
+      "id": "revenant-as-lost-hours",
+      "text": "A girl is found standing somewhere in the house with no memory of going there, her hands dirty with work she does not remember.",
+      "register": "behaviour",
+      "alsoFits": ["mare", "skogsra", "werewolf"]
+    },
+    {
+      "id": "revenant-as-horses-uneasy",
+      "text": "The posting horses sweat and stamp in their stalls at night and will not be led past the garden.",
+      "register": "animal",
+      "alsoFits": ["mare", "nisse", "werewolf"]
+    },
+    {
+      "id": "revenant-as-household-quarrel",
+      "text": "The household has turned on itself: blows, a wife gone, a locked room nobody is to ask about.",
+      "register": "social",
+      "alsoFits": ["nisse", "witch", "mare"]
+    },
+    {
+      "id": "revenant-as-storm-sits",
+      "text": "The storm sits over the one house and its crossroads while the weather a mile off is only rain.",
+      "register": "weather",
+      "alsoFits": ["witch", "troll", "nack"]
+    },
+    {
+      "id": "revenant-as-guests-ailing",
+      "text": "Guests who stay more than a night grow grey and tired, and regulars have stopped coming.",
+      "register": "health",
+      "alsoFits": ["mare", "witch", "myling"]
+    }
+  ],
+  "confrontationConditions": {
+    "kind": "both",
+    "time": "night",
+    "placeTags": [
+      "cellar",
+      "graveyard"
+    ],
+    "notes": "It is strongest by night and at the place where its remains lie, and that is also the only place it can be answered and ended. By day it is a draught and a feeling of being watched."
+  },
+  "weaknesses": [
+    "Its remains taken up and buried in consecrated ground.",
+    "Ground hallowed by a priest where the body lies.",
+    "Being told to its face, plainly and without fear, who it is and how long it has been dead.",
+    "Driven off for a few days when its strength is broken, though it always comes back to the body."
+  ],
+  "protections": [
+    "Do not sleep in the house.",
+    "Steel over the door and under the pillow, which eases the dreams and nothing more.",
+    "The churchyard: it does not follow onto hallowed ground.",
+    "Do not answer to a name that is not yours."
+  ],
+  "compatibleConflictTags": [
+    "unjust-death",
+    "curse",
+    "inheritance"
+  ],
+  "seasonality": "Any month, but it gathers strength as the nights lengthen and is worst from All Saints to Candlemas.",
+  "excludedMonths": []
+}

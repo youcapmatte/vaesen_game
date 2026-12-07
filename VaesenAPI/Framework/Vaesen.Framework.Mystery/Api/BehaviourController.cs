@@ -54,6 +54,18 @@ public sealed class BehaviourController(BehaviourService behaviour) : Controller
     }
 
     /// <summary>
+    /// Those who have just seen a beat happen or found a clue face what it showed them. Where that is one of the
+    /// case's Fear moments, each of them who has not faced it yet rolls against their Willpower here; the answer says
+    /// who held and who is to run, and for how long. Empty where there was nothing to fear.
+    /// </summary>
+    [HttpPost("{societyId}/cases/{mysteryId}/fear")]
+    public async Task<ActionResult<ResultBase<List<FearOutcome>>>> Fear(string societyId, string mysteryId, [FromBody] FearReport? report, CancellationToken cancellationToken)
+    {
+        var result = await behaviour.FearAsync(societyId, mysteryId, report ?? new FearReport(), cancellationToken).ConfigureAwait(false);
+        return result.Success ? Ok(result) : result.ErrorCode == ErrorCodes.NotFound ? NotFound(result) : BadRequest(result);
+    }
+
+    /// <summary>
     /// Where the run stands with its ending: the deeds of the ways to end it that the players know enough to see, or,
     /// once it has ended, how. For the game to show the players.
     /// </summary>

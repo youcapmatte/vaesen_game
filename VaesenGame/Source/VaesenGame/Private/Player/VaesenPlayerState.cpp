@@ -23,5 +23,6 @@ void AVaesenPlayerState::CopyProperties(APlayerState* PlayerState)
 		VaesenPlayerState->PlayerSessionId = PlayerSessionId;
 		VaesenPlayerState->SetCharacterId(CharacterId);
 		VaesenPlayerState->CharacterAppearance = CharacterAppearance;
+		VaesenPlayerState->Willpower = Willpower;
 	}
 }

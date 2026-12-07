@@ -88,7 +88,7 @@ public sealed class AssignmentTests
 
         for (var seed = 0; seed < 50; seed++)
         {
-            Assert.Equal("skogsra", Assignment.Assign(Pack, history, 10, seed, Options).VaesenId);
+            Assert.Contains(Assignment.Assign(Pack, history, 10, seed, Options).VaesenId, new[] { "skogsra", "revenant" });
         }
     }
 

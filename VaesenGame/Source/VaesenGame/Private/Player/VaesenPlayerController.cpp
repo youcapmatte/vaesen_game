@@ -203,6 +203,66 @@ void AVaesenPlayerController::ClientNotice_Implementation(const FString& Text)
 	}
 }
 
+void AVaesenPlayerController::ClientFlee_Implementation(FVector From, float Seconds)
+{
+	const APawn* const Runner = GetPawn();
+	if (!Runner || Seconds <= 0.0f)
+	{
+		return;
+	}
+
+	// Straight away from it; from on top of it, back the way the character came.
+	FVector Away = Runner->GetActorLocation() - From;
+	Away.Z = 0.0;
+	FleeDirection = Away.SizeSquared() > FMath::Square(30.0) ? Away.GetSafeNormal() : -Runner->GetActorForwardVector().GetSafeNormal2D();
+	FleeFrom = From;
+	FleeTimeLeft = FMath::Max(FleeTimeLeft, Seconds);
+	FleeBlockedFor = 0.0f;
+
+	// Whatever the player had open is dropped: nobody reads their notes while they run.
+	CloseInventory();
+	CloseNotes();
+}
+
+void AVaesenPlayerController::TestFlee()
+{
+	if (const APawn* const Runner = GetPawn())
+	{
+		ShowNotice(TEXT("notice"), TEXT("Your nerve breaks, and you run."));
+		ClientFlee_Implementation(Runner->GetActorLocation() + Runner->GetActorForwardVector() * 200.0, 6.0f);
+	}
+}
+
+void AVaesenPlayerController::PlayerTick(float DeltaTime)
+{
+	Super::PlayerTick(DeltaTime);
+
+	APawn* const Runner = FleeTimeLeft > 0.0f ? GetPawn() : nullptr;
+	if (!Runner)
+	{
+		FleeTimeLeft = 0.0f;
+		return;
+	}
+
+	FleeTimeLeft -= DeltaTime;
+
+	// Against a wall it makes no headway: it turns aside, one way and then the other, until it gets on.
+	FVector Velocity = Runner->GetVelocity();
+	Velocity.Z = 0.0;
+	FleeBlockedFor = Velocity.SizeSquared() < FMath::Square(60.0) ? FleeBlockedFor + DeltaTime : 0.0f;
+	if (FleeBlockedFor > 0.35f)
+	{
+		FleeBlockedFor = 0.0f;
+		bFleeTurnLeft = !bFleeTurnLeft;
+		FVector Away = Runner->GetActorLocation() - FleeFrom;
+		Away.Z = 0.0;
+		const FVector Straight = Away.IsNearlyZero() ? FleeDirection : Away.GetSafeNormal();
+		FleeDirection = FRotator(0.0, (bFleeTurnLeft ? -1.0 : 1.0) * FMath::FRandRange(50.0, 100.0), 0.0).RotateVector(Straight);
+	}
+
+	Runner->AddMovementInput(FleeDirection, 1.0f);
+}
+
 void AVaesenPlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();

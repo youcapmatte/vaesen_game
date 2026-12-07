@@ -158,6 +158,12 @@ void AVaesenPlayerCharacter::Move(const FInputActionValue& Value)
 		return;
 	}
 
+	if (const AVaesenPlayerController* const Player = Cast<AVaesenPlayerController>(Controller); Player && Player->IsFleeing())
+	{
+		// Terror has the character's feet (a failed Fear check): it runs by itself until it is over.
+		return;
+	}
+
 	const FVector2D Input = Value.Get<FVector2D>();
 	const FRotator YawRotation(0.f, Controller->GetControlRotation().Yaw, 0.f);
 	AddMovementInput(FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X), Input.Y);

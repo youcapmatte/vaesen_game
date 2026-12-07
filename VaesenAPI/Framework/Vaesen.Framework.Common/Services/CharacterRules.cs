@@ -24,6 +24,12 @@ public static partial class CharacterRules
     public static string? ValidateHealthPoints(int? value) =>
         value is null or (>= 0 and <= MaxHealthPoints) ? null : $"Health points must be between 0 and {MaxHealthPoints}.";
 
+    public const int MinWillpower = 1;
+    public const int MaxWillpower = 20;
+
+    public static string? ValidateWillpower(int? value) =>
+        value is null or (>= MinWillpower and <= MaxWillpower) ? null : $"Willpower must be between {MinWillpower} and {MaxWillpower}.";
+
     /// <summary>Trims; empty or whitespace becomes null (field not set / cleared).</summary>
     public static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 

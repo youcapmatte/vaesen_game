@@ -1,0 +1,42 @@
+{
+  "name": "Jonathan Gnejs",
+  "alsoCalled": [
+    "the farmer",
+    "farmer",
+    "Jonathan",
+    "Gnejs"
+  ],
+  "role": "Farmer from the Sigtuna road and the innkeeper's oldest friend, drinking at the long table of the Witch Cat Inn.",
+  "forwardness": 0.8,
+  "attitude": 1,
+  "keywords": [
+    "beer",
+    "Sami",
+    "Nora",
+    "the house",
+    "church"
+  ],
+  "voice": {
+    "voiceId": "pqHfZKP75CvOlQylNhV4",
+    "stability": 0.4,
+    "similarity": 0.75,
+    "style": 0.3,
+    "speed": 1.0
+  },
+  "case": {
+    "societyId": "caselab",
+    "mysteryId": "mystery-7d0c5a9e-3b1f-4c2a-9e6d-da0ce0fd4ea5",
+    "characterId": "npc-inn-farmer"
+  },
+  "deflection": "[chuckling] Now that, I am not one to talk about.",
+  "keyterms": [
+    "Witch Cat",
+    "Sigtuna",
+    "Billby",
+    "Harjula",
+    "Uppsala",
+    "the Society",
+    "Nora",
+    "Karlskrona"
+  ]
+}

@@ -626,13 +626,25 @@ def build():
     travel.set_editor_property("radius", 260.0)
     block(CYLINDER, -47.5, 1.4, 0.06, (5.0, 5.0, 0.04), looks["path"], folder="Carriage", label="Where to stand", collide=False)
 
+    # A second carriage further down the road, on its other side: the Sigtuna coach, for The Dance of Dreams.
+    block(CUBE, -58.0, -6.5, 1.45, (3.4, 1.8, 1.7), looks["wood"], folder="Carriage", label="Sigtuna coach body")
+    block(CUBE, -58.0, -6.5, 2.4, (3.8, 2.1, 0.15), looks["roof"], folder="Carriage", label="Sigtuna coach roof", collide=False)
+    block(CUBE, -61.7, -6.5, 1.1, (2.2, 0.7, 1.4), looks["dead"], folder="Carriage", label="Sigtuna coach horse")
+    sign("To the Witch Cat Inn: stand here, by the coach", -58.0, -3.7, 3.3, 0, size=42.0)
+    sign("To the Witch Cat Inn: stand here, by the coach", -58.1, -3.7, 3.3, 180, size=42.0)
+    coach = spawn(unreal.load_class(None, "/Script/VaesenGame.VaesenTravelPoint"), -58.0, -3.7, 1.0, folder="Carriage", label="Travel to the Witch Cat Inn")
+    coach.set_editor_property("world_id", "witchcat")
+    coach.set_editor_property("display_name", "The Witch Cat Inn")
+    coach.set_editor_property("radius", 260.0)
+    block(CYLINDER, -58.0, -3.7, 0.06, (5.0, 5.0, 0.04), looks["path"], folder="Carriage", label="Where to stand for the coach", collide=False)
+
     # Dead trees about the place: on the slopes of the hill, on the hillocks and along the road, never on the path.
     dice = random.Random(1872)
     planted = 0
     while planted < 34:
         x, y = dice.uniform(-85, 60), dice.uniform(-72, 72)
         on_top = XA - 1 < x < XB + 1 and -YH - 1 < y < YH + 1
-        if (on_top and not (x < -15 and abs(y) > 11)) or (x < XA and abs(y) < 5) or (-56 < x < -40 and -4 < y < 10) or min(abs(x - fence[0]), abs(x - fence[2])) < 1.5 or min(abs(y - fence[1]), abs(y - fence[3])) < 1.5:
+        if (on_top and not (x < -15 and abs(y) > 11)) or (x < XA and abs(y) < 5) or (-66 < x < -40 and -11 < y < 10) or min(abs(x - fence[0]), abs(x - fence[2])) < 1.5 or min(abs(y - fence[1]), abs(y - fence[3])) < 1.5:
             continue
         foot = ground_height(x, y) - 0.4
         tall = dice.uniform(6.0, 11.0)

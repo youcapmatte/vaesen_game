@@ -119,6 +119,10 @@ public sealed class CreateCharacterRequest
     [JsonProperty("healthPoints")]
     public int? HealthPoints { get; set; }
 
+    /// <summary>Starting Willpower (1-20); <see cref="Character.DefaultWillpower"/> when left out.</summary>
+    [JsonProperty("willpower")]
+    public int? Willpower { get; set; }
+
     /// <summary>The character creator's result. Optional for now (the old dialog sends none); checked against the allowed presets.</summary>
     [JsonProperty("appearance")]
     public CharacterAppearance? Appearance { get; set; }

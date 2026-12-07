@@ -1,0 +1,43 @@
+{
+  "name": "Sophia Harjula",
+  "alsoCalled": [
+    "the innkeeper's daughter",
+    "the daughter",
+    "the girl",
+    "Sophia"
+  ],
+  "role": "The innkeeper's daughter, sixteen, serving at table at the Witch Cat Inn.",
+  "forwardness": 0.2,
+  "attitude": 0,
+  "keywords": [
+    "attic",
+    "play",
+    "dreams",
+    "mother",
+    "theatre"
+  ],
+  "voice": {
+    "voiceId": "EXAVITQu4vr4xnSDxMaL",
+    "stability": 0.6,
+    "similarity": 0.75,
+    "style": 0.05,
+    "speed": 0.9
+  },
+  "case": {
+    "societyId": "caselab",
+    "mysteryId": "mystery-7d0c5a9e-3b1f-4c2a-9e6d-da0ce0fd4ea5",
+    "characterId": "npc-inn-daughter"
+  },
+  "deflection": "[whispering] I should not talk about that.",
+  "keyterms": [
+    "Witch Cat",
+    "Sigtuna",
+    "Billby",
+    "Harjula",
+    "Uppsala",
+    "the Society",
+    "Sophia",
+    "Nora",
+    "Pyri"
+  ]
+}

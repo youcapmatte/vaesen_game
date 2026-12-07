@@ -1,0 +1,3170 @@
+{
+  "packet": {
+    "schemaVersion": 1,
+    "mysteryId": "mystery-7d0c5a9e-3b1f-4c2a-9e6d-da0ce0fd4ea5",
+    "societyId": "caselab",
+    "seasonId": null,
+    "title": "The Dance of Dreams",
+    "generatedAt": "2026-12-07T12:00:00Z",
+    "models": {
+      "creative": "hand-written",
+      "critic": ""
+    },
+    "brief": {
+      "levelId": "level-witch-cat-inn-november",
+      "vaesenIds": [
+        "revenant"
+      ],
+      "month": 11,
+      "year": 1872,
+      "returnVisit": false,
+      "previousMysteryIds": [],
+      "conflictArchetypeId": "unjust-death-unavenged",
+      "hookChannelId": "contact-letter",
+      "hookGiverType": "servant",
+      "seed": 1
+    },
+    "truth": {
+      "summary": "Fifty years ago, in 1822, three elders of the Society, Albert Wredenhielm, Katja Kokola and Hilma af Thulenstierna, met at the Witch Cat Inn with a new member, Oscar Hjort: an artist who had learned shadow theatre in Paris as a boy, fled the Revolution, drifted north and ended a beggar in Uppsala, where he gained the Sight and Albert took him in and loved him. That night the three told him of a secret plan of theirs. He refused it and said he would expose them. The innkeeper, Pyri Harjula, a Thursday's child who served the three as their guard, cut his throat. They buried him in the root cellar behind the inn and worked on the body with magic. In January this year he rose as a revenant. He believes it is still that night. He takes the present innkeeper, Pyri's grandson Sami Harjula, for Pyri, and will take the Society's members for Albert, Katja and Hilma. His waking has made the inn rot. He sends his life as dreams to everyone who sleeps there, and most of all to Sami's daughter Sophia, sixteen, whom he has also walked about in: she has secretly built a clockwork shadow theatre in the attic and written a play, The Dance of Dreams, that is his life. Sami hates art and anything uncanny and beats her for both. His wife Nora looked into the haunting, was beaten for it, left in April with a travelling troupe and died of cholera in Karlskrona; Sami believes the ghost is hers. Handbills for the play have reached Uppsala, and the detective Olaus Klint has used one to bring the Society to the inn. Tonight Oscar means to finish it: a sleep over the house, the innkeeper's death, the sleepers raised against the three, and fire. He can be made to understand, and he is laid to rest when his bones are taken out of the cellar and buried in consecrated ground.",
+      "reasonKind": "selfOriginatingGrievance",
+      "origin": null,
+      "plotCentre": {
+        "kind": "provocation",
+        "characterId": null
+      },
+      "focus": "whoWhy",
+      "provocation": "A murdered man lies buried without rites under the floor of the inn's root cellar, his body worked on with magic that has now run its term; nobody was ever made to answer for it.",
+      "provocationPlaceId": "inn",
+      "provocationAffordanceTag": "cellar",
+      "hiddenHandMotive": null,
+      "decoyReading": "The innkeeper's dead wife has come back to shame the husband who beat her.",
+      "escalation": [
+        {
+          "id": "e1",
+          "description": "Printed handbills for a shadow play at the Witch Cat Inn, The Dance of Dreams, have been turning up in Uppsala.",
+          "when": "over the last weeks",
+          "placeId": null,
+          "register": "social",
+          "factIds": [
+            "f1"
+          ],
+          "opening": true
+        },
+        {
+          "id": "e2",
+          "description": "Travellers who sleep at the inn wake from nightmares, and the nightmares are the same.",
+          "when": "all this year",
+          "placeId": "inn",
+          "register": "dream",
+          "factIds": [
+            "f5"
+          ],
+          "opening": true
+        },
+        {
+          "id": "e3",
+          "description": "A sound house has gone to ruin in a single year: leaks, rot, cracked glass, spoiled stores.",
+          "when": "since last winter",
+          "placeId": "inn",
+          "register": "physical",
+          "factIds": [
+            "f6"
+          ],
+          "opening": true
+        },
+        {
+          "id": "e4",
+          "description": "A figure that is not a guest is seen on the stairs and in the garden at dusk.",
+          "when": "since January",
+          "placeId": "inn",
+          "register": "atmosphere",
+          "factIds": [
+            "f7"
+          ],
+          "opening": false
+        },
+        {
+          "id": "e5",
+          "description": "A name is whispered in the house at night.",
+          "when": "since January",
+          "placeId": "inn",
+          "register": "sound",
+          "factIds": [
+            "f16"
+          ],
+          "opening": false
+        },
+        {
+          "id": "e6",
+          "description": "The innkeeper's daughter loses hours, and has made things no one taught her to make.",
+          "when": "since the spring",
+          "placeId": "inn",
+          "register": "behaviour",
+          "factIds": [
+            "f12",
+            "f15"
+          ],
+          "opening": false
+        }
+      ]
+    },
+    "hook": {
+      "channel": "contact-letter",
+      "hookGiverId": "servant-alm",
+      "text": "Elin Alm, the maid, brings a letter up from the hall. 'This came by a boy, not by the post. Red wax, and the seal says Klint. I know the name: Olaus Klint, the detective on the east side, the one who takes the cases people laugh at.' Inside is a printed handbill and nothing else. It announces a shadow play, The Dance of Dreams, to be given at the Witch Cat Inn on the Sigtuna road. Across the bottom someone has written in pencil: 'Meet me tonight at the Witch Cat Inn. Olaus.' Elin has been busy since it came. 'I looked in the old rolls while you were at breakfast. The Witch Cat was one of the Society's own meeting places fifty years back, when a man called Pyri Harjula kept it. His grandson Sami keeps it now. And shadow plays made me think of a name, so I looked for that too. There is an Oscar Hjort in the roll, admitted in 1821: an artist, it says, who studied shadow theatre in Paris under the master Séraphin. There is no line after it. No death, no resignation. And the coachman at Strand's says nobody sleeps well at the Witch Cat any more. The same bad dreams, he says, whoever you ask, and the house falling down round the landlord's ears in a single year. The Sigtuna coach goes at half past two.'",
+      "assertedFactIds": [
+        "f1",
+        "f2",
+        "f3",
+        "f4",
+        "f5",
+        "f6"
+      ],
+      "openingEventIds": [
+        "e1",
+        "e2",
+        "e3"
+      ]
+    },
+    "level": {
+      "levelId": "level-witch-cat-inn-november",
+      "placesUsed": [
+        "inn",
+        "church"
+      ],
+      "sceneDescriptions": {
+        "inn": "The coach is already gone. Rain drives across the yard and the sign of the black cat bangs on its one hook. A man is smoking under the stable eaves, out of the wet. Through the windows two fires are burning and somebody is singing; from here it looks like the only warm place for miles.",
+        "church": "Billby Church stands white and shut beside the road among bare ash trees. The churchyard gate hangs open. The wind is quieter here than it was at the crossroads."
+      },
+      "addedAffordances": []
+    },
+    "facts": [
+      {
+        "id": "f1",
+        "statement": "A printed handbill announces a shadow play, The Dance of Dreams, at the Witch Cat Inn; copies have been turning up in Uppsala.",
+        "loadBearing": false,
+        "kind": "symptom",
+        "pointsTo": "neutral",
+        "giveaway": false,
+        "deepLore": false,
+        "loreIds": []
+      },
+      {
+        "id": "f2",
+        "statement": "Olaus Klint, an Uppsala detective who takes uncanny cases, has asked the Society to meet him at the Witch Cat Inn tonight.",
+        "loadBearing": false,
+        "kind": "colour",
+        "pointsTo": "neutral",
+        "giveaway": false,
+        "deepLore": false,
+        "loreIds": []
+      },
+      {
+        "id": "f3",
+        "statement": "Fifty years ago the Witch Cat was a meeting place of the Society, kept by Pyri Harjula; his grandson Sami Harjula keeps it now.",
+        "loadBearing": false,
+        "kind": "colour",
+        "pointsTo": "neutral",
+        "giveaway": false,
+        "deepLore": false,
+        "loreIds": []
+      },
+      {
+        "id": "f4",
+        "statement": "The Society's rolls list an Oscar Hjort, admitted in 1821: an artist who studied shadow theatre in Paris under the master Séraphin. Nothing is recorded after his admission.",
+        "loadBearing": false,
+        "kind": "colour",
+        "pointsTo": "neutral",
+        "giveaway": false,
+        "deepLore": false,
+        "loreIds": []
+      },
+      {
+        "id": "f5",
+        "statement": "People who sleep at the Witch Cat have the same nightmares: a throat cut, being buried alive, a friend who turns out to be the Devil, being stabbed on a stage.",
+        "loadBearing": false,
+        "kind": "symptom",
+        "pointsTo": "trueAnswer",
+        "giveaway": false,
+        "deepLore": false,
+        "loreIds": [
+          "revenant-as-shared-nightmares"
+        ]
+      },
+      {
+        "id": "f6",
+        "statement": "The inn has gone to ruin in about a year: the roof leaks, things break, stores spoil.",
+        "loadBearing": false,
+        "kind": "symptom",
+        "pointsTo": "trueAnswer",
+        "giveaway": false,
+        "deepLore": false,
+        "loreIds": [
+          "revenant-as-house-decays"
+        ]
+      },
+      {
+        "id": "f7",
+        "statement": "A figure has been seen on the stairs and in the garden since January; the staff call it the Witch Cat ghost.",
+        "loadBearing": false,
+        "kind": "symptom",
+        "pointsTo": "trueAnswer",
+        "giveaway": false,
+        "deepLore": false,
+        "loreIds": [
+          "revenant-as-figure-seen"
+        ]
+      },
+      {
+        "id": "f8",
+        "statement": "Sami's wife Nora, who painted and read about spirits, looked into the haunting; he beat her for it, she left in April with a travelling theatre troupe, and she died of cholera in Karlskrona in the summer.",
+        "loadBearing": false,
+        "kind": "motive",
+        "pointsTo": "neutral",
+        "giveaway": false,
+        "deepLore": false,
+        "loreIds": [
+          "revenant-as-household-quarrel"
+        ]
+      },
+      {
+        "id": "f9",
+        "statement": "Nora's room on the upper floor has been kept locked since she left; Sami carries the key on his ring.",
+        "loadBearing": false,
+        "kind": "colour",
+        "pointsTo": "neutral",
+        "giveaway": false,
+        "deepLore": false,
+        "loreIds": []
+      },
+      {
+        "id": "f10",
+        "statement": "Sami forbids his daughter Sophia drawing, books and any talk of the uncanny, and he beats her.",
+        "loadBearing": false,
+        "kind": "motive",
+        "pointsTo": "neutral",
+        "giveaway": false,
+        "deepLore": false,
+        "loreIds": []
+      },
+      {
+        "id": "f11",
+        "statement": "Sophia keeps to herself and goes up to the attic whenever she can get away.",
+        "loadBearing": false,
+        "kind": "symptom",
+        "pointsTo": "neutral",
+        "giveaway": false,
+        "deepLore": false,
+        "loreIds": []
+      },
+      {
+        "id": "f12",
+        "statement": "Sophia has secretly built a clockwork shadow theatre in the attic and written the play herself, out of her dreams.",
+        "loadBearing": false,
+        "kind": "cause",
+        "pointsTo": "trueAnswer",
+        "giveaway": false,
+        "deepLore": false,
+        "loreIds": [
+          "revenant-as-sudden-skill"
+        ]
+      },
+      {
+        "id": "f13",
+        "statement": "The shadow theatre is the work of a master, and its figures wear the court fashions of France a lifetime ago.",
+        "loadBearing": false,
+        "kind": "identity",
+        "pointsTo": "trueAnswer",
+        "giveaway": false,
+        "deepLore": false,
+        "loreIds": []
+      },
+      {
+        "id": "f14",
+        "statement": "The play tells one man's life: a boy apprenticed to a shadow theatre at a French court, flight from the Revolution, years of begging in a northern university town, the day he began to see the invisible ones, and his rescue by a gentleman called Albert.",
+        "loadBearing": false,
+        "kind": "identity",
+        "pointsTo": "trueAnswer",
+        "giveaway": false,
+        "deepLore": false,
+        "loreIds": []
+      },
+      {
+        "id": "f15",
+        "statement": "Sophia dreams that she is a man living the life in the play; she loses hours, and her voice has been heard to change into a man's.",
+        "loadBearing": false,
+        "kind": "symptom",
+        "pointsTo": "trueAnswer",
+        "giveaway": false,
+        "deepLore": false,
+        "loreIds": [
+          "revenant-as-lost-hours"
+        ]
+      },
+      {
+        "id": "f16",
+        "statement": "The name whispered in the house at night is Pyri.",
+        "loadBearing": false,
+        "kind": "identity",
+        "pointsTo": "trueAnswer",
+        "giveaway": false,
+        "deepLore": false,
+        "loreIds": [
+          "revenant-as-whispered-name"
+        ]
+      },
+      {
+        "id": "f17",
+        "statement": "Oscar Hjort of the Society was murdered at the Witch Cat fifty years ago: the innkeeper Pyri Harjula cut his throat at a meeting with three people from Uppsala, one of them called Albert.",
+        "loadBearing": true,
+        "kind": "identity",
+        "pointsTo": "trueAnswer",
+        "giveaway": false,
+        "deepLore": false,
+        "loreIds": []
+      },
+      {
+        "id": "f18",
+        "statement": "Oscar Hjort's body was buried under the floor of the root cellar behind the inn, without rites, and worked on with magic.",
+        "loadBearing": true,
+        "kind": "cause",
+        "pointsTo": "trueAnswer",
+        "giveaway": false,
+        "deepLore": true,
+        "loreIds": [
+          "revenant-dl-unhallowed-grave",
+          "revenant-dl-bound-body"
+        ]
+      },
+      {
+        "id": "f19",
+        "statement": "The ghost was first seen in January, while Nora was alive and living at the inn; it was she who went looking for it.",
+        "loadBearing": false,
+        "kind": "alibi",
+        "pointsTo": "neutral",
+        "giveaway": false,
+        "deepLore": false,
+        "loreIds": []
+      },
+      {
+        "id": "f20",
+        "statement": "What walks at the inn is a revenant: a dead man who does not know he is dead and takes the living for the people of his last day.",
+        "loadBearing": true,
+        "kind": "identity",
+        "pointsTo": "trueAnswer",
+        "giveaway": false,
+        "deepLore": true,
+        "loreIds": [
+          "revenant-dl-does-not-know",
+          "revenant-dl-rules-sleepers"
+        ]
+      },
+      {
+        "id": "f21",
+        "statement": "A revenant is laid to rest when its remains are taken up and buried in consecrated ground.",
+        "loadBearing": true,
+        "kind": "resolution",
+        "pointsTo": "trueAnswer",
+        "giveaway": false,
+        "deepLore": true,
+        "loreIds": [
+          "revenant-dl-consecrated-ground"
+        ]
+      },
+      {
+        "id": "f22",
+        "statement": "The dead man believes it is still the night he died: he takes Sami for Pyri, and the Society's members for Albert, Katja and Hilma, who had him killed.",
+        "loadBearing": true,
+        "kind": "motive",
+        "pointsTo": "trueAnswer",
+        "giveaway": false,
+        "deepLore": true,
+        "loreIds": [
+          "revenant-dl-does-not-know",
+          "revenant-dl-names-its-killers"
+        ]
+      },
+      {
+        "id": "f23",
+        "statement": "Billby Church stands two kilometres south of the inn. The church is locked, the churchyard is open, and its vicar, Father Klarhed, is a guest at the inn tonight.",
+        "loadBearing": false,
+        "kind": "resolution",
+        "pointsTo": "neutral",
+        "giveaway": false,
+        "deepLore": false,
+        "loreIds": []
+      },
+      {
+        "id": "f24",
+        "statement": "Sami believes the ghost is Nora, come back to shame him.",
+        "loadBearing": false,
+        "kind": "symptom",
+        "pointsTo": "decoy:d1",
+        "giveaway": false,
+        "deepLore": false,
+        "loreIds": []
+      },
+      {
+        "id": "f25",
+        "statement": "Everyone at the inn except Sami and Sophia has fallen into a sleep that nothing breaks; the flames have turned dim blue and give no heat.",
+        "loadBearing": false,
+        "kind": "symptom",
+        "pointsTo": "trueAnswer",
+        "giveaway": true,
+        "deepLore": false,
+        "loreIds": [
+          "revenant-gt-cold-blue-fire"
+        ]
+      },
+      {
+        "id": "f26",
+        "statement": "Sami Harjula has been found hanged, with the words 'Pyri the traitor' written on him in blood.",
+        "loadBearing": false,
+        "kind": "symptom",
+        "pointsTo": "trueAnswer",
+        "giveaway": false,
+        "deepLore": false,
+        "loreIds": []
+      },
+      {
+        "id": "f27",
+        "statement": "The sleepers have risen and move like dancers on strings, murmuring four names: Katja, Albert, Hilma, Pyri.",
+        "loadBearing": false,
+        "kind": "symptom",
+        "pointsTo": "trueAnswer",
+        "giveaway": true,
+        "deepLore": false,
+        "loreIds": [
+          "revenant-gt-sleepers-rise"
+        ]
+      },
+      {
+        "id": "f28",
+        "statement": "Lisa Finkel, the chemist, is carrying opium out of Uppsala and has a revolver hidden in her bag.",
+        "loadBearing": false,
+        "kind": "colour",
+        "pointsTo": "neutral",
+        "giveaway": false,
+        "deepLore": false,
+        "loreIds": []
+      },
+      {
+        "id": "f29",
+        "statement": "Olaus Klint is frightened and is keeping something back; his story of a sister who vanished at the inn does not hold together.",
+        "loadBearing": false,
+        "kind": "colour",
+        "pointsTo": "neutral",
+        "giveaway": false,
+        "deepLore": false,
+        "loreIds": []
+      },
+      {
+        "id": "f30",
+        "statement": "Pyri Harjula wrote of the killing in coded letters; Nora found them, worked out the code and took them with her when she left.",
+        "loadBearing": false,
+        "kind": "colour",
+        "pointsTo": "neutral",
+        "giveaway": false,
+        "deepLore": false,
+        "loreIds": []
+      }
+    ],
+    "channels": [
+      {
+        "id": "c1",
+        "factId": "f3",
+        "kind": "testimony",
+        "sourceCharacterId": "servant-alm",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [],
+          "item": null
+        },
+        "reveal": "Elin says the old rolls have the Witch Cat down as one of the Society's own meeting places fifty years ago, under a landlord called Pyri Harjula. The landlord now is his grandson, Sami."
+      },
+      {
+        "id": "c2",
+        "factId": "f4",
+        "kind": "testimony",
+        "sourceCharacterId": "servant-alm",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [],
+          "item": null
+        },
+        "reveal": "Elin says there is an Oscar Hjort in the roll for 1821, an artist who learned shadow theatre in Paris under a master named Séraphin. 'And then nothing. Everybody else has a line at the end. He has none.'"
+      },
+      {
+        "id": "c3",
+        "factId": "f5",
+        "kind": "testimony",
+        "sourceCharacterId": "npc-case-detective",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [],
+          "item": null
+        },
+        "reveal": "Klint knocks out his pipe under the stable roof. Travellers on this road have told him that nobody sleeps a night at the Witch Cat without dreaming, he says, and that when they compare notes on the coach the dreams are the same."
+      },
+      {
+        "id": "c4",
+        "factId": "f5",
+        "kind": "testimony",
+        "sourceCharacterId": "npc-inn-farmer",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [],
+          "item": null
+        },
+        "reveal": "Jonathan Gnejs says he has slept on the bench here more nights than at home this autumn, and every time he wakes holding his neck, sure someone has opened his throat from behind."
+      },
+      {
+        "id": "c5",
+        "factId": "f5",
+        "kind": "testimony",
+        "sourceCharacterId": "npc-inn-chemist",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [
+            "trust>=1"
+          ],
+          "item": null
+        },
+        "reveal": "Lisa Finkel says, not looking up, that last night she dreamed a dear friend took her arm and smiled, and that under the face it was the Devil. She has not had a friend like that in her life."
+      },
+      {
+        "id": "c6",
+        "factId": "f5",
+        "kind": "testimony",
+        "sourceCharacterId": "npc-church-vicar",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [
+            "trust>=1"
+          ],
+          "item": null
+        },
+        "reveal": "Father Klarhed admits, with distaste, that twice under this roof he has dreamed of standing on a lit stage before a laughing crowd and being stabbed there. He has never set foot in a theatre."
+      },
+      {
+        "id": "c7",
+        "factId": "f6",
+        "kind": "trace",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-taproom",
+        "access": {
+          "requires": [],
+          "item": null
+        },
+        "reveal": "Buckets stand under three separate drips. The ceiling plaster is stained brown and sagging, a window pane is cracked across, and the bread on the table has a bloom of mould though it was baked this morning."
+      },
+      {
+        "id": "c8",
+        "factId": "f6",
+        "kind": "testimony",
+        "sourceCharacterId": "npc-inn-farmer",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [],
+          "item": null
+        },
+        "reveal": "Jonathan says the house was sound as a bell two winters ago. 'Sami mends a thing on Monday and it is broken again by Thursday. A year, no more, and look at it.'"
+      },
+      {
+        "id": "c9",
+        "factId": "f7",
+        "kind": "testimony",
+        "sourceCharacterId": "npc-inn-waiter",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [],
+          "item": null
+        },
+        "reveal": "Sven Kruse bends down to say it quietly: there is someone on the stairs some evenings, a man, never a guest, gone when you look straight at him. Since January. In the kitchen they call him the Witch Cat ghost, but not when the master can hear."
+      },
+      {
+        "id": "c10",
+        "factId": "f7",
+        "kind": "testimony",
+        "sourceCharacterId": "npc-inn-cook",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [],
+          "item": null
+        },
+        "reveal": "Ingelie Holm says loudly that she has seen him in the garden at dusk from the kitchen door, standing by the old glasshouse, and that she is not ashamed to say so whatever Harjula thinks."
+      },
+      {
+        "id": "c11",
+        "factId": "f8",
+        "kind": "testimony",
+        "sourceCharacterId": "npc-inn-farmer",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [],
+          "item": null
+        },
+        "reveal": "Jonathan, well into his beer, tells it as a story he has told before. Nora painted, and read books about spirits, and when the talk of a ghost started she went poking into it. Sami took his hand to her. In April a troupe of players came through, and when they left she was on the cart. 'Cholera took her in Karlskrona this summer. He had a letter. Do not say her name to him.'"
+      },
+      {
+        "id": "c12",
+        "factId": "f8",
+        "kind": "testimony",
+        "sourceCharacterId": "npc-inn-cook",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [
+            "trust>=1"
+          ],
+          "item": null
+        },
+        "reveal": "Ingelie says the mistress was the only one who took the haunting seriously, and got a split lip for it. She went with the theatre people in April and the cholera had her by midsummer. 'She was worth ten of him.'"
+      },
+      {
+        "id": "c13",
+        "factId": "f9",
+        "kind": "testimony",
+        "sourceCharacterId": "npc-inn-waiter",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [],
+          "item": null
+        },
+        "reveal": "Sven says the mistress's room has been locked since the day she went. Nobody dusts it. The key is on the master's ring and the ring is on his belt."
+      },
+      {
+        "id": "c14",
+        "factId": "f9",
+        "kind": "trace",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-parlour",
+        "access": {
+          "requires": [],
+          "item": null
+        },
+        "reveal": "One door on the upper passage is locked, and dust lies along the top of its frame and in the keyhole. Every other door up here stands ajar."
+      },
+      {
+        "id": "c15",
+        "factId": "f10",
+        "kind": "testimony",
+        "sourceCharacterId": "npc-inn-cook",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [
+            "trust>=1"
+          ],
+          "item": null
+        },
+        "reveal": "Ingelie says the girl is not allowed a pencil, a book, or a word about anything that is not pots and beds. 'And when he finds one, you have seen her arms.'"
+      },
+      {
+        "id": "c16",
+        "factId": "f10",
+        "kind": "event",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-kitchen",
+        "access": {
+          "requires": [
+            "afterBeat:b1"
+          ],
+          "item": null
+        },
+        "reveal": "The kitchen has gone silent. A plate lies broken on the flags, and Ingelie is holding a wet cloth and looking at the stairs. 'With his fist,' she says. 'Over a piece of paper.'"
+      },
+      {
+        "id": "c17",
+        "factId": "f11",
+        "kind": "testimony",
+        "sourceCharacterId": "npc-inn-waiter",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [],
+          "item": null
+        },
+        "reveal": "Sven says Sophia hardly speaks to anyone, and that when her work is done she is up the ladder into the attic. He has heard something ticking up there."
+      },
+      {
+        "id": "c18",
+        "factId": "f11",
+        "kind": "event",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-parlour",
+        "access": {
+          "requires": [
+            "afterBeat:b1"
+          ],
+          "item": null
+        },
+        "reveal": "Running feet on the upper passage, the ladder scraping off its hooks, and the attic hatch coming down with a bang."
+      },
+      {
+        "id": "c19",
+        "factId": "f12",
+        "kind": "trace",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-attic-theatre",
+        "access": {
+          "requires": [],
+          "item": null
+        },
+        "reveal": "Behind the curtain stands a shadow theatre as tall as a wardrobe: a white screen, lamps, racks of jointed figures cut from tin, and under it a clockwork of brass wheels to move them. Chairs have been set out facing it. A stack of the handbills lies on the nearest one."
+      },
+      {
+        "id": "c20",
+        "factId": "f12",
+        "kind": "testimony",
+        "sourceCharacterId": "npc-inn-daughter",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [
+            "trust>=1"
+          ],
+          "item": null
+        },
+        "reveal": "Sophia says, in a whisper, that she made it. All of it, at night. She dreamed how the wheels went and in the morning her hands knew. She wrote the play the same way and sent the bills to town with the coachman. 'I wanted somebody to come and see. Father must not know.'"
+      },
+      {
+        "id": "c21",
+        "factId": "f13",
+        "kind": "trace",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-attic-theatre",
+        "access": {
+          "requires": [
+            "roll:inspection"
+          ],
+          "item": null
+        },
+        "reveal": "This is not a girl's first try. The joints of the figures are riveted the way a trade teaches, and the clockwork is cut true. The figures wear powdered wigs, wide hooped skirts and court swords: French fashions from before the Revolution."
+      },
+      {
+        "id": "c22",
+        "factId": "f14",
+        "kind": "event",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-attic-theatre",
+        "access": {
+          "requires": [
+            "knowsFact:f12",
+            "time:night"
+          ],
+          "item": null
+        },
+        "reveal": "Sophia winds the clockwork and the screen lights. A boy sweeps the floor of a shadow theatre near a palace and learns to cut figures from a master. A crowd breaks in with torches and pikes, and he runs. Roads, ships, snow. He begs under the towers of a northern town for years. One day the people around him are not all people, and he sees the others walking among them. A tall gentleman lifts him from the gutter. The boy's shadow says the gentleman's name: Albert."
+      },
+      {
+        "id": "c23",
+        "factId": "f14",
+        "kind": "document",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-attic",
+        "access": {
+          "requires": [
+            "roll:investigation"
+          ],
+          "item": null
+        },
+        "reveal": "In a trunk by the curtain, pages of a play in a young hand: an apprentice at a shadow theatre by a French palace, the Revolution, the long road north, a beggar in a university town who starts to see 'the invisible ones', and a gentleman called Albert who takes him in. Halfway down a page the handwriting changes to an older, sloping one and stays that way."
+      },
+      {
+        "id": "c24",
+        "factId": "f15",
+        "kind": "testimony",
+        "sourceCharacterId": "npc-inn-daughter",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [
+            "trust>=2"
+          ],
+          "item": null
+        },
+        "reveal": "Sophia says that when she sleeps she is a man. She has his hands. She knows streets she has never seen. Some mornings she wakes standing in the attic with a file in her fist and the lamp burned down, and once Sven asked who the gentleman was that he had heard talking up there."
+      },
+      {
+        "id": "c25",
+        "factId": "f15",
+        "kind": "event",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-attic-theatre",
+        "access": {
+          "requires": [
+            "knowsFact:f14"
+          ],
+          "item": null
+        },
+        "reveal": "As she speaks the parts her whisper deepens, a word at a time, until the voice telling the story is a grown man's, with an accent that is not Uppland's. She does not seem to notice."
+      },
+      {
+        "id": "c26",
+        "factId": "f16",
+        "kind": "testimony",
+        "sourceCharacterId": "npc-inn-daughter",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [
+            "trust>=1"
+          ],
+          "item": null
+        },
+        "reveal": "Sophia says it says a name in the night, close to her ear. Pyri. 'That was my father's grandfather. He kept the house.'"
+      },
+      {
+        "id": "c27",
+        "factId": "f16",
+        "kind": "document",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-locked-room-desk",
+        "access": {
+          "requires": [
+            "roll:force"
+          ],
+          "item": null
+        },
+        "reveal": "Nora's journal, 2 February: 'Again last night, in the passage, quite clearly: Pyri. Not a call. An accusation. Sophia heard it too and we did not tell Sami.'"
+      },
+      {
+        "id": "c28",
+        "factId": "f17",
+        "kind": "document",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-locked-room-desk",
+        "access": {
+          "requires": [
+            "roll:force"
+          ],
+          "item": null
+        },
+        "reveal": "Nora's journal, 20 March: 'I have the code. They are Pyri's own letters, and they are a confession. In 1822 three people came out from Uppsala to meet a fourth here, a man called Oscar Hjort. One of the three was named Albert. There was a quarrel. Pyri writes that he came up behind Hjort and cut his throat, because they told him to.'"
+      },
+      {
+        "id": "c29",
+        "factId": "f17",
+        "kind": "event",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-root-cellar",
+        "access": {
+          "requires": [
+            "time:night"
+          ],
+          "item": null
+        },
+        "reveal": "The cellar is suddenly a lit room. Three people in the dress of fifty years ago sit at a table and a fourth stands, shouting that he will tell all of it. One of the three says 'Albert, stop him' and no one moves. A heavy man in an apron steps up behind the one standing, takes him by the hair, and opens his throat."
+      },
+      {
+        "id": "c30",
+        "factId": "f18",
+        "kind": "document",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-locked-room-desk",
+        "access": {
+          "requires": [
+            "roll:force"
+          ],
+          "item": null
+        },
+        "reveal": "Nora's journal, 22 March: 'He is in the garden. Pyri writes that they put him under the floor of the root cellar that same night, with no priest, and that the lady did something to the body first, with signs and a cord, so that it would keep.'"
+      },
+      {
+        "id": "c31",
+        "factId": "f18",
+        "kind": "event",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-locked-room",
+        "access": {
+          "requires": [
+            "time:night"
+          ],
+          "item": null
+        },
+        "reveal": "The room goes cold and for a moment it is not a room. There is earth against the face and the mouth, roots, the weight of a floor above, and a line of grey light under a low plank door. Then the lamp is burning again."
+      },
+      {
+        "id": "c32",
+        "factId": "f18",
+        "kind": "trace",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-root-cellar",
+        "access": {
+          "requires": [
+            "roll:investigation"
+          ],
+          "item": null
+        },
+        "reveal": "At the centre of the cellar the earth floor has sunk a hand's breadth in the shape of a man. A few inches down a spade would strike bone, and round the bone a rotted cord knotted nine times."
+      },
+      {
+        "id": "c33",
+        "factId": "f19",
+        "kind": "testimony",
+        "sourceCharacterId": "npc-inn-cook",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [],
+          "item": null
+        },
+        "reveal": "Ingelie says the first anyone saw of him was Twelfth Night. 'The mistress was standing right there by the stove when I told her. She went looking for him herself after that. So it is not her, whatever some people need to believe.'"
+      },
+      {
+        "id": "c34",
+        "factId": "f19",
+        "kind": "testimony",
+        "sourceCharacterId": "npc-inn-daughter",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [
+            "trust>=1"
+          ],
+          "item": null
+        },
+        "reveal": "Sophia says the ghost came at the start of the year, when her mother was still at home. 'Mother saw him before I did. She wrote it all down.'"
+      },
+      {
+        "id": "c35",
+        "factId": "f19",
+        "kind": "document",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-locked-room-desk",
+        "access": {
+          "requires": [
+            "roll:force"
+          ],
+          "item": null
+        },
+        "reveal": "The journal's first entry is dated 15 January: 'A man on the stairs tonight, where there was no man. I am going to find out who he is.' The last is 3 April."
+      },
+      {
+        "id": "c36",
+        "factId": "f20",
+        "kind": "document",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-locked-room-bookshelf",
+        "access": {
+          "requires": [
+            "knowsFact:f7",
+            "roll:learning"
+          ],
+          "item": null
+        },
+        "reveal": "Behind the novels is a second row of books, and one lies open with a pencil in it. Nora has underlined: 'The gengångare is not a shade but the dead man himself, who walks because he does not know that he has died. He takes the living for the company of his last day, sends his memories into their sleep, and in time can lay a sleep on a whole house.'"
+      },
+      {
+        "id": "c37",
+        "factId": "f20",
+        "kind": "knowledgeGated",
+        "sourceCharacterId": "npc-inn-cook",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [
+            "knowsFact:f16"
+          ],
+          "item": null
+        },
+        "reveal": "Told about the name, Ingelie puts down her knife. 'Calls for a man fifty years in his grave as if he had just left the room? Then that is no ghost. My grandmother had a word for that: a gengångare. A dead one who has not been told. He thinks it is still his own day, and you and I are whoever was standing there.'"
+      },
+      {
+        "id": "c38",
+        "factId": "f21",
+        "kind": "document",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-locked-room-bookshelf",
+        "access": {
+          "requires": [
+            "knowsFact:f20",
+            "roll:learning"
+          ],
+          "item": null
+        },
+        "reveal": "The same book, further on, with Nora's pencil in the margin: 'No reading or prayer in the house will move it. It is bound to its bones. Take up what remains and bury it in hallowed ground, and it will lie.' Beside it she has written: 'Billby?'"
+      },
+      {
+        "id": "c39",
+        "factId": "f21",
+        "kind": "knowledgeGated",
+        "sourceCharacterId": "npc-church-vicar",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [
+            "knowsFact:f20",
+            "trust>=1"
+          ],
+          "item": null
+        },
+        "reveal": "Father Klarhed calls the word peasant nonsense and then, more quietly, says the Church has had one answer to the unquiet dead for a thousand years. 'A Christian grave. Whatever lies in unblessed earth is to be taken up and laid in consecrated ground. That I will stand by.'"
+      },
+      {
+        "id": "c40",
+        "factId": "f22",
+        "kind": "event",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-attic-theatre",
+        "access": {
+          "requires": [
+            "knowsFact:f14"
+          ],
+          "item": null
+        },
+        "reveal": "The play stops being a story. The man's voice coming from Sophia says 'I' now, and it is speaking to the chairs. It says: you sat there and let him do it. It says three names, Albert, Katja, Hilma, and looks at each of the visitors in turn as it says them. Then, quite gently: 'Welcome.' The screen tears from top to bottom, the house shakes, and a man in a blood-black neckcloth walks out of the theatre and through the nearest of them, and is gone. Sophia falls."
+      },
+      {
+        "id": "c41",
+        "factId": "f22",
+        "kind": "event",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-root-cellar",
+        "access": {
+          "requires": [
+            "time:night"
+          ],
+          "item": null
+        },
+        "reveal": "Past the plank door the cellar is far too large, and the wind in it has a voice in pieces: '...Albert, you swore to me... Katja, Hilma, tonight, you said tonight... Pyri is at the door, I can hear him breathe...' It is talking to whoever has just come in."
+      },
+      {
+        "id": "c42",
+        "factId": "f22",
+        "kind": "event",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-taproom",
+        "access": {
+          "requires": [
+            "afterBeat:b4"
+          ],
+          "item": null
+        },
+        "reveal": "The sleepers turn their shut faces toward the visitors, one after another, and each says a name at them as if greeting them: 'Albert.' 'Katja.' 'Hilma.'"
+      },
+      {
+        "id": "c43",
+        "factId": "f23",
+        "kind": "testimony",
+        "sourceCharacterId": "npc-church-vicar",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [],
+          "item": null
+        },
+        "reveal": "Father Klarhed says he is the vicar of Billby, half an hour down the road, and is only here because his horse would not face the storm. The church is locked and he has the key. 'The churchyard gate is never shut. The dead do not need letting in.'"
+      },
+      {
+        "id": "c44",
+        "factId": "f23",
+        "kind": "testimony",
+        "sourceCharacterId": "npc-inn-farmer",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [],
+          "item": null
+        },
+        "reveal": "Jonathan points south with his mug. Billby Church is two kilometres that way, straight down the road, you cannot miss the white of it. Locked like a miser's chest except on Sundays, but anyone can walk into the churchyard. 'That is its priest in the corner, coughing.'"
+      },
+      {
+        "id": "c45",
+        "factId": "f24",
+        "kind": "testimony",
+        "sourceCharacterId": "npc-inn-farmer",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [
+            "trust>=1"
+          ],
+          "item": null
+        },
+        "reveal": "Jonathan lowers his voice. Sami will not have the word ghost said, he says, because Sami thinks he knows whose it is. 'He thinks it is Nora. Come home to show the parish what he did to her.'"
+      },
+      {
+        "id": "c46",
+        "factId": "f24",
+        "kind": "testimony",
+        "sourceCharacterId": "npc-inn-innkeeper",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [
+            "afterBeat:b2"
+          ],
+          "item": null
+        },
+        "reveal": "Sami stares at the blue fire with his rifle hanging from his hand. 'It is her. It is Nora. She always said she would come back for the girl.' He goes out the back toward the garden, calling her name."
+      },
+      {
+        "id": "c47",
+        "factId": "f25",
+        "kind": "event",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-taproom",
+        "access": {
+          "requires": [
+            "afterBeat:b2"
+          ],
+          "item": null
+        },
+        "reveal": "The singing has stopped in the middle of a line. Jonathan is face down on the table, the vicar slumped in his corner, the cook asleep on her feet against the door frame; out under the stable roof Klint lies where he fell. No shaking wakes them. Both fires have sunk to a dim blue that lights nothing and warms nothing, and breath smokes in the room."
+      },
+      {
+        "id": "c48",
+        "factId": "f26",
+        "kind": "event",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-stable",
+        "access": {
+          "requires": [
+            "afterBeat:b3"
+          ],
+          "item": null
+        },
+        "reveal": "Sami Harjula hangs from the tie beam of the stable by a harness rein, the horses asleep on their feet beneath him. Across his shirt, in blood that is still wet, in a sloping old-fashioned hand: PYRI THE TRAITOR."
+      },
+      {
+        "id": "c49",
+        "factId": "f27",
+        "kind": "event",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-taproom",
+        "access": {
+          "requires": [
+            "afterBeat:b4"
+          ],
+          "item": null
+        },
+        "reveal": "The sleepers get up all together. Their eyes stay shut. They move the way the tin figures moved on the screen, lifted at wrist and knee, turning in time with one another like a slow dance, and under their breath they say the same four names over and over: Katja, Albert, Hilma, Pyri. They are between the visitors and the door, and they are coming on."
+      },
+      {
+        "id": "c50",
+        "factId": "f28",
+        "kind": "testimony",
+        "sourceCharacterId": "npc-inn-waiter",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [
+            "trust>=1"
+          ],
+          "item": null
+        },
+        "reveal": "Sven says the chemist lady will not let him carry her bag, and that when it fell open on the stairs he saw brown glass jars packed in straw and the grip of a pistol. 'Jars like the apothecary keeps locked up.'"
+      },
+      {
+        "id": "c51",
+        "factId": "f28",
+        "kind": "trace",
+        "sourceCharacterId": "npc-inn-chemist",
+        "placeId": "inn",
+        "affordanceId": "inn-guest-room-3",
+        "access": {
+          "requires": [
+            "roll:investigation"
+          ],
+          "item": null
+        },
+        "reveal": "Under the bed, a travelling bag with a false bottom: a dozen stoppered jars of raw opium in straw, and a loaded revolver wrapped in a stocking."
+      },
+      {
+        "id": "c52",
+        "factId": "f29",
+        "kind": "testimony",
+        "sourceCharacterId": "npc-case-detective",
+        "placeId": null,
+        "affordanceId": null,
+        "access": {
+          "requires": [
+            "roll:observation"
+          ],
+          "item": null
+        },
+        "reveal": "Klint tells it smoothly: a sister who took a room here years ago and was never seen again. But the year changes between one telling and the next, his fingers never stop drumming, and he keeps his back to the wall and his eyes on the garden door. He is afraid of something, and it is not the story he is telling."
+      },
+      {
+        "id": "c53",
+        "factId": "f30",
+        "kind": "document",
+        "sourceCharacterId": null,
+        "placeId": "inn",
+        "affordanceId": "inn-locked-room-desk",
+        "access": {
+          "requires": [
+            "roll:force"
+          ],
+          "item": null
+        },
+        "reveal": "Nora's journal, 3 April: 'The players leave at first light and I am going with them. I am taking Pyri's letters. Someone in Uppsala should see them. God forgive me for leaving her.'"
+      }
+    ],
+    "cast": [
+      {
+        "characterId": "servant-alm",
+        "name": "Elin Alm",
+        "handle": "the maid",
+        "instanceRef": "persistent",
+        "plotRole": "hook-giver: she took in Klint's letter at the Society's headquarters and looked the inn up in the old rolls",
+        "importance": "significant",
+        "roleSlotId": null,
+        "identity": null,
+        "homePlaceId": null,
+        "homeAffordanceId": null,
+        "keeps": null,
+        "knows": [
+          {
+            "factId": "f1",
+            "source": "witnessed",
+            "when": "this morning"
+          },
+          {
+            "factId": "f2",
+            "source": "witnessed",
+            "when": "this morning"
+          },
+          {
+            "factId": "f3",
+            "source": "witnessed",
+            "when": "this morning, in the rolls"
+          },
+          {
+            "factId": "f4",
+            "source": "witnessed",
+            "when": "this morning, in the rolls"
+          },
+          {
+            "factId": "f5",
+            "source": "told:bystander:coachman",
+            "when": "this morning"
+          },
+          {
+            "factId": "f6",
+            "source": "told:bystander:coachman",
+            "when": "this morning"
+          }
+        ],
+        "thinks": [
+          {
+            "belief": "A roll with no last line means someone took trouble to leave it out.",
+            "true": true
+          }
+        ],
+        "wants": {
+          "drives": [
+            "to be of more use to the Society than carrying coal",
+            "to know how the story ends"
+          ],
+          "fears": [
+            "being told the rolls are not for maids"
+          ],
+          "guilt": null,
+          "exposureBelief": 0.0,
+          "permittedActions": [
+            {
+              "id": "elin-urge",
+              "desperation": "low",
+              "description": "Presses the coach time on them and has their bags by the door.",
+              "effects": []
+            }
+          ]
+        },
+        "secrets": [],
+        "lies": [],
+        "givesAway": [],
+        "deflections": [],
+        "routine": "The kitchen and the fires at headquarters from five; the hall when the post comes.",
+        "voiceNotes": "Brisk and plain, Uppland country speech; states what she found and waits.",
+        "relationships": []
+      },
+      {
+        "characterId": "npc-case-detective",
+        "name": "Olaus Klint",
+        "handle": "the detective",
+        "instanceRef": "new",
+        "plotRole": "the writer of the letter: a private detective who waits for the Society's members under the stable roof",
+        "importance": "significant",
+        "roleSlotId": null,
+        "identity": {
+          "age": 40,
+          "gender": "male",
+          "occupation": "private detective in Uppsala, known for taking uncanny cases",
+          "rank": "burgher",
+          "home": "a small house in Uppsala",
+          "appearance": "A well-groomed beard, round spectacles and a sharp nose; he whistles or drums out complicated music with his fingers when he thinks."
+        },
+        "homePlaceId": "inn",
+        "homeAffordanceId": "inn-guest-room-1",
+        "keeps": null,
+        "knows": [
+          {
+            "factId": "f1",
+            "source": "witnessed",
+            "when": "these last weeks in Uppsala"
+          },
+          {
+            "factId": "f2",
+            "source": "self",
+            "when": "this morning"
+          },
+          {
+            "factId": "f5",
+            "source": "told:bystander:travellers",
+            "when": "this autumn"
+          },
+          {
+            "factId": "f7",
+            "source": "told:npc-inn-waiter",
+            "when": "this afternoon"
+          },
+          {
+            "factId": "f29",
+            "source": "self",
+            "when": "always"
+          }
+        ],
+        "thinks": [
+          {
+            "belief": "Whatever is in this house is dangerous and ought to be destroyed, not understood.",
+            "true": false
+          },
+          {
+            "belief": "The new people at the Society's house can be made use of.",
+            "true": false
+          }
+        ],
+        "wants": {
+          "drives": [
+            "to see what the Society's new members are made of",
+            "to learn what is loose at the Witch Cat without going near it alone"
+          ],
+          "fears": [
+            "the thing in the house",
+            "being asked who he works with"
+          ],
+          "guilt": null,
+          "exposureBelief": 0.2,
+          "permittedActions": [
+            {
+              "id": "klint-sister",
+              "desperation": "low",
+              "description": "Tells a moving story about a sister who vanished at the inn.",
+              "effects": []
+            },
+            {
+              "id": "klint-hint",
+              "desperation": "low",
+              "description": "Lets it be understood that he too sees what others do not, and that he knows who leads the Society now.",
+              "effects": []
+            }
+          ]
+        },
+        "secrets": [
+          "He belongs to a circle that hates the old world's creatures and means either to win the Society's new members over or to be rid of them."
+        ],
+        "lies": [
+          {
+            "about": "f29",
+            "story": "That he is here for a sister who took a room at the inn years ago and was never seen again."
+          }
+        ],
+        "givesAway": [
+          {
+            "text": "He belongs to a circle that hates the old world's creatures and means either to win the Society's new members over or to be rid of them.",
+            "factIds": [
+              "f29"
+            ]
+          },
+          {
+            "text": "being asked who he works with",
+            "factIds": [
+              "f29"
+            ]
+          }
+        ],
+        "deflections": [],
+        "routine": "Smoking under the stable eaves when the coach comes in; afterwards a corner table in the dining room with his back to the wall.",
+        "voiceNotes": "Courteous, quick, a little too smooth; breaks off to whistle a phrase of something difficult.",
+        "relationships": []
+      },
+      {
+        "characterId": "npc-inn-innkeeper",
+        "name": "Sami Harjula",
+        "handle": "the innkeeper",
+        "instanceRef": "new",
+        "plotRole": "the one who buried the truth: he will not hear of the haunting, locked his wife's room and beats his daughter; the dead man takes him for his grandfather",
+        "importance": "significant",
+        "roleSlotId": "concealer",
+        "identity": {
+          "age": 45,
+          "gender": "male",
+          "occupation": "innkeeper of the Witch Cat",
+          "rank": "burgher",
+          "home": "the Witch Cat Inn",
+          "appearance": "Short and stout, with a big beard and pale blue eyes; loud, with scarred knuckles and clock oil under his nails."
+        },
+        "homePlaceId": "inn",
+        "homeAffordanceId": "inn-keepers-room",
+        "keeps": "inn",
+        "knows": [
+          {
+            "factId": "f3",
+            "source": "lore",
+            "when": "always"
+          },
+          {
+            "factId": "f6",
+            "source": "witnessed",
+            "when": "this year"
+          },
+          {
+            "factId": "f7",
+            "source": "witnessed",
+            "when": "since January"
+          },
+          {
+            "factId": "f8",
+            "source": "self",
+            "when": "the spring and summer"
+          },
+          {
+            "factId": "f9",
+            "source": "self",
+            "when": "since April"
+          },
+          {
+            "factId": "f10",
+            "source": "self",
+            "when": "for years"
+          },
+          {
+            "factId": "f24",
+            "source": "self",
+            "when": "since the letter from Karlskrona"
+          }
+        ],
+        "thinks": [
+          {
+            "belief": "The thing in the house is Nora, come back to shame him.",
+            "true": false
+          },
+          {
+            "belief": "Pictures, plays and spirit-talk took his wife from him and will take the girl.",
+            "true": false
+          },
+          {
+            "belief": "A man who can mend a clock can mend a house, given time.",
+            "true": false
+          }
+        ],
+        "wants": {
+          "drives": [
+            "to keep the inn standing",
+            "to keep Sophia from her mother's road",
+            "to have nobody speak of Nora"
+          ],
+          "fears": [
+            "that the parish knows what he did to Nora",
+            "the upstairs passage at night"
+          ],
+          "guilt": "He drove his wife out with his fists and she died among strangers.",
+          "exposureBelief": 0.5,
+          "permittedActions": [
+            {
+              "id": "sami-bluster",
+              "desperation": "low",
+              "description": "Shouts that there is no ghost and that guests who want stories can sleep in the ditch.",
+              "effects": []
+            },
+            {
+              "id": "sami-strike",
+              "desperation": "medium",
+              "description": "Drags Sophia into the kitchen and hits her when he learns of the play.",
+              "effects": [
+                "emits f10",
+                "emits f11"
+              ]
+            },
+            {
+              "id": "sami-rifle",
+              "desperation": "medium",
+              "description": "Takes the rifle down and orders people who keep asking about Nora, the play or the girl out of his house.",
+              "effects": []
+            },
+            {
+              "id": "sami-hang",
+              "desperation": "high",
+              "description": "Believing himself Pyri and guilty past bearing, he goes off alone and hangs himself.",
+              "effects": [
+                "emits f26"
+              ]
+            }
+          ]
+        },
+        "secrets": [
+          "He beat Nora for looking into the haunting, and has not opened her room since she left."
+        ],
+        "lies": [
+          {
+            "about": "f7",
+            "story": "That there is no ghost: the house is settling, the staff drink, and the guests eat too late."
+          }
+        ],
+        "givesAway": [
+          {
+            "text": "He beat Nora for looking into the haunting, and has not opened her room since she left.",
+            "factIds": [
+              "f8",
+              "f9"
+            ]
+          },
+          {
+            "text": "He drove his wife out with his fists and she died among strangers.",
+            "factIds": [
+              "f8"
+            ]
+          },
+          {
+            "text": "The thing in the house is Nora, come back to shame him.",
+            "factIds": [
+              "f24"
+            ]
+          },
+          {
+            "text": "that the parish knows what he did to Nora",
+            "factIds": [
+              "f8"
+            ]
+          },
+          {
+            "text": "Drags Sophia into the kitchen and hits her when he learns of the play.",
+            "factIds": [
+              "f10"
+            ]
+          },
+          {
+            "text": "Believing himself Pyri and guilty past bearing, he goes off alone and hangs himself.",
+            "factIds": [
+              "f26"
+            ]
+          }
+        ],
+        "deflections": [
+          {
+            "about": "f8",
+            "topic": "his wife",
+            "says": "My wife is dead and that is all anyone needs to know of her. Drink your beer."
+          },
+          {
+            "about": "f9",
+            "topic": "the locked door upstairs",
+            "says": "That room is not let. Yours is at the other end."
+          },
+          {
+            "about": "f10",
+            "topic": "how he treats his daughter",
+            "says": "The girl is my business. She has work to do."
+          },
+          {
+            "about": "f24",
+            "topic": "who the ghost might be",
+            "says": "There is no ghost in this house. I will not have the word said."
+          }
+        ],
+        "routine": "Behind the bar and among the tables all evening, the rifle on its pegs over the kitchen door; mends clocks and locks in his room when the house is quiet.",
+        "voiceNotes": "Loud, hearty with paying guests, turns in a breath to a low, dangerous flatness; Finnish turns of phrase from his father.",
+        "relationships": [
+          {
+            "characterId": "npc-inn-daughter",
+            "nature": "his daughter",
+            "sentiment": 1
+          },
+          {
+            "characterId": "npc-inn-farmer",
+            "nature": "his oldest friend",
+            "sentiment": 2
+          }
+        ]
+      },
+      {
+        "characterId": "npc-inn-daughter",
+        "name": "Sophia Harjula",
+        "handle": "the innkeeper's daughter",
+        "instanceRef": "new",
+        "plotRole": "the haunted one: the dead man dreams through her and has used her hands to build his theatre",
+        "importance": "significant",
+        "roleSlotId": "haunted",
+        "identity": {
+          "age": 16,
+          "gender": "female",
+          "occupation": "innkeeper's daughter, serving at the inn",
+          "rank": "burgher",
+          "home": "the Witch Cat Inn",
+          "appearance": "Tall and plump, with brown hair and bruises on her arms that her sleeves do not quite cover; she speaks in a whisper."
+        },
+        "homePlaceId": "inn",
+        "homeAffordanceId": "inn-daughters-room",
+        "keeps": null,
+        "knows": [
+          {
+            "factId": "f7",
+            "source": "witnessed",
+            "when": "since January"
+          },
+          {
+            "factId": "f8",
+            "source": "witnessed",
+            "when": "the spring"
+          },
+          {
+            "factId": "f9",
+            "source": "witnessed",
+            "when": "since April"
+          },
+          {
+            "factId": "f10",
+            "source": "self",
+            "when": "for years"
+          },
+          {
+            "factId": "f11",
+            "source": "self",
+            "when": "this year"
+          },
+          {
+            "factId": "f12",
+            "source": "self",
+            "when": "since the spring"
+          },
+          {
+            "factId": "f14",
+            "source": "self",
+            "when": "since the summer"
+          },
+          {
+            "factId": "f15",
+            "source": "self",
+            "when": "since the spring"
+          },
+          {
+            "factId": "f16",
+            "source": "witnessed",
+            "when": "many nights"
+          },
+          {
+            "factId": "f19",
+            "source": "witnessed",
+            "when": "January"
+          }
+        ],
+        "thinks": [
+          {
+            "belief": "The dreams are a gift, and the play is the only thing she has ever made that is hers.",
+            "true": false
+          },
+          {
+            "belief": "If people from town see the play, her father will have to let her be an artist.",
+            "true": false
+          },
+          {
+            "belief": "Her mother kept notes about the Witch Cat ghost in her room.",
+            "true": true
+          }
+        ],
+        "wants": {
+          "drives": [
+            "to be an artist",
+            "to have the play seen",
+            "to know what her mother found"
+          ],
+          "fears": [
+            "her father's hands",
+            "that the hours she loses are getting longer"
+          ],
+          "guilt": "She did not go with her mother when she was asked.",
+          "exposureBelief": 0.6,
+          "permittedActions": [
+            {
+              "id": "sophia-hide",
+              "desperation": "low",
+              "description": "Says she knows nothing about any handbill and goes back to the dishes.",
+              "effects": []
+            },
+            {
+              "id": "sophia-perform",
+              "desperation": "medium",
+              "description": "Lets down the attic ladder for people she trusts and plays The Dance of Dreams for them.",
+              "effects": [
+                "emits f14"
+              ]
+            }
+          ]
+        },
+        "secrets": [
+          "She built the theatre in the attic and sent the handbills to Uppsala with the coachman.",
+          "Before her parents married, her mother was unfaithful with an actor; her mother told her so the week she left."
+        ],
+        "lies": [
+          {
+            "about": "f12",
+            "story": "That she has never seen the handbill before and goes to the attic only to be alone."
+          }
+        ],
+        "givesAway": [
+          {
+            "text": "She built the theatre in the attic and sent the handbills to Uppsala with the coachman.",
+            "factIds": [
+              "f12"
+            ]
+          },
+          {
+            "text": "The dreams are a gift, and the play is the only thing she has ever made that is hers.",
+            "factIds": [
+              "f12"
+            ]
+          },
+          {
+            "text": "to have the play seen",
+            "factIds": [
+              "f12"
+            ]
+          },
+          {
+            "text": "that the hours she loses are getting longer",
+            "factIds": [
+              "f15"
+            ]
+          },
+          {
+            "text": "Lets down the attic ladder for people she trusts and plays The Dance of Dreams for them.",
+            "factIds": [
+              "f12"
+            ]
+          },
+          {
+            "text": "If people from town see the play, her father will have to let her be an artist.",
+            "factIds": [
+              "f12"
+            ]
+          }
+        ],
+        "deflections": [
+          {
+            "about": "f15",
+            "topic": "her dreams",
+            "says": "Everyone dreams here. Mine are no worse than yours will be."
+          },
+          {
+            "about": "f16",
+            "topic": "what is heard in the house at night",
+            "says": "I do not listen. It is better not to listen."
+          },
+          {
+            "about": "f19",
+            "topic": "when the haunting began",
+            "says": "I should not talk about that. Father will hear."
+          },
+          {
+            "about": "f14",
+            "topic": "what the play is about",
+            "says": "You would have to see it. I cannot tell it. It does not come out right when I only say it."
+          }
+        ],
+        "routine": "Serves at table and washes up under her father's eye; when she can slip away she is up the ladder in the attic.",
+        "voiceNotes": "A whisper, with sudden bookish, poetic phrases; looks at the stairs when her father's voice rises.",
+        "relationships": [
+          {
+            "characterId": "npc-inn-innkeeper",
+            "nature": "her father",
+            "sentiment": -1
+          },
+          {
+            "characterId": "npc-inn-cook",
+            "nature": "the cook, who is kind to her",
+            "sentiment": 2
+          }
+        ]
+      },
+      {
+        "characterId": "npc-inn-farmer",
+        "name": "Jonathan Gnejs",
+        "handle": "the farmer",
+        "instanceRef": "new",
+        "plotRole": "the gossip: a neighbouring farmer and the innkeeper's oldest friend, who drinks here most nights",
+        "importance": "significant",
+        "roleSlotId": null,
+        "identity": {
+          "age": 48,
+          "gender": "male",
+          "occupation": "farmer on the Sigtuna road",
+          "rank": "freeholder farmer",
+          "home": "a farm an hour's walk from the inn",
+          "appearance": "Red-faced and broad, with a drinker's nose and a good coat gone shiny; never without a mug."
+        },
+        "homePlaceId": "inn",
+        "homeAffordanceId": "inn-guest-room-2",
+        "keeps": null,
+        "knows": [
+          {
+            "factId": "f5",
+            "source": "witnessed",
+            "when": "this autumn"
+          },
+          {
+            "factId": "f6",
+            "source": "witnessed",
+            "when": "this year"
+          },
+          {
+            "factId": "f7",
+            "source": "told:npc-inn-waiter",
+            "when": "this year"
+          },
+          {
+            "factId": "f8",
+            "source": "told:npc-inn-innkeeper",
+            "when": "the summer"
+          },
+          {
+            "factId": "f23",
+            "source": "witnessed",
+            "when": "always"
+          },
+          {
+            "factId": "f24",
+            "source": "told:npc-inn-innkeeper",
+            "when": "a night this autumn"
+          }
+        ],
+        "thinks": [
+          {
+            "belief": "Sami is a good man with a heavy hand and bad luck.",
+            "true": false
+          },
+          {
+            "belief": "The dreams come from the cellar air and the bad beer.",
+            "true": false
+          }
+        ],
+        "wants": {
+          "drives": [
+            "company and another mug",
+            "to be the one who knows everything about everyone"
+          ],
+          "fears": [
+            "going home sober to an empty farm"
+          ],
+          "guilt": null,
+          "exposureBelief": 0.0,
+          "permittedActions": [
+            {
+              "id": "jonathan-gossip",
+              "desperation": "low",
+              "description": "Tells the whole story of the Harjulas to anyone who buys him a drink.",
+              "effects": []
+            }
+          ]
+        },
+        "secrets": [],
+        "lies": [],
+        "givesAway": [],
+        "deflections": [
+          {
+            "about": "f24",
+            "topic": "what Sami thinks the ghost is",
+            "says": "That is Sami's own sorrow. Ask me something else. Ask me about the house."
+          }
+        ],
+        "routine": "At the long table by the fire from dusk until he sleeps where he sits.",
+        "voiceNotes": "Loud, warm, wandering; starts every story with 'Now, I am not one to talk, but'.",
+        "relationships": [
+          {
+            "characterId": "npc-inn-innkeeper",
+            "nature": "his oldest friend",
+            "sentiment": 2
+          }
+        ]
+      },
+      {
+        "characterId": "npc-inn-chemist",
+        "name": "Lisa Finkel",
+        "handle": "the chemist",
+        "instanceRef": "new",
+        "plotRole": "a guest with her own trouble: a chemist carrying something she should not",
+        "importance": "resident",
+        "roleSlotId": null,
+        "identity": {
+          "age": 33,
+          "gender": "female",
+          "occupation": "chemist, travelling from Uppsala",
+          "rank": "burgher",
+          "home": "lodgings in Uppsala",
+          "appearance": "Thin and neat in grey, with stained fingertips; she keeps a travelling bag against her foot and watches the door."
+        },
+        "homePlaceId": "inn",
+        "homeAffordanceId": "inn-guest-room-3",
+        "keeps": null,
+        "knows": [
+          {
+            "factId": "f5",
+            "source": "witnessed",
+            "when": "last night"
+          },
+          {
+            "factId": "f28",
+            "source": "self",
+            "when": "this journey"
+          }
+        ],
+        "thinks": [
+          {
+            "belief": "The man with the spectacles has been sent after her.",
+            "true": false
+          }
+        ],
+        "wants": {
+          "drives": [
+            "to reach the ferry with her bag unopened"
+          ],
+          "fears": [
+            "the customs men",
+            "anyone who looks at her twice"
+          ],
+          "guilt": null,
+          "exposureBelief": 0.7,
+          "permittedActions": [
+            {
+              "id": "lisa-withdraw",
+              "desperation": "low",
+              "description": "Answers in single words and moves to a table nearer the stairs.",
+              "effects": []
+            }
+          ]
+        },
+        "secrets": [
+          "Her bag has a false bottom."
+        ],
+        "lies": [],
+        "givesAway": [
+          {
+            "text": "Her bag has a false bottom.",
+            "factIds": [
+              "f28"
+            ]
+          },
+          {
+            "text": "to reach the ferry with her bag unopened",
+            "factIds": [
+              "f28"
+            ]
+          },
+          {
+            "text": "the customs men",
+            "factIds": [
+              "f28"
+            ]
+          }
+        ],
+        "deflections": [
+          {
+            "about": "f28",
+            "topic": "her bag and her business",
+            "says": "Samples. Glass. I would thank you not to touch it."
+          }
+        ],
+        "routine": "A small table by the stairs with her bag at her feet; to bed early, door bolted.",
+        "voiceNotes": "Clipped, precise, suspicious; answers a question with 'Why do you ask?'",
+        "relationships": []
+      },
+      {
+        "characterId": "npc-church-vicar",
+        "name": "Niels Klarhed",
+        "handle": "the vicar",
+        "instanceRef": "new",
+        "plotRole": "the priest of Billby, stormbound at the inn: he holds the church and its hallowed ground",
+        "importance": "significant",
+        "roleSlotId": null,
+        "identity": {
+          "age": 61,
+          "gender": "male",
+          "occupation": "vicar of Billby",
+          "rank": "clergy",
+          "home": "the vicarage at Billby",
+          "appearance": "Gaunt and grey, with a cough that bends him double and a black coat buttoned to the chin."
+        },
+        "homePlaceId": "inn",
+        "homeAffordanceId": "inn-guest-room-4",
+        "keeps": "church",
+        "knows": [
+          {
+            "factId": "f5",
+            "source": "witnessed",
+            "when": "twice this year"
+          },
+          {
+            "factId": "f21",
+            "source": "lore",
+            "when": "always"
+          },
+          {
+            "factId": "f23",
+            "source": "self",
+            "when": "always"
+          }
+        ],
+        "thinks": [
+          {
+            "belief": "The house is under judgment for its landlord's sins.",
+            "true": false
+          },
+          {
+            "belief": "Plays and pictures are the Devil's schoolroom.",
+            "true": false
+          }
+        ],
+        "wants": {
+          "drives": [
+            "to see the letter of the faith kept",
+            "to get home to his own bed and die in it"
+          ],
+          "fears": [
+            "dying on the road, unshriven",
+            "being drawn into superstition before witnesses"
+          ],
+          "guilt": null,
+          "exposureBelief": 0.0,
+          "permittedActions": [
+            {
+              "id": "klarhed-rebuke",
+              "desperation": "low",
+              "description": "Rebukes talk of ghosts as heathen and turns back to his psalter.",
+              "effects": []
+            },
+            {
+              "id": "klarhed-bury",
+              "desperation": "high",
+              "description": "Agrees to read the burial service over whatever is brought to Billby churchyard.",
+              "effects": []
+            }
+          ]
+        },
+        "secrets": [],
+        "lies": [],
+        "givesAway": [],
+        "deflections": [
+          {
+            "about": "f21",
+            "topic": "what the Church does about the unquiet dead",
+            "says": "I do not discuss old wives' tales. If you have a real question of doctrine, ask it."
+          }
+        ],
+        "routine": "The corner nearest the fire with a psalter and a hot drink; early to bed.",
+        "voiceNotes": "Dry, severe, biblical; every third sentence is broken by coughing.",
+        "relationships": []
+      },
+      {
+        "characterId": "npc-inn-cook",
+        "name": "Ingelie Holm",
+        "handle": "the cook",
+        "instanceRef": "new",
+        "plotRole": "the one who keeps the old ways: the inn's cook, who has seen the ghost and knows what her grandmother called such a thing",
+        "importance": "significant",
+        "roleSlotId": "witness",
+        "identity": {
+          "age": 52,
+          "gender": "female",
+          "occupation": "cook at the Witch Cat",
+          "rank": "worker",
+          "home": "the staff bedroom at the Witch Cat",
+          "appearance": "Big, red-haired and loud, forearms like a smith's, flour to the elbows."
+        },
+        "homePlaceId": "inn",
+        "homeAffordanceId": "inn-staff-room",
+        "keeps": null,
+        "knows": [
+          {
+            "factId": "f6",
+            "source": "witnessed",
+            "when": "this year"
+          },
+          {
+            "factId": "f7",
+            "source": "witnessed",
+            "when": "since January"
+          },
+          {
+            "factId": "f8",
+            "source": "witnessed",
+            "when": "the spring"
+          },
+          {
+            "factId": "f10",
+            "source": "witnessed",
+            "when": "for years"
+          },
+          {
+            "factId": "f19",
+            "source": "witnessed",
+            "when": "January"
+          },
+          {
+            "factId": "f20",
+            "source": "lore",
+            "when": "always"
+          }
+        ],
+        "thinks": [
+          {
+            "belief": "The mistress was the only one in the house with sense.",
+            "true": true
+          },
+          {
+            "belief": "Harjula will kill that girl one day if nobody stops him.",
+            "true": false
+          }
+        ],
+        "wants": {
+          "drives": [
+            "to keep the girl fed and out of her father's way",
+            "to say what she thinks"
+          ],
+          "fears": [
+            "losing her place before the winter",
+            "what she saw by the glasshouse"
+          ],
+          "guilt": "She did not step between Harjula and his wife.",
+          "exposureBelief": 0.1,
+          "permittedActions": [
+            {
+              "id": "ingelie-speak",
+              "desperation": "low",
+              "description": "Says out loud what the rest of the house whispers.",
+              "effects": []
+            },
+            {
+              "id": "ingelie-shield",
+              "desperation": "medium",
+              "description": "Puts herself between Harjula and the girl with a ladle in her hand.",
+              "effects": []
+            }
+          ]
+        },
+        "secrets": [],
+        "lies": [],
+        "givesAway": [],
+        "deflections": [
+          {
+            "about": "f20",
+            "topic": "what kind of thing the ghost is",
+            "says": "A ghost is a ghost. Unless you know something about him that I do not?"
+          },
+          {
+            "about": "f8",
+            "topic": "the innkeeper's wife",
+            "says": "The mistress is dead, God rest her, and I will not chew her over with strangers."
+          },
+          {
+            "about": "f10",
+            "topic": "how the innkeeper treats his daughter",
+            "says": "I cook here, my dear. What I think of the master I keep behind my teeth until I know who is asking."
+          }
+        ],
+        "routine": "The kitchen from before light until the last guest is fed; the kitchen door for air at dusk.",
+        "voiceNotes": "Booming, blunt, kind underneath; calls everyone 'my dear' including people she is scolding.",
+        "relationships": [
+          {
+            "characterId": "npc-inn-daughter",
+            "nature": "the girl she looks out for",
+            "sentiment": 3
+          },
+          {
+            "characterId": "npc-inn-innkeeper",
+            "nature": "her master",
+            "sentiment": -2
+          }
+        ]
+      },
+      {
+        "characterId": "npc-inn-waiter",
+        "name": "Sven Kruse",
+        "handle": "the waiter",
+        "instanceRef": "new",
+        "plotRole": "the curious one: the inn's waiter, who notices everything and would like to be asked",
+        "importance": "resident",
+        "roleSlotId": null,
+        "identity": {
+          "age": 24,
+          "gender": "male",
+          "occupation": "waiter at the Witch Cat",
+          "rank": "worker",
+          "home": "the staff bedroom at the Witch Cat",
+          "appearance": "Very tall and very thin, stooping under the beams, with long wrists out of his cuffs and eager eyes."
+        },
+        "homePlaceId": "inn",
+        "homeAffordanceId": "inn-staff-room",
+        "keeps": null,
+        "knows": [
+          {
+            "factId": "f6",
+            "source": "witnessed",
+            "when": "this year"
+          },
+          {
+            "factId": "f7",
+            "source": "witnessed",
+            "when": "since January"
+          },
+          {
+            "factId": "f9",
+            "source": "witnessed",
+            "when": "since April"
+          },
+          {
+            "factId": "f11",
+            "source": "witnessed",
+            "when": "this year"
+          },
+          {
+            "factId": "f28",
+            "source": "witnessed",
+            "when": "yesterday"
+          }
+        ],
+        "thinks": [
+          {
+            "belief": "Strangers from Uppsala are the most interesting thing to happen here all year.",
+            "true": true
+          }
+        ],
+        "wants": {
+          "drives": [
+            "to know what everyone is doing here",
+            "to be in the story"
+          ],
+          "fears": [
+            "the master's temper"
+          ],
+          "guilt": null,
+          "exposureBelief": 0.0,
+          "permittedActions": [
+            {
+              "id": "sven-tell",
+              "desperation": "low",
+              "description": "Finds a reason to wipe the table next to whoever is asking questions.",
+              "effects": []
+            }
+          ]
+        },
+        "secrets": [],
+        "lies": [],
+        "givesAway": [],
+        "deflections": [
+          {
+            "about": "f28",
+            "topic": "the chemist's bag",
+            "says": "It is not for me to say what a guest carries. Though I could say, if I knew you better."
+          }
+        ],
+        "routine": "Between the kitchen hatch and the tables all evening; carries bags up and listens on the way down.",
+        "voiceNotes": "Low, quick, confidential; bends down to speak and asks a question back for every one he answers.",
+        "relationships": [
+          {
+            "characterId": "npc-inn-innkeeper",
+            "nature": "his master",
+            "sentiment": -1
+          }
+        ]
+      }
+    ],
+    "decoys": [
+      {
+        "threadId": "d1",
+        "description": "The ghost is Nora Harjula, come back to shame the husband who beat her.",
+        "vaesenId": null,
+        "factIds": [
+          "f24"
+        ],
+        "clearedByFactIds": [
+          "f19",
+          "f17"
+        ],
+        "resolution": "The ghost was seen in January, when Nora was alive and hunting it herself, and her own journal names the dead man: Oscar Hjort, murdered here fifty years ago."
+      }
+    ],
+    "offstagePeople": [
+      {
+        "id": "pyri",
+        "name": "Pyri Harjula",
+        "relation": "Sami's grandfather, innkeeper of the Witch Cat fifty years ago; long dead",
+        "note": "A Thursday's child who served three elders of the Society as their guard. He killed Oscar Hjort."
+      },
+      {
+        "id": "nora",
+        "name": "Nora Harjula",
+        "relation": "Sami's wife and Sophia's mother; died of cholera in Karlskrona this summer",
+        "note": "She kept a journal of the haunting from 15 January to 3 April and left with a troupe called Troll Dreams."
+      },
+      {
+        "id": "albert",
+        "name": "Albert Wredenhielm",
+        "relation": "an elder of the Society fifty years ago",
+        "note": "He took Oscar Hjort in from the street and loved him. He was at the table when Hjort was killed."
+      },
+      {
+        "id": "katja",
+        "name": "Katja Kokola",
+        "relation": "an elder of the Society fifty years ago",
+        "note": "One of the three at the meeting."
+      },
+      {
+        "id": "hilma",
+        "name": "Hilma af Thulenstierna",
+        "relation": "an elder of the Society fifty years ago",
+        "note": "One of the three at the meeting; she worked on the body."
+      }
+    ],
+    "publicFactsExplained": [],
+    "beats": [
+      {
+        "id": "b1",
+        "threshold": 0.35,
+        "description": "Sami Harjula learns of the handbill and the play. He takes Sophia by the arm into the kitchen and hits her; she breaks away and runs up to the attic.",
+        "requires": {
+          "place": "inn",
+          "time": null
+        },
+        "emitsFactIds": [
+          "f10",
+          "f11"
+        ],
+        "actorId": "npc-inn-innkeeper",
+        "actionId": "sami-strike"
+      },
+      {
+        "id": "b2",
+        "threshold": 0.45,
+        "description": "The enchanted sleep. In the middle of the evening everyone at the inn except Sami and Sophia drops where they are, Klint among them. The lights and both fires sink to a dim blue and give no heat; the house turns freezing. Sami, sure it is Nora, goes out to the garden.",
+        "requires": {
+          "place": "inn",
+          "time": "night"
+        },
+        "emitsFactIds": [
+          "f25"
+        ],
+        "actorId": null,
+        "actionId": null
+      },
+      {
+        "id": "b3",
+        "threshold": 0.65,
+        "description": "The dead man makes Sami believe that he is Pyri. Sami hides from the others and hangs himself in the stable, and words appear on the body in blood.",
+        "requires": {
+          "place": "inn",
+          "time": "night"
+        },
+        "emitsFactIds": [
+          "f26"
+        ],
+        "actorId": "npc-inn-innkeeper",
+        "actionId": "sami-hang"
+      },
+      {
+        "id": "b4",
+        "threshold": 0.75,
+        "description": "The sleepers rise as puppets. They move like dancers, murmur the four names, and herd the Society's members up the stairs toward the attic; then they begin to set fire to the house.",
+        "requires": {
+          "place": "inn",
+          "time": "night"
+        },
+        "emitsFactIds": [
+          "f27"
+        ],
+        "actorId": null,
+        "actionId": null
+      }
+    ],
+    "climax": {
+      "threshold": 0.85,
+      "conditions": {
+        "place": "inn",
+        "time": "night"
+      },
+      "description": "At night, through the plank door of the root cellar. Inside it is no cellar but a vast dark cave that smells of rot, with vermin moving at the edge of the light and a wind that speaks in pieces of a man's voice. The murder plays itself out before whoever enters. Then Oscar Hjort is there, now a shade, now cold flesh with claws, calling them Albert, Katja and Hilma and calling the sleepers down the garden to him. They can fight him, which only sends him away for a few days; they can tell him the truth; and under the sunken earth at the centre lie his bones. If nothing is done, the sleepers finish their work and the Witch Cat burns in a blue fire that gives no heat, with everyone in it.",
+      "actorId": null,
+      "actionId": null
+    },
+    "resolutionLevers": [
+      {
+        "id": "r1",
+        "description": "Give the house up: get whoever can still walk off the inn's ground to Billby churchyard and wait for morning on hallowed earth.",
+        "solveDepth": "crude",
+        "requiresFactIds": [
+          "f25",
+          "f23"
+        ],
+        "consequences": {
+          "world": [
+            "The Witch Cat burns that night in a blue fire that gives no heat, with the sleepers inside it.",
+            "Oscar Hjort is not laid: the ruin at the crossroads is haunted, and the coach road gets a bad name.",
+            "Sophia Harjula, if she was brought away, has nobody and nothing."
+          ],
+          "attitudes": [
+            {
+              "characterId": "npc-inn-daughter",
+              "change": "Owes the Society her life and cannot forgive it the others.",
+              "delta": 0
+            }
+          ],
+          "fates": [
+            {
+              "characterId": "npc-inn-innkeeper",
+              "status": "dead",
+              "reason": "Hanged himself, or burned with his house."
+            },
+            {
+              "characterId": "npc-inn-farmer",
+              "status": "dead",
+              "reason": "Burned in the enchanted sleep."
+            },
+            {
+              "characterId": "npc-inn-chemist",
+              "status": "dead",
+              "reason": "Burned in the enchanted sleep."
+            },
+            {
+              "characterId": "npc-church-vicar",
+              "status": "dead",
+              "reason": "Burned in the enchanted sleep."
+            },
+            {
+              "characterId": "npc-inn-cook",
+              "status": "dead",
+              "reason": "Burned in the enchanted sleep."
+            },
+            {
+              "characterId": "npc-inn-waiter",
+              "status": "dead",
+              "reason": "Burned in the enchanted sleep."
+            },
+            {
+              "characterId": "npc-case-detective",
+              "status": "dead",
+              "reason": "Burned in the enchanted sleep."
+            }
+          ]
+        },
+        "requiredDeeds": [
+          {
+            "id": "r1-d1",
+            "description": "Leave the inn and reach Billby churchyard, where the dead man does not follow.",
+            "place": "church",
+            "affordanceId": null,
+            "time": "night",
+            "performedBy": {
+              "who": [
+                "players"
+              ],
+              "rule": "any"
+            },
+            "witnesses": [],
+            "witnessRule": "any"
+          }
+        ],
+        "deedOrder": "any"
+      },
+      {
+        "id": "r2",
+        "description": "Tell Oscar Hjort the truth to his face, so that he calls the sleepers off, without moving his bones.",
+        "solveDepth": "partial",
+        "requiresFactIds": [
+          "f17",
+          "f20",
+          "f22"
+        ],
+        "consequences": {
+          "world": [
+            "The sleepers lie down where they stand and wake at dawn remembering almost nothing.",
+            "Oscar Hjort holds his hand, but he is not at rest: he walks the Witch Cat again at nightfall, and the house goes on rotting over his bones."
+          ],
+          "attitudes": [
+            {
+              "characterId": "npc-inn-daughter",
+              "change": "Grateful, and still dreaming his dreams.",
+              "delta": 1
+            }
+          ],
+          "fates": []
+        },
+        "requiredDeeds": [
+          {
+            "id": "r2-d1",
+            "description": "In the root cellar at night, tell Oscar Hjort who he is, that he has been dead fifty years, and that you are not Albert, Katja and Hilma.",
+            "place": "inn",
+            "affordanceId": "inn-root-cellar",
+            "time": "night",
+            "performedBy": {
+              "who": [
+                "players"
+              ],
+              "rule": "any"
+            },
+            "witnesses": [],
+            "witnessRule": "any"
+          }
+        ],
+        "deedOrder": "any"
+      },
+      {
+        "id": "r3",
+        "description": "Tell Oscar Hjort the truth, take his bones out of the root cellar and bury them in consecrated ground at Billby.",
+        "solveDepth": "deep",
+        "requiresFactIds": [
+          "f17",
+          "f18",
+          "f21",
+          "f22"
+        ],
+        "consequences": {
+          "world": [
+            "Oscar Hjort stands at the churchyard wall while the earth goes in, bows to the ones who carried him, and is not seen again.",
+            "The magic on the Witch Cat ends: the fires burn warm, the sleepers wake remembering nothing of the night, and the house stops rotting.",
+            "The Society knows that three of its own elders had a member murdered in 1822, and does not yet know why."
+          ],
+          "attitudes": [
+            {
+              "characterId": "npc-inn-daughter",
+              "change": "Free of the dreams, and sure now of what she wants to be.",
+              "delta": 2
+            },
+            {
+              "characterId": "npc-church-vicar",
+              "change": "Will not speak of what he read the service over, and respects those who brought it.",
+              "delta": 1
+            },
+            {
+              "characterId": "npc-case-detective",
+              "change": "Has seen what the Society's new members can do, and reports it to his own circle.",
+              "delta": 0
+            }
+          ],
+          "fates": []
+        },
+        "requiredDeeds": [
+          {
+            "id": "r3-d1",
+            "description": "In the root cellar at night, tell Oscar Hjort who he is, that he has been dead fifty years, and that you are not Albert, Katja and Hilma.",
+            "place": "inn",
+            "affordanceId": "inn-root-cellar",
+            "time": "night",
+            "performedBy": {
+              "who": [
+                "players"
+              ],
+              "rule": "any"
+            },
+            "witnesses": [],
+            "witnessRule": "any"
+          },
+          {
+            "id": "r3-d2",
+            "description": "Dig his bones out of the sunken earth at the centre of the root cellar.",
+            "place": "inn",
+            "affordanceId": "inn-root-cellar",
+            "time": null,
+            "performedBy": {
+              "who": [
+                "players"
+              ],
+              "rule": "any"
+            },
+            "witnesses": [],
+            "witnessRule": "any"
+          },
+          {
+            "id": "r3-d3",
+            "description": "Carry the bones down the road to Billby churchyard and bury them there.",
+            "place": "church",
+            "affordanceId": null,
+            "time": null,
+            "performedBy": {
+              "who": [
+                "players"
+              ],
+              "rule": "any"
+            },
+            "witnesses": [],
+            "witnessRule": "any"
+          }
+        ],
+        "deedOrder": "listed"
+      }
+    ],
+    "creatureMinds": [
+      {
+        "vaesenId": "revenant",
+        "wants": [
+          "To make Albert, Katja, Hilma and Pyri answer for what they did to him",
+          "To have his play seen",
+          "Under that, though he does not know it yet: to be taken out of the cellar and laid in a proper grave"
+        ],
+        "terms": [
+          "His bones are dug out of the root cellar",
+          "They are buried in consecrated ground"
+        ],
+        "termDeedIds": [
+          "r3-d2",
+          "r3-d3"
+        ],
+        "redLines": [
+          "Being called a liar about that night",
+          "Anyone who answers to the name Albert, Katja or Hilma"
+        ],
+        "knows": [
+          {
+            "factId": "f17",
+            "source": "witnessed",
+            "when": "the night he died"
+          },
+          {
+            "factId": "f18",
+            "source": "witnessed",
+            "when": "the night he died"
+          }
+        ],
+        "thinks": [
+          {
+            "belief": "It is still the night of the meeting; no time has passed.",
+            "true": false
+          },
+          {
+            "belief": "The innkeeper is Pyri.",
+            "true": false
+          },
+          {
+            "belief": "The strangers from Uppsala are Albert, Katja and Hilma.",
+            "true": false
+          }
+        ],
+        "blames": [
+          {
+            "characterId": "npc-inn-innkeeper",
+            "why": "He takes Sami for his grandfather Pyri, whose hand held the knife."
+          }
+        ],
+        "voice": "A cultivated man's voice with a French colouring to his Swedish, courteous even in fury; he speaks through Sophia, through the sleepers, and in the cellar for himself.",
+        "reactions": {
+          "offering": "Does not understand it. He is a guest at an inn, not a spirit to be fed.",
+          "threat": "Laughs: they have already cut his throat tonight. The house goes colder and the sleepers come closer.",
+          "steel": "It can hurt him when he has a body, and then he is a shade and it passes through. Beaten down far enough he is gone for a few days and comes back to his bones.",
+          "prayer": "Listens with his head on one side, as to a song he half remembers. It does not move him from the house.",
+          "bargain": "He will not bargain with Albert, Katja and Hilma. With people who have convinced him they are someone else, he asks one thing: not to be left under that floor.",
+          "apology": "An apology in Albert's name enrages him. Sorrow offered by a stranger, as a stranger, for what was done to him makes him stop and look at them properly.",
+          "lie": "He was a man of the theatre and knows a performance. Pretending to be Albert to soothe him is the worst thing they can do."
+        }
+      }
+    ],
+    "seasonThreads": [
+      {
+        "threadId": "death-of-ballads",
+        "description": "What the three elders were planning in 1822, which Oscar Hjort died for refusing, and which his waking shows has begun. Pyri's coded letters left the inn with Nora.",
+        "factIds": [
+          "f17",
+          "f30"
+        ]
+      },
+      {
+        "threadId": "rosenbergers",
+        "description": "Olaus Klint belongs to a circle that hates vaesen and is taking the measure of the Society's new members.",
+        "factIds": [
+          "f29"
+        ]
+      }
+    ],
+    "tension": {
+      "start": 0.1,
+      "factWeights": {
+        "f1": 0.0,
+        "f2": 0.0,
+        "f3": 0.0,
+        "f4": 0.0,
+        "f5": 0.0,
+        "f6": 0.0,
+        "f7": 0.0675,
+        "f8": 0.0675,
+        "f9": 0.0,
+        "f10": 0.0675,
+        "f11": 0.0675,
+        "f12": 0.0675,
+        "f13": 0.0675,
+        "f14": 0.0675,
+        "f15": 0.0675,
+        "f16": 0.0675,
+        "f17": 0.135,
+        "f18": 0.135,
+        "f19": 0.0675,
+        "f20": 0.135,
+        "f21": 0.135,
+        "f22": 0.135,
+        "f23": 0.0675,
+        "f24": 0.0337,
+        "f25": 0.0675,
+        "f26": 0.0675,
+        "f27": 0.0675,
+        "f28": 0.0,
+        "f29": 0.0,
+        "f30": 0.0
+      },
+      "arrival": 0.1,
+      "deepPath": [
+        "f12",
+        "f14",
+        "f16",
+        "f17",
+        "f18",
+        "f20",
+        "f21",
+        "f22"
+      ],
+      "deepPathTotal": 0.978
+    },
+    "validation": {
+      "passed": false,
+      "issues": [],
+      "runs": 0
+    },
+    "schedules": {
+      "arrivalWeekday": "friday",
+      "arrivalTime": "18:00",
+      "seed": 1,
+      "people": [
+        {
+          "characterId": "npc-case-detective",
+          "blocks": [
+            {
+              "days": [],
+              "from": "00:00",
+              "to": "08:00",
+              "activity": "sleep",
+              "placeId": "inn",
+              "affordanceId": "inn-guest-room-1",
+              "commitment": false,
+              "source": "own",
+              "reason": ""
+            },
+            {
+              "days": [],
+              "from": "08:00",
+              "to": "17:00",
+              "activity": "leisure",
+              "placeId": "inn",
+              "affordanceId": "inn-parlour",
+              "commitment": false,
+              "source": "own",
+              "reason": ""
+            },
+            {
+              "days": [],
+              "from": "17:00",
+              "to": "19:00",
+              "activity": "watch",
+              "placeId": "inn",
+              "affordanceId": "inn-stable",
+              "commitment": true,
+              "source": "own",
+              "reason": "Waits under the stable roof for the Society's coach."
+            },
+            {
+              "days": [],
+              "from": "19:00",
+              "to": "24:00",
+              "activity": "leisure",
+              "placeId": "inn",
+              "affordanceId": "inn-taproom",
+              "commitment": false,
+              "source": "own",
+              "reason": "A corner table with his back to the wall."
+            }
+          ]
+        },
+        {
+          "characterId": "npc-inn-innkeeper",
+          "blocks": [
+            {
+              "days": [],
+              "from": "00:00",
+              "to": "06:00",
+              "activity": "sleep",
+              "placeId": "inn",
+              "affordanceId": "inn-keepers-room",
+              "commitment": false,
+              "source": "own",
+              "reason": ""
+            },
+            {
+              "days": [],
+              "from": "06:00",
+              "to": "24:00",
+              "activity": "work",
+              "placeId": "inn",
+              "affordanceId": "inn-taproom",
+              "commitment": false,
+              "source": "own",
+              "reason": "Behind the bar and among the tables."
+            }
+          ]
+        },
+        {
+          "characterId": "npc-inn-daughter",
+          "blocks": [
+            {
+              "days": [],
+              "from": "00:00",
+              "to": "06:00",
+              "activity": "sleep",
+              "placeId": "inn",
+              "affordanceId": "inn-daughters-room",
+              "commitment": false,
+              "source": "own",
+              "reason": ""
+            },
+            {
+              "days": [],
+              "from": "06:00",
+              "to": "16:00",
+              "activity": "household",
+              "placeId": "inn",
+              "affordanceId": "inn-kitchen",
+              "commitment": false,
+              "source": "own",
+              "reason": ""
+            },
+            {
+              "days": [],
+              "from": "16:00",
+              "to": "17:30",
+              "activity": "leisure",
+              "placeId": "inn",
+              "affordanceId": "inn-attic",
+              "commitment": true,
+              "source": "own",
+              "reason": "Up the ladder when she can get away."
+            },
+            {
+              "days": [],
+              "from": "17:30",
+              "to": "24:00",
+              "activity": "work",
+              "placeId": "inn",
+              "affordanceId": "inn-taproom",
+              "commitment": false,
+              "source": "own",
+              "reason": "Serves at table under her father's eye."
+            }
+          ]
+        },
+        {
+          "characterId": "npc-inn-farmer",
+          "blocks": [
+            {
+              "days": [],
+              "from": "00:00",
+              "to": "09:00",
+              "activity": "sleep",
+              "placeId": "inn",
+              "affordanceId": "inn-guest-room-2",
+              "commitment": false,
+              "source": "own",
+              "reason": ""
+            },
+            {
+              "days": [],
+              "from": "09:00",
+              "to": "16:00",
+              "activity": "errand",
+              "placeId": "inn",
+              "affordanceId": "inn-stable",
+              "commitment": false,
+              "source": "own",
+              "reason": ""
+            },
+            {
+              "days": [],
+              "from": "16:00",
+              "to": "24:00",
+              "activity": "leisure",
+              "placeId": "inn",
+              "affordanceId": "inn-taproom",
+              "commitment": false,
+              "source": "own",
+              "reason": "The long table by the fire."
+            }
+          ]
+        },
+        {
+          "characterId": "npc-inn-chemist",
+          "blocks": [
+            {
+              "days": [],
+              "from": "00:00",
+              "to": "08:00",
+              "activity": "sleep",
+              "placeId": "inn",
+              "affordanceId": "inn-guest-room-3",
+              "commitment": false,
+              "source": "own",
+              "reason": ""
+            },
+            {
+              "days": [],
+              "from": "08:00",
+              "to": "17:00",
+              "activity": "leisure",
+              "placeId": "inn",
+              "affordanceId": "inn-guest-room-3",
+              "commitment": false,
+              "source": "own",
+              "reason": ""
+            },
+            {
+              "days": [],
+              "from": "17:00",
+              "to": "24:00",
+              "activity": "meal",
+              "placeId": "inn",
+              "affordanceId": "inn-taproom",
+              "commitment": false,
+              "source": "own",
+              "reason": "A small table by the stairs, her bag at her feet."
+            }
+          ]
+        },
+        {
+          "characterId": "npc-church-vicar",
+          "blocks": [
+            {
+              "days": [],
+              "from": "00:00",
+              "to": "07:00",
+              "activity": "sleep",
+              "placeId": "inn",
+              "affordanceId": "inn-guest-room-4",
+              "commitment": false,
+              "source": "own",
+              "reason": ""
+            },
+            {
+              "days": [],
+              "from": "07:00",
+              "to": "17:00",
+              "activity": "leisure",
+              "placeId": "inn",
+              "affordanceId": "inn-parlour",
+              "commitment": false,
+              "source": "own",
+              "reason": "Stormbound; his horse would not face the weather."
+            },
+            {
+              "days": [],
+              "from": "17:00",
+              "to": "24:00",
+              "activity": "leisure",
+              "placeId": "inn",
+              "affordanceId": "inn-taproom",
+              "commitment": false,
+              "source": "own",
+              "reason": "The corner nearest the fire with his psalter."
+            }
+          ]
+        },
+        {
+          "characterId": "npc-inn-cook",
+          "blocks": [
+            {
+              "days": [],
+              "from": "00:00",
+              "to": "05:00",
+              "activity": "sleep",
+              "placeId": "inn",
+              "affordanceId": "inn-staff-room",
+              "commitment": false,
+              "source": "own",
+              "reason": ""
+            },
+            {
+              "days": [],
+              "from": "05:00",
+              "to": "24:00",
+              "activity": "work",
+              "placeId": "inn",
+              "affordanceId": "inn-kitchen",
+              "commitment": false,
+              "source": "own",
+              "reason": ""
+            }
+          ]
+        },
+        {
+          "characterId": "npc-inn-waiter",
+          "blocks": [
+            {
+              "days": [],
+              "from": "00:00",
+              "to": "06:00",
+              "activity": "sleep",
+              "placeId": "inn",
+              "affordanceId": "inn-staff-room",
+              "commitment": false,
+              "source": "own",
+              "reason": ""
+            },
+            {
+              "days": [],
+              "from": "06:00",
+              "to": "24:00",
+              "activity": "work",
+              "placeId": "inn",
+              "affordanceId": "inn-taproom",
+              "commitment": false,
+              "source": "own",
+              "reason": ""
+            }
+          ]
+        }
+      ]
+    },
+    "fearMoments": [
+      {
+        "id": "the-sleep",
+        "name": "the sleep that falls on the house",
+        "value": 1,
+        "beatIds": [
+          "b2"
+        ],
+        "channelIds": [
+          "c47"
+        ],
+        "easedByMomentIds": []
+      },
+      {
+        "id": "the-body",
+        "name": "the body in the stable",
+        "value": 1,
+        "beatIds": [],
+        "channelIds": [
+          "c48"
+        ],
+        "easedByMomentIds": []
+      },
+      {
+        "id": "the-sleepers",
+        "name": "the sleepers rising",
+        "value": 1,
+        "beatIds": [
+          "b4"
+        ],
+        "channelIds": [
+          "c49"
+        ],
+        "easedByMomentIds": []
+      },
+      {
+        "id": "the-ghost",
+        "name": "the dead man in the attic",
+        "value": 2,
+        "beatIds": [],
+        "channelIds": [
+          "c40"
+        ],
+        "easedByMomentIds": []
+      },
+      {
+        "id": "the-vision",
+        "name": "the murder in the cellar",
+        "value": 2,
+        "beatIds": [],
+        "channelIds": [
+          "c29"
+        ],
+        "easedByMomentIds": [
+          "the-ghost"
+        ]
+      }
+    ]
+  },
+  "brief": {
+    "societyId": "caselab",
+    "month": 11,
+    "year": 1872,
+    "seed": 1,
+    "levelId": "level-witch-cat-inn-november",
+    "returnVisit": false,
+    "previousMysteryIds": [],
+    "vaesenId": "revenant",
+    "conflictArchetypeIds": [
+      "unjust-death-unavenged"
+    ],
+    "reasonKind": "selfOriginatingGrievance",
+    "originId": null,
+    "hiddenHand": false,
+    "handDisposition": null,
+    "plotCentreKind": "provocation",
+    "focus": "whoWhy",
+    "hookChannelId": "contact-letter",
+    "hookGiverType": "servant",
+    "persistentCastIds": [
+      "servant-alm"
+    ],
+    "seasonThreads": [],
+    "redHerringDensity": "low",
+    "notes": [
+      "Hand-written from the scenario, not generated."
+    ],
+    "wantedVariants": []
+  },
+  "log": [],
+  "prompts": {
+    "system": "",
+    "context": ""
+  },
+  "status": "generated",
+  "closing": null
+}

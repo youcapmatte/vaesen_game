@@ -40,6 +40,13 @@ public:
 	const TSharedPtr<class FJsonObject>& GetSavedInventory() const { return SavedInventory; }
 	void SetSavedInventory(const TSharedPtr<class FJsonObject>& InInventory) { SavedInventory = InInventory; bInventoryLoaded = true; }
 
+	/**
+	 * The character's Willpower (1-20), from its record: what a Fear check is rolled against. The default until the
+	 * API has answered, and for a character it could not be asked about. Server-only.
+	 */
+	int32 GetWillpower() const { return Willpower; }
+	void SetWillpower(int32 InWillpower) { Willpower = FMath::Clamp(InWillpower, 1, 20); }
+
 protected:
 	/** Carry the player session across seamless travel within the same server. */
 	virtual void CopyProperties(APlayerState* PlayerState) override;
@@ -50,6 +57,7 @@ private:
 	FVaesenAppearance CharacterAppearance;
 	TSharedPtr<class FJsonObject> SavedInventory;
 	bool bInventoryLoaded = false;
+	int32 Willpower = 10;
 
 	UPROPERTY(Replicated)
 	FString VoiceIdentity;

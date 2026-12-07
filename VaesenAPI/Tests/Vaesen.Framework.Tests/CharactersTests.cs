@@ -188,6 +188,22 @@ public sealed class CharactersTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Willpower_DefaultsToTen_CanBeChanged_AndIsKeptInRange()
+    {
+        var character = await CreateCharacterAsync();
+        Assert.Equal(Character.DefaultWillpower, character.Willpower);
+        Assert.Equal(10, character.Willpower);
+
+        var updated = (await (await PatchAsync(character.Id, new { willpower = 14 })).ReadResultAsync<Character>()).Result!;
+        Assert.Equal(14, updated.Willpower);
+        Assert.Equal(14, (await (await PatchAsync(character.Id, new { healthPoints = 7 })).ReadResultAsync<Character>()).Result!.Willpower);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await PatchAsync(character.Id, new { willpower = 0 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await PatchAsync(character.Id, new { willpower = 21 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await CreateAsync(new { firstName = "Nils", lastName = "Berg", willpower = 99, createdByAccountId = _founder.Id })).StatusCode);
+    }
+
+    [Fact]
     public async Task Update_LastName_RenamesTheCharacter_AndFreesTheOldName()
     {
         var character = await CreateCharacterAsync();

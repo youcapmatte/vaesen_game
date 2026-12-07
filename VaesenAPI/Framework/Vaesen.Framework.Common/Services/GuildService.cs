@@ -240,6 +240,7 @@ public sealed partial class GuildService : IGuildService
             ?? CharacterRules.ValidatePersonName(lastName, "Last name")
             ?? CharacterRules.ValidateClass(characterClass, _characterOptions.Value.EffectiveClasses)
             ?? CharacterRules.ValidateHealthPoints(request?.HealthPoints)
+            ?? CharacterRules.ValidateWillpower(request?.Willpower)
             ?? AppearanceRules.Validate(request?.Appearance, _characterOptions.Value.Appearance);
         if (invalid is not null)
         {
@@ -265,6 +266,7 @@ public sealed partial class GuildService : IGuildService
             LastName = lastName!,
             Class = CharacterRules.NormalizeClass(characterClass, _characterOptions.Value.EffectiveClasses),
             HealthPoints = request?.HealthPoints ?? Character.DefaultHealthPoints,
+            Willpower = request?.Willpower ?? Character.DefaultWillpower,
             Appearance = AppearanceRules.Normalize(request?.Appearance, _characterOptions.Value.Appearance),
             CreatedBy = creator.Id,
             UpdatedBy = creator.Id,

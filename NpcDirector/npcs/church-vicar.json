@@ -1,0 +1,43 @@
+{
+  "name": "Niels Klarhed",
+  "alsoCalled": [
+    "the vicar",
+    "vicar",
+    "the priest",
+    "priest",
+    "Father Klarhed",
+    "Father"
+  ],
+  "role": "Vicar of Billby, stormbound at the Witch Cat Inn, in the corner nearest the fire.",
+  "forwardness": 0.3,
+  "attitude": 0,
+  "keywords": [
+    "church",
+    "Billby",
+    "churchyard",
+    "burial",
+    "psalter"
+  ],
+  "voice": {
+    "voiceId": "nPczCjzI2devNBz1zQrb",
+    "stability": 0.55,
+    "similarity": 0.75,
+    "style": 0.05,
+    "speed": 0.85
+  },
+  "case": {
+    "societyId": "caselab",
+    "mysteryId": "mystery-7d0c5a9e-3b1f-4c2a-9e6d-da0ce0fd4ea5",
+    "characterId": "npc-church-vicar"
+  },
+  "deflection": "[coughing] I do not discuss old wives' tales.",
+  "keyterms": [
+    "Witch Cat",
+    "Sigtuna",
+    "Billby",
+    "Harjula",
+    "Uppsala",
+    "the Society",
+    "Klarhed"
+  ]
+}

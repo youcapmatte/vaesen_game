@@ -110,11 +110,13 @@ public sealed class CharacterService : ICharacterService
         var lastName = request?.LastName is null ? character.LastName : CharacterRules.Clean(request.LastName);
         var characterClass = request?.Class is null ? character.Class : CharacterRules.Clean(request.Class);
         var healthPoints = request?.HealthPoints ?? character.HealthPoints;
+        var willpower = request?.Willpower ?? character.Willpower;
 
         var invalid = CharacterRules.ValidatePersonName(firstName, "First name")
             ?? CharacterRules.ValidatePersonName(lastName, "Last name")
             ?? CharacterRules.ValidateClass(characterClass, GetClasses())
-            ?? CharacterRules.ValidateHealthPoints(healthPoints);
+            ?? CharacterRules.ValidateHealthPoints(healthPoints)
+            ?? CharacterRules.ValidateWillpower(willpower);
         if (invalid is not null)
         {
             return ret.Fail(invalid, ErrorCodes.Invalid);
@@ -126,6 +128,7 @@ public sealed class CharacterService : ICharacterService
         character.Name = Character.FullName(firstName!, lastName!);
         character.Class = CharacterRules.NormalizeClass(characterClass, GetClasses());
         character.HealthPoints = healthPoints;
+        character.Willpower = willpower;
         if (!string.IsNullOrWhiteSpace(request?.UpdatedByAccountId))
         {
             character.UpdatedBy = request.UpdatedByAccountId.Trim();

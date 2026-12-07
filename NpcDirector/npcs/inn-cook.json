@@ -1,0 +1,42 @@
+{
+  "name": "Ingelie Holm",
+  "alsoCalled": [
+    "the cook",
+    "cook",
+    "Ingelie"
+  ],
+  "role": "Cook at the Witch Cat Inn, in her kitchen.",
+  "forwardness": 0.7,
+  "attitude": 1,
+  "keywords": [
+    "kitchen",
+    "ghost",
+    "mistress",
+    "the girl",
+    "grandmother"
+  ],
+  "voice": {
+    "voiceId": "pFZP5JQG7iQjIQuC4Bku",
+    "stability": 0.4,
+    "similarity": 0.75,
+    "style": 0.3,
+    "speed": 1.0
+  },
+  "case": {
+    "societyId": "caselab",
+    "mysteryId": "mystery-7d0c5a9e-3b1f-4c2a-9e6d-da0ce0fd4ea5",
+    "characterId": "npc-inn-cook"
+  },
+  "deflection": "[bluntly] Not to a stranger, my dear.",
+  "keyterms": [
+    "Witch Cat",
+    "Sigtuna",
+    "Billby",
+    "Harjula",
+    "Uppsala",
+    "the Society",
+    "Nora",
+    "Sophia",
+    "gengångare"
+  ]
+}

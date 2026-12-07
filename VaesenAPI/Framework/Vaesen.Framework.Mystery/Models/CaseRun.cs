@@ -41,6 +41,10 @@ public sealed class CaseRun : BaseCore
     [JsonProperty("doneDeeds")]
     public List<DoneDeed> DoneDeeds { get; set; } = [];
 
+    /// <summary>The Fear checks the investigators have made, in order: one for each of them at each moment.</summary>
+    [JsonProperty("fearChecks")]
+    public List<FearCheck> FearChecks { get; set; } = [];
+
     /// <summary>How the case ended for this guild. Null while it is still being played.</summary>
     [JsonProperty("ending")]
     public CaseEnding? Ending { get; set; }
@@ -50,6 +54,8 @@ public sealed class CaseRun : BaseCore
     public bool Knows(string factId) => Ledger.Exists(e => e.FactId == factId);
 
     public bool HasDone(string deedId) => DoneDeeds.Exists(d => d.DeedId == deedId);
+
+    public FearCheck? FearCheckOf(string momentId, string characterId) => FearChecks.Find(c => c.MomentId == momentId && c.CharacterId == characterId);
 
     public bool HasFired(string beatId) => FiredBeats.Exists(b => b.BeatId == beatId);
 
@@ -83,6 +89,37 @@ public sealed class FiredBeat
     public bool Witnessed { get; set; }
 
     public const string Climax = "climax";
+}
+
+/// <summary>One investigator's Fear check at one moment of the case.</summary>
+public sealed class FearCheck
+{
+    [JsonProperty("momentId")]
+    public string MomentId { get; set; } = "";
+
+    /// <summary>The investigator (the character's id).</summary>
+    [JsonProperty("characterId")]
+    public string CharacterId { get; set; } = "";
+
+    /// <summary>The Fear they faced, after anything that eased it.</summary>
+    [JsonProperty("value")]
+    public int Value { get; set; }
+
+    /// <summary>What the die showed (1-20), and what it had to be at most.</summary>
+    [JsonProperty("roll")]
+    public int Roll { get; set; }
+
+    [JsonProperty("target")]
+    public int Target { get; set; }
+
+    [JsonProperty("passed")]
+    public bool Passed { get; set; }
+
+    [JsonProperty("day")]
+    public int Day { get; set; }
+
+    [JsonProperty("minute")]
+    public int Minute { get; set; }
 }
 
 /// <summary>A deed of a resolution lever that the players have carried out.</summary>

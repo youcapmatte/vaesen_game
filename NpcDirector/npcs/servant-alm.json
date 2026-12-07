@@ -1,0 +1,45 @@
+{
+  "name": "Elin Alm",
+  "alsoCalled": [
+    "the maid",
+    "maid",
+    "Elin"
+  ],
+  "role": "Maid of all work at the Society's headquarters, come up to the hall with a letter sealed 'Klint' and what she found in the old rolls.",
+  "forwardness": 0.9,
+  "attitude": 1,
+  "keywords": [
+    "letter",
+    "Klint",
+    "handbill",
+    "Witch Cat",
+    "rolls",
+    "coach",
+    "shadow play"
+  ],
+  "voice": {
+    "voiceId": "FGY2WhTYpPnrIDTdsKH5",
+    "stability": 0.5,
+    "similarity": 0.75,
+    "style": 0.1,
+    "speed": 1.05
+  },
+  "case": {
+    "societyId": "caselab",
+    "mysteryId": "mystery-7d0c5a9e-3b1f-4c2a-9e6d-da0ce0fd4ea5",
+    "characterId": "servant-alm"
+  },
+  "deflection": "[plainly] I could not say, I am sure.",
+  "keyterms": [
+    "Witch Cat",
+    "Sigtuna",
+    "Billby",
+    "Harjula",
+    "Uppsala",
+    "the Society",
+    "Klint",
+    "Oscar Hjort",
+    "Séraphin",
+    "Pyri"
+  ]
+}

@@ -12,6 +12,9 @@ public sealed class Character : BaseCore
     /// <summary>Health a new character starts with when none is given.</summary>
     public const int DefaultHealthPoints = 100;
 
+    /// <summary>Willpower a new character starts with when none is given.</summary>
+    public const int DefaultWillpower = 10;
+
     [JsonProperty("guildId")]
     public string GuildId { get; set; } = "";
 
@@ -31,6 +34,13 @@ public sealed class Character : BaseCore
 
     [JsonProperty("healthPoints")]
     public int HealthPoints { get; set; } = DefaultHealthPoints;
+
+    /// <summary>
+    /// How well the character keeps their head, 1 to 20: what a Fear check is rolled against. A character saved before
+    /// it existed has the default.
+    /// </summary>
+    [JsonProperty("willpower")]
+    public int Willpower { get; set; } = DefaultWillpower;
 
     /// <summary>How the character looks (the character creator's result). Null for characters made before it existed.</summary>
     [JsonProperty("appearance", NullValueHandling = NullValueHandling.Ignore)]
@@ -129,6 +139,9 @@ public sealed class UpdateCharacterRequest
 
     [JsonProperty("healthPoints")]
     public int? HealthPoints { get; set; }
+
+    [JsonProperty("willpower")]
+    public int? Willpower { get; set; }
 
     /// <summary>Who made the change (stored as updatedBy). Optional.</summary>
     [JsonProperty("updatedByAccountId")]

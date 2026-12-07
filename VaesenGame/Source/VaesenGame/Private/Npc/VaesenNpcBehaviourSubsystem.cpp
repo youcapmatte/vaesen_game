@@ -760,12 +760,19 @@ void UVaesenNpcBehaviourSubsystem::AskForBeats()
 			}
 
 			// Those who are there see it.
-			for (const TWeakObjectPtr<AVaesenPlayerController>& Player : There.FindRef(PlaceId))
+			const TArray<TWeakObjectPtr<AVaesenPlayerController>> Witnesses = There.FindRef(PlaceId);
+			for (const TWeakObjectPtr<AVaesenPlayerController>& Player : Witnesses)
 			{
 				if (AVaesenPlayerController* const Seen = Player.Get())
 				{
 					Seen->ClientNotice(Description);
 				}
+			}
+
+			// And it may frighten them: they run from the place.
+			if (const FMarker* const Marker = Markers.Find(FName(*(TEXT("place:") + PlaceId))))
+			{
+				AskForFear(Beat->GetStringField(TEXT("beatId")), Witnesses, Marker->Location);
 			}
 		}
 	});
@@ -831,6 +838,9 @@ void UVaesenNpcBehaviourSubsystem::AskForClue(AVaesenPlayerController& Player, c
 	}
 
 	Looks.FindOrAdd(Key).bAsking = true;
+	const FMarker* Marker = Clue.AffordanceId.IsEmpty() ? nullptr : Markers.Find(FName(*(TEXT("place:") + Clue.AffordanceId)));
+	Marker = Marker ? Marker : Markers.Find(FName(*(TEXT("place:") + Clue.PlaceId)));
+	const FVector From = Marker ? Marker->Location : (Player.GetPawn() ? Player.GetPawn()->GetActorLocation() : FVector::ZeroVector);
 
 	FString Body;
 	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Body);
@@ -853,7 +863,7 @@ void UVaesenNpcBehaviourSubsystem::AskForClue(AVaesenPlayerController& Player, c
 	Request->SetVerb(TEXT("POST"));
 	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
 	Request->SetContentAsString(Body);
-	Request->OnProcessRequestComplete().BindWeakLambda(this, [this, Key, ChannelId = Clue.ChannelId, WeakPlayer = TWeakObjectPtr<AVaesenPlayerController>(&Player)](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
+	Request->OnProcessRequestComplete().BindWeakLambda(this, [this, Key, From, ChannelId = Clue.ChannelId, WeakPlayer = TWeakObjectPtr<AVaesenPlayerController>(&Player)](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
 	{
 		FLook& Look = Looks.FindOrAdd(Key);
 		Look.bAsking = false;
@@ -873,6 +883,102 @@ void UVaesenNpcBehaviourSubsystem::AskForClue(AVaesenPlayerController& Player, c
 		{
 			Finder->ClientNotice(Reveal);
 			UE_LOG(LogVaesenNpcBehaviour, Log, TEXT("A player found clue %s."), *ChannelId);
+
+			// What they found may frighten them: they run from where it is.
+			AskForFear(ChannelId, { WeakPlayer }, From);
+		}
+	});
+	Request->ProcessRequest();
+}
+
+void UVaesenNpcBehaviourSubsystem::AskForFear(const FString& TriggerId, const TArray<TWeakObjectPtr<AVaesenPlayerController>>& Witnesses, const FVector& From)
+{
+	const FVaesenNpcCase* const Case = FindCase();
+	if (!Case)
+	{
+		return;
+	}
+
+	// Who saw it, by character, with their Willpower and how many of the others are near enough to steady them.
+	TMap<FString, TWeakObjectPtr<AVaesenPlayerController>> ByCharacter;
+	FString Body;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Body);
+	Writer->WriteObjectStart();
+	Writer->WriteValue(TEXT("triggerId"), TriggerId);
+	Writer->WriteArrayStart(TEXT("characters"));
+	for (const TWeakObjectPtr<AVaesenPlayerController>& Witness : Witnesses)
+	{
+		const AVaesenPlayerController* const Player = Witness.Get();
+		const AVaesenPlayerState* const State = Player ? Player->GetPlayerState<AVaesenPlayerState>() : nullptr;
+		const APawn* const Pawn = Player ? Player->GetPawn() : nullptr;
+		if (!State || !Pawn || State->GetVoiceIdentity().IsEmpty())
+		{
+			continue;
+		}
+
+		int32 Companions = 0;
+		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+		{
+			const APawn* const Other = It->Get() && It->Get() != Player ? It->Get()->GetPawn() : nullptr;
+			Companions += Other && FVector::Dist(Other->GetActorLocation(), Pawn->GetActorLocation()) <= CompanionRadius ? 1 : 0;
+		}
+
+		ByCharacter.Add(State->GetVoiceIdentity(), Witness);
+		Writer->WriteObjectStart();
+		Writer->WriteValue(TEXT("characterId"), State->GetVoiceIdentity());
+		Writer->WriteValue(TEXT("willpower"), State->GetWillpower());
+		Writer->WriteValue(TEXT("companions"), Companions);
+		Writer->WriteObjectEnd();
+	}
+	Writer->WriteArrayEnd();
+	Writer->WriteObjectEnd();
+	Writer->Close();
+	if (ByCharacter.IsEmpty())
+	{
+		return;
+	}
+
+	const auto Request = FHttpModule::Get().CreateRequest();
+	UVaesenSettings::Get()->AddApiHeaders(*Request);
+	Request->SetURL(CaseUrl(*Case, TEXT("fear")));
+	Request->SetVerb(TEXT("POST"));
+	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
+	Request->SetContentAsString(Body);
+	Request->OnProcessRequestComplete().BindWeakLambda(this, [TriggerId, From, ByCharacter = MoveTemp(ByCharacter)](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
+	{
+		if (!bConnected || !Response.IsValid() || !EHttpResponseCodes::IsOk(Response->GetResponseCode()))
+		{
+			return;
+		}
+
+		TSharedPtr<FJsonObject> Json;
+		const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Response->GetContentAsString());
+		const TArray<TSharedPtr<FJsonValue>>* Checks = nullptr;
+		if (!FJsonSerializer::Deserialize(Reader, Json) || !Json.IsValid() || !Json->TryGetArrayField(TEXT("result"), Checks))
+		{
+			return;
+		}
+
+		// Empty where there was nothing to fear, or they have faced it before.
+		for (const TSharedPtr<FJsonValue>& Value : *Checks)
+		{
+			const TSharedPtr<FJsonObject> Check = Value->AsObject();
+			const FString CharacterId = Check->GetStringField(TEXT("characterId"));
+			const bool bPassed = Check->GetBoolField(TEXT("passed"));
+			UE_LOG(LogVaesenNpcBehaviour, Log, TEXT("Fear at %s (%s): %s rolled %d against %d and %s."), *TriggerId, *Check->GetStringField(TEXT("momentId")), *CharacterId,
+				static_cast<int32>(Check->GetNumberField(TEXT("roll"))), static_cast<int32>(Check->GetNumberField(TEXT("target"))), bPassed ? TEXT("held") : TEXT("ran"));
+			AVaesenPlayerController* const Player = ByCharacter.FindRef(CharacterId).Get();
+			if (!Player)
+			{
+				continue;
+			}
+
+			Player->ClientNotice(Check->GetStringField(TEXT("text")));
+			const double Seconds = Check->GetNumberField(TEXT("fleeSeconds"));
+			if (!bPassed && Seconds > 0.0)
+			{
+				Player->ClientFlee(From, static_cast<float>(Seconds));
+			}
 		}
 	});
 	Request->ProcessRequest();

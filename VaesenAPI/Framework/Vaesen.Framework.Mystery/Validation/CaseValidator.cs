@@ -1957,6 +1957,48 @@ public sealed partial class CaseValidator : ICoherenceValidator
                 Warn(IssueCodes.Beats, $"beat:{beat.Id}", "Beat threshold is outside 0-1.");
             }
 
+            var moments = packet.FearMoments ?? [];
+            foreach (var moment in moments)
+            {
+                var at = $"fearMoment:{moment.Id}";
+                if (string.IsNullOrWhiteSpace(moment.Id) || moments.Count(m => m.Id == moment.Id) > 1)
+                {
+                    Error(IssueCodes.Schema, at, "A Fear moment needs an id of its own.");
+                }
+
+                if (moment.Value is < FearMoment.MinValue or > FearMoment.MaxValue)
+                {
+                    Error(IssueCodes.Schema, at, $"Fear is {FearMoment.MinValue} to {FearMoment.MaxValue}, not {moment.Value}.");
+                }
+
+                if (moment.BeatIds.Count + moment.ChannelIds.Count == 0)
+                {
+                    Error(IssueCodes.Beats, at, "Nothing shows this Fear moment to anyone: it names no beat and no channel.");
+                }
+
+                foreach (var beatId in moment.BeatIds.Where(id => id != FiredBeat.Climax && !packet.Beats.Exists(b => b.Id == id)))
+                {
+                    Error(IssueCodes.UnknownReference, at, $"There is no beat '{beatId}'.");
+                }
+
+                foreach (var channelId in moment.ChannelIds)
+                {
+                    if (packet.FindChannel(channelId) is not { } channel)
+                    {
+                        Error(IssueCodes.UnknownReference, at, $"There is no channel '{channelId}'.");
+                    }
+                    else if (!string.IsNullOrEmpty(channel.SourceCharacterId))
+                    {
+                        Error(IssueCodes.Beats, at, $"Channel '{channelId}' is something a person tells; a Fear moment is something seen.");
+                    }
+                }
+
+                foreach (var otherId in moment.EasedByMomentIds.Where(id => id == moment.Id || !moments.Exists(m => m.Id == id)))
+                {
+                    Error(IssueCodes.UnknownReference, at, $"There is no other Fear moment '{otherId}'.");
+                }
+            }
+
             if (LoadBearing.Any(f => !FullWalk.Known.Contains(f.Id)))
             {
                 // Reachability already says what is missing; the dial cannot be judged until it is fixed.

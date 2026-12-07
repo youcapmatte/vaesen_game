@@ -1,0 +1,43 @@
+{
+  "name": "Sami Harjula",
+  "alsoCalled": [
+    "the innkeeper",
+    "innkeeper",
+    "the landlord",
+    "landlord",
+    "Sami"
+  ],
+  "role": "Innkeeper of the Witch Cat Inn, behind his bar.",
+  "forwardness": 0.5,
+  "attitude": 0,
+  "keywords": [
+    "inn",
+    "beer",
+    "room",
+    "supper",
+    "clock"
+  ],
+  "voice": {
+    "voiceId": "JBFqnCBsd6RMkjVDRZzb",
+    "stability": 0.4,
+    "similarity": 0.75,
+    "style": 0.25,
+    "speed": 1.0
+  },
+  "case": {
+    "societyId": "caselab",
+    "mysteryId": "mystery-7d0c5a9e-3b1f-4c2a-9e6d-da0ce0fd4ea5",
+    "characterId": "npc-inn-innkeeper"
+  },
+  "deflection": "[flatly] That is no business of a guest's.",
+  "keyterms": [
+    "Witch Cat",
+    "Sigtuna",
+    "Billby",
+    "Harjula",
+    "Uppsala",
+    "the Society",
+    "Sophia",
+    "Nora"
+  ]
+}

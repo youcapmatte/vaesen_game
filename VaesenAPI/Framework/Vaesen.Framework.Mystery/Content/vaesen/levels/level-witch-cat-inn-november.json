@@ -1,0 +1,323 @@
+{
+  "id": "level-witch-cat-inn-november",
+  "version": 1,
+  "status": "draft",
+  "name": "The Witch Cat Inn",
+  "region": "Uppland, the Mälaren shore north of Sigtuna",
+  "settlementType": "hamlet",
+  "size": 1,
+  "wealth": 2,
+  "month": 11,
+  "terrain": [
+    "forest",
+    "lake",
+    "crossroads",
+    "road"
+  ],
+  "description": "A coaching inn stands alone where the road from Uppsala meets the road west to the ferry, in spruce forest with Lake Mälaren somewhere behind the trees to the north and west. It was a good house once: two storeys of timber under a tiled roof, a stable, a walled garden with a glass conservatory. Now the paint has gone grey, the sign of the black cat hangs by one hook and the garden is a thicket. There is no village. The nearest neighbours are Billby Church, half an hour's walk south, and the little town of Sigtuna beyond it.",
+  "seasonNotes": "November. It is dark by four. A storm has come in off the lake and sits over the crossroads: rain that turns to sleet, wind in the spruces, the road a river of mud. The last leaves are down and the ground is not yet frozen, so a spade still goes in.",
+  "travel": "From Uppsala south by coach on the Sigtuna road, about three and a half hours in this weather. The coach sets down at the inn and goes on to Sigtuna for the night.",
+  "geography": {
+    "realAnalogue": "Odensala (Uppland)",
+    "fictional": true,
+    "province": "Uppland",
+    "county": "Stockholms län",
+    "parish": "Billby parish",
+    "knownFor": [
+      "the old coaching road between Uppsala and Sigtuna",
+      "Sigtuna's ruined medieval churches",
+      "Lake Mälaren and its ferries"
+    ],
+    "neighbours": [
+      {
+        "name": "Sigtuna",
+        "kind": "small town",
+        "distance": "about 7 km south by road, an hour and a half on foot",
+        "offers": [
+          "a town of some three hundred people",
+          "an inn where the coach stops for the night",
+          "a constable",
+          "a shop and a post office"
+        ]
+      },
+      {
+        "name": "Uppsala",
+        "kind": "university city",
+        "distance": "about 25 km north by road",
+        "offers": [
+          "the Society's headquarters",
+          "the university and its library",
+          "railway to Stockholm",
+          "telegraph, doctors and police"
+        ]
+      },
+      {
+        "name": "The ferry camp",
+        "kind": "ferry landing",
+        "distance": "about an hour west by the forest road",
+        "offers": [
+          "a rope ferry over the narrows of the Mälaren",
+          "a ferryman's hut"
+        ]
+      }
+    ],
+    "authorities": {
+      "police": "A town constable in Sigtuna; the crown sheriff (kronolänsman) for the hundred is a day's errand away. Nobody comes out to the crossroads after dark.",
+      "court": "The district court for the hundred sits a few times a year; serious matters go to Stockholm.",
+      "doctor": "No doctor nearer than Uppsala; Sigtuna has a midwife and an apothecary's agent.",
+      "post": "The inn is a posting station: the Uppsala coach leaves and takes mail. Post office in Sigtuna.",
+      "telegraph": "None nearer than Uppsala.",
+      "bank": "None nearer than Uppsala.",
+      "newspaper": "The Uppsala papers come with the coach, a day late."
+    }
+  },
+  "journey": {
+    "fromHeadquarters": "Uppsala",
+    "routes": [
+      {
+        "name": "The coach south on the Sigtuna road",
+        "legs": [
+          {
+            "from": "Uppsala",
+            "to": "The Witch Cat Inn",
+            "mode": "coach",
+            "lineId": null,
+            "duration": "about three and a half hours",
+            "cost": "about 1 riksdaler a seat",
+            "schedule": "The afternoon coach from Uppsala; it goes on to Sigtuna and does not come back before morning",
+            "months": [],
+            "notes": "In the November storm the driver walks the horses through the worst of the mud and will not wait at the crossroads."
+          }
+        ]
+      }
+    ],
+    "journeyScene": "The coach leaves Uppsala in the last grey light and the storm takes it before the town is out of sight. Rain comes in sideways through the leather curtains. The lamps show only the horses' steaming backs and the black wall of spruce on either hand; twice the driver gets down to lead the team through water. Nobody else is travelling. After more than three hours a lit window swings out of the dark where two roads meet, and a sign with a black cat bangs in the wind. The driver hands down the bags, will not come in, and is gone toward Sigtuna before the door is reached."
+  },
+  "publicFacts": [
+    "The Witch Cat has been a coaching inn on the Uppsala road for a hundred years and has been kept by the Harjula family, who came from Finland, for three generations.",
+    "The inn was a prosperous house in old Pyri Harjula's day; gentlefolk from Uppsala used to meet there.",
+    "The coach between Uppsala and Sigtuna stops at the Witch Cat and goes on to Sigtuna for the night.",
+    "Billby Church stands by the road half an hour's walk south of the inn. The church is kept locked between services; the churchyard gate is never shut.",
+    "Sigtuna, an hour and a half's walk south, is a town of some three hundred people.",
+    "A road runs west from the crossroads through the forest to a ferry camp on the Mälaren."
+  ],
+  "places": [
+    {
+      "id": "inn",
+      "templateId": "inn",
+      "name": "The Witch Cat Inn",
+      "ownerRole": "the innkeeper of the Witch Cat, third of his family to keep it",
+      "description": "From the road the inn is a refuge: lit windows, two fires roaring in the dining room, the smell of beer and roasting meat, somebody singing. Inside, the eye starts to find the rest. Buckets stand under drips. The plaster is stained brown, a stair tread is missing, and the wind gets in somewhere and moves the smoke. Behind the house a walled garden has gone to thorn around a fallen glasshouse and a grassed mound with a door in it.",
+      "tags": [
+        "inn",
+        "road",
+        "crossroads"
+      ],
+      "affordances": [
+        {
+          "id": "inn-taproom",
+          "tag": "taproom",
+          "name": "Dining room",
+          "description": "The ground-floor lounge: long tables, benches, a fireplace at each end and the door to the kitchen bar.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "inn-kitchen",
+          "tag": "kitchen",
+          "name": "Kitchen and bar",
+          "description": "A hot, smoky kitchen with a serving hatch and counter onto the dining room.",
+          "lockable": false,
+          "contains": [
+            {
+              "id": "inn-kitchen-pantry",
+              "tag": "pantry",
+              "name": "Storeroom",
+              "description": "Shelves of preserves and sacks behind the kitchen; much of it spoiled this year.",
+              "lockable": false,
+              "contains": []
+            }
+          ]
+        },
+        {
+          "id": "inn-staff-room",
+          "tag": "servants-quarters",
+          "name": "Staff bedroom",
+          "description": "A small room off the kitchen with two beds, for the cook and the waiter.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "inn-stable",
+          "tag": "stable",
+          "name": "Stable and wagon shed",
+          "description": "Two horses, a wagon and a store of hay and harness under a roof that still keeps the rain off. Travellers smoke under its eaves.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "inn-garden",
+          "tag": "garden",
+          "name": "Overgrown garden",
+          "description": "A walled garden behind the house, gone to bramble and dead nettles, paths lost.",
+          "lockable": false,
+          "contains": [
+            {
+              "id": "inn-conservatory",
+              "tag": "ruin",
+              "name": "Collapsed conservatory",
+              "description": "An iron and glass conservatory fallen in on itself, panes underfoot, a dead vine through the frame.",
+              "lockable": false,
+              "contains": []
+            },
+            {
+              "id": "inn-root-cellar",
+              "tag": "cellar",
+              "name": "Root cellar",
+              "description": "A grassed mound at the end of the garden with a low plank door: the old earth cellar for roots and barrels.",
+              "lockable": false,
+              "contains": []
+            }
+          ]
+        },
+        {
+          "id": "inn-daughters-room",
+          "tag": "bedroom",
+          "name": "The daughter's room",
+          "description": "A narrow room on the upper floor: a bed, a washstand, a bare table, nothing on the walls.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "inn-keepers-room",
+          "tag": "bedroom",
+          "name": "The innkeeper's room",
+          "description": "The landlord's bedroom, with a gun rack, a clock in pieces on the table and a ring of keys on a nail when he is asleep.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "inn-parlour",
+          "tag": "parlour",
+          "name": "Upstairs sitting room",
+          "description": "A public sitting room at the head of the stairs with worn armchairs and a cold stove.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "inn-guest-room-1",
+          "tag": "guest-room",
+          "name": "Guest room 1",
+          "description": "A room to let: a bed, a washstand, a bucket under a stain in the ceiling.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "inn-guest-room-2",
+          "tag": "guest-room",
+          "name": "Guest room 2",
+          "description": "A room to let: a bed, a washstand, a window onto the garden.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "inn-guest-room-3",
+          "tag": "guest-room",
+          "name": "Guest room 3",
+          "description": "A room to let: a bed, a washstand, a window onto the road.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "inn-guest-room-4",
+          "tag": "guest-room",
+          "name": "Guest room 4",
+          "description": "A room to let: a bed, a washstand, wallpaper coming away in the damp.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "inn-guest-room-5",
+          "tag": "guest-room",
+          "name": "Guest room 5",
+          "description": "A room to let at the end of the passage, the coldest in the house.",
+          "lockable": false,
+          "contains": []
+        },
+        {
+          "id": "inn-locked-room",
+          "tag": "bedroom",
+          "name": "The locked room",
+          "description": "A door on the upper passage that is kept locked. Behind it, a woman's room left as it was: an easel, a writing desk, a wall of books.",
+          "lockable": true,
+          "contains": [
+            {
+              "id": "inn-locked-room-desk",
+              "tag": "desk",
+              "name": "Writing desk",
+              "description": "A small writing desk under the window, its flap down.",
+              "lockable": false,
+              "contains": []
+            },
+            {
+              "id": "inn-locked-room-bookshelf",
+              "tag": "bookshelf",
+              "name": "Bookshelves",
+              "description": "Shelves of novels, art books and, behind them, a second row on spirits, folk belief and the dead.",
+              "lockable": false,
+              "contains": []
+            }
+          ]
+        },
+        {
+          "id": "inn-attic",
+          "tag": "attic",
+          "name": "Attic",
+          "description": "Reached by a hatch in the passage ceiling and a ladder that hangs on the wall. A long loft of trunks, broken furniture and clock parts, with a curtain drawn across the far end.",
+          "lockable": false,
+          "contains": [
+            {
+              "id": "inn-attic-theatre",
+              "tag": "hiding-place",
+              "name": "Behind the curtain",
+              "description": "The curtained-off end of the attic, with a row of mismatched chairs set out facing it.",
+              "lockable": false,
+              "contains": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "church",
+      "templateId": "church",
+      "name": "Billby Church",
+      "ownerRole": "the vicar of Billby",
+      "description": "A small whitewashed medieval church beside the road two kilometres south of the inn, among bare ash trees. The door is locked. The churchyard wall is low and its gate stands open; wooden crosses lean in the wet grass and there is turned earth along the north wall where the poor are buried.",
+      "tags": [
+        "church",
+        "graveyard",
+        "road"
+      ],
+      "affordances": [
+        {
+          "id": "church-sacristy",
+          "tag": "sacristy",
+          "name": "Sacristy",
+          "description": "A small room off the chancel, locked with the church.",
+          "lockable": true,
+          "contains": []
+        },
+        {
+          "id": "church-bell-tower",
+          "tag": "bell-tower",
+          "name": "Bell frame",
+          "description": "A tarred timber bell frame standing apart from the church at the churchyard gate.",
+          "lockable": false,
+          "contains": []
+        }
+      ]
+    }
+  ],
+  "monthVariants": []
+}

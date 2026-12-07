@@ -52,6 +52,11 @@ struct FVaesenNpcCase
  *   put at its place for it: getting them to come is not played yet. The last deed of one way ends the case, and
  *   every player is shown how.
  *
+ * - Frightens. When players have seen a beat happen or one of them has found a clue, the engine is told who saw it.
+ *   Where that is one of the case's Fear moments it rolls for each of them against their Willpower (once per moment),
+ *   and says who held and who broke. Each is told their roll; who broke runs from the place for some seconds, and the
+ *   player cannot steer them meanwhile (AVaesenPlayerController::ClientFlee).
+ *
  * The run of the case is the guild's whose instance this is (UVaesenNpcSubsystem::GetGuildId).
  *
  * An NPC that cannot reach its place by walking (no path, or stuck) is put there: the case depends on where people
@@ -132,6 +137,10 @@ protected:
 	/** How long they must stay there to see what is plainly there (seconds). */
 	UPROPERTY(Config)
 	float ClueSeconds = 3.0f;
+
+	/** Other players within this of someone who is frightened steady them: each makes the Fear check a little easier (cm). */
+	UPROPERTY(Config)
+	float CompanionRadius = 1000.0f;
 
 	/** How long people brought to a place for a deed stay there before they go about their day again (seconds). */
 	UPROPERTY(Config)
@@ -234,6 +243,11 @@ private:
 	FString PlaceAt(const FVector& Location) const;
 	void AskForBeats();
 	void AskForClue(class AVaesenPlayerController& Player, const FClue& Clue, const FString& Key);
+	/**
+	 * Those who saw a beat happen or found a clue (TriggerId is its id) face it: the engine rolls their Fear checks,
+	 * if it is something to fear, and who breaks runs from From.
+	 */
+	void AskForFear(const FString& TriggerId, const TArray<TWeakObjectPtr<AVaesenPlayerController>>& Witnesses, const FVector& From);
 	void Place(AVaesenBaseCharacter& Npc, FTask& Task) const;
 
 	TMap<FString, FPerson> People;

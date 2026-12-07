@@ -1,0 +1,41 @@
+{
+  "name": "Olaus Klint",
+  "alsoCalled": [
+    "the detective",
+    "detective",
+    "Klint",
+    "Mister Klint"
+  ],
+  "role": "Private detective from Uppsala, smoking under the stable roof of the Witch Cat Inn, waiting for the Society.",
+  "forwardness": 0.8,
+  "attitude": 0,
+  "keywords": [
+    "detective",
+    "letter",
+    "handbill",
+    "dreams",
+    "sister"
+  ],
+  "voice": {
+    "voiceId": "SOYHLrjzK2X1ezoPC6cr",
+    "stability": 0.5,
+    "similarity": 0.75,
+    "style": 0.15,
+    "speed": 1.0
+  },
+  "case": {
+    "societyId": "caselab",
+    "mysteryId": "mystery-7d0c5a9e-3b1f-4c2a-9e6d-da0ce0fd4ea5",
+    "characterId": "npc-case-detective"
+  },
+  "deflection": "[smoothly] Ah. That is a longer story than we have time for.",
+  "keyterms": [
+    "Witch Cat",
+    "Sigtuna",
+    "Billby",
+    "Harjula",
+    "Uppsala",
+    "the Society",
+    "Klint"
+  ]
+}

@@ -80,6 +80,25 @@ public:
 	UFUNCTION(Server, Reliable)
 	void ServerDoDeed(const FString& DeedId);
 
+	/**
+	 * Server to this player: their character's nerve has broken (a failed Fear check). For Seconds the character runs
+	 * from From by itself and the player's own steering is not heard; they can still look about. Then it is theirs again.
+	 */
+	UFUNCTION(Client, Reliable)
+	void ClientFlee(FVector From, float Seconds);
+
+	/**
+	 * "TestFlee" in the console: the character runs for six seconds from a point two metres in front of it, as after a
+	 * failed Fear check. For trying the running without playing a case up to something frightening.
+	 */
+	UFUNCTION(Exec)
+	void TestFlee();
+
+	/** Whether the character is running in terror and not the player's to steer. Local controllers only. */
+	bool IsFleeing() const { return FleeTimeLeft > 0.0f; }
+
+	virtual void PlayerTick(float DeltaTime) override;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;
@@ -121,6 +140,14 @@ private:
 
 	/** When this player last tried a deed (server, world seconds). */
 	double DeedAskedAt = -10.0;
+
+	/** What the character runs from, how much longer, and which way it is running now. Local controllers only. */
+	FVector FleeFrom = FVector::ZeroVector;
+	float FleeTimeLeft = 0.0f;
+	FVector FleeDirection = FVector::ForwardVector;
+	/** How long it has made no headway (a wall): it then turns aside. */
+	float FleeBlockedFor = 0.0f;
+	bool bFleeTurnLeft = false;
 
 	/** Takes the notes off the screen, and puts the cursor away if they brought it out. */
 	void CloseNotes();

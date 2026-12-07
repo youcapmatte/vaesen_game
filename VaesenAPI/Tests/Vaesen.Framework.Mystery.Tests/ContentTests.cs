@@ -17,7 +17,7 @@ public sealed class ContentTests(ITestOutputHelper output)
 
         Assert.NotEmpty(pack.Setting.WorldTruths);
         Assert.True(pack.Vocabulary.Tags.Count > 50);
-        Assert.Equal(["nack", "nisse", "skogsra", "werewolf"], pack.Vaesen.Select(v => v.Id));
+        Assert.Equal(["nack", "nisse", "revenant", "skogsra", "werewolf"], pack.Vaesen.Select(v => v.Id));
         Assert.True(pack.PlaceTemplates.Count >= 10);
         Assert.True(pack.Levels.Count >= 6);
         Assert.True(pack.Conflicts.Count >= 5);

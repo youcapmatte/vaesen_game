@@ -202,6 +202,70 @@ public sealed class CaseRunTests : IDisposable
         Assert.False((await Writer().LedgerAsync(Society, packet.MysteryId)).Knows("f14"));
     }
 
+    [Theory]
+    [InlineData(10, 1, 0, 12)]
+    [InlineData(10, 2, 0, 9)]
+    [InlineData(10, 3, 0, 6)]
+    [InlineData(10, 2, 2, 11)]
+    [InlineData(10, 1, 9, 15)] // three companions at most
+    [InlineData(20, 1, 3, 19)] // a 20 always breaks
+    [InlineData(1, 3, 0, 1)] // a 1 always holds
+    public void A_fear_check_is_a_d20_against_willpower_harder_with_fear_and_easier_in_company(int willpower, int fear, int companions, int target)
+    {
+        Assert.Equal(target, FearRules.Target(willpower, fear, companions));
+        Assert.True(FearRules.Holds(target, target));
+        Assert.False(FearRules.Holds(target + 1, target));
+    }
+
+    [Fact]
+    public async Task What_frightens_is_rolled_for_once_by_each_who_sees_it_and_only_once_it_has_happened()
+    {
+        var clue = packet.Channels.First(c => string.IsNullOrEmpty(c.SourceCharacterId) && !string.IsNullOrEmpty(c.PlaceId));
+        var beat = packet.Beats.OrderBy(b => b.Threshold).First();
+        packet.FearMoments =
+        [
+            new FearMoment { Id = "sight", Name = "the sight", Value = 2, BeatIds = [beat.Id], ChannelIds = [clue.Id] },
+            new FearMoment { Id = "after", Name = "what came after", Value = 2, ChannelIds = [clue.Id], EasedByMomentIds = ["sight"] },
+        ];
+        const string Other = "character-other";
+        var behaviour = Behaviour();
+        var die = 0;
+        behaviour.FearDie = () => die;
+        FearReport Seen(string trigger, params string[] who) => new() { TriggerId = trigger, Characters = who.Select(id => new FearWitness { CharacterId = id, Willpower = 10, Companions = who.Length - 1 }).ToList() };
+
+        // Nothing has happened yet, so nothing is rolled; and what is no Fear moment frightens nobody.
+        Assert.Empty((await behaviour.FearAsync(Society, packet.MysteryId, Seen(beat.Id, Ylva))).Result!);
+        Assert.Empty((await behaviour.FearAsync(Society, packet.MysteryId, Seen("b-none", Ylva))).Result!);
+
+        // The beat happens. Fear 2 alone: 9 or less holds, so Ylva's 10 breaks her and she runs for eight seconds.
+        // The other comes with her at his side (10 or less) and rolls 9: he holds. Ylva does not roll again.
+        await Runs().ChangeAsync(Society, packet.MysteryId, run =>
+        {
+            run.FiredBeats.Add(new FiredBeat { BeatId = beat.Id, Witnessed = true });
+            return true;
+        });
+        die = 10;
+        var broke = Assert.Single((await behaviour.FearAsync(Society, packet.MysteryId, Seen(beat.Id, Ylva))).Result!);
+        Assert.Equal(("sight", 2, 10, 9, false, 8), (broke.MomentId, broke.Value, broke.Roll, broke.Target, broke.Passed, broke.FleeSeconds));
+        Assert.Contains("you run", broke.Text, StringComparison.Ordinal);
+        die = 9;
+        var both = (await behaviour.FearAsync(Society, packet.MysteryId, Seen(beat.Id, Ylva, Other))).Result!;
+        var held = Assert.Single(both);
+        Assert.Equal((Other, 10, true, 0), (held.CharacterId, held.Target, held.Passed, held.FleeSeconds));
+        Assert.Contains("You hold your nerve", held.Text, StringComparison.Ordinal);
+
+        // The clue shows the same sight (no second roll for it) and something more, eased for those who faced the first.
+        await Runs().ChangeAsync(Society, packet.MysteryId, run =>
+        {
+            run.Ledger.Add(new LedgerEntry { FactId = clue.FactId, ChannelId = clue.Id });
+            return true;
+        });
+        var after = Assert.Single((await behaviour.FearAsync(Society, packet.MysteryId, Seen(clue.Id, Ylva))).Result!);
+        Assert.Equal(("after", 1, 12), (after.MomentId, after.Value, after.Target));
+        Assert.Empty((await Behaviour().FearAsync(Society, packet.MysteryId, Seen(clue.Id, Ylva))).Result!);
+        Assert.Equal(3, (await Runs().GetAsync(Society, packet.MysteryId)).FearChecks.Count);
+    }
+
     [Fact]
     public async Task The_clock_is_the_runs_and_starting_over_forgets_everything()
     {
