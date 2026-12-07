@@ -1,5 +1,8 @@
 {
   "app": "npx ts-node --prefer-ts-exts bin/vaesen.ts",
+  "context": {
+    "directorKeysSecretArn": "arn:aws:secretsmanager:eu-central-1:851725162772:secret:vaesen-test/npc-director-keys-X54knW"
+  },
   "watch": {
     "include": ["**"],
     "exclude": ["README.md", "cdk*.json", "tsconfig.json", "package*.json", "node_modules"]

@@ -31,8 +31,11 @@ if ($missing) { throw "Missing in $EnvFile`: $($missing -join ', ')." }
 $file = [IO.Path]::GetTempFileName()
 try {
     [IO.File]::WriteAllText($file, ($values | ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false))
-    aws secretsmanager describe-secret --secret-id $SecretName --region $Region --profile $AwsProfile --output json 2>$null | Out-Null
-    if ($LASTEXITCODE -eq 0) {
+    # Listed, not described: describing a secret that is not there writes an error, which stops Windows PowerShell.
+    $found = aws secretsmanager list-secrets --filters "Key=name,Values=$SecretName" `
+        --query "SecretList[?Name=='$SecretName'] | length(@)" --region $Region --profile $AwsProfile --output text
+    if ($LASTEXITCODE -ne 0) { throw 'Could not reach AWS Secrets Manager. Run: aws sso login --profile vaesen' }
+    if ("$found".Trim() -eq '1') {
         aws secretsmanager put-secret-value --secret-id $SecretName --secret-string "file://$file" --region $Region --profile $AwsProfile --output json | Out-Null
     }
     else {
