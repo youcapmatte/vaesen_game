@@ -17,6 +17,19 @@ target_link_libraries(VaesenLiveKitBridge PRIVATE LiveKit::livekit)
 add_executable(VaesenLiveKitBridgeTest BridgeTest.cpp)
 target_link_libraries(VaesenLiveKitBridgeTest PRIVATE VaesenLiveKitBridge)
 
+if(NOT WIN32)
+	# Linux (Scripts/SetupVoiceLinux.bat, in a container): the three libraries side by side, each finding the others
+	# next to itself, and the C++ runtime inside ours so it does not depend on the player's.
+	set(VLK_OUTPUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../Linux")
+	set_target_properties(VaesenLiveKitBridge VaesenLiveKitBridgeTest PROPERTIES BUILD_RPATH "\$ORIGIN" INSTALL_RPATH "\$ORIGIN" BUILD_WITH_INSTALL_RPATH ON)
+	target_compile_options(VaesenLiveKitBridge PRIVATE -fvisibility=hidden)
+	target_link_options(VaesenLiveKitBridge PRIVATE -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL)
+	add_custom_command(TARGET VaesenLiveKitBridgeTest POST_BUILD
+		COMMAND ${CMAKE_COMMAND} -E make_directory "${VLK_OUTPUT_DIR}"
+		COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:VaesenLiveKitBridge>" "${LIVEKIT_SDK_DIR}/lib/liblivekit.so" "${LIVEKIT_SDK_DIR}/lib/liblivekit_ffi.so" "$<TARGET_FILE:VaesenLiveKitBridgeTest>" "${VLK_OUTPUT_DIR}")
+	return()
+endif()
+
 # Where Unreal's build looks (VaesenVoice.Build.cs): the import library and the three DLLs side by side.
 set(VLK_OUTPUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../Win64")
 add_custom_command(TARGET VaesenLiveKitBridgeTest POST_BUILD

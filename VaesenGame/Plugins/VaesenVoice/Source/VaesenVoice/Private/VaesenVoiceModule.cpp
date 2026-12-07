@@ -7,6 +7,9 @@
 
 #if VAESEN_WITH_LIVEKIT
 #include "VaesenLiveKitBridge.h"
+#if PLATFORM_LINUX
+#include "VaesenLiveKitBridgeLinux.h"
+#endif
 #endif
 
 DEFINE_LOG_CATEGORY(LogVaesenVoice);
@@ -27,6 +30,21 @@ void FVaesenVoiceModule::StartupModule()
 		return;
 	}
 
+#if PLATFORM_LINUX
+	const FString LinuxDir = FPaths::ConvertRelativePathToFull(Plugin->GetBaseDir() / TEXT("Source/ThirdParty/LiveKit/Linux"));
+	FString Why;
+	if (!VaesenLoadLiveKitBridge(LinuxDir, Why))
+	{
+		UE_LOG(LogVaesenVoice, Warning, TEXT("Could not load voice from %s: %s. Voice is off."), *LinuxDir, *Why);
+		return;
+	}
+	if (vlk_initialize())
+	{
+		// The microphone is opened through SDL (VaesenVoiceSubsystem.cpp): Unreal has no capture device on Linux.
+		bVoiceAvailable = true;
+		UE_LOG(LogVaesenVoice, Log, TEXT("Voice is available (LiveKit C++ SDK %s)."), UTF8_TO_TCHAR(vlk_sdk_version()));
+	}
+#else
 	// LiveKit's two DLLs first, then ours, which imports them. They stay loaded until the process ends: the SDK keeps
 	// threads of its own running, so unloading it isn't safe.
 	const FString BinariesDir = FPaths::ConvertRelativePathToFull(Plugin->GetBaseDir() / TEXT("Source/ThirdParty/LiveKit/Win64"));
@@ -50,6 +68,7 @@ void FVaesenVoiceModule::StartupModule()
 		bVoiceAvailable = true;
 		UE_LOG(LogVaesenVoice, Log, TEXT("Voice is available (LiveKit C++ SDK %s)."), UTF8_TO_TCHAR(vlk_sdk_version()));
 	}
+#endif
 #endif
 }
 

@@ -14,12 +14,25 @@ public class VaesenVoice : ModuleRules
 		// Scripts/SetupVoice.bat fetches and builds them; they aren't in git. Without them, and on dedicated servers
 		// (which never join voice), the module compiles to one that reports voice as unavailable.
 		string LiveKitDir = Path.Combine(PluginDirectory, "Source", "ThirdParty", "LiveKit");
-		string BinariesDir = Path.Combine(LiveKitDir, "Win64");
-		bool bWithLiveKit = Target.Platform == UnrealTargetPlatform.Win64
-			&& Target.Type != TargetType.Server
-			&& File.Exists(Path.Combine(BinariesDir, "VaesenLiveKitBridge.lib"));
+		// On Linux they are three .so files (Scripts/SetupVoiceLinux.bat), found when the module starts rather than
+		// linked, and the microphone comes through SDL.
+		bool bLinux = Target.Platform == UnrealTargetPlatform.Linux;
+		string BinariesDir = Path.Combine(LiveKitDir, bLinux ? "Linux" : "Win64");
+		bool bWithLiveKit = Target.Type != TargetType.Server
+			&& (bLinux
+				? File.Exists(Path.Combine(BinariesDir, "libVaesenLiveKitBridge.so"))
+				: Target.Platform == UnrealTargetPlatform.Win64 && File.Exists(Path.Combine(BinariesDir, "VaesenLiveKitBridge.lib")));
 
-		if (bWithLiveKit)
+		if (bWithLiveKit && bLinux)
+		{
+			PrivateIncludePaths.Add(Path.Combine(LiveKitDir, "Bridge"));
+			foreach (string Library in new string[] { "liblivekit_ffi.so", "liblivekit.so", "libVaesenLiveKitBridge.so" })
+			{
+				RuntimeDependencies.Add(Path.Combine(BinariesDir, Library));
+			}
+			AddEngineThirdPartyPrivateStaticDependencies(Target, "SDL3");
+		}
+		else if (bWithLiveKit)
 		{
 			PrivateIncludePaths.Add(Path.Combine(LiveKitDir, "Bridge"));
 			PublicAdditionalLibraries.Add(Path.Combine(BinariesDir, "VaesenLiveKitBridge.lib"));
@@ -37,7 +50,7 @@ public class VaesenVoice : ModuleRules
 		}
 		else if (Target.Type != TargetType.Server)
 		{
-			System.Console.WriteLine("VaesenVoice: LiveKit isn't set up (run Scripts/SetupVoice.bat); building without voice.");
+			System.Console.WriteLine("VaesenVoice: LiveKit isn't set up (run Scripts/SetupVoice.bat, or SetupVoiceLinux.bat for Linux); building without voice.");
 		}
 
 		PrivateDefinitions.Add("VAESEN_WITH_LIVEKIT=" + (bWithLiveKit ? "1" : "0"));
