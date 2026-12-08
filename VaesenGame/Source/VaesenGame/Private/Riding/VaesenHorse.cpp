@@ -68,6 +68,8 @@ AVaesenHorse::AVaesenHorse()
 	InteractionBounds->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 	InteractionBounds->SetGenerateOverlapEvents(false);
 	InteractionBounds->SetCanEverAffectNavigation(false);
+	// Never drawn: it is only there for the look to hit.
+	InteractionBounds->SetHiddenInGame(true);
 
 	Interaction = CreateDefaultSubobject<UVaesenInteractionComponent>(TEXT("Interaction"));
 	Interaction->SetupAttachment(RootComponent);

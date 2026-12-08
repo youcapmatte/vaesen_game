@@ -9,6 +9,7 @@ class AVaesenHorse;
 class UAnimInstance;
 class USkeletalMeshComponent;
 class UVaesenRidingAnimInstance;
+class AVaesenCarriage;
 class UCameraComponent;
 class UInputAction;
 class UMaterialInterface;
@@ -41,6 +42,9 @@ struct FInputActionValue;
  * pawn; the horse is carried under it and the character's own movement moves like a horse. The horse trots; holding
  * Left Shift gallops, Left Ctrl switches between walking and trotting; the interact key, with nothing to interact
  * with, gets off. Getting on and off are animated, from whichever side of the horse the character is on.
+ * Carriages (AVaesenCarriage): a seated character is fastened to its seat and does not move by itself. A passenger
+ * keeps the character (camera, inventory and the rest go on as always) and steps down with the jump key. The driver's
+ * player possesses the carriage instead, until they step down from it.
  */
 UCLASS()
 class VAESENGAME_API AVaesenPlayerCharacter : public AVaesenBaseCharacter
@@ -111,6 +115,22 @@ public:
 
 	/** The body that is seen: the MetaHuman's when the character has one, else the mannequin. */
 	USkeletalMeshComponent* GetVisibleBody() const;
+	/** Whether the character sits in a carriage. For the animation Blueprint, too: sitting has no animation yet. */
+	UFUNCTION(BlueprintPure, Category = "Carriage")
+	bool IsSeated() const { return Carriage != nullptr; }
+
+	/** Whether the character sits in a carriage's driver's seat. */
+	UFUNCTION(BlueprintPure, Category = "Carriage")
+	bool IsDriving() const { return Carriage != nullptr && CarriageSeat == 0; }
+
+	// The input actions, for what else the player may possess (a carriage).
+	const UInputAction* GetMoveAction() const { return MoveAction; }
+	const UInputAction* GetLookAction() const { return LookAction; }
+	const UInputAction* GetJumpAction() const { return JumpAction; }
+	const UInputAction* GetZoomAction() const { return ZoomAction; }
+
+	/** Server: fastens the character to this seat of a carriage, or (null) lets it go where it is. Called by the carriage. */
+	void SetSeat(AVaesenCarriage* InCarriage, int32 Seat);
 
 	UFUNCTION(BlueprintPure, Category = "Inventory")
 	UVaesenInventoryComponent* GetInventory() const { return Inventory; }
@@ -127,6 +147,7 @@ protected:
 	virtual bool CanJumpInternal_Implementation() const override;
 
 	void Move(const FInputActionValue& Value);
+	void JumpPressed();
 	void Look(const FInputActionValue& Value);
 	void Zoom(const FInputActionValue& Value);
 	void BeginInteract();
@@ -264,6 +285,27 @@ private:
 
 	UPROPERTY(ReplicatedUsing = OnRep_FirstPerson)
 	bool bFirstPerson = false;
+
+	// --- Carriages ---
+
+	/** Fastens the character to its seat, or frees it, on this machine. */
+	void ApplySeat();
+
+	UFUNCTION()
+	void OnRep_Seat();
+
+	UFUNCTION(Server, Reliable)
+	void ServerLeaveSeat();
+
+	/** The carriage the character sits in, if any. */
+	UPROPERTY(ReplicatedUsing = OnRep_Seat)
+	TObjectPtr<AVaesenCarriage> Carriage;
+
+	UPROPERTY(ReplicatedUsing = OnRep_Seat)
+	uint8 CarriageSeat = 0;
+
+	/** The carriage this machine has fastened the character to. */
+	TWeakObjectPtr<AVaesenCarriage> SeatedIn;
 
 	/** Where the camera is gliding to; 0 = into the head (first person). Local player only. */
 	float DesiredCameraDistance = 400.0f;

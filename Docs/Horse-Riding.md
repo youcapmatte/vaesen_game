@@ -10,7 +10,7 @@ The same rule as everywhere else: **the server decides, clients ask**.
 
 ## 1. Trying it
 
-1. Open `Content/Vaesen/Maps/Dev/L_RidingTest` and play. A horse stands near the start. On any other map, type `SpawnHorse` in the console: a horse appears three metres in front of the character (not in Shipping builds).
+1. Open `Content/Vaesen/Maps/Dev/L_RidingTest` and play. A horse stands near the start. On any other map, press **H**: a horse appears three metres in front of the character. Each player has one called horse: pressing H again brings it to where the player is now, unless someone is riding it, and it goes when the player leaves the game. (`SpawnHorse` in the console does the same.)
 2. Look at the horse: the card says **Horse / Ride**. Press **E**. The character climbs on from the side it stands on.
 3. Ride:
 

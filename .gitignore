@@ -67,9 +67,18 @@ NexusTable/Infra/secrets.*.json
 VaesenGame/Plugins/VaesenVoice/Source/ThirdParty/LiveKit/sdk/
 VaesenGame/Plugins/VaesenVoice/Source/ThirdParty/LiveKit/build/
 VaesenGame/Plugins/VaesenVoice/Source/ThirdParty/LiveKit/Win64/
+VaesenGame/Plugins/VaesenVoice/Source/ThirdParty/LiveKit/Linux/
 
 # Cases and worlds the game API keeps on disk while developing
 VaesenAPI/**/.data/
 
 # Fab packs as bought. What the game uses of a pack is moved to VaesenGame/Content/Vaesen/Assets/<pack>, which is versioned.
 VaesenGame/Content/HorseAnimsetPro/
+
+# Uppsala map data: fetched (Scripts/Uppsala/FetchUppsalaData.py) and worked out (BuildUppsalaData.py), not kept
+VaesenGame/Data/Uppsala/raw/
+VaesenGame/Data/Uppsala/build/
+/build-editor.log
+
+# Python caches
+__pycache__/

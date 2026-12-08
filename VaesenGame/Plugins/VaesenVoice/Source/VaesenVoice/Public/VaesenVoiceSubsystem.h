@@ -95,6 +95,9 @@ private:
 	TSharedPtr<FVaesenVoiceRoom, ESPMode::ThreadSafe> Room;
 	TSharedPtr<Audio::FAudioCapture> Microphone;
 
+	/** Linux: the microphone, opened through SDL. */
+	TSharedPtr<struct FVaesenSdlMicrophone> SdlMicrophone;
+
 	EVaesenVoiceState State = EVaesenVoiceState::Off;
 	FString RoomName;
 	bool bMicrophoneMuted = false;

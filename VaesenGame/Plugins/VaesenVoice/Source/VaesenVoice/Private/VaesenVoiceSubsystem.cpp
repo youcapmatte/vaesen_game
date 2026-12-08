@@ -11,6 +11,74 @@
 #include "VaesenVoiceRoom.h"
 #include "VaesenVoiceSynthComponent.h"
 
+#if PLATFORM_LINUX && VAESEN_WITH_LIVEKIT
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_audio.h>
+
+/** The default recording device, giving mono 16-bit sound at the rate voice is sent at, whatever the device records. */
+struct FVaesenSdlMicrophone
+{
+	static constexpr int32 SampleRate = 48000;
+
+	TSharedPtr<FVaesenVoiceRoom, ESPMode::ThreadSafe> Room;
+	SDL_AudioStream* Stream = nullptr;
+	bool bInitialized = false;
+
+	bool Open(FString& OutError)
+	{
+		if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
+		{
+			OutError = UTF8_TO_TCHAR(SDL_GetError());
+			return false;
+		}
+		bInitialized = true;
+
+		SDL_AudioSpec Spec;
+		Spec.format = SDL_AUDIO_S16;
+		Spec.channels = 1;
+		Spec.freq = SampleRate;
+		Stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_RECORDING, &Spec, &FVaesenSdlMicrophone::OnAudio, this);
+		if (!Stream || !SDL_ResumeAudioStreamDevice(Stream))
+		{
+			OutError = UTF8_TO_TCHAR(SDL_GetError());
+			return false;
+		}
+		return true;
+	}
+
+	~FVaesenSdlMicrophone()
+	{
+		if (Stream)
+		{
+			// After this the callback isn't called again.
+			SDL_DestroyAudioStream(Stream);
+		}
+		if (bInitialized)
+		{
+			SDL_QuitSubSystem(SDL_INIT_AUDIO);
+		}
+	}
+
+	/** On SDL's audio thread, when more has been recorded. */
+	static void SDLCALL OnAudio(void* UserData, SDL_AudioStream* InStream, int AdditionalAmount, int TotalAmount)
+	{
+		const FVaesenSdlMicrophone* const This = static_cast<const FVaesenSdlMicrophone*>(UserData);
+		int16 Samples[SampleRate / 100];
+		for (;;)
+		{
+			const int Bytes = SDL_GetAudioStreamData(InStream, Samples, sizeof(Samples));
+			if (Bytes <= 0)
+			{
+				break;
+			}
+			This->Room->PushMicrophone(Samples, Bytes / sizeof(int16));
+		}
+	}
+};
+#else
+struct FVaesenSdlMicrophone {};
+#endif
+
 namespace
 {
 	// How often a speaker without an actor is looked for again: they may still be loading in, or have respawned.
@@ -167,6 +235,24 @@ TArray<FString> UVaesenVoiceSubsystem::GetSpeakers() const
 
 void UVaesenVoiceSubsystem::StartMicrophone()
 {
+#if PLATFORM_LINUX && VAESEN_WITH_LIVEKIT
+	FString SdlError;
+	if (!Room->StartMicrophone(FVaesenSdlMicrophone::SampleRate, SdlError))
+	{
+		UE_LOG(LogVaesenVoice, Warning, TEXT("Could not send the microphone: %s"), *SdlError);
+		return;
+	}
+	SdlMicrophone = MakeShared<FVaesenSdlMicrophone>();
+	SdlMicrophone->Room = Room;
+	if (!SdlMicrophone->Open(SdlError))
+	{
+		UE_LOG(LogVaesenVoice, Warning, TEXT("No microphone could be opened (%s). You can hear others, but they can't hear you."), *SdlError);
+		SdlMicrophone.Reset();
+		Room->StopMicrophone();
+		return;
+	}
+	UE_LOG(LogVaesenVoice, Log, TEXT("Microphone: the default recording device (%d Hz)%s"), FVaesenSdlMicrophone::SampleRate, bMicrophoneMuted ? TEXT(", muted") : TEXT(""));
+#else
 	Microphone = MakeShared<Audio::FAudioCapture>();
 
 	Audio::FCaptureDeviceInfo Device;
@@ -221,10 +307,12 @@ void UVaesenVoiceSubsystem::StartMicrophone()
 
 	UE_LOG(LogVaesenVoice, Log, TEXT("Microphone: %s (%d Hz, %d channels)%s"), *Device.DeviceName, SampleRate, Device.InputChannels,
 		bMicrophoneMuted ? TEXT(", muted") : TEXT(""));
+#endif
 }
 
 void UVaesenVoiceSubsystem::StopMicrophone()
 {
+	SdlMicrophone.Reset();
 	if (Microphone)
 	{
 		// After this the capture callback isn't called again, so it can be let go of.

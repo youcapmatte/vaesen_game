@@ -12,10 +12,17 @@
 
 #include <stdint.h>
 
+#if defined(_WIN32)
 #ifdef VLK_BUILD
 #define VLK_API __declspec(dllexport)
 #else
 #define VLK_API __declspec(dllimport)
+#endif
+#elif defined(VLK_BUILD)
+#define VLK_API __attribute__((visibility("default")))
+#else
+/* Linux: Unreal finds the functions itself when the library is there (VaesenLiveKitBridgeLinux.cpp). */
+#define VLK_API
 #endif
 
 #ifdef __cplusplus

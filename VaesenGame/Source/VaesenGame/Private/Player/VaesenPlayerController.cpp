@@ -149,6 +149,12 @@ void AVaesenPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	}
 	Subtitles.Reset();
 
+	// The horse a player called goes when the player does, unless someone is on it.
+	if (HasAuthority() && CalledHorse && !CalledHorse->IsRidden())
+	{
+		CalledHorse->Destroy();
+	}
+
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -179,7 +185,19 @@ void AVaesenPlayerController::ShowSubtitle(const AActor* Speaker, const FString&
 	}
 	if (SVaesenSubtitles* const Shown = GetSubtitles())
 	{
-		Shown->Say(Speaker->GetName(), Name, Text);
+		Shown->Say(Speaker->GetName(), Name, Text, Speaker, this);
+	}
+}
+
+void AVaesenPlayerController::ShowNotice(const FString& Key, const FString& Text)
+{
+	if (!Subtitles && Text.IsEmpty())
+	{
+		return;
+	}
+	if (SVaesenSubtitles* const Shown = IsLocalController() ? GetSubtitles() : nullptr)
+	{
+		Shown->Say(Key, FString(), Text);
 	}
 }
 
@@ -199,6 +217,8 @@ void AVaesenPlayerController::SetupInputComponent()
 	{
 		// A plain key binding, so the notes need no input asset: J for journal.
 		InputComponent->BindKey(EKeys::J, IE_Pressed, this, &AVaesenPlayerController::Notes);
+		// And H for horse.
+		InputComponent->BindKey(EKeys::H, IE_Pressed, this, &AVaesenPlayerController::SpawnHorse);
 	}
 }
 
@@ -415,11 +435,22 @@ void AVaesenPlayerController::SpawnHorse()
 
 void AVaesenPlayerController::ServerSpawnHorse_Implementation()
 {
-#if !UE_BUILD_SHIPPING
-	const APawn* const Rider = GetPawn();
-	if (!Rider)
+	// On foot only: not from the saddle, a carriage seat or the character screens.
+	const AVaesenPlayerCharacter* const Rider = Cast<AVaesenPlayerCharacter>(GetPawn());
+	if (!Rider || Rider->IsMounted() || Rider->IsSeated())
 	{
 		return;
+	}
+
+	// One called horse a player: calling again brings it here (a new one, in fact), unless someone is riding it.
+	if (CalledHorse)
+	{
+		if (CalledHorse->IsRidden())
+		{
+			return;
+		}
+		CalledHorse->Destroy();
+		CalledHorse = nullptr;
 	}
 
 	TSubclassOf<AVaesenHorse> HorseClass = UVaesenSettings::Get()->HorseClass.LoadSynchronous();
@@ -433,6 +464,5 @@ void AVaesenPlayerController::ServerSpawnHorse_Implementation()
 	const FVector Location = Rider->GetActorLocation() + Facing.Vector() * 300.0f + FVector(0.0f, 0.0f, 50.0f);
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-	GetWorld()->SpawnActor<AVaesenHorse>(HorseClass, Location, Facing + FRotator(0.0f, 90.0f, 0.0f), Params);
-#endif
+	CalledHorse = GetWorld()->SpawnActor<AVaesenHorse>(HorseClass, Location, Facing + FRotator(0.0f, 90.0f, 0.0f), Params);
 }

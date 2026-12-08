@@ -48,6 +48,12 @@ public:
 	void ClientNotice(const FString& Text);
 
 	/**
+	 * Shows a line to this player that nobody says: the carriage counting down, why it did not leave. A new line with
+	 * the same Key replaces the last, and an empty Text takes it away. Local controllers only.
+	 */
+	void ShowNotice(const FString& Key, const FString& Text);
+
+	/**
 	 * Opens or closes the case notes: what the players have learned in the case of this world so far. Bound to J, and
 	 * "Notes" in the console. The server fetches them from the engine's ledger; the client only shows them.
 	 */
@@ -75,8 +81,9 @@ public:
 	void ServerDoDeed(const FString& DeedId);
 
 	/**
-	 * For trying out riding (Docs/Horse-Riding.md): "SpawnHorse" in the console brings a horse (Project Settings >
-	 * Vaesen > Horse Class) a few steps in front of the character. Not in Shipping builds.
+	 * Calls a horse (Docs/Horse-Riding.md): the H key, or "SpawnHorse" in the console, brings a horse (Project
+	 * Settings > Vaesen > Horse Class) a few steps in front of a character on foot. A player has one called horse:
+	 * calling again brings it to where the player is now, unless someone is riding it. It goes when the player leaves.
 	 */
 	UFUNCTION(Exec)
 	void SpawnHorse();
@@ -100,6 +107,10 @@ protected:
 	TObjectPtr<UInputMappingContext> DefaultMappingContext;
 
 private:
+	/** Server: the horse this player called (SpawnHorse), while it is there. */
+	UPROPERTY()
+	TObjectPtr<class AVaesenHorse> CalledHorse;
+
 	/** Looks every VoiceRetryInterval whether voice is off, and joins again if so. */
 	FTimerHandle VoiceRetryTimer;
 	UPROPERTY(Transient)
