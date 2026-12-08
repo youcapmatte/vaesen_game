@@ -29,6 +29,11 @@ DECLARE_LOG_CATEGORY_EXTERN(LogVaesenLoading, Log, All);
  * Any other map change (e.g. a server sending you elsewhere) still shows the screen, from step 3.
  *
  * The widget lives in the game viewport, not in a world, so it survives the map change.
+ *
+ * Between two places that are next to each other (the castle's grounds and the town round them) there is the quick
+ * way: PreloadMap as the player comes near, and TravelToServerQuick as they cross. The picture only dips to black
+ * and comes back, with the player where they were. If that takes longer than QuickLimitSeconds, the black becomes
+ * the loading screen proper.
  */
 UCLASS()
 class VAESENGAME_API UVaesenLoadingScreenSubsystem : public UGameInstanceSubsystem, public FTickableGameObject
@@ -45,6 +50,15 @@ public:
 
 	/** Connects to a game server ("ip:port", plus URL options such as "?PlayerSessionId=..."); Map is preloaded meanwhile. */
 	void TravelToServer(const FString& Address, const TSoftObjectPtr<UWorld>& Map, const FString& Options = FString());
+
+	/**
+	 * Loads a map in the background and keeps it, with no screen: the travel there that follows finds it in memory.
+	 * Kept until a travel uses it or goes somewhere else. Asking again for the same map does nothing.
+	 */
+	void PreloadMap(const TSoftObjectPtr<UWorld>& Map);
+
+	/** As TravelToServer, but behind a dip to black and no more, for as long as it is quick. */
+	void TravelToServerQuick(const FString& Address, const TSoftObjectPtr<UWorld>& Map, const FString& Options = FString());
 
 	bool IsShowingLoadingScreen() const { return Phase != EPhase::Hidden; }
 
@@ -67,7 +81,7 @@ private:
 		FadingOut,
 	};
 
-	void StartTravel(const FString& URL, const FString& MapPackageName);
+	void StartTravel(const FString& URL, const FString& MapPackageName, bool bInQuick = false);
 	void BeginPreload();
 	void Travel();
 
@@ -82,6 +96,12 @@ private:
 	/** Creates the widget and puts it on top of the game viewport. False when there's no widget class or viewport. */
 	bool ShowWidget(const FString& MapPackageName, bool bFadeIn);
 	void RemoveWidget();
+
+	/** The quick way's black, in place of the widget. */
+	bool ShowFade();
+
+	/** The quick way has taken too long: the loading screen proper, from where things are. */
+	void BecomeLoadingScreen();
 	void FinishLoading();
 
 	/** How many of the readiness checks pass, out of OutTotal; all pass = ready to reveal the map. */
@@ -112,6 +132,13 @@ private:
 
 	/** The travel connects to a server (status says "Connecting..." until the map starts loading). */
 	bool bConnecting = false;
+
+	/** The travel under way is behind the black only (TravelToServerQuick). */
+	bool bQuick = false;
+
+	/** PreloadMap's load is still running, and of what. */
+	bool bQuietLoading = false;
+	FString QuietPackage;
 	FText MapDisplayName;
 	FString PendingURL;
 	FString PendingMapPackage;

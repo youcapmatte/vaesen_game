@@ -15,8 +15,10 @@
 #include "Misc/PackageName.h"
 #include "PipelineStateCache.h"
 #include "ShaderPipelineCache.h"
+#include "Styling/CoreStyle.h"
 #include "UI/Loading/VaesenLoadingScreenWidget.h"
 #include "UObject/Package.h"
+#include "Widgets/Images/SImage.h"
 #include "WorldPartition/WorldPartitionSubsystem.h"
 
 DEFINE_LOG_CATEGORY(LogVaesenLoading);
@@ -37,6 +39,12 @@ namespace VaesenLoading
 
 	/** How fast the bar catches up with the real progress, in bar widths per second. */
 	constexpr float ProgressSpeed = 1.2f;
+
+	// The quick way (TravelToServerQuick): how long the black takes to come and to go, and how long the whole of it
+	// may take before the loading screen proper is shown instead.
+	constexpr float QuickFadeInSeconds = 0.25f;
+	constexpr float QuickFadeOutSeconds = 0.45f;
+	constexpr double QuickLimitSeconds = 4.0;
 
 	const FVaesenMapLoadingInfo* FindMapInfo(const FString& MapPackageName)
 	{
@@ -137,7 +145,63 @@ void UVaesenLoadingScreenSubsystem::TravelToServer(const FString& Address, const
 	StartTravel(Address + Options, Map.ToSoftObjectPath().GetLongPackageName());
 }
 
-void UVaesenLoadingScreenSubsystem::StartTravel(const FString& URL, const FString& MapPackageName)
+void UVaesenLoadingScreenSubsystem::TravelToServerQuick(const FString& Address, const TSoftObjectPtr<UWorld>& Map, const FString& Options)
+{
+	bConnecting = true;
+	StartTravel(Address + Options, Map.ToSoftObjectPath().GetLongPackageName(), /*bInQuick*/ true);
+}
+
+void UVaesenLoadingScreenSubsystem::PreloadMap(const TSoftObjectPtr<UWorld>& Map)
+{
+	const FString MapPackage = Map.ToSoftObjectPath().GetLongPackageName();
+	const UWorld* World = GetGameInstance()->GetWorld();
+	if (MapPackage.IsEmpty() || Phase != EPhase::Hidden || !World || World->WorldType == EWorldType::PIE
+		|| (bQuietLoading && QuietPackage == MapPackage) || (PreloadedMap && PreloadedMap->GetName() == MapPackage))
+	{
+		return;
+	}
+
+	if (UPackage* const Loaded = FindPackage(nullptr, *MapPackage))
+	{
+		// In memory already (the map we are in, or one something else holds): only kept.
+		if (UWorld* const LoadedWorld = UWorld::FindWorldInPackage(Loaded); LoadedWorld && LoadedWorld != World)
+		{
+			PreloadedMap = Loaded;
+			PreloadedWorld = LoadedWorld;
+		}
+		return;
+	}
+
+	UE_LOG(LogVaesenLoading, Log, TEXT("Preloading %s for a quick travel."), *MapPackage);
+	bQuietLoading = true;
+	QuietPackage = MapPackage;
+	LoadPackageAsync(MapPackage, FLoadPackageAsyncDelegate::CreateWeakLambda(this,
+		[this, MapPackage](const FName& PackageName, UPackage* Package, EAsyncLoadingResult::Type Result)
+		{
+			if (!bQuietLoading || QuietPackage != MapPackage)
+			{
+				return;
+			}
+
+			bQuietLoading = false;
+			// A travel somewhere else began meanwhile: it has no use for this one.
+			const bool bWanted = Phase == EPhase::Hidden || PendingMapPackage == MapPackage;
+			if (Result == EAsyncLoadingResult::Succeeded && Package && bWanted)
+			{
+				PreloadedMap = Package;
+				PreloadedWorld = UWorld::FindWorldInPackage(Package);
+				UE_LOG(LogVaesenLoading, Log, TEXT("%s is in memory."), *MapPackage);
+			}
+
+			// The travel that was waiting for it goes on.
+			if (Phase == EPhase::Preloading && PendingMapPackage == MapPackage)
+			{
+				Travel();
+			}
+		}));
+}
+
+void UVaesenLoadingScreenSubsystem::StartTravel(const FString& URL, const FString& MapPackageName, bool bInQuick)
 {
 	if (Phase != EPhase::Hidden && Phase != EPhase::FadingOut)
 	{
@@ -151,9 +215,11 @@ void UVaesenLoadingScreenSubsystem::StartTravel(const FString& URL, const FStrin
 	TargetProgress = 0.0f;
 	DisplayedProgress = 0.0f;
 
-	if (!ShowWidget(MapPackageName, /*bFadeIn*/ true))
+	bQuick = bInQuick;
+	if (bQuick ? !ShowFade() : !ShowWidget(MapPackageName, /*bFadeIn*/ true))
 	{
 		// No loading screen configured: just go.
+		bQuick = false;
 		Travel();
 		return;
 	}
@@ -166,7 +232,8 @@ void UVaesenLoadingScreenSubsystem::BeginPreload()
 	// Nothing to preload: unknown destination, already in memory, or PIE (whose maps are separate in-memory copies).
 	const UWorld* World = GetGameInstance()->GetWorld();
 	const bool bPIE = World && World->WorldType == EWorldType::PIE;
-	if (PendingMapPackage.IsEmpty() || bPIE || FindPackage(nullptr, *PendingMapPackage))
+	const bool bStillLoading = bQuietLoading && QuietPackage == PendingMapPackage;
+	if (PendingMapPackage.IsEmpty() || bPIE || (!bStillLoading && FindPackage(nullptr, *PendingMapPackage)))
 	{
 		Travel();
 		return;
@@ -174,6 +241,11 @@ void UVaesenLoadingScreenSubsystem::BeginPreload()
 
 	SetPhase(EPhase::Preloading);
 	SetTargetProgress(VaesenLoading::PreloadStart);
+	if (bQuietLoading && QuietPackage == PendingMapPackage)
+	{
+		// PreloadMap is loading it already: its load goes on to the travel when it is done.
+		return;
+	}
 	PreloadRequest = LoadPackageAsync(PendingMapPackage, FLoadPackageAsyncDelegate::CreateWeakLambda(this,
 		[this](const FName& PackageName, UPackage* Package, EAsyncLoadingResult::Type Result)
 		{
@@ -221,6 +293,18 @@ void UVaesenLoadingScreenSubsystem::HandlePreLoadMap(const FWorldContext& WorldC
 	if (WorldContext.OwningGameInstance != GetGameInstance())
 	{
 		return;
+	}
+
+	// A map kept for a quick travel, and the travel is to somewhere else: let go of it, or it is a world left over.
+	const FString Destination = UWorld::RemovePIEPrefix(MapName);
+	if (PreloadedMap && PreloadedMap->GetName() != Destination)
+	{
+		PreloadedMap = nullptr;
+		PreloadedWorld = nullptr;
+	}
+	if (bQuietLoading && QuietPackage != Destination)
+	{
+		bQuietLoading = false;
 	}
 
 	if (bSkipNextLoadingScreen && Phase == EPhase::Hidden)
@@ -356,6 +440,39 @@ bool UVaesenLoadingScreenSubsystem::ShowWidget(const FString& MapPackageName, bo
 	return true;
 }
 
+bool UVaesenLoadingScreenSubsystem::ShowFade()
+{
+	UGameViewportClient* Viewport = GetGameInstance()->GetGameViewportClient();
+	if (!Viewport)
+	{
+		return false;
+	}
+
+	Opacity = 0.0f;
+	ViewportContent = SNew(SImage)
+		.Image(FCoreStyle::Get().GetBrush("WhiteBrush"))
+		.ColorAndOpacity_Lambda([WeakThis = TWeakObjectPtr<UVaesenLoadingScreenSubsystem>(this)]()
+		{
+			const UVaesenLoadingScreenSubsystem* const This = WeakThis.Get();
+			return FSlateColor(FLinearColor(0.0f, 0.0f, 0.0f, This ? This->Opacity : 0.0f));
+		});
+	Viewport->AddViewportWidgetContent(ViewportContent.ToSharedRef(), VaesenLoading::ZOrder);
+	ShownIn = Viewport;
+	ShownAt = FPlatformTime::Seconds();
+	return true;
+}
+
+void UVaesenLoadingScreenSubsystem::BecomeLoadingScreen()
+{
+	UE_LOG(LogVaesenLoading, Log, TEXT("The quick travel to %s is taking long; showing the loading screen."), *PendingMapPackage);
+	const EPhase Now = Phase;
+	RemoveWidget();
+	bQuick = false;
+	TargetProgress = DisplayedProgress = Now == EPhase::WaitingForWorld ? VaesenLoading::WorldStart : VaesenLoading::PreloadStart;
+	ShowWidget(PendingMapPackage, /*bFadeIn*/ false);
+	SetPhase(Now);
+}
+
 void UVaesenLoadingScreenSubsystem::RemoveWidget()
 {
 	if (ViewportContent.IsValid())
@@ -393,7 +510,7 @@ void UVaesenLoadingScreenSubsystem::FinishLoading()
 	{
 		Widget->OnLoadingFinished();
 	}
-	if (UVaesenMusicSubsystem* Music = GetGameInstance()->GetSubsystem<UVaesenMusicSubsystem>())
+	if (UVaesenMusicSubsystem* Music = bQuick ? nullptr : GetGameInstance()->GetSubsystem<UVaesenMusicSubsystem>())
 	{
 		Music->EndLoadingMusic(FMath::Max(0.5f, UVaesenSettings::Get()->LoadingScreenFadeOutSeconds));
 	}
@@ -452,11 +569,17 @@ void UVaesenLoadingScreenSubsystem::Tick(float DeltaTime)
 	const UVaesenSettings* Settings = UVaesenSettings::Get();
 	const double Now = FPlatformTime::Seconds();
 	const double InPhase = Now - PhaseStartedAt;
+	if (bQuick && Phase != EPhase::FadingOut && Now - ShownAt > VaesenLoading::QuickLimitSeconds)
+	{
+		BecomeLoadingScreen();
+	}
+	const float FadeInSeconds = bQuick ? VaesenLoading::QuickFadeInSeconds : Settings->LoadingScreenFadeInSeconds;
+	const float FadeOutSeconds = bQuick ? VaesenLoading::QuickFadeOutSeconds : Settings->LoadingScreenFadeOutSeconds;
 
 	switch (Phase)
 	{
 	case EPhase::FadingIn:
-		Opacity = Settings->LoadingScreenFadeInSeconds > 0.0f ? FMath::Min(1.0f, Opacity + DeltaTime / Settings->LoadingScreenFadeInSeconds) : 1.0f;
+		Opacity = FadeInSeconds > 0.0f ? FMath::Min(1.0f, Opacity + DeltaTime / FadeInSeconds) : 1.0f;
 		if (Opacity >= 1.0f)
 		{
 			BeginPreload();
@@ -478,6 +601,16 @@ void UVaesenLoadingScreenSubsystem::Tick(float DeltaTime)
 		int32 Total = 0;
 		const int32 Ready = CountReadyChecks(Total);
 		SetTargetProgress(FMath::Lerp(VaesenLoading::WorldStart, VaesenLoading::WorldEnd, Total > 0 ? float(Ready) / Total : 1.0f));
+
+		if (bQuick)
+		{
+			// No waiting for the look of it: as soon as the place is there, it is shown.
+			if (Ready == Total)
+			{
+				FinishLoading();
+			}
+			break;
+		}
 
 		const bool bShownLongEnough = Now - ShownAt >= Settings->LoadingScreenMinimumSeconds;
 		if (Ready == Total && bShownLongEnough)
@@ -502,9 +635,10 @@ void UVaesenLoadingScreenSubsystem::Tick(float DeltaTime)
 		break;
 
 	case EPhase::FadingOut:
-		Opacity = Settings->LoadingScreenFadeOutSeconds > 0.0f ? FMath::Max(0.0f, Opacity - DeltaTime / Settings->LoadingScreenFadeOutSeconds) : 0.0f;
+		Opacity = FadeOutSeconds > 0.0f ? FMath::Max(0.0f, Opacity - DeltaTime / FadeOutSeconds) : 0.0f;
 		if (Opacity <= 0.0f)
 		{
+			bQuick = false;
 			RemoveWidget();
 			SetPhase(EPhase::Hidden);
 			return;

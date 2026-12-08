@@ -3,17 +3,20 @@
 #include "Characters/VaesenPlayerCharacter.h"
 #include "Dom/JsonObject.h"
 #include "Engine/GameInstance.h"
+#include "EngineUtils.h"
 #include "Game/VaesenGameState.h"
 #include "GameFramework/Controller.h"
 #include "Kismet/GameplayStatics.h"
 #include "Online/VaesenGameLiftSubsystem.h"
 #include "Online/VaesenServerApiSubsystem.h"
 #include "TimerManager.h"
+#include "World/VaesenTravelPoint.h"
 #include "Player/VaesenPlayerController.h"
 #include "Player/VaesenPlayerState.h"
 
 const TCHAR* AVaesenGameModeBase::PlayerSessionIdOption = TEXT("PlayerSessionId");
 const TCHAR* AVaesenGameModeBase::CharacterIdOption = TEXT("CharacterId");
+const TCHAR* AVaesenGameModeBase::ArriveOption = TEXT("Arrive");
 
 namespace
 {
@@ -96,7 +99,46 @@ FString AVaesenGameModeBase::InitNewPlayer(APlayerController* NewPlayerControlle
 		LoadCharacterAppearance(PlayerState);
 	}
 
+	// Walked here from the map next door: the place asked for, if it is one that can be walked to from there.
+	TArray<FString> Parts;
+	UGameplayStatics::ParseOption(Options, ArriveOption).ParseIntoArray(Parts, TEXT(","));
+	if (NewPlayerController && Parts.Num() == 4)
+	{
+		const FVector Asked(FCString::Atod(*Parts[0]), FCString::Atod(*Parts[1]), FCString::Atod(*Parts[2]));
+		const float Yaw = FCString::Atof(*Parts[3]);
+
+		// The player says where, so it is only believed by a way between the two maps: within reach of a travel point.
+		bool bByTravelPoint = false;
+		for (TActorIterator<AVaesenTravelPoint> It(GetWorld()); It && !bByTravelPoint; ++It)
+		{
+			const FVector Offset = Asked - It->GetActorLocation();
+			const FVector2D Box = It->LeaveBox.X > 0.0 ? It->LeaveBox : It->EnterBox;
+			const double Reach = 2500.0;
+			bByTravelPoint = FMath::Abs(Offset.X) < Box.X + Reach && FMath::Abs(Offset.Y) < Box.Y + Reach && FMath::Abs(Offset.Z) < 5000.0;
+		}
+
+		// On the ground that is there: the two maps' heights are near each other, not the same.
+		FHitResult Ground;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(VaesenArrive), false);
+		if (bByTravelPoint && !Asked.ContainsNaN()
+			&& GetWorld()->LineTraceSingleByChannel(Ground, Asked + FVector(0.0, 0.0, 400.0), Asked - FVector(0.0, 0.0, 2000.0), ECC_Visibility, Params))
+		{
+			Arrivals.Add(NewPlayerController, FTransform(FRotator(0.0f, Yaw, 0.0f), Ground.ImpactPoint + FVector(0.0, 0.0, 100.0)));
+		}
+	}
+
 	return Error;
+}
+
+void AVaesenGameModeBase::RestartPlayer(AController* NewPlayer)
+{
+	FTransform Place;
+	if (NewPlayer && Arrivals.RemoveAndCopyValue(NewPlayer, Place))
+	{
+		RestartPlayerAtTransform(NewPlayer, Place);
+		return;
+	}
+	Super::RestartPlayer(NewPlayer);
 }
 
 void AVaesenGameModeBase::LoadCharacterAppearance(AVaesenPlayerState* PlayerState)

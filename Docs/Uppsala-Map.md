@@ -110,3 +110,15 @@ What to find to replace the stand-ins is in [Uppsala-Assets.md](Uppsala-Assets.m
 - Animals compile but have never been seen: how their temperaments feel, and how well they keep out of walls and the river, are untried. They walk straight lines and know no paths.
 - Doors, labels and leaving the castle's grounds compile but have not been seen in play.
 - Server memory and tick time with the map loaded are unmeasured; the 80 players a copy is a guess until they are.
+
+## Walking between the castle and the town
+
+The castle's grounds (L_Gyllencreutz) and the town (L_Uppsala) are two maps on two servers, but the same ground: the castle level shows the town round it, unturned. Going from one to the other is made to look like walking on:
+
+- **Preloading.** Out of doors in the castle's grounds, the game loads L_Uppsala in the background. Within 150 m of the castle in the town, it loads L_Gyllencreutz. (`UVaesenLoadingScreenSubsystem::PreloadMap`.)
+- **Crossing.** 1.5 m outside the fence in the castle level, or 0.5 m inside it in the town, the picture dips to black and comes back: no line of text, no loading screen (`TravelToServerQuick`). After 4 seconds, or when the other world's server had to be started first, it is the loading screen proper.
+- **Arriving.** The player arrives where they were, facing as they did. The client sends the place (`?Arrive=X,Y,Z,Yaw`), and the server takes it only within 25 m of one of its travel points' boxes, and puts the player on the ground there (`AVaesenGameModeBase::RestartPlayer`).
+
+The travel points are set up by the two map scripts (`bQuick`, `bKeepPlace`, `PlaceOffset`, `PreloadMap`, and `EnterBox` for the town's side). Not done: the two worlds keep their own clocks and weather, so the hour can differ across the dip; and the API is asked for the server only at the crossing, because asking reserves a place that lapses after a minute.
+
+Never played: compiled and the maps regenerated, no more.

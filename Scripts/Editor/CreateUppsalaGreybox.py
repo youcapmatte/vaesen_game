@@ -484,6 +484,13 @@ def build():
         travel.set_editor_property("display_name", entry["displayName"])
         travel.set_editor_property("radius", float(entry["radius"]))
         travel.set_editor_property("board_seconds", float(entry["seconds"]))
+        if entry.get("enterBoxCm"):     # a place next door, walked into: see AVaesenTravelPoint::bQuick
+            travel.set_editor_property("enter_box", unreal.Vector2D(*entry["enterBoxCm"]))
+            travel.set_editor_property("quick", True)
+            travel.set_editor_property("keep_place", True)
+            travel.set_editor_property("place_offset", unreal.Vector(*entry["placeOffsetCm"]))
+            travel.set_editor_property("preload_map", unreal.SoftObjectPath(entry["map"] + "." + entry["map"].rsplit("/", 1)[1]))
+            travel.set_editor_property("is_spatially_loaded", False)
     animal_class = unreal.load_class(None, "/Script/VaesenGame.VaesenAnimal")
     kinds = {name: getattr(unreal.VaesenAnimalKind, name.upper()) for name in ("cat", "dog", "hen", "pigeon", "rat", "horse", "cow", "sheep")}
     for index, entry in enumerate(town["animals"]):

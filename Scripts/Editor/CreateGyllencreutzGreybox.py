@@ -303,6 +303,12 @@ def town_around(town):
     leave.set_editor_property("display_name", "Uppsala")
     leave.set_editor_property("board_seconds", 0.5)
     leave.set_editor_property("leave_box", unreal.Vector2D(((north - south) / 2 + 1.5) * 100.0, ((east - west) / 2 + 1.5) * 100.0))
+    # The town outside is the same ground as L_Uppsala's: a dip to black, and the player walks on where they were.
+    origin = hub["originCm"]
+    leave.set_editor_property("quick", True)
+    leave.set_editor_property("keep_place", True)
+    leave.set_editor_property("place_offset", unreal.Vector(-origin[0], -origin[1], -origin[2]))
+    leave.set_editor_property("preload_map", unreal.SoftObjectPath("/Game/Vaesen/Maps/L_Uppsala.L_Uppsala"))
 
 
 def spawn(kind, x, y, z, yaw=0.0, pitch=0.0, roll=0.0, folder="", label=""):

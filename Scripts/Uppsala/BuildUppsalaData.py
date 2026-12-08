@@ -1523,8 +1523,14 @@ class Town:
         self.canvas.fill(fence, C_PARK)
         self.preview.append((fence, (120, 60, 140)))
         gate = world(south, 0.0)
-        self.travel.append({"location": self.ue(gate[0], gate[1], level + 1.0), "worldId": site["worldId"], "displayName": site["title"],
-                            "radius": 270, "seconds": 0.4})
+        # Inside the fence is the guild's own castle level, which has this town round it: walked into, with the player
+        # arriving where they were (the same place in that level is this one plus the hub's origin).
+        middle = world((south + north) / 2.0, (west + east) / 2.0)
+        self.travel.append({"location": self.ue(middle[0], middle[1], level + 1.0), "worldId": site["worldId"], "displayName": site["title"],
+                            "radius": 270, "seconds": 0.0,
+                            "enterBoxCm": [((north - south) / 2.0 - 0.5) * 100.0, ((east - west) / 2.0 - 0.5) * 100.0],
+                            "placeOffsetCm": self.ue(-at[0], -at[1], shape.base - level),
+                            "map": "/Game/Vaesen/Maps/L_Gyllencreutz"})
         self.label(gate, level + 11.0, site["title"], site["subtitle"], 500)
         facing = self.bearing((-cos, -sin))        # out of the gate, away from the castle
         for i in range(8):          # arriving from the castle: on the road outside the gate, facing away from it

@@ -27,7 +27,15 @@ public:
 	/** URL option naming the character the player plays: ...&CharacterId=character-{guid} */
 	static const TCHAR* CharacterIdOption;
 
+	/**
+	 * URL option of a player who walked here from the map next door (AVaesenTravelPoint::bKeepPlace): where to stand
+	 * and the way to face, "X,Y,Z,Yaw" in this map. Only taken near one of this map's travel points; otherwise, and
+	 * without it, the player arrives at a player start as ever.
+	 */
+	static const TCHAR* ArriveOption;
+
 	virtual void BeginPlay() override;
+	virtual void RestartPlayer(AController* NewPlayer) override;
 
 	virtual void PreLogin(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage) override;
 	virtual FString InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal = TEXT("")) override;
@@ -43,6 +51,9 @@ private:
 	void LoadCharacterAppearance(class AVaesenPlayerState* PlayerState);
 
 	void SendHeartbeat();
+
+	/** Where the players who asked for a place arrive (ArriveOption), until they have. */
+	TMap<TWeakObjectPtr<AController>, FTransform> Arrivals;
 
 	FTimerHandle HeartbeatTimer;
 };
