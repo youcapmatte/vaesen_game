@@ -28,6 +28,11 @@ struct FVaesenRidingAnimProxy : public FAnimInstanceProxy
 	/** Moves the root bone of the standing and moving pose (a rider's seat, on the horse's back). */
 	FTransform LoopRootTransform = FTransform::Identity;
 
+	// A jump over standing and moving, at a time the horse sets each frame. Its root is moved like theirs.
+	const UAnimSequence* Leap = nullptr;
+	float LeapTime = 0.0f;
+	float LeapWeight = 0.0f;
+
 	// A one-off over it (getting on, getting off).
 	const UAnimSequence* OneShot = nullptr;
 	float OneShotTime = 0.0f;
@@ -56,9 +61,10 @@ protected:
  *     were animated at) and turning up (-1 the left-turn variants, 1 the right). Every sample's cycle is played at the
  *     same Phase, so the gaits blend foot for foot, and the rider's blend space, sampled at the same place and phase,
  *     moves with the horse's.
+ *   - A jump over those: one animation, at the time in it the horse says, so horse and rider jump as one.
  *   - A one-off over it: the rider getting on or off.
  *
- * AVaesenHorse works out the ride state (speed, turning, phase) once a frame and hands it to both.
+ * AVaesenHorse works out the ride state (speed, turning, phase) and the jump once a frame and hands them to both.
  */
 UCLASS(Transient, NotBlueprintable)
 class VAESENGAME_API UVaesenRidingAnimInstance : public UAnimInstance
@@ -70,8 +76,14 @@ public:
 
 	void SetRideState(const FVaesenRideAnimState& InState) { State = InState; }
 
-	/** How high the root of the standing and moving pose is lifted: a rider's seat above the horse's feet. */
-	void SetSeatHeight(float InSeatHeight) { SeatHeight = InSeatHeight; }
+	/** The jump shown over standing and moving: Animation at Time, by Weight 0..1. None or 0 for no jump. */
+	void SetLeap(UAnimSequence* Animation, float Time, float Weight);
+
+	/**
+	 * This body sits on the horse: the root of its standing and moving pose is lifted this high above the horse's feet
+	 * (the seat) and goes with the horse's back. The horse's own body is not: its animations move its back themselves.
+	 */
+	void SetSeatHeight(float InSeatHeight) { SeatHeight = InSeatHeight; bSeated = true; }
 
 	/**
 	 * Plays Animation once over the rest, from StartTime. It blends out at its end into the standing and moving pose
@@ -109,8 +121,15 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> OneShot;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> Leap;
+
+	float LeapTime = 0.0f;
+	float LeapWeight = 0.0f;
+
 	FVaesenRideAnimState State;
 	float SeatHeight = 0.0f;
+	bool bSeated = false;
 	int32 TriangulationIndex = INDEX_NONE;
 
 	float OneShotTime = 0.0f;

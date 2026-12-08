@@ -144,6 +144,12 @@ FRotator UVaesenCharacterMovementComponent::GetDeltaRotation(float DeltaTime) co
 
 void UVaesenCharacterMovementComponent::CalcVelocity(float DeltaTime, float Friction, bool bFluid, float BrakingDeceleration)
 {
+	if (bRiding && IsFalling())
+	{
+		// In the air a horse keeps the speed it left the ground with (on foot, a character brakes in the air).
+		Friction = 0.0f;
+		BrakingDeceleration = 0.0f;
+	}
 	if (!bRiding || !UpdatedComponent || Acceleration.IsNearlyZero())
 	{
 		Super::CalcVelocity(DeltaTime, Friction, bFluid, BrakingDeceleration);
@@ -161,4 +167,33 @@ void UVaesenCharacterMovementComponent::CalcVelocity(float DeltaTime, float Fric
 	Super::CalcVelocity(DeltaTime, Friction, bFluid, BrakingDeceleration);
 	TurnSpeedScale = 1.0f;
 	Acceleration = Wanted;
+}
+
+bool UVaesenCharacterMovementComponent::DoJump(bool bReplayingMoves, float DeltaTime)
+{
+	if (!bRiding)
+	{
+		return Super::DoJump(bReplayingMoves, DeltaTime);
+	}
+	if (bRideLocked)
+	{
+		return false;
+	}
+
+	const float OnFoot = JumpZVelocity;
+	JumpZVelocity = Riding.JumpSpeed;
+	const bool bJumped = Super::DoJump(bReplayingMoves, DeltaTime);
+	JumpZVelocity = OnFoot;
+
+	if (bJumped && UpdatedComponent)
+	{
+		// A horse jumps forward, also from standing.
+		const FVector Forward = UpdatedComponent->GetForwardVector().GetSafeNormal2D();
+		const float Along = (float)FVector::DotProduct(Velocity, Forward);
+		if (Along < Riding.StandingJumpSpeed)
+		{
+			Velocity += Forward * (Riding.StandingJumpSpeed - Along);
+		}
+	}
+	return bJumped;
 }

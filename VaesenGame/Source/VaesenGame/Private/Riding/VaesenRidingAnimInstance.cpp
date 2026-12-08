@@ -31,6 +31,13 @@ void UVaesenRidingAnimInstance::PlayOneShot(UAnimSequence* Animation, float Star
 	OneShotStartOffset = StartOffset;
 }
 
+void UVaesenRidingAnimInstance::SetLeap(UAnimSequence* Animation, float Time, float Weight)
+{
+	Leap = Weight > 0.0f ? Animation : nullptr;
+	LeapTime = Time;
+	LeapWeight = Weight;
+}
+
 void UVaesenRidingAnimInstance::SetPinnedBones(FName BoneA, const FVector& LocationA, FName BoneB, const FVector& LocationB, float Weight)
 {
 	Pins[0] = { BoneA, LocationA };
@@ -72,7 +79,11 @@ void UVaesenRidingAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	Proxy.MoveAlpha = State.MoveAlpha;
 	SampleLocomotion(Locomotion, State, Proxy.LocomotionSamples, TriangulationIndex);
 	// In the saddle, which goes with the horse's back.
-	Proxy.LoopRootTransform = FTransform(FVector(0.0f, 0.0f, SeatHeight)) * State.SeatDelta;
+	Proxy.LoopRootTransform = bSeated ? FTransform(FVector(0.0f, 0.0f, SeatHeight)) * State.SeatDelta : FTransform::Identity;
+
+	Proxy.Leap = Leap;
+	Proxy.LeapTime = Leap ? FMath::Clamp(LeapTime, 0.0f, Leap->GetPlayLength()) : 0.0f;
+	Proxy.LeapWeight = Leap ? LeapWeight : 0.0f;
 
 	// The one-off: on to its end, then out (or held there).
 	Proxy.OneShot = nullptr;
@@ -138,6 +149,21 @@ bool FVaesenRidingAnimProxy::Evaluate(FPoseContext& Output)
 		const FAnimationPoseData StandingData(Standing);
 		FAnimationPoseData OutData(Output);
 		FAnimationRuntime::BlendTwoPosesTogether(StandingData, MovingData, 1.0f - FMath::Min(MoveAlpha, 1.0f), OutData);
+	}
+
+	// The jump, over both.
+	if (Leap && LeapWeight > UE_KINDA_SMALL_NUMBER)
+	{
+		FPoseContext Leaping(Output);
+		Leaping.ResetToRefPose();
+		FAnimationPoseData LeapingData(Leaping);
+		Leap->GetAnimationPose(LeapingData, FAnimExtractContext((double)LeapTime, false));
+
+		FPoseContext Under(Output);
+		Under = Output;
+		const FAnimationPoseData UnderData(Under);
+		FAnimationPoseData OutData(Output);
+		FAnimationRuntime::BlendTwoPosesTogether(UnderData, LeapingData, 1.0f - FMath::Min(LeapWeight, 1.0f), OutData);
 	}
 	Output.Pose[FCompactPoseBoneIndex(0)] = Output.Pose[FCompactPoseBoneIndex(0)] * LoopRootTransform;
 

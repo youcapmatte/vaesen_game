@@ -27,7 +27,8 @@ class UVaesenRidingAnimInstance;
  *
  * Animation: the horse and its rider both run UVaesenRidingAnimInstance, each with its own animations. The horse works
  * out once a frame how fast it goes, how hard it turns and where in its stride it is, and gives that to both, so the
- * rider moves with the horse; the rider's seat rises, falls and banks with the horse's back (Seat Bone), and the ends of the
+ * rider moves with the horse; a jump (the rider's jump key; the rider's movement leaves the ground) is one animation
+ * on each, kept at the same moment; the rider's seat rises, falls and banks with the horse's back (Seat Bone), and the ends of the
  * reins are held in the rider's hands.
  *
  * Who rides it is the rider's to say (the rider's mount state replicates); the horse only keeps a note of it.
@@ -68,6 +69,14 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Riding|Animation")
 	TObjectPtr<UAnimSequence> HorseIdle;
+
+	/**
+	 * Its jumps, slowest pace first. In the air the horse (and its rider) plays the one for its speed: from the
+	 * take-off, through the air at the pace of the real jump, and the landing when the ground is there. Falling off
+	 * an edge is the second half of the same.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Riding|Animation")
+	TArray<FVaesenMountJump> Jumps;
 
 	/** The bone of the horse's back the saddle sits on; the rider's seat rises and falls with it. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Riding|Animation")
@@ -181,6 +190,9 @@ private:
 	/** Works out this frame's ride state and hands it to the horse's and the rider's animation. */
 	void UpdateAnimation(float DeltaSeconds);
 
+	/** Starts, runs and ends the jump animation from whether the rider's movement is in the air. */
+	void UpdateLeap(float DeltaSeconds, float Speed);
+
 	/** Where Seat Bone is in Animation at Time, in the mesh's space. (The bone hangs straight off the root.) */
 	FTransform GetSeatBoneTransform(const UAnimSequence* Animation, float Time) const;
 
@@ -191,5 +203,13 @@ private:
 	TArray<FBlendSampleData> AnimSamples;
 	int32 AnimTriangulationIndex = INDEX_NONE;
 	float LastYaw = 0.0f;
+
+	// The jump being shown: which of Jumps, where in the horse's animation, and how much of the pose it is.
+	int32 LeapIndex = INDEX_NONE;
+	float LeapTime = 0.0f;
+	float LeapAge = 0.0f;
+	float LeapWeight = 0.0f;
+	float AirTime = 0.0f;
+	bool bLeapLanded = false;
 	float ReinWeight = 0.0f;
 };

@@ -23,6 +23,16 @@ namespace
 	// The Horse Animset horse: its saddle's seat is this far in front of its root bone, and its body reaches from
 	// 56 cm behind the root to 190 cm in front.
 	constexpr float SaddleForwardOfRoot = 32.0f;
+
+	// The jump animation comes in over this long, and goes out into the stride over this long (seconds).
+	constexpr float LeapBlendIn = 0.12f;
+	constexpr float LeapBlendOut = 0.3f;
+	// A jump starts this long before the hooves leave the ground in the animation: the last of the push.
+	constexpr float LeapLeadIn = 0.08f;
+	// Off an edge the fall is only shown once it has lasted this long (a dip in the ground is not a fall).
+	constexpr float FallDelay = 0.15f;
+	// Until the ground is there the animation waits this far through its time in the air, legs reaching down.
+	constexpr float LeapHoldFraction = 0.85f;
 }
 
 AVaesenHorse::AVaesenHorse()
@@ -176,6 +186,69 @@ void AVaesenHorse::Tick(float DeltaSeconds)
 	}
 }
 
+void AVaesenHorse::UpdateLeap(float DeltaSeconds, float Speed)
+{
+	const UCharacterMovementComponent* const RiderMovement = Rider ? Rider->GetCharacterMovement() : nullptr;
+	const bool bInAir = RiderMovement && RiderMovement->IsFalling();
+	AirTime = bInAir ? AirTime + DeltaSeconds : 0.0f;
+
+	// Into the air: a jump at once, a fall once it is one. (Also a new jump out of the last one's landing.)
+	const bool bRising = bInAir && Rider->GetVelocity().Z > 100.0f;
+	if (bInAir && Jumps.Num() > 0 && (LeapIndex == INDEX_NONE || bLeapLanded) && (bRising || AirTime > FallDelay))
+	{
+		LeapIndex = 0;
+		for (int32 Index = 1; Index < Jumps.Num(); ++Index)
+		{
+			if (Speed >= Jumps[Index].MinSpeed)
+			{
+				LeapIndex = Index;
+			}
+		}
+		const FVaesenMountJump& Jump = Jumps[LeapIndex];
+		LeapTime = bRising ? FMath::Max(Jump.TakeoffTime - LeapLeadIn, 0.0f) : FMath::Lerp(Jump.TakeoffTime, Jump.LandTime, 0.5f);
+		LeapAge = 0.0f;
+		bLeapLanded = false;
+	}
+
+	const UAnimSequence* const Animation = Jumps.IsValidIndex(LeapIndex) ? Jumps[LeapIndex].Horse.Get() : nullptr;
+	if (!Animation)
+	{
+		LeapIndex = INDEX_NONE;
+		LeapWeight = 0.0f;
+		return;
+	}
+	const FVaesenMountJump& Jump = Jumps[LeapIndex];
+	const float Length = Animation->GetPlayLength();
+	LeapAge += DeltaSeconds;
+
+	if (!bLeapLanded && !bInAir)
+	{
+		bLeapLanded = true;
+	}
+	if (!bLeapLanded)
+	{
+		// Through the air as long as the jump takes on flat ground, then waiting for the ground.
+		const float Gravity = RiderMovement ? -RiderMovement->GetGravityZ() : 980.0f;
+		const float FlatAirTime = Gravity > 1.0f ? 2.0f * Movement.JumpSpeed / Gravity : 1.0f;
+		const float Rate = (Jump.LandTime - Jump.TakeoffTime) / FMath::Max(FlatAirTime, 0.1f);
+		const float Hold = FMath::Lerp(Jump.TakeoffTime, Jump.LandTime, LeapHoldFraction);
+		LeapTime = FMath::Max(LeapTime, FMath::Min(LeapTime + DeltaSeconds * Rate, Hold));
+	}
+	else
+	{
+		// Down: quickly to the landing if the ground came early, then on at the animation's own pace.
+		LeapTime += DeltaSeconds * (LeapTime < Jump.LandTime ? 4.0f : 1.0f);
+	}
+
+	if (LeapTime >= Length)
+	{
+		LeapIndex = INDEX_NONE;
+		LeapWeight = 0.0f;
+		return;
+	}
+	LeapWeight = FMath::SmoothStep(0.0f, 1.0f, FMath::Min(LeapAge / LeapBlendIn, (Length - LeapTime) / LeapBlendOut));
+}
+
 FTransform AVaesenHorse::GetSeatBoneTransform(const UAnimSequence* Animation, float Time) const
 {
 	const USkeleton* const Skeleton = Animation ? Animation->GetSkeleton() : nullptr;
@@ -244,6 +317,16 @@ void AVaesenHorse::UpdateAnimation(float DeltaSeconds)
 		const FTransform Moving(MovingRotation.GetNormalized(), MovingLocation / TotalWeight);
 		Seat.Blend(Standing, Moving, FMath::Clamp(AnimState.MoveAlpha, 0.0f, 1.0f));
 	}
+	// A jump, over standing and moving: the back rises, tips up and comes down nose first.
+	UpdateLeap(DeltaSeconds, Speed);
+	const FVaesenMountJump* const Jump = Jumps.IsValidIndex(LeapIndex) ? &Jumps[LeapIndex] : nullptr;
+	if (Jump && LeapWeight > 0.0f)
+	{
+		const FTransform Under = Seat;
+		Seat.Blend(Under, GetSeatBoneTransform(Jump->Horse, LeapTime), LeapWeight);
+	}
+	HorseAnimation->SetLeap(Jump ? Jump->Horse.Get() : nullptr, LeapTime, LeapWeight);
+
 	// As a move from where the back rests (the bone's standing turn, at its rest height), seen from the rider's mesh:
 	// the two meshes face the same way, the rider's standing over the saddle.
 	const FTransform Rest(Standing.GetRotation(), FVector(0.0f, 0.0f, SeatBoneRestHeight));
@@ -266,6 +349,10 @@ void AVaesenHorse::UpdateAnimation(float DeltaSeconds)
 	if (RiderAnimation)
 	{
 		RiderAnimation->SetRideState(AnimState);
+		// The rider's animation of the same jump, at the same moment of it.
+		UAnimSequence* const RiderJump = Jump ? Jump->Rider.Get() : nullptr;
+		const float Scale = RiderJump && Jump->Horse ? RiderJump->GetPlayLength() / FMath::Max(Jump->Horse->GetPlayLength(), 0.01f) : 1.0f;
+		RiderAnimation->SetLeap(RiderJump, LeapTime * Scale, LeapWeight);
 	}
 	ReinWeight = FMath::FInterpConstantTo(ReinWeight, bHoldsReins ? 1.0f : 0.0f, DeltaSeconds, 4.0f);
 	if (bHoldsReins)
@@ -317,6 +404,9 @@ void AVaesenHorse::ReleaseRider(AVaesenPlayerCharacter* InRider)
 		return;
 	}
 	Rider = nullptr;
+	LeapIndex = INDEX_NONE;
+	LeapWeight = 0.0f;
+	AirTime = 0.0f;
 
 	if (InRider)
 	{

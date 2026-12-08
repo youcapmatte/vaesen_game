@@ -11,7 +11,9 @@
  *   - it goes where it faces and turns toward where the rider points it at the mount's turn rate, so it rides in
  *     arcs instead of stepping sideways, and slows into tight turns;
  *   - its top speed is the gait's, with the mount's acceleration and braking. It trots unless the rider holds the
- *     gallop key (gallop) or has switched to walking.
+ *     gallop key (gallop) or has switched to walking;
+ *   - a jump is the mount's: as high as it jumps, and forward even from standing. It is the engine's own jump
+ *     otherwise (the jump key travels with each move), so it is predicted and corrected like one on foot.
  *
  * The gait is the rider's input. It travels to the server with each move (two of the saved move's custom flags), so
  * the player's own machine and the server always agree on the speed and a change of gait never causes a correction.
@@ -54,6 +56,7 @@ public:
 	virtual float GetMaxBrakingDeceleration() const override;
 	virtual FRotator GetDeltaRotation(float DeltaTime) const override;
 	virtual void CalcVelocity(float DeltaTime, float Friction, bool bFluid, float BrakingDeceleration) override;
+	virtual bool DoJump(bool bReplayingMoves, float DeltaTime) override;
 	virtual FNetworkPredictionData_Client* GetPredictionData_Client() const override;
 
 protected:

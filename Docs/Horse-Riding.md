@@ -19,10 +19,11 @@ The same rule as everywhere else: **the server decides, clients ask**.
 | W A S D | Points the horse. It trots toward where it is pointed, turning as it goes. |
 | Left Shift (held) | Gallop. |
 | Left Ctrl | Switches between walking and trotting. |
+| Space | Jumps: about a metre high, and as far as the horse is going fast (some three metres from standing, nine at a gallop). |
 | E, looking at nothing | Climbs down: on the horse's left if there is room, else its right. |
 | Mouse, wheel | Camera, as on foot (first person works from the saddle too). |
 
-Letting go of the movement keys stops the horse. The horse stands while the rider climbs on or off. There is no jumping from the saddle.
+Letting go of the movement keys stops the horse. The horse stands while the rider climbs on or off, and doesn't jump then.
 
 ---
 
@@ -60,6 +61,8 @@ Every Vaesen character now has this movement component. On foot it is the engine
 - The movement keys say where the rider **points** the horse. The horse turns toward that at its turn rate and only ever drives the way it faces, so it rides in arcs, and pointing it behind itself makes it slow down and come round.
 - Top speed is the gait's: a trot, unless Left Shift is held (gallop) or walking is switched on.
 
+- **A jump** is the engine's own character jump (the jump key travels with each movement update, so it is predicted on the rider's machine and checked by the server like a jump on foot), with the mount's numbers: it leaves the ground at the mount's Jump Speed (450 cm/s, about a metre), goes forward at Standing Jump Speed at least (so a jump from standing clears what is in front), and keeps its speed in the air where a character on foot brakes.
+
 The gait keys travel to the server inside each movement update (two spare flags of the engine's saved move). The rider's machine and the server therefore always agree on the speed, and changing gait never causes a correction.
 
 ### Animation: `UVaesenRidingAnimInstance`
@@ -68,6 +71,7 @@ Horse and rider run the same animation class, written in C++ (no animation Bluep
 
 - **Standing:** an idle loop.
 - **Moving:** a blend space with **ground speed across** (walk, trot, canter, gallop and sprint samples at the speeds they were animated at) and **turning up** (-1 the pack's left-turn variants, 1 the right). So the horse passes through the canter on its way from trot to gallop, and leans into turns.
+- **A jump over those:** one animation on each, at a time the horse sets (below).
 - **A one-off over it:** the rider climbing on or off.
 
 The horse works out, once a frame, how fast it goes, how hard it is turning, and where in its stride it is (a phase from 0 to 1). Both blend spaces are sampled at that same place and phase, so:
@@ -79,6 +83,14 @@ Two more things come from that state:
 
 - **The seat follows the horse's back.** The pack's rider animations sit still and leave the rest to the horse: its back rises and falls with the stride (up to 30 cm at a gallop) and banks 10 to 15 degrees into a turn at speed. The horse works out where its Seat Bone is this frame, compared with where it rests, and the rider's root is moved and tilted by the same amount. That is what makes the rider lean into a gallop turn.
 - **The reins are in the rider's hands.** The reins are a mesh on the horse's skeleton with a bone at each of the rider's ends. Once the rider is seated, those two bones are moved to the rider's hands (the visible body's: the MetaHuman's when there is one). So the reins follow the hands whatever the rider's proportions.
+
+**Jumping.** The pack has a jump animation for the horse and one for the rider at each of four paces (from standing or a trot, a canter, a gallop, a sprint). `Jumps` on the horse lists them, slowest first, each with the speed it is used from and the two moments in the horse's animation when the hooves leave the ground and come back to it. Nothing about the jump is sent over the network for the animation: every machine sees the rider's movement leave the ground, and the horse then
+
+- picks the jump for its speed and starts it just before the take-off (the jump key lifts the horse at once, so the gathering before it is skipped),
+- plays the time in the air at the pace of the real jump (its length on flat ground, from Jump Speed and gravity), and waits near the end of it, legs reaching down, if the ground is further away,
+- plays the landing when the rider's movement is on the ground again, and blends out into the stride.
+
+Riding off an edge shows the second half of the same animation once the fall has lasted 0.15 seconds. The rider's animation is kept at the same moment as the horse's, and the seat follows the horse's back through the jump as it does in the stride.
 
 The blend spaces are ordinary assets (`BS_HorseRide`, `BS_RiderRide` in `Content/Vaesen/Animations/Riding`) and can be opened and adjusted.
 
@@ -120,7 +132,7 @@ Then save all. Project Settings > Vaesen > Riding > Horse Class says which horse
 
 ## 4. What is left
 
-**To check:** two players on a server (what the other player sees of a climb and a ride); getting on and off beside a wall.
+**To check:** two players on a server (what the other player sees of a climb, a ride and a jump); getting on and off beside a wall; jumping onto and over things (the jump has only been tried on flat ground).
 
 **Known rough edges:**
 
@@ -131,6 +143,7 @@ Then save all. Project Settings > Vaesen > Riding > Horse Class says which horse
 
 - Whose horse it is, stabling, and remembering horses between sessions. Any player can ride any horse.
 - A horse that does anything by itself (follow, wander, shy at vaesen).
-- Jumping, stamina, riding in combat (the pack has rider animations for jumping and weapons).
+- Stamina, riding in combat (the pack has rider animations for weapons).
+- A long fall on horseback costs nothing, and the horse holds one pose all the way down.
 - Hoof sounds, and a gait indicator on screen.
 - Input actions for the gait keys: they are plain keys for now (Gallop Action and Walk Action on the player character override them).

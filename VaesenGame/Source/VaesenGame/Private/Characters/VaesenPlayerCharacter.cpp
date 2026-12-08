@@ -962,7 +962,8 @@ void AVaesenPlayerCharacter::ApplyMount()
 
 bool AVaesenPlayerCharacter::CanJumpInternal_Implementation() const
 {
-	return !MountState.Horse && Super::CanJumpInternal_Implementation();
+	// In the saddle the horse jumps (the movement component makes the jump the mount's); not while climbing on or off.
+	return (!MountState.Horse || MountState.Phase == EVaesenRidePhase::Riding) && Super::CanJumpInternal_Implementation();
 }
 
 void AVaesenPlayerCharacter::BeginGallop()

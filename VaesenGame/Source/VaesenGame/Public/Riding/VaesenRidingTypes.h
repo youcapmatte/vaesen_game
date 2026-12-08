@@ -4,6 +4,7 @@
 #include "VaesenRidingTypes.generated.h"
 
 class AVaesenHorse;
+class UAnimSequence;
 
 /** How fast a ridden horse is asked to go: a trot unless the rider holds it back to a walk or drives it to a gallop. */
 UENUM(BlueprintType)
@@ -52,6 +53,14 @@ struct VAESENGAME_API FVaesenMountMovement
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Riding", meta = (ClampMin = "0.05", ClampMax = "1"))
 	float TightTurnSpeedFraction = 0.5f;
 
+	/** How fast it leaves the ground in a jump. 450 clears about a metre. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Riding", meta = (ClampMin = "0", Units = "cm/s"))
+	float JumpSpeed = 450.0f;
+
+	/** A jump carries it forward at least this fast, so a jump from standing clears what is in front of it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Riding", meta = (ClampMin = "0", Units = "cm/s"))
+	float StandingJumpSpeed = 350.0f;
+
 	float GetSpeed(EVaesenGait Gait) const
 	{
 		switch (Gait)
@@ -61,6 +70,33 @@ struct VAESENGAME_API FVaesenMountMovement
 		default:                  return TrotSpeed;
 		}
 	}
+};
+
+/**
+ * A jump as the horse and its rider animate it: the pack has one for each pace it is jumped from. The two animations
+ * are the same jump (gathering, off the ground, in the air, landing, on into the stride); the times are in the horse's.
+ */
+USTRUCT(BlueprintType)
+struct VAESENGAME_API FVaesenMountJump
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Riding")
+	TObjectPtr<UAnimSequence> Horse;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Riding")
+	TObjectPtr<UAnimSequence> Rider;
+
+	/** Used from this ground speed up, until the next jump's. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Riding", meta = (ClampMin = "0", Units = "cm/s"))
+	float MinSpeed = 0.0f;
+
+	/** When the hooves leave the ground, and when they are back on it. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Riding", meta = (ClampMin = "0", Units = "s"))
+	float TakeoffTime = 0.4f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Riding", meta = (ClampMin = "0", Units = "s"))
+	float LandTime = 1.1f;
 };
 
 /** Where a rider is in getting on and off. */
