@@ -70,3 +70,6 @@ VaesenGame/Plugins/VaesenVoice/Source/ThirdParty/LiveKit/Win64/
 
 # Cases and worlds the game API keeps on disk while developing
 VaesenAPI/**/.data/
+
+# Fab packs as bought. What the game uses of a pack is moved to VaesenGame/Content/Vaesen/Assets/<pack>, which is versioned.
+VaesenGame/Content/HorseAnimsetPro/

@@ -13,6 +13,7 @@
 #include "Npc/VaesenNpcSubsystem.h"
 #include "Online/VaesenApiSubsystem.h"
 #include "Player/VaesenPlayerState.h"
+#include "Riding/VaesenHorse.h"
 #include "UI/Inventory/VaesenInventoryScreenWidget.h"
 #include "UI/Inventory/VaesenQuickBarWidget.h"
 #include "UI/Notes/SVaesenNotes.h"
@@ -405,4 +406,33 @@ void AVaesenPlayerController::CloseInventory()
 	SetInputMode(FInputModeGameOnly());
 	SetShowMouseCursor(false);
 	ResetIgnoreLookInput();
+}
+
+void AVaesenPlayerController::SpawnHorse()
+{
+	ServerSpawnHorse();
+}
+
+void AVaesenPlayerController::ServerSpawnHorse_Implementation()
+{
+#if !UE_BUILD_SHIPPING
+	const APawn* const Rider = GetPawn();
+	if (!Rider)
+	{
+		return;
+	}
+
+	TSubclassOf<AVaesenHorse> HorseClass = UVaesenSettings::Get()->HorseClass.LoadSynchronous();
+	if (!HorseClass)
+	{
+		HorseClass = AVaesenHorse::StaticClass();
+	}
+
+	// Three metres ahead, a little up (it settles onto the ground), standing side on.
+	const FRotator Facing(0.0f, Rider->GetActorRotation().Yaw, 0.0f);
+	const FVector Location = Rider->GetActorLocation() + Facing.Vector() * 300.0f + FVector(0.0f, 0.0f, 50.0f);
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	GetWorld()->SpawnActor<AVaesenHorse>(HorseClass, Location, Facing + FRotator(0.0f, 90.0f, 0.0f), Params);
+#endif
 }

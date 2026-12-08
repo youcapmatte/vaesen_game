@@ -1,5 +1,6 @@
 #include "Characters/VaesenBaseCharacter.h"
 
+#include "Characters/VaesenCharacterMovementComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -24,7 +25,8 @@ void AVaesenBaseCharacter::MulticastSay_Implementation(const FString& Speaker, c
 	}
 }
 
-AVaesenBaseCharacter::AVaesenBaseCharacter()
+AVaesenBaseCharacter::AVaesenBaseCharacter(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer.SetDefaultSubobjectClass<UVaesenCharacterMovementComponent>(ACharacter::CharacterMovementComponentName))
 {
 	GetCapsuleComponent()->InitCapsuleSize(42.f, 96.f);
 

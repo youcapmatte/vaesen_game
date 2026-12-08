@@ -25,7 +25,8 @@ class VAESENGAME_API AVaesenBaseCharacter : public ACharacter
 	GENERATED_BODY()
 
 public:
-	AVaesenBaseCharacter();
+	/** Its movement component is a UVaesenCharacterMovementComponent (riding, Docs/Horse-Riding.md). */
+	AVaesenBaseCharacter(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
 
 	virtual void PostInitializeComponents() override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;

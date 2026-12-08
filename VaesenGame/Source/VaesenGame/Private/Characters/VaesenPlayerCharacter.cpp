@@ -5,6 +5,12 @@
 #include "Appearance/VaesenRetargetAnimInstance.h"
 #include "Appearance/VaesenSkinToneTable.h"
 #include "Camera/CameraComponent.h"
+#include "Characters/VaesenCharacterMovementComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Animation/AnimSequence.h"
+#include "GameFramework/GameStateBase.h"
+#include "Riding/VaesenHorse.h"
+#include "Riding/VaesenRidingAnimInstance.h"
 #include "Core/VaesenSettings.h"
 #include "Engine/DataTable.h"
 #include "GroomComponent.h"
@@ -84,6 +90,7 @@ void AVaesenPlayerCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 
 	// The owner switches view mode itself; everyone else learns it from the server.
 	DOREPLIFETIME_CONDITION(AVaesenPlayerCharacter, bFirstPerson, COND_SkipOwner);
+	DOREPLIFETIME(AVaesenPlayerCharacter, MountState);
 }
 
 void AVaesenPlayerCharacter::BeginPlay()
@@ -98,6 +105,7 @@ void AVaesenPlayerCharacter::BeginPlay()
 	Super::BeginPlay();
 	DesiredCameraDistance = FMath::Clamp(CameraBoom->TargetArmLength, MinThirdPersonDistance, MaxCameraDistance);
 	CameraBoom->TargetArmLength = DesiredCameraDistance;
+	CameraBoomHeight = CameraBoom->GetRelativeLocation().Z;
 
 	// Only matters while this camera is the view, i.e. for this character's own player.
 	if (InteractionOutlineMaterial)
@@ -149,11 +157,33 @@ void AVaesenPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIn
 			EnhancedInput->BindAction(QuickSlotActions[Index], ETriggerEvent::Started, this, &AVaesenPlayerCharacter::UseQuickSlot, Index);
 		}
 	}
+
+	// Riding: the gait keys work without input assets (plain keys), until actions are assigned.
+	if (GallopAction)
+	{
+		EnhancedInput->BindAction(GallopAction, ETriggerEvent::Started, this, &AVaesenPlayerCharacter::BeginGallop);
+		EnhancedInput->BindAction(GallopAction, ETriggerEvent::Completed, this, &AVaesenPlayerCharacter::EndGallop);
+	}
+	else
+	{
+		PlayerInputComponent->BindKey(EKeys::LeftShift, IE_Pressed, this, &AVaesenPlayerCharacter::BeginGallop);
+		PlayerInputComponent->BindKey(EKeys::LeftShift, IE_Released, this, &AVaesenPlayerCharacter::EndGallop);
+	}
+	if (WalkAction)
+	{
+		EnhancedInput->BindAction(WalkAction, ETriggerEvent::Started, this, &AVaesenPlayerCharacter::ToggleWalk);
+	}
+	else
+	{
+		PlayerInputComponent->BindKey(EKeys::LeftControl, IE_Pressed, this, &AVaesenPlayerCharacter::ToggleWalk);
+	}
 }
 
 void AVaesenPlayerCharacter::Move(const FInputActionValue& Value)
 {
-	if (!Controller)
+	// The horse stands while its rider climbs on or off.
+	const UVaesenCharacterMovementComponent* const Riding = Cast<UVaesenCharacterMovementComponent>(GetCharacterMovement());
+	if (!Controller || (Riding && Riding->IsRideLocked()))
 	{
 		return;
 	}
@@ -173,6 +203,12 @@ void AVaesenPlayerCharacter::Look(const FInputActionValue& Value)
 
 void AVaesenPlayerCharacter::BeginInteract()
 {
+	// From the saddle, with nothing in reach to interact with, the key gets off.
+	if (MountState.Horse && !Interactor->GetViewedInteractionComponent())
+	{
+		ServerDismount();
+		return;
+	}
 	Interactor->BeginInteract();
 }
 
@@ -225,12 +261,35 @@ void AVaesenPlayerCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	// Just off a horse: the two pass through each other until they have stepped apart (the climb down ends close by).
+	if (AVaesenHorse* const Parting = PartingHorse.Get())
+	{
+		const float Apart = GetCapsuleComponent()->GetScaledCapsuleRadius() + Parting->GetCapsuleComponent()->GetScaledCapsuleRadius() + 5.0f;
+		if (MountState.Horse || FVector::DistSquared2D(GetActorLocation(), Parting->GetActorLocation()) > FMath::Square(Apart))
+		{
+			GetCapsuleComponent()->IgnoreActorWhenMoving(Parting, false);
+			Parting->GetCapsuleComponent()->IgnoreActorWhenMoving(this, false);
+			PartingHorse.Reset();
+		}
+	}
+
 	if (!IsLocallyControlled())
 	{
 		return;
 	}
 
 	CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, DesiredCameraDistance, DeltaSeconds, ZoomInterpSpeed);
+
+	// The saddle lifts the camera with the rider.
+	const AVaesenHorse* const Ridden = bMountApplied ? AppliedMount.Get() : nullptr;
+	const float WantedRaise = Ridden ? Ridden->RiderRaise : 0.0f;
+	if (!FMath::IsNearlyEqual(CameraRaise, WantedRaise, 0.01f))
+	{
+		CameraRaise = FMath::FInterpTo(CameraRaise, WantedRaise, DeltaSeconds, 6.0f);
+		FVector BoomLocation = CameraBoom->GetRelativeLocation();
+		BoomLocation.Z = CameraBoomHeight + CameraRaise;
+		CameraBoom->SetRelativeLocation(BoomLocation);
+	}
 
 	// Gliding into the head: switch to first person once the camera is nearly there.
 	if (!bFirstPerson && DesiredCameraDistance <= 0.0f && CameraBoom->TargetArmLength <= FirstPersonSwitchDistance)
@@ -279,7 +338,7 @@ FVector AVaesenPlayerCharacter::GetFirstPersonEyeLocation(float DeltaSeconds)
 	MotionOffset = FMath::VInterpTo(MotionOffset, TargetOffset, DeltaSeconds, MotionSmoothing);
 
 	return GetActorLocation()
-		+ FVector::UpVector * FirstPersonEyeHeight
+		+ FVector::UpVector * (FirstPersonEyeHeight + CameraRaise)
 		+ GetActorForwardVector() * FirstPersonForwardOffset
 		+ MotionOffset;
 }
@@ -353,6 +412,12 @@ void AVaesenPlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (bInventoryChanged)
 	{
 		SaveInventoryNow();
+	}
+	// A rider who leaves the world leaves the horse standing.
+	if (bMountApplied)
+	{
+		MountState = FVaesenMountState();
+		ApplyMount();
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -440,6 +505,7 @@ FVaesenAppearance AVaesenPlayerCharacter::MakeFallbackAppearance(uint32 Seed)
 void AVaesenPlayerCharacter::HandleMetaHumanReady(AActor* InMetaHuman)
 {
 	MetaHuman = InMetaHuman;
+	MetaHumanBody.Reset();
 
 	// The mannequin keeps animating (movement, sockets, equipment) but isn't drawn: the MetaHuman shows the character.
 	for (USkeletalMeshComponent* Part : GetBodyParts())
@@ -465,6 +531,7 @@ void AVaesenPlayerCharacter::HandleMetaHumanReady(AActor* InMetaHuman)
 			{
 				Body->SetAnimInstanceClass(UVaesenRetargetAnimInstance::StaticClass());
 			}
+			MetaHumanBody = Body;
 			if (UVaesenRetargetAnimInstance* const Retarget = Cast<UVaesenRetargetAnimInstance>(Body->GetAnimInstance()))
 			{
 				Retarget->SetSource(GetMesh(), Retargeter);
@@ -500,8 +567,10 @@ void AVaesenPlayerCharacter::ApplyViewMode()
 {
 	// Everyone (owner, server, other players): in first person the body turns with the view, otherwise it turns
 	// toward where it walks. Must match on owner and server for movement to replicate smoothly.
-	bUseControllerRotationYaw = bFirstPerson;
-	GetCharacterMovement()->bOrientRotationToMovement = !bFirstPerson;
+	// A rider's body never turns with the view: the horse turns toward where it is ridden.
+	const bool bBodyTurnsWithView = bFirstPerson && !MountState.Horse;
+	bUseControllerRotationYaw = bBodyTurnsWithView;
+	GetCharacterMovement()->bOrientRotationToMovement = !bBodyTurnsWithView;
 
 	if (!IsLocallyControlled())
 	{
@@ -531,5 +600,314 @@ void AVaesenPlayerCharacter::ApplyViewMode()
 	if (APlayerCameraManager* CameraManager = PlayerController ? PlayerController->PlayerCameraManager.Get() : nullptr)
 	{
 		CameraManager->ViewPitchMin = bFirstPerson ? FirstPersonMinPitch : GetDefault<APlayerCameraManager>()->ViewPitchMin;
+	}
+}
+
+// --- Riding ---
+
+float AVaesenPlayerCharacter::GetServerTime() const
+{
+	const AGameStateBase* const GameState = GetWorld()->GetGameState();
+	return GameState ? (float)GameState->GetServerWorldTimeSeconds() : GetWorld()->GetTimeSeconds();
+}
+
+UVaesenRidingAnimInstance* AVaesenPlayerCharacter::GetRidingAnimInstance() const
+{
+	return bMountApplied ? Cast<UVaesenRidingAnimInstance>(GetMesh()->GetAnimInstance()) : nullptr;
+}
+
+USkeletalMeshComponent* AVaesenPlayerCharacter::GetVisibleBody() const
+{
+	USkeletalMeshComponent* const Shown = MetaHumanBody.Get();
+	return Shown ? Shown : GetMesh();
+}
+
+bool AVaesenPlayerCharacter::MountHorse(AVaesenHorse* Horse)
+{
+	if (!HasAuthority() || !Horse || MountState.Horse || Horse->IsRidden() || !GetCharacterMovement()->IsMovingOnGround())
+	{
+		return false;
+	}
+
+	// From the side the character stands on.
+	const float HalfHeight = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const FVector StoodFeet = GetActorLocation() - FVector(0.0f, 0.0f, HalfHeight);
+	const bool bRightSide = FVector::DotProduct(GetActorLocation() - Horse->GetActorLocation(), Horse->GetActorRightVector()) > 0.0f;
+
+	// The character goes to where the horse stands and faces its way; the horse then goes under the character.
+	const FVector Seat = Horse->GetActorLocation() + FVector(0.0f, 0.0f, HalfHeight - Horse->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	const float Yaw = Horse->GetActorRotation().Yaw;
+	Horse->SetActorEnableCollision(false);
+	GetCharacterMovement()->StopMovementImmediately();
+	SetActorLocationAndRotation(Seat, FRotator(0.0f, Yaw, 0.0f), false, nullptr, ETeleportType::TeleportPhysics);
+	ClientFace(Yaw);
+
+	// The climb begins beside the horse; the body is eased there from where the character stood.
+	FVector StartOffset = FVector::ZeroVector;
+	if (const UAnimSequence* const Climb = Horse->GetMountAnimation(bRightSide))
+	{
+		FTransform Root;
+		Climb->GetBoneTransform(Root, FSkeletonPoseBoneIndex(0), FAnimExtractContext(0.0), false);
+		StartOffset = GetMesh()->GetComponentTransform().InverseTransformPosition(StoodFeet) - Root.GetTranslation();
+		StartOffset.Z = 0.0f;
+	}
+
+	MountState.Horse = Horse;
+	MountState.Phase = EVaesenRidePhase::Riding;
+	MountState.bRightSide = bRightSide;
+	MountState.PhaseStartTime = GetServerTime();
+	MountState.StartOffset = StartOffset;
+	ApplyMount();
+	return true;
+}
+
+void AVaesenPlayerCharacter::ClientFace_Implementation(float Yaw)
+{
+	SetActorRotation(FRotator(0.0f, Yaw, 0.0f), ETeleportType::TeleportPhysics);
+}
+
+FTransform AVaesenPlayerCharacter::GetDismountLanding(const AVaesenHorse* Horse, bool bRightSide) const
+{
+	// Where the climb down ends (or the climb up begins); in the mesh's space +X is the character's left.
+	FTransform Root(FVector(bRightSide ? -Horse->DismountDistance : Horse->DismountDistance, 0.0f, 0.0f));
+	if (const UAnimSequence* const Down = Horse->GetDismountAnimation(bRightSide))
+	{
+		Down->GetBoneTransform(Root, FSkeletonPoseBoneIndex(0), FAnimExtractContext((double)Down->GetPlayLength()), false);
+	}
+	else if (const UAnimSequence* const Up = Horse->GetMountAnimation(bRightSide))
+	{
+		Up->GetBoneTransform(Root, FSkeletonPoseBoneIndex(0), FAnimExtractContext(0.0), false);
+	}
+	return Root * GetMesh()->GetComponentTransform();
+}
+
+bool AVaesenPlayerCharacter::HasRoomToLand(const AVaesenHorse* Horse, const FTransform& Landing) const
+{
+	const float HalfHeight = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const float Radius = bMountApplied ? OnFootCapsuleRadius : GetCapsuleComponent()->GetScaledCapsuleRadius();
+	const FVector Centre = Landing.GetLocation() + FVector(0.0f, 0.0f, HalfHeight + 2.0f);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(VaesenDismount), false, this);
+	Params.AddIgnoredActor(Horse);
+	FHitResult Between;
+	return !GetWorld()->LineTraceSingleByChannel(Between, GetActorLocation(), Centre, ECC_Visibility, Params)
+		&& !GetWorld()->OverlapBlockingTestByChannel(Centre, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(Radius, HalfHeight), Params);
+}
+
+void AVaesenPlayerCharacter::Dismount(bool bAtOnce)
+{
+	AVaesenHorse* const Horse = MountState.Horse;
+	if (!HasAuthority() || !Horse)
+	{
+		return;
+	}
+	if (bAtOnce)
+	{
+		FinishDismount();
+		return;
+	}
+
+	// Not twice, and not before the climb on is done.
+	const UVaesenCharacterMovementComponent* const Riding = Cast<UVaesenCharacterMovementComponent>(GetCharacterMovement());
+	if (MountState.Phase != EVaesenRidePhase::Riding || (Riding && Riding->IsRideLocked()))
+	{
+		return;
+	}
+
+	// Down on the left (the side one mounts from) if there is room, else the right; with room on neither, off in place.
+	bool bRightSide = false;
+	bool bRoom = HasRoomToLand(Horse, GetDismountLanding(Horse, false));
+	if (!bRoom)
+	{
+		bRightSide = true;
+		bRoom = HasRoomToLand(Horse, GetDismountLanding(Horse, true));
+	}
+	const UAnimSequence* const Climb = bRoom ? Horse->GetDismountAnimation(bRightSide) : nullptr;
+	MountState.bRightSide = bRoom && bRightSide;
+	if (!Climb)
+	{
+		FinishDismount();
+		return;
+	}
+
+	MountState.Phase = EVaesenRidePhase::Dismounting;
+	MountState.PhaseStartTime = GetServerTime();
+	MountState.StartOffset = FVector::ZeroVector;
+	ApplyMount();
+	GetWorldTimerManager().SetTimer(DismountTimer, this, &AVaesenPlayerCharacter::FinishDismount, Climb->GetPlayLength(), false);
+}
+
+void AVaesenPlayerCharacter::FinishDismount()
+{
+	AVaesenHorse* const Horse = MountState.Horse;
+	if (!HasAuthority() || !Horse)
+	{
+		return;
+	}
+	GetWorldTimerManager().ClearTimer(DismountTimer);
+
+	// Where the climb down put the character's feet. (Worked out while still seated: the horse may have drifted on.)
+	const FTransform Landing = GetDismountLanding(Horse, MountState.bRightSide);
+	const bool bRoom = HasRoomToLand(Horse, Landing);
+
+	MountState = FVaesenMountState();
+	ApplyMount();
+	GetCharacterMovement()->StopMovementImmediately();
+
+	if (bRoom)
+	{
+		// The mesh faces a quarter turn off the character, and stands at the capsule's foot.
+		const float Yaw = Landing.Rotator().Yaw + 90.0f;
+		const FVector Location = Landing.GetLocation() - FVector(0.0f, 0.0f, GetMesh()->GetRelativeLocation().Z);
+		SetActorLocationAndRotation(Location, FRotator(0.0f, Yaw, 0.0f), false, nullptr, ETeleportType::TeleportPhysics);
+		ClientFace(Yaw);
+	}
+}
+
+void AVaesenPlayerCharacter::ServerDismount_Implementation()
+{
+	Dismount();
+}
+
+void AVaesenPlayerCharacter::OnRep_MountState()
+{
+	ApplyMount();
+}
+
+void AVaesenPlayerCharacter::ApplyMount()
+{
+	UVaesenCharacterMovementComponent* const Movement = Cast<UVaesenCharacterMovementComponent>(GetCharacterMovement());
+	USkeletalMeshComponent* const Body = GetMesh();
+	AVaesenHorse* const Horse = MountState.Horse;
+
+	// Off what it sat on (which may itself be gone by now).
+	AVaesenHorse* const Was = AppliedMount.Get();
+	if (bMountApplied && (!Was || Horse != Was))
+	{
+		bMountApplied = false;
+		AppliedMount.Reset();
+		AppliedPhase = EVaesenRidePhase::OnFoot;
+		GetWorldTimerManager().ClearTimer(RideLockTimer);
+		if (Movement)
+		{
+			Movement->StopRiding();
+		}
+		BaseEyeHeight = OnFootEyeHeight;
+		GetCapsuleComponent()->SetCapsuleRadius(OnFootCapsuleRadius);
+		Body->SetAnimInstanceClass(OnFootAnimClass);
+		if (Was)
+		{
+			Was->ReleaseRider(this);
+			// The climb down ends closer to the horse than the two capsules allow.
+			PartingHorse = Was;
+			GetCapsuleComponent()->IgnoreActorWhenMoving(Was, true);
+			Was->GetCapsuleComponent()->IgnoreActorWhenMoving(this, true);
+		}
+	}
+
+	// Onto the new one. (The capsule stays on the ground: it is the horse's feet now. The body's own animation lifts
+	// it into the saddle.)
+	if (Horse && !bMountApplied)
+	{
+		bMountApplied = true;
+		AppliedMount = Horse;
+		AppliedPhase = EVaesenRidePhase::OnFoot;
+		AppliedPhaseStart = -1.0f;
+
+		OnFootEyeHeight = BaseEyeHeight;
+		BaseEyeHeight += Horse->RiderRaise;
+
+		OnFootCapsuleRadius = GetCapsuleComponent()->GetUnscaledCapsuleRadius();
+		if (Horse->MountedCapsuleRadius > OnFootCapsuleRadius)
+		{
+			GetCapsuleComponent()->SetCapsuleRadius(FMath::Min(Horse->MountedCapsuleRadius, GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()));
+		}
+
+		OnFootAnimClass = Body->GetAnimClass();
+		Body->SetAnimInstanceClass(UVaesenRidingAnimInstance::StaticClass());
+		if (UVaesenRidingAnimInstance* const Seated = Cast<UVaesenRidingAnimInstance>(Body->GetAnimInstance()))
+		{
+			Seated->SetAnimations(Horse->RiderLocomotion, Horse->RiderIdle);
+			Seated->SetSeatHeight(Horse->SeatHeight);
+		}
+
+		if (Movement)
+		{
+			Movement->StartRiding(Horse->Movement);
+		}
+		Horse->AcceptRider(this);
+	}
+
+	// The climb on, or down: from the moment the server began it.
+	if (bMountApplied && Horse && (AppliedPhase != MountState.Phase || AppliedPhaseStart != MountState.PhaseStartTime))
+	{
+		AppliedPhase = MountState.Phase;
+		AppliedPhaseStart = MountState.PhaseStartTime;
+
+		const bool bGettingOff = MountState.Phase == EVaesenRidePhase::Dismounting;
+		UAnimSequence* const Climb = bGettingOff ? Horse->GetDismountAnimation(MountState.bRightSide) : Horse->GetMountAnimation(MountState.bRightSide);
+		const float Length = Climb ? Climb->GetPlayLength() : 0.0f;
+		const float Elapsed = FMath::Max(GetServerTime() - MountState.PhaseStartTime, 0.0f);
+		UVaesenRidingAnimInstance* const Seated = Cast<UVaesenRidingAnimInstance>(Body->GetAnimInstance());
+
+		GetWorldTimerManager().ClearTimer(RideLockTimer);
+		const bool bClimbing = bGettingOff || Elapsed < Length;
+		if (Movement)
+		{
+			Movement->SetRideLocked(bClimbing);
+		}
+		if (bGettingOff)
+		{
+			// Held on its last frame until the server says the character is off.
+			if (Seated && Climb)
+			{
+				Seated->PlayOneShot(Climb, FMath::Min(Elapsed, Length), true);
+			}
+		}
+		else if (bClimbing)
+		{
+			if (Seated)
+			{
+				Seated->PlayOneShot(Climb, Elapsed, false, MountState.StartOffset);
+			}
+			GetWorldTimerManager().SetTimer(RideLockTimer, FTimerDelegate::CreateWeakLambda(this, [this]
+			{
+				if (UVaesenCharacterMovementComponent* const Riding = Cast<UVaesenCharacterMovementComponent>(GetCharacterMovement()))
+				{
+					Riding->SetRideLocked(false);
+				}
+			}), Length - Elapsed, false);
+		}
+	}
+
+	ApplyViewMode();
+}
+
+bool AVaesenPlayerCharacter::CanJumpInternal_Implementation() const
+{
+	return !MountState.Horse && Super::CanJumpInternal_Implementation();
+}
+
+void AVaesenPlayerCharacter::BeginGallop()
+{
+	if (UVaesenCharacterMovementComponent* const Movement = Cast<UVaesenCharacterMovementComponent>(GetCharacterMovement()))
+	{
+		Movement->SetWantsGallop(true);
+	}
+}
+
+void AVaesenPlayerCharacter::EndGallop()
+{
+	if (UVaesenCharacterMovementComponent* const Movement = Cast<UVaesenCharacterMovementComponent>(GetCharacterMovement()))
+	{
+		Movement->SetWantsGallop(false);
+	}
+}
+
+void AVaesenPlayerCharacter::ToggleWalk()
+{
+	UVaesenCharacterMovementComponent* const Movement = Cast<UVaesenCharacterMovementComponent>(GetCharacterMovement());
+	if (Movement && Movement->IsRiding())
+	{
+		Movement->ToggleWalk();
 	}
 }

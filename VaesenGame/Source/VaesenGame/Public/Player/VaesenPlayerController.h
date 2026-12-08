@@ -74,6 +74,16 @@ public:
 	UFUNCTION(Server, Reliable)
 	void ServerDoDeed(const FString& DeedId);
 
+	/**
+	 * For trying out riding (Docs/Horse-Riding.md): "SpawnHorse" in the console brings a horse (Project Settings >
+	 * Vaesen > Horse Class) a few steps in front of the character. Not in Shipping builds.
+	 */
+	UFUNCTION(Exec)
+	void SpawnHorse();
+
+	UFUNCTION(Server, Reliable)
+	void ServerSpawnHorse();
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;
