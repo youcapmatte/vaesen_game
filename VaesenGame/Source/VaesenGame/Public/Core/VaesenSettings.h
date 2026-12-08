@@ -130,6 +130,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Characters|Appearance")
 	TSoftClassPtr<class UVaesenCharacterCreatorWidget> CharacterCreatorWidget;
 
+	/** The horse the "SpawnHorse" console command brings, e.g. BP_VaesenHorse. Empty = the plain AVaesenHorse (a block horse). */
+	UPROPERTY(Config, EditAnywhere, Category = "Riding")
+	TSoftClassPtr<class AVaesenHorse> HorseClass;
+
 	/** First names the "Randomize" button on character creation picks from. */
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	TArray<FString> RandomFirstNames;

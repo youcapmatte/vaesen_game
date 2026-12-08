@@ -80,6 +80,17 @@ public:
 	UFUNCTION(Server, Reliable)
 	void ServerDoDeed(const FString& DeedId);
 
+	/**
+	 * Calls a horse (Docs/Horse-Riding.md): the H key, or "SpawnHorse" in the console, brings a horse (Project
+	 * Settings > Vaesen > Horse Class) a few steps in front of a character on foot. A player has one called horse:
+	 * calling again brings it to where the player is now, unless someone is riding it. It goes when the player leaves.
+	 */
+	UFUNCTION(Exec)
+	void SpawnHorse();
+
+	UFUNCTION(Server, Reliable)
+	void ServerSpawnHorse();
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;
@@ -96,6 +107,10 @@ protected:
 	TObjectPtr<UInputMappingContext> DefaultMappingContext;
 
 private:
+	/** Server: the horse this player called (SpawnHorse), while it is there. */
+	UPROPERTY()
+	TObjectPtr<class AVaesenHorse> CalledHorse;
+
 	/** Looks every VoiceRetryInterval whether voice is off, and joins again if so. */
 	FTimerHandle VoiceRetryTimer;
 	UPROPERTY(Transient)

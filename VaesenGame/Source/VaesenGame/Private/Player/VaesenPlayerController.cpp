@@ -13,6 +13,7 @@
 #include "Npc/VaesenNpcSubsystem.h"
 #include "Online/VaesenApiSubsystem.h"
 #include "Player/VaesenPlayerState.h"
+#include "Riding/VaesenHorse.h"
 #include "UI/Inventory/VaesenInventoryScreenWidget.h"
 #include "UI/Inventory/VaesenQuickBarWidget.h"
 #include "UI/Notes/SVaesenNotes.h"
@@ -148,6 +149,12 @@ void AVaesenPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	}
 	Subtitles.Reset();
 
+	// The horse a player called goes when the player does, unless someone is on it.
+	if (HasAuthority() && CalledHorse && !CalledHorse->IsRidden())
+	{
+		CalledHorse->Destroy();
+	}
+
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -210,6 +217,8 @@ void AVaesenPlayerController::SetupInputComponent()
 	{
 		// A plain key binding, so the notes need no input asset: J for journal.
 		InputComponent->BindKey(EKeys::J, IE_Pressed, this, &AVaesenPlayerController::Notes);
+		// And H for horse.
+		InputComponent->BindKey(EKeys::H, IE_Pressed, this, &AVaesenPlayerController::SpawnHorse);
 	}
 }
 
@@ -417,4 +426,43 @@ void AVaesenPlayerController::CloseInventory()
 	SetInputMode(FInputModeGameOnly());
 	SetShowMouseCursor(false);
 	ResetIgnoreLookInput();
+}
+
+void AVaesenPlayerController::SpawnHorse()
+{
+	ServerSpawnHorse();
+}
+
+void AVaesenPlayerController::ServerSpawnHorse_Implementation()
+{
+	// On foot only: not from the saddle, a carriage seat or the character screens.
+	const AVaesenPlayerCharacter* const Rider = Cast<AVaesenPlayerCharacter>(GetPawn());
+	if (!Rider || Rider->IsMounted() || Rider->IsSeated())
+	{
+		return;
+	}
+
+	// One called horse a player: calling again brings it here (a new one, in fact), unless someone is riding it.
+	if (CalledHorse)
+	{
+		if (CalledHorse->IsRidden())
+		{
+			return;
+		}
+		CalledHorse->Destroy();
+		CalledHorse = nullptr;
+	}
+
+	TSubclassOf<AVaesenHorse> HorseClass = UVaesenSettings::Get()->HorseClass.LoadSynchronous();
+	if (!HorseClass)
+	{
+		HorseClass = AVaesenHorse::StaticClass();
+	}
+
+	// Three metres ahead, a little up (it settles onto the ground), standing side on.
+	const FRotator Facing(0.0f, Rider->GetActorRotation().Yaw, 0.0f);
+	const FVector Location = Rider->GetActorLocation() + Facing.Vector() * 300.0f + FVector(0.0f, 0.0f, 50.0f);
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	CalledHorse = GetWorld()->SpawnActor<AVaesenHorse>(HorseClass, Location, Facing + FRotator(0.0f, 90.0f, 0.0f), Params);
 }

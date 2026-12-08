@@ -2,8 +2,13 @@
 
 #include "CoreMinimal.h"
 #include "Characters/VaesenBaseCharacter.h"
+#include "Riding/VaesenRidingTypes.h"
 #include "VaesenPlayerCharacter.generated.h"
 
+class AVaesenHorse;
+class UAnimInstance;
+class USkeletalMeshComponent;
+class UVaesenRidingAnimInstance;
 class AVaesenCarriage;
 class UCameraComponent;
 class UInputAction;
@@ -33,6 +38,10 @@ struct FInputActionValue;
  * Interaction: the Interactor component finds what the player looks at and handles the interact key (InteractAction);
  * InteractionOutlineMaterial (a post-process material on the camera) outlines the focused interactable.
  *
+ * Riding (Docs/Horse-Riding.md): interacting with a horse (AVaesenHorse) mounts it. The character stays the player's
+ * pawn; the horse is carried under it and the character's own movement moves like a horse. The horse trots; holding
+ * Left Shift gallops, Left Ctrl switches between walking and trotting; the interact key, with nothing to interact
+ * with, gets off. Getting on and off are animated, from whichever side of the horse the character is on.
  * Carriages (AVaesenCarriage): a seated character is fastened to its seat and does not move by itself. A passenger
  * keeps the character (camera, inventory and the rest go on as always) and steps down with the jump key. The driver's
  * player possesses the carriage instead, until they step down from it.
@@ -80,6 +89,32 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Interaction")
 	UVaesenInteractorComponent* GetInteractor() const { return Interactor; }
 
+	/**
+	 * Server: the character gets on Horse, from the side it stands on, if it stands on the ground, rides nothing and
+	 * nobody rides Horse. The character goes to where the horse stands. Returns whether it mounted.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Riding")
+	bool MountHorse(AVaesenHorse* Horse);
+
+	/**
+	 * Server: the character climbs down, on the horse's left if there is room, else its right, and leaves it standing.
+	 * With bAtOnce, or with no room on either side, it is simply off, where it is.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Riding")
+	void Dismount(bool bAtOnce = false);
+
+	/** The horse the character rides (or is getting on or off), if any. Replicated. */
+	UFUNCTION(BlueprintPure, Category = "Riding")
+	AVaesenHorse* GetMount() const { return MountState.Horse; }
+
+	UFUNCTION(BlueprintPure, Category = "Riding")
+	bool IsMounted() const { return MountState.Horse != nullptr; }
+
+	/** The animation of the character's body while mounted; null on foot. */
+	UVaesenRidingAnimInstance* GetRidingAnimInstance() const;
+
+	/** The body that is seen: the MetaHuman's when the character has one, else the mannequin. */
+	USkeletalMeshComponent* GetVisibleBody() const;
 	/** Whether the character sits in a carriage. For the animation Blueprint, too: sitting has no animation yet. */
 	UFUNCTION(BlueprintPure, Category = "Carriage")
 	bool IsSeated() const { return Carriage != nullptr; }
@@ -109,6 +144,7 @@ protected:
 	virtual void PossessedBy(AController* NewController) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void Landed(const FHitResult& Hit) override;
+	virtual bool CanJumpInternal_Implementation() const override;
 
 	void Move(const FInputActionValue& Value);
 	void JumpPressed();
@@ -118,6 +154,9 @@ protected:
 	void EndInteract();
 	void ToggleInventory();
 	void UseQuickSlot(int32 Index);
+	void BeginGallop();
+	void EndGallop();
+	void ToggleWalk();
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<USpringArmComponent> CameraBoom;
@@ -158,6 +197,14 @@ protected:
 	/** Opens and closes the inventory screen. */
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> InventoryAction;
+
+	/** Riding: held to gallop. Optional: without it, Left Shift. */
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> GallopAction;
+
+	/** Riding: between walking and trotting. Optional: without it, Left Ctrl. */
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> WalkAction;
 
 	/** Use quick slot 1, 2, 3... (keys 1-8): entry N uses slot N + 1. */
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
@@ -287,6 +334,63 @@ private:
 	void MarkInventoryChanged();
 
 	void SaveInventoryNow();
+
+	// --- Riding ---
+
+	UPROPERTY(ReplicatedUsing = OnRep_MountState)
+	FVaesenMountState MountState;
+
+	UFUNCTION()
+	void OnRep_MountState();
+
+	/** The player asked to get off. */
+	UFUNCTION(Server, Reliable)
+	void ServerDismount();
+
+	/** Server to the player's machine, on getting on and off: face this way, exactly, so both steer from the same heading. */
+	UFUNCTION(Client, Reliable)
+	void ClientFace(float Yaw);
+
+	/**
+	 * Makes this machine's character and horse match MountState: seats the character (eyes, capsule, animation,
+	 * movement) and puts the horse under it, plays the climb on or off, or undoes all that. Every machine, whenever
+	 * MountState changes.
+	 */
+	void ApplyMount();
+
+	/** Server: the climb down is over (or skipped): the character stands beside the horse, which is its own again. */
+	void FinishDismount();
+
+	/** Where the character's feet land getting off Horse on that side, and how they face (as the root bone: the mesh's facing). */
+	FTransform GetDismountLanding(const AVaesenHorse* Horse, bool bRightSide) const;
+	bool HasRoomToLand(const AVaesenHorse* Horse, const FTransform& Landing) const;
+
+	float GetServerTime() const;
+
+	/** What ApplyMount last seated the character on, and whether it is seated (the horse itself may be gone). */
+	TWeakObjectPtr<AVaesenHorse> AppliedMount;
+	bool bMountApplied = false;
+	EVaesenRidePhase AppliedPhase = EVaesenRidePhase::OnFoot;
+	float AppliedPhaseStart = -1.0f;
+
+	/** The horse stands until the climb on is done. */
+	FTimerHandle RideLockTimer;
+	FTimerHandle DismountTimer;
+
+	/** The horse just got off: character and horse pass through each other until they have stepped apart. */
+	TWeakObjectPtr<AVaesenHorse> PartingHorse;
+
+	// What the character had on foot, put back on getting off.
+	float OnFootEyeHeight = 0.0f;
+	float OnFootCapsuleRadius = 0.0f;
+	UPROPERTY(Transient)
+	TSubclassOf<UAnimInstance> OnFootAnimClass;
+
+	/** How high the saddle lifts the camera now (glides to the mount's Rider Raise). Local player only. */
+	float CameraRaise = 0.0f;
+	float CameraBoomHeight = 0.0f;
+
+	TWeakObjectPtr<USkeletalMeshComponent> MetaHumanBody;
 
 	/** Whose inventory this is to the API. Kept here: by the time the character is destroyed its player state is gone. */
 	FString SavedInventoryCharacterId;
