@@ -245,6 +245,165 @@ public sealed class GuildsTests : IAsyncLifetime
         Assert.Equal(k.Id, (await GetGuildAsync(guild.Id)).GetPlayerOf(y.Id));
     }
 
+    // ---- Invitations, leaving, promoting, deleting -------------------------------------------------------------
+
+    private Task<HttpResponseMessage> InviteAsync(Guild guild, string username, Account by) =>
+        _client.PostAsJsonAsync($"{Guilds}/{guild.Id}/invitations", new { username, invitedByAccountId = by.Id });
+
+    private async Task<IReadOnlyList<AccountInvitation>> InvitationsOfAsync(Account account) =>
+        (await (await _client.GetAsync($"{Guilds}/invitations/by-account/{account.Id}")).ReadResultAsync<List<AccountInvitation>>()).Result!;
+
+    private async Task<GuildPeople> PeopleOfAsync(Guild guild) =>
+        (await (await _client.GetAsync($"{Guilds}/{guild.Id}/people")).ReadResultAsync<GuildPeople>()).Result!;
+
+    [Fact]
+    public async Task Invite_ThenAccept_MakesTheAccountAMember()
+    {
+        var master = await CreateAccountAsync("Ingrid");
+        var friend = await CreateAccountAsync("Karl");
+        var guild = await CreateGuildAsync("Lantern Watch", master);
+
+        var invited = await InviteAsync(guild, "KARL", master);
+
+        Assert.Equal(HttpStatusCode.OK, invited.StatusCode);
+        Assert.Empty((await GetAccountAsync(friend.Id)).GuildIds);
+        var invitation = Assert.Single(await InvitationsOfAsync(friend));
+        Assert.Equal(guild.Id, invitation.GuildId);
+        Assert.Equal("Lantern Watch", invitation.GuildName);
+        Assert.Equal("Ingrid", invitation.InvitedByUsername);
+        var people = await PeopleOfAsync(guild);
+        Assert.Equal(["Ingrid"], people.Members.Select(p => p.Username));
+        Assert.True(people.Members[0].IsGuildMaster);
+        Assert.Equal(["Karl"], people.Invited.Select(p => p.Username));
+
+        var accepted = await _client.PostAsync($"{Guilds}/{guild.Id}/invitations/{friend.Id}/accept", null);
+
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        Assert.Equal([master.Id, friend.Id], (await GetGuildAsync(guild.Id)).MemberAccountIds);
+        Assert.Equal([guild.Id], (await GetAccountAsync(friend.Id)).GuildIds);
+        Assert.Empty(await InvitationsOfAsync(friend));
+        Assert.Empty((await PeopleOfAsync(guild)).Invited);
+    }
+
+    [Fact]
+    public async Task Invite_Declined_LeavesNoTrace_AndCannotBeAcceptedAfterwards()
+    {
+        var master = await CreateAccountAsync("Ingrid");
+        var friend = await CreateAccountAsync("Karl");
+        var guild = await CreateGuildAsync("Lantern Watch", master);
+        await InviteAsync(guild, "Karl", master);
+
+        var declined = await _client.DeleteAsync($"{Guilds}/{guild.Id}/invitations/{friend.Id}");
+
+        Assert.Equal(HttpStatusCode.OK, declined.StatusCode);
+        Assert.Empty(await InvitationsOfAsync(friend));
+        Assert.Empty((await GetGuildAsync(guild.Id)).Invitations);
+        var accepted = await _client.PostAsync($"{Guilds}/{guild.Id}/invitations/{friend.Id}/accept", null);
+        Assert.Equal(GuildService.NotInvited, (await accepted.ReadResultAsync<Guild>()).ErrorCode);
+        Assert.Equal([master.Id], (await GetGuildAsync(guild.Id)).MemberAccountIds);
+    }
+
+    [Fact]
+    public async Task Invite_IsTheGuildMastersToGive_AndNeedsAPlayerWhoIsNotAMember()
+    {
+        var master = await CreateAccountAsync("Ingrid");
+        var member = await CreateAccountAsync("Karl");
+        await CreateAccountAsync("Ylva");
+        var guild = await CreateGuildAsync("Lantern Watch", master);
+        await _client.PostAsJsonAsync($"{Guilds}/{guild.Id}/members", new { accountId = member.Id });
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await InviteAsync(guild, "Ylva", member)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await InviteAsync(guild, "Nobody", master)).StatusCode);
+        Assert.Equal(GuildService.AlreadyAMember, (await (await InviteAsync(guild, "Karl", master)).ReadResultAsync<Guild>()).ErrorCode);
+
+        // Inviting twice is one invitation.
+        await InviteAsync(guild, "Ylva", master);
+        await InviteAsync(guild, "Ylva", master);
+        Assert.Single((await GetGuildAsync(guild.Id)).Invitations);
+    }
+
+    [Fact]
+    public async Task Leave_RemovesTheMember_ButTheGuildMasterCannotLeave()
+    {
+        var master = await CreateAccountAsync("Ingrid");
+        var member = await CreateAccountAsync("Karl");
+        var guild = await CreateGuildAsync("Lantern Watch", master);
+        await _client.PostAsJsonAsync($"{Guilds}/{guild.Id}/members", new { accountId = member.Id });
+
+        var masterLeaves = await _client.DeleteAsync($"{Guilds}/{guild.Id}/members/{master.Id}");
+        var memberLeaves = await _client.DeleteAsync($"{Guilds}/{guild.Id}/members/{member.Id}");
+
+        Assert.Equal(GuildService.GuildMasterCannotLeave, (await masterLeaves.ReadResultAsync<Guild>()).ErrorCode);
+        Assert.Equal(HttpStatusCode.OK, memberLeaves.StatusCode);
+        Assert.Equal([master.Id], (await GetGuildAsync(guild.Id)).MemberAccountIds);
+        Assert.Empty((await GetAccountAsync(member.Id)).GuildIds);
+    }
+
+    [Fact]
+    public async Task Promote_HandsTheGuildOver_AndTheOldMasterMayThenLeave()
+    {
+        var master = await CreateAccountAsync("Ingrid");
+        var member = await CreateAccountAsync("Karl");
+        var outsider = await CreateAccountAsync("Ylva");
+        var guild = await CreateGuildAsync("Lantern Watch", master);
+        await _client.PostAsJsonAsync($"{Guilds}/{guild.Id}/members", new { accountId = member.Id });
+        var url = $"{Guilds}/{guild.Id}/guild-master";
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await _client.PutAsJsonAsync(url, new { accountId = member.Id, byAccountId = member.Id })).StatusCode);
+        Assert.Equal(GuildService.NotAMember, (await (await _client.PutAsJsonAsync(url, new { accountId = outsider.Id, byAccountId = master.Id })).ReadResultAsync<Guild>()).ErrorCode);
+
+        var promoted = await _client.PutAsJsonAsync(url, new { accountId = member.Id, byAccountId = master.Id });
+
+        Assert.Equal(HttpStatusCode.OK, promoted.StatusCode);
+        Assert.Equal(member.Id, (await GetGuildAsync(guild.Id)).GuildMasterAccountId);
+        Assert.Equal("Karl", (await PeopleOfAsync(guild)).Members[0].Username);
+        Assert.Equal(HttpStatusCode.OK, (await _client.DeleteAsync($"{Guilds}/{guild.Id}/members/{master.Id}")).StatusCode);
+        Assert.Equal(GuildService.GuildMasterCannotLeave, (await (await _client.DeleteAsync($"{Guilds}/{guild.Id}/members/{member.Id}")).ReadResultAsync<Guild>()).ErrorCode);
+    }
+
+    [Fact]
+    public async Task Delete_ByTheGuildMaster_RemovesGuildCharactersMembershipsAndInvitations()
+    {
+        var master = await CreateAccountAsync("Ingrid");
+        var member = await CreateAccountAsync("Karl");
+        var invited = await CreateAccountAsync("Ylva");
+        var guild = await CreateGuildAsync("Lantern Watch", master);
+        await _client.PostAsJsonAsync($"{Guilds}/{guild.Id}/members", new { accountId = member.Id });
+        await InviteAsync(guild, "Ylva", master);
+        var character = await CreateCharacterAsync(guild, "Astrid", master);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await _client.DeleteAsync($"{Guilds}/{guild.Id}?byAccountId={member.Id}")).StatusCode);
+
+        var deleted = await _client.DeleteAsync($"{Guilds}/{guild.Id}?byAccountId={master.Id}");
+
+        Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"{Guilds}/{guild.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/characters/{character.Id}")).StatusCode);
+        Assert.Empty((await GetAccountAsync(master.Id)).GuildIds);
+        Assert.Empty((await GetAccountAsync(member.Id)).GuildIds);
+        Assert.Empty(await InvitationsOfAsync(invited));
+
+        // Both names are free again.
+        var again = await CreateGuildAsync("Lantern Watch", master);
+        Assert.Equal("Astrid Falk", (await CreateCharacterAsync(again, "Astrid", master)).Name);
+    }
+
+    [Fact]
+    public async Task Delete_WhileAnotherMemberPlays_IsRefused()
+    {
+        var (x, _, guild, y, _) = await CreateGuildWithTwoPlayersAsync();
+        var full = await GetGuildAsync(guild.Id);
+        var master = full.GuildMasterAccountId;
+        var other = full.MemberAccountIds.First(id => id != master);
+        await _client.PutAsJsonAsync($"{Guilds}/{guild.Id}/characters/{y.Id}/player", new { accountId = other });
+
+        var refused = await _client.DeleteAsync($"{Guilds}/{guild.Id}?byAccountId={master}");
+
+        Assert.Equal(GuildService.GuildInPlay, (await refused.ReadResultAsync<Guild>()).ErrorCode);
+        Assert.NotNull(await GetGuildAsync(guild.Id));
+        _ = x;
+    }
+
     /// <summary>Starts the API again with a guild store in which a save can be overtaken; the tests' client talks to it.</summary>
     private async Task<RacingGuildStore> UseRacingStoreAsync()
     {

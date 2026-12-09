@@ -175,6 +175,35 @@ public abstract class StoreContract
     }
 
     [SkippableFact]
+    public async Task Guild_Delete_RemovesGuildAndCharacters_AndFreesTheirNames()
+    {
+        SkipIfUnavailable();
+        var (guild, founder) = await CreateGuildAsync();
+        var character = new Character { GuildId = guild.Id, Name = Unique("Astrid "), FirstName = "Astrid", LastName = "Falk" };
+        guild = (await Guilds.GetAsync(guild.Id))!;
+        guild.CharacterIds.Add(character.Id);
+        Assert.True((await Guilds.CreateCharacterAsync(guild, character)).Success);
+
+        guild = (await Guilds.GetAsync(guild.Id))!;
+        founder = (await Accounts.GetAsync(founder.Id))!;
+        founder.GuildIds.Clear();
+        var result = await Guilds.DeleteAsync(guild, [(await Characters.GetAsync(character.Id))!], [founder]);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Null(await Guilds.GetAsync(guild.Id));
+        Assert.Null(await Guilds.GetByNameAsync(guild.Name));
+        Assert.Null(await Characters.GetAsync(character.Id));
+        Assert.Null(await Characters.GetByNameAsync(character.Name));
+        Assert.Empty((await Accounts.GetAsync(founder.Id))!.GuildIds);
+
+        // The name can be used again.
+        var again = new Guild { Name = guild.Name, CreatedBy = founder.Id, MemberAccountIds = [founder.Id] };
+        founder = (await Accounts.GetAsync(founder.Id))!;
+        founder.GuildIds.Add(again.Id);
+        Assert.True((await Guilds.CreateAsync(again, founder)).Success);
+    }
+
+    [SkippableFact]
     public async Task Guild_SaveWithAccount_FailsWhollyWhenTheAccountChanged()
     {
         SkipIfUnavailable();

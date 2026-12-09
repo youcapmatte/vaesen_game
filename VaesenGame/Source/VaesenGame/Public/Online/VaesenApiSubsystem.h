@@ -25,6 +25,8 @@ public:
 	using FGuildsCallback = TFunction<void(bool bSuccess, const TArray<FVaesenGuild>& Guilds, const FString& Error)>;
 	using FGuildCallback = TFunction<void(bool bSuccess, const FVaesenGuild& Guild, const FString& Error)>;
 	using FCharactersCallback = TFunction<void(bool bSuccess, const TArray<FVaesenCharacter>& Characters, const FString& Error)>;
+	using FPeopleCallback = TFunction<void(bool bSuccess, const FVaesenGuildPeople& People, const FString& Error)>;
+	using FInvitationsCallback = TFunction<void(bool bSuccess, const TArray<FVaesenGuildInvitation>& Invitations, const FString& Error)>;
 	using FRosterCallback = TFunction<void(bool bSuccess, const TArray<FVaesenRosterEntry>& Roster, const FString& Error)>;
 	using FCharacterCallback = TFunction<void(bool bSuccess, const FVaesenCharacter& Character, const FString& Error)>;
 	using FStringsCallback = TFunction<void(bool bSuccess, const TArray<FString>& Values, const FString& Error)>;
@@ -54,6 +56,30 @@ public:
 
 	/** Creates a guild with the signed-in account as its first member and guild master (POST /api/guilds). */
 	void CreateGuild(const FString& Name, FGuildCallback OnComplete);
+
+	/** A guild's members and those invited, by username (GET /api/guilds/{guildId}/people). */
+	void GetGuildPeople(const FString& GuildId, FPeopleCallback OnComplete);
+
+	/** The signed-in account, as guild master, invites a player by username (POST /api/guilds/{guildId}/invitations). */
+	void InviteToGuild(const FString& GuildId, const FString& Username, FResultCallback OnComplete);
+
+	/** Invitations waiting for the signed-in account's answer (GET /api/guilds/invitations/by-account/{accountId}). */
+	void GetMyInvitations(FInvitationsCallback OnComplete);
+
+	/** The signed-in account joins a guild it was invited to (POST /api/guilds/{guildId}/invitations/{accountId}/accept). */
+	void AcceptGuildInvitation(const FString& GuildId, FResultCallback OnComplete);
+
+	/** Declines the account's own invitation, or (as guild master) takes back someone else's (DELETE /api/guilds/{guildId}/invitations/{accountId}). */
+	void RemoveGuildInvitation(const FString& GuildId, const FString& AccountId, FResultCallback OnComplete);
+
+	/** The signed-in account leaves a guild; the guild master can't (DELETE /api/guilds/{guildId}/members/{accountId}). */
+	void LeaveGuild(const FString& GuildId, FResultCallback OnComplete);
+
+	/** The signed-in account, as guild master, hands the guild to another member (PUT /api/guilds/{guildId}/guild-master). */
+	void PromoteToGuildMaster(const FString& GuildId, const FString& AccountId, FResultCallback OnComplete);
+
+	/** The signed-in account, as guild master, deletes the guild and its characters (DELETE /api/guilds/{guildId}). */
+	void DeleteGuild(const FString& GuildId, FResultCallback OnComplete);
 
 	/** A guild's characters (GET /api/guilds/{guildId}/characters). */
 	void GetGuildCharacters(const FString& GuildId, FCharactersCallback OnComplete);
@@ -102,6 +128,9 @@ private:
 	UVaesenSessionSubsystem* GetSession() const;
 
 	TSharedRef<IHttpRequest, ESPMode::ThreadSafe> CreateRequest(const FString& Verb, const FString& Path) const;
+
+	/** Sends a request whose answer is only success or the API's error message. */
+	void SendForResult(const TSharedRef<IHttpRequest, ESPMode::ThreadSafe>& Request, FResultCallback OnComplete);
 
 	/** Gets the dev play token for a character the signed-in account is assigned to. */
 	void RequestCharacterToken(const FVaesenCharacter& Character, FResultCallback OnComplete);

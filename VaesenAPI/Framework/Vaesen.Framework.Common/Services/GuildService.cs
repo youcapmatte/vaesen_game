@@ -23,6 +23,33 @@ public interface IGuildService
     /// <summary>Removes the member and frees the character they were playing. The guild master can't be removed.</summary>
     Task<ResultBase<Guild>> RemoveMemberAsync(string guildId, string accountId, CancellationToken cancellationToken = default);
 
+    /// <summary>The guild's members and those invited, by username.</summary>
+    Task<ResultBase<GuildPeople>> GetPeopleAsync(string guildId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The guild master invites an account by username. The account becomes a member when it accepts. Inviting
+    /// someone already invited changes nothing; a member can't be invited.
+    /// </summary>
+    Task<ResultBase<Guild>> InviteAsync(string guildId, InviteMemberRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>The invitations waiting for an account's answer, newest first.</summary>
+    Task<ResultBase<IReadOnlyList<AccountInvitation>>> ListInvitationsAsync(string accountId, CancellationToken cancellationToken = default);
+
+    /// <summary>The invited account joins the guild.</summary>
+    Task<ResultBase<Guild>> AcceptInvitationAsync(string guildId, string accountId, CancellationToken cancellationToken = default);
+
+    /// <summary>Removes an invitation: the invited account declines it, or the guild master takes it back.</summary>
+    Task<ResultBase<Guild>> RemoveInvitationAsync(string guildId, string accountId, CancellationToken cancellationToken = default);
+
+    /// <summary>The guild master hands the guild to another member and becomes an ordinary member.</summary>
+    Task<ResultBase<Guild>> PromoteAsync(string guildId, PromoteGuildMasterRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The guild master deletes the guild with its characters; their names become free. Refused with
+    /// <see cref="GuildService.GuildInPlay"/> while another member is playing one of its characters.
+    /// </summary>
+    Task<ResultBase<Guild>> DeleteAsync(string guildId, string byAccountId, CancellationToken cancellationToken = default);
+
     Task<ResultBase<IReadOnlyList<Character>>> ListCharactersAsync(string guildId, CancellationToken cancellationToken = default);
 
     /// <summary>The guild's characters with who is playing each one (claims that have timed out count as free).</summary>
@@ -47,6 +74,9 @@ public sealed partial class GuildService : IGuildService
     public const string CharacterNotInGuild = "character_not_in_guild";
     public const string GuildMasterCannotLeave = "guild_master_cannot_leave";
     public const string CharacterTaken = "character_taken";
+    public const string AlreadyAMember = "already_a_member";
+    public const string NotInvited = "not_invited";
+    public const string GuildInPlay = "guild_in_play";
 
     private readonly IGuildStore _guilds;
     private readonly IAccountStore _accounts;
@@ -170,7 +200,7 @@ public sealed partial class GuildService : IGuildService
 
         if (guild.IsGuildMaster(account.Id))
         {
-            return ret.Fail("The guild master can't leave the guild.", GuildMasterCannotLeave);
+            return ret.Fail("The guild master can't leave the guild. Make another member guild master first, or delete the guild.", GuildMasterCannotLeave);
         }
 
         guild.MemberAccountIds.RemoveAll(id => string.Equals(id, account.Id, StringComparison.Ordinal));
@@ -178,6 +208,229 @@ public sealed partial class GuildService : IGuildService
         account.GuildIds.RemoveAll(id => string.Equals(id, guild.Id, StringComparison.Ordinal));
 
         return await SaveAsync(guild, [account], cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<ResultBase<GuildPeople>> GetPeopleAsync(string guildId, CancellationToken cancellationToken = default)
+    {
+        var ret = new ResultBase<GuildPeople>();
+        var loaded = await GetAsync(guildId, cancellationToken).ConfigureAwait(false);
+        if (!loaded.Success)
+        {
+            return ret.Fail(loaded.ErrorMessage, loaded.ErrorCode);
+        }
+
+        var guild = loaded.Result!;
+        var people = new GuildPeople { GuildId = guild.Id };
+        foreach (var accountId in guild.MemberAccountIds)
+        {
+            people.Members.Add(await PersonAsync(guild, accountId, cancellationToken).ConfigureAwait(false));
+        }
+
+        foreach (var invitation in guild.Invitations)
+        {
+            people.Invited.Add(await PersonAsync(guild, invitation.AccountId, cancellationToken).ConfigureAwait(false));
+        }
+
+        people.Members = people.Members.OrderByDescending(p => p.IsGuildMaster).ThenBy(p => p.Username, StringComparer.OrdinalIgnoreCase).ToList();
+        people.Invited = people.Invited.OrderBy(p => p.Username, StringComparer.OrdinalIgnoreCase).ToList();
+        return ret.Ok(people);
+    }
+
+    private async Task<GuildPerson> PersonAsync(Guild guild, string accountId, CancellationToken cancellationToken) => new()
+    {
+        AccountId = accountId,
+        Username = (await _accounts.GetAsync(accountId, cancellationToken).ConfigureAwait(false))?.Username ?? "",
+        IsGuildMaster = guild.IsGuildMaster(accountId),
+    };
+
+    public Task<ResultBase<Guild>> InviteAsync(string guildId, InviteMemberRequest request, CancellationToken cancellationToken = default) =>
+        RetryOnConflictAsync(() => InviteOnceAsync(guildId, request, cancellationToken));
+
+    private async Task<ResultBase<Guild>> InviteOnceAsync(string guildId, InviteMemberRequest request, CancellationToken cancellationToken)
+    {
+        var ret = new ResultBase<Guild>();
+        var (guild, inviter, error) = await LoadGuildAndAccountAsync(guildId, request?.InvitedByAccountId, cancellationToken).ConfigureAwait(false);
+        if (error is not null)
+        {
+            return ret.Fail(error.ErrorMessage, error.ErrorCode);
+        }
+
+        if (!guild!.IsGuildMaster(inviter!.Id))
+        {
+            return ret.Fail("Only the guild master can invite members.", ErrorCodes.Forbidden);
+        }
+
+        var username = (request?.Username ?? "").Trim();
+        var invited = username.Length == 0 ? null : await _accounts.GetByUsernameAsync(username, cancellationToken).ConfigureAwait(false);
+        if (invited is null)
+        {
+            return ret.Fail(username.Length == 0 ? "Enter the username of the player to invite." : $"There is no player called {username}.", ErrorCodes.NotFound);
+        }
+
+        if (guild.IsMember(invited.Id))
+        {
+            return ret.Fail($"{invited.Username} is already a member.", AlreadyAMember);
+        }
+
+        if (guild.IsInvited(invited.Id))
+        {
+            return ret.Ok(guild);
+        }
+
+        guild.Invitations.Add(new GuildInvitation { AccountId = invited.Id, InvitedByAccountId = inviter.Id, InvitedAt = Now });
+        guild.UpdatedBy = inviter.Id;
+        if (!invited.InvitedToGuildIds.Contains(guild.Id, StringComparer.Ordinal))
+        {
+            invited.InvitedToGuildIds.Add(guild.Id);
+        }
+
+        return await SaveAsync(guild, [invited], cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<ResultBase<IReadOnlyList<AccountInvitation>>> ListInvitationsAsync(string accountId, CancellationToken cancellationToken = default)
+    {
+        var ret = new ResultBase<IReadOnlyList<AccountInvitation>>();
+        var account = await FindAccountAsync(accountId, cancellationToken).ConfigureAwait(false);
+        if (account is null)
+        {
+            return ret.Fail("Account not found.", ErrorCodes.NotFound);
+        }
+
+        var invitations = new List<AccountInvitation>();
+        foreach (var guild in await _guilds.GetManyAsync(account.InvitedToGuildIds, cancellationToken).ConfigureAwait(false))
+        {
+            // The guild's list is the one that counts; an id left on the account alone is not an invitation.
+            var invitation = guild.Invitations.Find(i => string.Equals(i.AccountId, account.Id, StringComparison.Ordinal));
+            if (invitation is null)
+            {
+                continue;
+            }
+
+            invitations.Add(new AccountInvitation
+            {
+                GuildId = guild.Id,
+                GuildName = guild.Name,
+                InvitedByUsername = (await _accounts.GetAsync(invitation.InvitedByAccountId, cancellationToken).ConfigureAwait(false))?.Username ?? "",
+                InvitedAt = invitation.InvitedAt,
+            });
+        }
+
+        return ret.Ok(invitations.OrderByDescending(i => i.InvitedAt).ToList());
+    }
+
+    public Task<ResultBase<Guild>> AcceptInvitationAsync(string guildId, string accountId, CancellationToken cancellationToken = default) =>
+        RetryOnConflictAsync(() => AnswerInvitationOnceAsync(guildId, accountId, accept: true, cancellationToken));
+
+    public Task<ResultBase<Guild>> RemoveInvitationAsync(string guildId, string accountId, CancellationToken cancellationToken = default) =>
+        RetryOnConflictAsync(() => AnswerInvitationOnceAsync(guildId, accountId, accept: false, cancellationToken));
+
+    private async Task<ResultBase<Guild>> AnswerInvitationOnceAsync(string guildId, string accountId, bool accept, CancellationToken cancellationToken)
+    {
+        var ret = new ResultBase<Guild>();
+        var (guild, account, error) = await LoadGuildAndAccountAsync(guildId, accountId, cancellationToken).ConfigureAwait(false);
+        if (error is not null)
+        {
+            return ret.Fail(error.ErrorMessage, error.ErrorCode);
+        }
+
+        if (!guild!.IsInvited(account!.Id))
+        {
+            // Declining twice is fine; joining needs the invitation.
+            return accept ? ret.Fail("There is no invitation to this guild for the account.", NotInvited) : ret.Ok(guild);
+        }
+
+        guild.Invitations.RemoveAll(i => string.Equals(i.AccountId, account.Id, StringComparison.Ordinal));
+        account.InvitedToGuildIds.RemoveAll(id => string.Equals(id, guild.Id, StringComparison.Ordinal));
+        if (accept && !guild.IsMember(account.Id))
+        {
+            guild.MemberAccountIds.Add(account.Id);
+            guild.UpdatedBy = account.Id;
+            if (!account.GuildIds.Contains(guild.Id, StringComparer.Ordinal))
+            {
+                account.GuildIds.Add(guild.Id);
+            }
+        }
+
+        return await SaveAsync(guild, [account], cancellationToken).ConfigureAwait(false);
+    }
+
+    public Task<ResultBase<Guild>> PromoteAsync(string guildId, PromoteGuildMasterRequest request, CancellationToken cancellationToken = default) =>
+        RetryOnConflictAsync(() => PromoteOnceAsync(guildId, request, cancellationToken));
+
+    private async Task<ResultBase<Guild>> PromoteOnceAsync(string guildId, PromoteGuildMasterRequest request, CancellationToken cancellationToken)
+    {
+        var ret = new ResultBase<Guild>();
+        var (guild, master, error) = await LoadGuildAndAccountAsync(guildId, request?.ByAccountId, cancellationToken).ConfigureAwait(false);
+        if (error is not null)
+        {
+            return ret.Fail(error.ErrorMessage, error.ErrorCode);
+        }
+
+        if (!guild!.IsGuildMaster(master!.Id))
+        {
+            return ret.Fail("Only the guild master can make another member guild master.", ErrorCodes.Forbidden);
+        }
+
+        var promoted = request?.AccountId ?? "";
+        if (!guild.IsMember(promoted))
+        {
+            return ret.Fail("The account isn't a member of this guild.", NotAMember);
+        }
+
+        if (guild.IsGuildMaster(promoted))
+        {
+            return ret.Ok(guild);
+        }
+
+        guild.GuildMasterAccountId = promoted;
+        guild.UpdatedBy = master.Id;
+        return await SaveAsync(guild, [], cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<ResultBase<Guild>> DeleteAsync(string guildId, string byAccountId, CancellationToken cancellationToken = default)
+    {
+        var ret = new ResultBase<Guild>();
+        var (guild, master, error) = await LoadGuildAndAccountAsync(guildId, byAccountId, cancellationToken).ConfigureAwait(false);
+        if (error is not null)
+        {
+            return ret.Fail(error.ErrorMessage, error.ErrorCode);
+        }
+
+        if (!guild!.IsGuildMaster(master!.Id))
+        {
+            return ret.Fail("Only the guild master can delete the guild.", ErrorCodes.Forbidden);
+        }
+
+        var now = Now;
+        var playing = guild.CharacterAssignments.Find(a =>
+            a.AssignedAt + ClaimTimeout > now && !string.Equals(a.AccountId, master.Id, StringComparison.Ordinal));
+        if (playing is not null)
+        {
+            var player = (await _accounts.GetAsync(playing.AccountId, cancellationToken).ConfigureAwait(false))?.Username ?? "Another member";
+            return ret.Fail($"{player} is playing one of the guild's characters. A guild can't be deleted while it is being played.", GuildInPlay);
+        }
+
+        // Everyone the guild is written on: members lose it from their guilds, the invited from their invitations.
+        var accounts = new List<Account>();
+        foreach (var accountId in guild.MemberAccountIds.Concat(guild.Invitations.Select(i => i.AccountId)).Distinct(StringComparer.Ordinal))
+        {
+            var account = string.Equals(accountId, master.Id, StringComparison.Ordinal)
+                ? master
+                : await _accounts.GetAsync(accountId, cancellationToken).ConfigureAwait(false);
+            if (account is null)
+            {
+                continue;
+            }
+
+            account.GuildIds.RemoveAll(id => string.Equals(id, guild.Id, StringComparison.Ordinal));
+            account.InvitedToGuildIds.RemoveAll(id => string.Equals(id, guild.Id, StringComparison.Ordinal));
+            accounts.Add(account);
+        }
+
+        var characters = await _characters.GetManyAsync(guild.CharacterIds, cancellationToken).ConfigureAwait(false);
+        guild.UpdatedBy = master.Id;
+        var saved = await _guilds.DeleteAsync(guild, characters, accounts, cancellationToken).ConfigureAwait(false);
+        return saved.Success ? ret.Ok(guild) : ret.Fail(saved.ErrorMessage, saved.ErrorCode);
     }
 
     public async Task<ResultBase<IReadOnlyList<Character>>> ListCharactersAsync(string guildId, CancellationToken cancellationToken = default)

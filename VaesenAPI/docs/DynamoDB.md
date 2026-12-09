@@ -66,7 +66,7 @@ Every model is stored by the generic `BaseRepository<T>` as **its JSON document*
 | Item | PK | SK | GSI1PK | GSI1SK | Other attributes |
 |---|---|---|---|---|---|
 | Model (Account, Character, ...) | `{id}`, e.g. `account-3f2b...` | `ITEM` | set by the repository, if indexed | | the model's JSON fields (`username`, `subscription`, `createdAt`, `version`, ...), `Type` |
-| Guild | `guild-...` | `ITEM` | | | `name`, `memberAccountIds`, `characterIds`, `characterAssignments` (`characterId`, `accountId`, `assignedAt`), ... |
+| Guild | `guild-...` | `ITEM` | | | `name`, `memberAccountIds`, `characterIds`, `characterAssignments` (`characterId`, `accountId`, `assignedAt`), `invitations` (`accountId`, `invitedByAccountId`, `invitedAt`), ... |
 | Character | `character-...` | `ITEM` | `GUILD#{guildId}` | `CHAR#{name}` | `guildId`, `name`, `firstName`, `lastName`, `class`, `healthPoints`, ... |
 | Config (one per type) | `config-{type}`, e.g. `config-gameversion` | `ITEM` | | | `value` (the settings document), `Type = Config<GameVersion>` |
 | Reservation (unique value) | `USERNAME#{lowercase}`, `AUTH0#{auth0UserId}`, `GUILDNAME#{lowercase}`, `CHARNAME#{lowercase}` | `USERNAME`, `AUTH0`, `GUILDNAME`, `CHARNAME` | | | `OwnerId` (the id holding it), `Type = Reservation` |
@@ -79,7 +79,7 @@ Conventions:
 - Every model derives from `BaseCore`: `createdAt`, `updatedAt`, `isDeleted` (soft delete: deleted items are hidden, not removed) and `version` (updates based on an older version are rejected).
 - An account's Auth0 identity is stored as `auth0UserId`: Auth0's `user_id`, which is the `sub` claim in its tokens (`auth0|...`, `google-oauth2|...`).
 - Uniqueness (usernames, character names, Auth0 users) uses reservation items written in the same transaction as the model, each with `attribute_not_exists(PK)`.
-- Guild membership is stored on both sides: `account.guildIds` and `guild.memberAccountIds`. Every change writes both in **one transaction** with version checks, so they can't drift apart.
+- Guild membership is stored on both sides: `account.guildIds` and `guild.memberAccountIds`. Every change writes both in **one transaction** with version checks, so they can't drift apart. Invitations are kept the same way (`account.invitedToGuildIds` and `guild.invitations`). Deleting a guild soft-deletes it and its characters, frees their names and takes it off every member and invited account, all in that one transaction.
 - Characters belong to a guild (`character.guildId`, `guild.characterIds`). Who plays a character right now is `guild.characterAssignments`: at most one player per character and one character per member. Reassigning is just a guild update.
 - Every model has `createdAt`, `createdBy`, `updatedAt`, `updatedBy`; services set the `*By` fields (account ids) when they know who acted.
 - Writes that span models (guild + accounts, character + guild) are prepared by each repository (`PrepareCreate`, `PrepareUpdate`, `PrepareReservation`, `PrepareReservationRelease`) and committed together with `DataTransaction.ExecuteAsync` (max 100 writes).

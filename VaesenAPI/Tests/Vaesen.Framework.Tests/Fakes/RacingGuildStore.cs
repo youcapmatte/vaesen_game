@@ -41,4 +41,7 @@ public sealed class RacingGuildStore(IGuildStore inner) : IGuildStore
 
     public Task<ResultBase> DeleteCharacterAsync(Guild guild, Character character, CancellationToken cancellationToken = default) =>
         inner.DeleteCharacterAsync(guild, character, cancellationToken);
+
+    public Task<ResultBase> DeleteAsync(Guild guild, IReadOnlyList<Character> characters, IReadOnlyList<Account> changedAccounts, CancellationToken cancellationToken = default) =>
+        inner.DeleteAsync(guild, characters, changedAccounts, cancellationToken);
 }

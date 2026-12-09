@@ -39,6 +39,13 @@ public interface IGuildStore
     /// the character from. Fails with <see cref="ErrorCodes.Conflict"/> if either changed in the meantime.
     /// </summary>
     Task<ResultBase> DeleteCharacterAsync(Guild guild, Character character, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes the guild and its characters (soft deletes) and frees their names, saving the accounts the caller has
+    /// already taken the guild from (its members and those invited). All or nothing; fails with
+    /// <see cref="ErrorCodes.Conflict"/> if any of them changed in the meantime.
+    /// </summary>
+    Task<ResultBase> DeleteAsync(Guild guild, IReadOnlyList<Character> characters, IReadOnlyList<Account> changedAccounts, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -120,5 +127,24 @@ public sealed class GuildRepository : BaseRepository<Guild>, IGuildStore
             _characters.PrepareReservationRelease(CharacterRepository.NameReservation(character.Name), character.Id),
             PrepareUpdate(guild),
         ], cancellationToken);
+    }
+
+    public Task<ResultBase> DeleteAsync(Guild guild, IReadOnlyList<Character> characters, IReadOnlyList<Account> changedAccounts, CancellationToken cancellationToken = default)
+    {
+        guild.IsDeleted = true;
+        var writes = new List<TransactWrite>
+        {
+            PrepareUpdate(guild),
+            PrepareReservationRelease(NameReservation(guild.Name), guild.Id),
+        };
+        foreach (var character in characters)
+        {
+            character.IsDeleted = true;
+            writes.Add(_characters.PrepareUpdate(character));
+            writes.Add(_characters.PrepareReservationRelease(CharacterRepository.NameReservation(character.Name), character.Id));
+        }
+
+        writes.AddRange(changedAccounts.Select(_accounts.PrepareUpdate));
+        return DataTransaction.ExecuteAsync(DynamoDb, writes, cancellationToken);
     }
 }

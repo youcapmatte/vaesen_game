@@ -58,6 +58,41 @@ public sealed class GuildController : ControllerBase
     public async Task<ActionResult<ResultBase<Guild>>> RemoveMember([FromRoute] string guildId, [FromRoute] string accountId, CancellationToken cancellationToken) =>
         this.ToActionResult(await _guilds.RemoveMemberAsync(guildId, accountId, cancellationToken).ConfigureAwait(false));
 
+    /// <summary>The guild's members and those invited, by username; what the members list shows.</summary>
+    [HttpGet("{guildId}/people")]
+    public async Task<ActionResult<ResultBase<GuildPeople>>> GetPeople([FromRoute] string guildId, CancellationToken cancellationToken) =>
+        this.ToActionResult(await _guilds.GetPeopleAsync(guildId, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>The guild master invites a player by username. 403 for anyone else, 404 when nobody has that name.</summary>
+    [HttpPost("{guildId}/invitations")]
+    public async Task<ActionResult<ResultBase<Guild>>> Invite([FromRoute] string guildId, [FromBody] InviteMemberRequest? request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await _guilds.InviteAsync(guildId, request ?? new InviteMemberRequest(), cancellationToken).ConfigureAwait(false));
+
+    /// <summary>The invitations waiting for an account's answer.</summary>
+    [HttpGet("invitations/by-account/{accountId}")]
+    public async Task<ActionResult<ResultBase<IReadOnlyList<AccountInvitation>>>> ListInvitations([FromRoute] string accountId, CancellationToken cancellationToken) =>
+        this.ToActionResult(await _guilds.ListInvitationsAsync(accountId, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>The invited account joins the guild.</summary>
+    [HttpPost("{guildId}/invitations/{accountId}/accept")]
+    public async Task<ActionResult<ResultBase<Guild>>> AcceptInvitation([FromRoute] string guildId, [FromRoute] string accountId, CancellationToken cancellationToken) =>
+        this.ToActionResult(await _guilds.AcceptInvitationAsync(guildId, accountId, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Declines an invitation, or takes it back.</summary>
+    [HttpDelete("{guildId}/invitations/{accountId}")]
+    public async Task<ActionResult<ResultBase<Guild>>> RemoveInvitation([FromRoute] string guildId, [FromRoute] string accountId, CancellationToken cancellationToken) =>
+        this.ToActionResult(await _guilds.RemoveInvitationAsync(guildId, accountId, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>The guild master makes another member guild master. 403 for anyone else.</summary>
+    [HttpPut("{guildId}/guild-master")]
+    public async Task<ActionResult<ResultBase<Guild>>> Promote([FromRoute] string guildId, [FromBody] PromoteGuildMasterRequest? request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await _guilds.PromoteAsync(guildId, request ?? new PromoteGuildMasterRequest(), cancellationToken).ConfigureAwait(false));
+
+    /// <summary>The guild master deletes the guild and its characters. 403 for anyone else; 400 guild_in_play while another member plays.</summary>
+    [HttpDelete("{guildId}")]
+    public async Task<ActionResult<ResultBase<Guild>>> Delete([FromRoute] string guildId, [FromQuery] string? byAccountId, CancellationToken cancellationToken) =>
+        this.ToActionResult(await _guilds.DeleteAsync(guildId, byAccountId ?? "", cancellationToken).ConfigureAwait(false));
+
     [HttpGet("{guildId}/characters")]
     public async Task<ActionResult<ResultBase<IReadOnlyList<Character>>>> ListCharacters([FromRoute] string guildId, CancellationToken cancellationToken) =>
         this.ToActionResult(await _guilds.ListCharactersAsync(guildId, cancellationToken).ConfigureAwait(false));

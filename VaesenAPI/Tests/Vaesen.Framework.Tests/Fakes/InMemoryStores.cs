@@ -124,6 +124,24 @@ public sealed class InMemoryDatabase : IAccountStore, ICharacterStore, IGuildSto
             releases: [("CHARNAME", character.Name.Trim().ToLowerInvariant(), character.Id)]));
     }
 
+    public Task<ResultBase> DeleteAsync(Guild guild, IReadOnlyList<Character> characters, IReadOnlyList<Account> changedAccounts, CancellationToken cancellationToken = default)
+    {
+        guild.IsDeleted = true;
+        foreach (var character in characters)
+        {
+            character.IsDeleted = true;
+        }
+
+        return Task.FromResult(Commit(
+            [Update(guild), .. characters.Select(Update), .. changedAccounts.Select(Update)],
+            [],
+            releases:
+            [
+                ("GUILDNAME", guild.Name.Trim().ToLowerInvariant(), guild.Id),
+                .. characters.Select(c => ("CHARNAME", c.Name.Trim().ToLowerInvariant(), c.Id)),
+            ]));
+    }
+
     // ---- Configs --------------------------------------------------------------------------------------------
 
     Task<Config<GameVersion>?> IConfigStore<GameVersion>.GetAsync(CancellationToken cancellationToken) =>

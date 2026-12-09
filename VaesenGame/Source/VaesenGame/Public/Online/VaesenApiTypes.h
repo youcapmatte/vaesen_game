@@ -82,6 +82,55 @@ struct FVaesenCharacter
 	FVaesenAppearance CharacterAppearance;
 };
 
+/** A member of a guild, or someone invited to it, by name. */
+USTRUCT(BlueprintType)
+struct FVaesenGuildPerson
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Vaesen|Guild")
+	FString AccountId;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Vaesen|Guild")
+	FString Username;
+
+	/** Named as the API's field ("isGuildMaster"), which the JSON reader matches by name. */
+	UPROPERTY(BlueprintReadOnly, Category = "Vaesen|Guild")
+	bool IsGuildMaster = false;
+};
+
+/** A guild's members (the guild master first) and those invited (GET /api/guilds/{id}/people). */
+USTRUCT(BlueprintType)
+struct FVaesenGuildPeople
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Vaesen|Guild")
+	FString GuildId;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Vaesen|Guild")
+	TArray<FVaesenGuildPerson> Members;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Vaesen|Guild")
+	TArray<FVaesenGuildPerson> Invited;
+};
+
+/** An invitation to a guild waiting for the signed-in account's answer (GET /api/guilds/invitations/by-account/{id}). */
+USTRUCT(BlueprintType)
+struct FVaesenGuildInvitation
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Vaesen|Guild")
+	FString GuildId;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Vaesen|Guild")
+	FString GuildName;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Vaesen|Guild")
+	FString InvitedByUsername;
+};
+
 /** One of a guild's characters and who is playing it (GET /api/guilds/{id}/roster). */
 USTRUCT(BlueprintType)
 struct FVaesenRosterEntry

@@ -34,6 +34,10 @@ public sealed class Account : BaseCore
     [JsonProperty("guildIds")]
     public List<string> GuildIds { get; set; } = [];
 
+    /// <summary>Guilds that have invited this account and wait for its answer. Mirrors <see cref="Guild.Invitations"/>.</summary>
+    [JsonProperty("invitedToGuildIds")]
+    public List<string> InvitedToGuildIds { get; set; } = [];
+
     /// <summary>
     /// The mysteries this account has bought ("mystery-{guid}"). A mystery is bought by the player, not by a guild:
     /// everyone who travels to a case must own it, and whoever owns it may play it with any guild they are in.

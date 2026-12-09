@@ -34,6 +34,15 @@ public sealed class Guild : BaseCore
     [JsonProperty("characterAssignments")]
     public List<CharacterAssignment> CharacterAssignments { get; set; } = [];
 
+    /// <summary>
+    /// Accounts the guild master has invited that haven't answered yet. Mirrors each invited account's
+    /// <see cref="Account.InvitedToGuildIds"/>. Accepting makes the account a member; declining removes the entry.
+    /// </summary>
+    [JsonProperty("invitations")]
+    public List<GuildInvitation> Invitations { get; set; } = [];
+
+    public bool IsInvited(string accountId) => Invitations.Exists(i => string.Equals(i.AccountId, accountId, StringComparison.Ordinal));
+
     public bool IsMember(string accountId) => MemberAccountIds.Contains(accountId, StringComparer.Ordinal);
 
     public bool IsGuildMaster(string accountId) => string.Equals(GuildMasterAccountId, accountId, StringComparison.Ordinal);
@@ -66,6 +75,84 @@ public sealed class CharacterAssignment
     /// <summary>When the member claimed (or last renewed) the character.</summary>
     [JsonProperty("assignedAt")]
     public DateTime AssignedAt { get; set; }
+}
+
+/// <summary>An invitation to join a guild that hasn't been answered.</summary>
+public sealed class GuildInvitation
+{
+    [JsonProperty("accountId")]
+    public string AccountId { get; set; } = "";
+
+    /// <summary>The guild master who invited them.</summary>
+    [JsonProperty("invitedByAccountId")]
+    public string InvitedByAccountId { get; set; } = "";
+
+    [JsonProperty("invitedAt")]
+    public DateTime InvitedAt { get; set; }
+}
+
+/// <summary>A guild's people by name: its members and those invited. What the members list shows.</summary>
+public sealed class GuildPeople
+{
+    [JsonProperty("guildId")]
+    public string GuildId { get; set; } = "";
+
+    /// <summary>The guild master first, then by username.</summary>
+    [JsonProperty("members")]
+    public List<GuildPerson> Members { get; set; } = [];
+
+    [JsonProperty("invited")]
+    public List<GuildPerson> Invited { get; set; } = [];
+}
+
+public sealed class GuildPerson
+{
+    [JsonProperty("accountId")]
+    public string AccountId { get; set; } = "";
+
+    [JsonProperty("username")]
+    public string Username { get; set; } = "";
+
+    [JsonProperty("isGuildMaster")]
+    public bool IsGuildMaster { get; set; }
+}
+
+/// <summary>An invitation as the invited account sees it.</summary>
+public sealed class AccountInvitation
+{
+    [JsonProperty("guildId")]
+    public string GuildId { get; set; } = "";
+
+    [JsonProperty("guildName")]
+    public string GuildName { get; set; } = "";
+
+    [JsonProperty("invitedByUsername")]
+    public string InvitedByUsername { get; set; } = "";
+
+    [JsonProperty("invitedAt")]
+    public DateTime InvitedAt { get; set; }
+}
+
+public sealed class InviteMemberRequest
+{
+    /// <summary>The username of the account to invite (case-insensitive).</summary>
+    [JsonProperty("username")]
+    public string? Username { get; set; }
+
+    /// <summary>The acting account. Must be the guild master.</summary>
+    [JsonProperty("invitedByAccountId")]
+    public string? InvitedByAccountId { get; set; }
+}
+
+public sealed class PromoteGuildMasterRequest
+{
+    /// <summary>The member who becomes guild master.</summary>
+    [JsonProperty("accountId")]
+    public string? AccountId { get; set; }
+
+    /// <summary>The acting account. Must be the guild master, who becomes an ordinary member.</summary>
+    [JsonProperty("byAccountId")]
+    public string? ByAccountId { get; set; }
 }
 
 /// <summary>One of a guild's characters and who is playing it: what the character select screen shows.</summary>

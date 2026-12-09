@@ -347,6 +347,108 @@ void UVaesenApiSubsystem::CreateGuild(const FString& Name, FGuildCallback OnComp
 	Request->ProcessRequest();
 }
 
+void UVaesenApiSubsystem::SendForResult(const TSharedRef<IHttpRequest, ESPMode::ThreadSafe>& Request, FResultCallback OnComplete)
+{
+	Request->OnProcessRequestComplete().BindWeakLambda(this,
+		[OnComplete = MoveTemp(OnComplete)](FHttpRequestPtr Req, FHttpResponsePtr Response, bool bConnected)
+		{
+			FString Error = GetError(Req, Response, bConnected);
+			if (Error.IsEmpty())
+			{
+				VaesenApiEnvelope::ParseResult(Response->GetContentAsString(), Error);
+			}
+			OnComplete(Error.IsEmpty(), Error);
+		});
+	Request->ProcessRequest();
+}
+
+void UVaesenApiSubsystem::GetGuildPeople(const FString& GuildId, FPeopleCallback OnComplete)
+{
+	const auto Request = CreateRequest(TEXT("GET"), FString::Printf(TEXT("/api/guilds/%s/people"), *FGenericPlatformHttp::UrlEncode(GuildId)));
+	Request->OnProcessRequestComplete().BindWeakLambda(this,
+		[OnComplete = MoveTemp(OnComplete)](FHttpRequestPtr Req, FHttpResponsePtr Response, bool bConnected)
+		{
+			FVaesenGuildPeople People;
+			FString Error = GetError(Req, Response, bConnected);
+			if (Error.IsEmpty())
+			{
+				VaesenApiEnvelope::ReadObject(Response->GetContentAsString(), People, Error);
+			}
+			OnComplete(Error.IsEmpty(), People, Error);
+		});
+	Request->ProcessRequest();
+}
+
+void UVaesenApiSubsystem::GetMyInvitations(FInvitationsCallback OnComplete)
+{
+	const FString AccountId = GetSession()->GetAccount().Id;
+	if (AccountId.IsEmpty())
+	{
+		OnComplete(false, {}, TEXT("Log in first."));
+		return;
+	}
+
+	const auto Request = CreateRequest(TEXT("GET"), TEXT("/api/guilds/invitations/by-account/") + FGenericPlatformHttp::UrlEncode(AccountId));
+	Request->OnProcessRequestComplete().BindWeakLambda(this,
+		[OnComplete = MoveTemp(OnComplete)](FHttpRequestPtr Req, FHttpResponsePtr Response, bool bConnected)
+		{
+			TArray<FVaesenGuildInvitation> Invitations;
+			FString Error = GetError(Req, Response, bConnected);
+			if (Error.IsEmpty())
+			{
+				VaesenApiEnvelope::ReadArray(Response->GetContentAsString(), Invitations, Error);
+			}
+			OnComplete(Error.IsEmpty(), Invitations, Error);
+		});
+	Request->ProcessRequest();
+}
+
+void UVaesenApiSubsystem::InviteToGuild(const FString& GuildId, const FString& Username, FResultCallback OnComplete)
+{
+	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("username"), Username);
+	Body->SetStringField(TEXT("invitedByAccountId"), GetSession()->GetAccount().Id);
+
+	const auto Request = CreateRequest(TEXT("POST"), FString::Printf(TEXT("/api/guilds/%s/invitations"), *FGenericPlatformHttp::UrlEncode(GuildId)));
+	Request->SetContentAsString(VaesenApiEnvelope::ToJson(Body));
+	SendForResult(Request, MoveTemp(OnComplete));
+}
+
+void UVaesenApiSubsystem::AcceptGuildInvitation(const FString& GuildId, FResultCallback OnComplete)
+{
+	SendForResult(CreateRequest(TEXT("POST"), FString::Printf(TEXT("/api/guilds/%s/invitations/%s/accept"),
+		*FGenericPlatformHttp::UrlEncode(GuildId), *FGenericPlatformHttp::UrlEncode(GetSession()->GetAccount().Id))), MoveTemp(OnComplete));
+}
+
+void UVaesenApiSubsystem::RemoveGuildInvitation(const FString& GuildId, const FString& AccountId, FResultCallback OnComplete)
+{
+	SendForResult(CreateRequest(TEXT("DELETE"), FString::Printf(TEXT("/api/guilds/%s/invitations/%s"),
+		*FGenericPlatformHttp::UrlEncode(GuildId), *FGenericPlatformHttp::UrlEncode(AccountId))), MoveTemp(OnComplete));
+}
+
+void UVaesenApiSubsystem::LeaveGuild(const FString& GuildId, FResultCallback OnComplete)
+{
+	SendForResult(CreateRequest(TEXT("DELETE"), FString::Printf(TEXT("/api/guilds/%s/members/%s"),
+		*FGenericPlatformHttp::UrlEncode(GuildId), *FGenericPlatformHttp::UrlEncode(GetSession()->GetAccount().Id))), MoveTemp(OnComplete));
+}
+
+void UVaesenApiSubsystem::PromoteToGuildMaster(const FString& GuildId, const FString& AccountId, FResultCallback OnComplete)
+{
+	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("accountId"), AccountId);
+	Body->SetStringField(TEXT("byAccountId"), GetSession()->GetAccount().Id);
+
+	const auto Request = CreateRequest(TEXT("PUT"), FString::Printf(TEXT("/api/guilds/%s/guild-master"), *FGenericPlatformHttp::UrlEncode(GuildId)));
+	Request->SetContentAsString(VaesenApiEnvelope::ToJson(Body));
+	SendForResult(Request, MoveTemp(OnComplete));
+}
+
+void UVaesenApiSubsystem::DeleteGuild(const FString& GuildId, FResultCallback OnComplete)
+{
+	SendForResult(CreateRequest(TEXT("DELETE"), FString::Printf(TEXT("/api/guilds/%s?byAccountId=%s"),
+		*FGenericPlatformHttp::UrlEncode(GuildId), *FGenericPlatformHttp::UrlEncode(GetSession()->GetAccount().Id))), MoveTemp(OnComplete));
+}
+
 void UVaesenApiSubsystem::GetGuildCharacters(const FString& GuildId, FCharactersCallback OnComplete)
 {
 	const auto Request = CreateRequest(TEXT("GET"), FString::Printf(TEXT("/api/guilds/%s/characters"), *FGenericPlatformHttp::UrlEncode(GuildId)));

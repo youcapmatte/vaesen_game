@@ -3,6 +3,8 @@
 #include "CharacterCreator/VaesenCharacterCreatorScene.h"
 #include "CharacterCreator/VaesenCharacterCreatorWidget.h"
 #include "Components/Button.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Core/VaesenSettings.h"
 #include "EngineUtils.h"
 #include "Components/CircularThrobber.h"
@@ -18,6 +20,7 @@
 #include "UI/CharacterSelect/VaesenCreateCharacterWidget.h"
 #include "UI/Loading/VaesenLoadingScreenSubsystem.h"
 #include "UI/Guild/VaesenCreateGuildWidget.h"
+#include "UI/Guild/VaesenGuildPanelWidget.h"
 #include "UI/Guild/VaesenPickGuildWidget.h"
 
 #define LOCTEXT_NAMESPACE "VaesenCharacterSelect"
@@ -94,6 +97,31 @@ void UVaesenCharacterSelectWidget::NativeOnInitialized()
 	{
 		CreateCharacterDialog->OnCharacterCreated.AddUObject(this, &UVaesenCharacterSelectWidget::HandleCharacterCreated);
 		CreateCharacterDialog->OnCancelled.AddUObject(this, &UVaesenCharacterSelectWidget::HandleDialogClosed);
+	}
+
+	// The guild panel builds itself, so a Blueprint without one gets it at the top right of its canvas, under the dialogs.
+	if (!GuildPanel)
+	{
+		if (UCanvasPanel* const Canvas = Cast<UCanvasPanel>(GetRootWidget()))
+		{
+			GuildPanel = CreateWidget<UVaesenGuildPanelWidget>(this, UVaesenGuildPanelWidget::StaticClass());
+			if (UCanvasPanelSlot* const PanelSlot = GuildPanel ? Canvas->AddChildToCanvas(GuildPanel) : nullptr)
+			{
+				PanelSlot->SetAnchors(FAnchors(1.0f, 0.0f));
+				PanelSlot->SetAlignment(FVector2D(1.0f, 0.0f));
+				PanelSlot->SetPosition(FVector2D(-60.0f, 60.0f));
+				PanelSlot->SetAutoSize(true);
+				PanelSlot->SetZOrder(10);
+			}
+		}
+		else
+		{
+			UE_LOG(LogVaesenApi, Warning, TEXT("%s has no GuildPanel and its root isn't a Canvas Panel; add a VaesenGuildPanelWidget named GuildPanel."), *GetClass()->GetName());
+		}
+	}
+	if (GuildPanel)
+	{
+		GuildPanel->OnGuildsChanged.AddUObject(this, &UVaesenCharacterSelectWidget::HandleGuildsChanged);
 	}
 }
 
@@ -198,7 +226,24 @@ void UVaesenCharacterSelectWidget::LoadGuilds(const FString& GuildIdToSelect)
 			{
 				This->GuildNameText->SetText(FText::GetEmpty());
 			}
-			This->SetStatus(LOCTEXT("NoGuilds", "You aren't a member of any guild yet. Create one."));
+			if (This->PlayerComboBox)
+			{
+				This->PlayerComboBox->ClearOptions();
+			}
+			if (UVaesenSessionSubsystem* const NoGuildSession = This->GetGameInstance()->GetSubsystem<UVaesenSessionSubsystem>())
+			{
+				NoGuildSession->SetSelectedGuild(FVaesenGuildRef());
+			}
+			if (This->GuildPanel)
+			{
+				// Still shows who has invited the account.
+				This->GuildPanel->SetGuild(FString(), FString());
+			}
+			This->PreviewSelected();
+			This->SetStatus(This->PendingStatus.IsEmpty()
+				? LOCTEXT("NoGuilds", "You aren't a member of any guild yet. Create one, or join one that has invited you.")
+				: FText::Format(LOCTEXT("NoGuildsAfter", "{0} You aren't a member of any guild now."), This->PendingStatus));
+			This->PendingStatus = FText::GetEmpty();
 			This->UpdateButtons();
 			return;
 		}
@@ -226,6 +271,11 @@ void UVaesenCharacterSelectWidget::SelectGuild(const FVaesenGuild& Guild, const 
 		SelectedGuild.Id = Guild.Id;
 		SelectedGuild.Name = Guild.Name;
 		Session->SetSelectedGuild(SelectedGuild);
+	}
+
+	if (GuildPanel)
+	{
+		GuildPanel->SetGuild(Guild.Id, Guild.Name);
 	}
 
 	LoadCharacters(CharacterIdToSelect);
@@ -287,6 +337,12 @@ void UVaesenCharacterSelectWidget::LoadCharacters(const FString& CharacterIdToSe
 
 void UVaesenCharacterSelectWidget::RefreshRoster()
 {
+	// Who joined or left, and who has invited the account (also with no guild selected).
+	if (GuildPanel && !IsLoading() && !IsDialogOpen())
+	{
+		GuildPanel->Refresh(true);
+	}
+
 	// Don't change the list under the player: not while loading, in a dialog or with the list open.
 	UVaesenApiSubsystem* Api = GetGameInstance()->GetSubsystem<UVaesenApiSubsystem>();
 	if (!Api || SelectedGuildId.IsEmpty() || !bCharactersLoaded || IsLoading() || IsDialogOpen() || (PlayerComboBox && PlayerComboBox->IsOpen()))
@@ -527,6 +583,12 @@ void UVaesenCharacterSelectWidget::HandleDialogClosed()
 	UpdateButtons();
 }
 
+void UVaesenCharacterSelectWidget::HandleGuildsChanged(const FString& GuildIdToSelect, const FText& Message)
+{
+	PendingStatus = Message;
+	LoadGuilds(GuildIdToSelect);
+}
+
 void UVaesenCharacterSelectWidget::HandlePlayClicked()
 {
 	const FVaesenCharacter* Character = GetSelectedCharacter();
@@ -655,6 +717,7 @@ void UVaesenCharacterSelectWidget::UpdateButtons()
 	const FVaesenRosterEntry* Selected = GetSelectedEntry();
 	VaesenCharacterSelect::SetEnabled(PlayButton, bIdle && Selected && CanPlay(*Selected));
 	VaesenCharacterSelect::SetEnabled(CreateCharacterButton, bIdle && GetSelectedGuild() != nullptr && bCharactersLoaded);
+	VaesenCharacterSelect::SetEnabled(GuildPanel, bIdle && bGuildsLoaded);
 }
 
 void UVaesenCharacterSelectWidget::BeginLoading()
