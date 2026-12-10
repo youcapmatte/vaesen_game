@@ -8,7 +8,7 @@ public class VaesenGame : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "AIModule", "NavigationSystem", "UMG", "DeveloperSettings", "HTTP", "SlateCore", "GameplayTags" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "AIModule", "NavigationSystem", "UMG", "DeveloperSettings", "HTTP", "SlateCore", "GameplayTags", "GameplayAbilities", "GameplayTasks", "PhysicsCore" });
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "Json", "JsonUtilities", "RenderCore", "RHI", "HairStrandsCore", "IKRig", "VaesenVoice" });
 

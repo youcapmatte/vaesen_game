@@ -1,5 +1,14 @@
 #include "Characters/VaesenBaseCharacter.h"
 
+#include "AbilitySystemComponent.h"
+#include "Abilities/VaesenAbilities.h"
+#include "Abilities/VaesenAttributeSet.h"
+#include "Abilities/VaesenConditions.h"
+#include "Abilities/VaesenGameplayTags.h"
+#include "Abilities/VaesenInjuryChecks.h"
+#include "Abilities/VaesenInjuryComponent.h"
+#include "Abilities/VaesenVitalsComponent.h"
+#include "Abilities/VaesenDerivedAttributes.h"
 #include "Characters/VaesenCharacterMovementComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -51,6 +60,80 @@ AVaesenBaseCharacter::AVaesenBaseCharacter(const FObjectInitializer& ObjectIniti
 	Equipment = CreateDefaultSubobject<UVaesenEquipmentComponent>(TEXT("Equipment"));
 	// Item subobjects (equipped items, and inventories on subclasses) replicate through the registered list.
 	bReplicateUsingRegisteredSubObjectList = true;
+
+	AbilitySystem = CreateDefaultSubobject<UAbilitySystemComponent>(TEXT("AbilitySystem"));
+	AbilitySystem->SetIsReplicated(true);
+	// Right for NPCs; AVaesenPlayerCharacter asks for Mixed.
+	AbilitySystem->SetReplicationMode(EGameplayEffectReplicationMode::Minimal);
+	// A subobject of the component's owner: the component finds it by itself.
+	Attributes = CreateDefaultSubobject<UVaesenAttributeSet>(TEXT("Attributes"));
+	Conditions = CreateDefaultSubobject<UVaesenConditionSet>(TEXT("Conditions"));
+	Vitals = CreateDefaultSubobject<UVaesenVitalsComponent>(TEXT("Vitals"));
+	Injuries = CreateDefaultSubobject<UVaesenInjuryComponent>(TEXT("Injuries"));
+}
+
+void AVaesenBaseCharacter::Landed(const FHitResult& Hit)
+{
+	// The speed of the fall is still the character's here.
+	const float FallSpeed = -GetVelocity().Z;
+	Super::Landed(Hit);
+	const UVaesenCharacterMovementComponent* const Movement = Cast<UVaesenCharacterMovementComponent>(GetCharacterMovement());
+	// In the saddle it is the horse that lands.
+	if (HasAuthority() && FallSpeed > 0.0f && !(Movement && Movement->IsRiding()))
+	{
+		UVaesenInjuryChecks::ResolveLanding(this, FallSpeed, Hit.PhysMaterial.Get());
+	}
+}
+
+bool AVaesenBaseCharacter::CanJumpInternal_Implementation() const
+{
+	const UVaesenCharacterMovementComponent* const Movement = Cast<UVaesenCharacterMovementComponent>(GetCharacterMovement());
+	if (AbilitySystem && !(Movement && Movement->IsRiding()))
+	{
+		static const FGameplayTagContainer Forbids = FGameplayTagContainer::CreateFromArray(TArray<FGameplayTag>{ VaesenTags::Injury_Block_Jump, VaesenTags::State_Downed, VaesenTags::State_Collapsed,
+			VaesenTags::State_Unconscious, VaesenTags::State_Broken });
+		if (AbilitySystem->HasAnyMatchingGameplayTags(Forbids))
+		{
+			return false;
+		}
+	}
+	return Super::CanJumpInternal_Implementation();
+}
+
+void AVaesenBaseCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+	if (HasAuthority())
+	{
+		AbilitySystem->ApplyGameplayEffectToSelf(GetDefault<UVaesenDerivedAttributesEffect>(), 1.0f, AbilitySystem->MakeEffectContext());
+		// What every character can do.
+		AbilitySystem->GiveAbility(FGameplayAbilitySpec(UVaesenFirstAidAbility::StaticClass()));
+		AbilitySystem->GiveAbility(FGameplayAbilitySpec(UVaesenSurgeryAbility::StaticClass()));
+		AbilitySystem->GiveAbility(FGameplayAbilitySpec(UVaesenFocusAbility::StaticClass()));
+		RefillPools();
+	}
+}
+
+void AVaesenBaseCharacter::RefillPools()
+{
+	if (HasAuthority())
+	{
+		AbilitySystem->SetNumericAttributeBase(UVaesenAttributeSet::GetStaminaAttribute(), Attributes->GetMaxStamina());
+		AbilitySystem->SetNumericAttributeBase(UVaesenAttributeSet::GetComposureAttribute(), Attributes->GetMaxComposure());
+	}
+}
+
+void AVaesenBaseCharacter::PossessedBy(AController* NewController)
+{
+	Super::PossessedBy(NewController);
+	// The character is owner and avatar from the start; what changes is who controls it.
+	AbilitySystem->InitAbilityActorInfo(this, this);
+}
+
+void AVaesenBaseCharacter::OnRep_Controller()
+{
+	Super::OnRep_Controller();
+	AbilitySystem->RefreshAbilityActorInfo();
 }
 
 USkeletalMeshComponent* AVaesenBaseCharacter::CreateBodyPart(FName Name)
@@ -68,6 +151,8 @@ USkeletalMeshComponent* AVaesenBaseCharacter::CreateBodyPart(FName Name)
 void AVaesenBaseCharacter::PostInitializeComponents()
 {
 	Super::PostInitializeComponents();
+
+	AbilitySystem->InitAbilityActorInfo(this, this);
 
 	for (USkeletalMeshComponent* Part : GetBodyParts())
 	{

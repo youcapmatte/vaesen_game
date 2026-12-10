@@ -225,6 +225,37 @@ public sealed class EnterWorldTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Injuries_SavedByTheServer_StayWithTheCharacter()
+    {
+        Assert.Null((await GetCharacterAsync()).Injuries);
+
+        var path = $"/api/sessions/server/characters/{_character.Id}/injuries";
+        var saved = await _admin.PutAsJsonAsync(path, new[]
+        {
+            new { injuryDefinitionId = "SprainLeg", location = "Injury.Location.Leg.Left", severity = "Minor", treated = true, bleeding = false, remainingHealTime = 4320.0, worsensIn = 0.0, permanent = false, appliedAtMysteryId = "Gruvbo" },
+            new { injuryDefinitionId = "LostEye", location = "Injury.Location.Head", severity = "Permanent", treated = false, bleeding = false, remainingHealTime = 0.0, worsensIn = 0.0, permanent = true, appliedAtMysteryId = "Gruvbo" },
+        });
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+
+        var joined = (await (await _admin.GetAsync($"/api/sessions/server/characters/{_character.Id}")).ReadResultAsync<Character>()).Result!;
+        Assert.Equal(2, joined.Injuries!.Count);
+        Assert.Equal(("SprainLeg", "Injury.Location.Leg.Left", true, 4320.0), (joined.Injuries[0].InjuryDefinitionId, joined.Injuries[0].Location, joined.Injuries[0].Treated, joined.Injuries[0].RemainingHealTime));
+        Assert.True(joined.Injuries[1].Permanent);
+        Assert.NotNull(joined.InjuriesSavedAt);
+
+        // Healed: none left. Nonsense is refused, and so is a character that is not there.
+        await _admin.PutAsJsonAsync(path, Array.Empty<object>());
+        Assert.Null((await GetCharacterAsync()).Injuries);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _admin.PutAsJsonAsync(path, new[] { new { injuryDefinitionId = "", remainingHealTime = 1.0 } })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _admin.PutAsJsonAsync(path, new[] { new { injuryDefinitionId = "Cut", remainingHealTime = -1.0 } })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _admin.PutAsJsonAsync("/api/sessions/server/characters/character-00000000-0000-0000-0000-000000000000/injuries", Array.Empty<object>())).StatusCode);
+
+        // The rule log takes a batch and keeps nothing on the character.
+        var logged = await _admin.PostAsJsonAsync("/api/sessions/server/rule-log", new { entries = new[] { new { type = "check", success = true, margin = 12 } } });
+        Assert.Equal(HttpStatusCode.OK, logged.StatusCode);
+    }
+
+    [Fact]
     public async Task Inventory_SavedByTheServer_IsThereWhenTheCharacterJoinsAgain()
     {
         // A character that has never played has none saved: the game gives it what a new character gets.

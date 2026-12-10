@@ -1,4 +1,18 @@
 #include "Characters/VaesenPlayerCharacter.h"
+#include "AbilitySystemComponent.h"
+#include "Abilities/VaesenAttributeSet.h"
+#include "Abilities/GameplayAbilityTypes.h"
+#include "Abilities/VaesenCheck.h"
+#include "Abilities/VaesenConditions.h"
+#include "Abilities/VaesenGameplayTags.h"
+#include "Abilities/VaesenInjuryComponent.h"
+#include "Abilities/VaesenRulesSettings.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
+#include "Abilities/VaesenCombatComponent.h"
+#include "Abilities/VaesenRulesDebug.h"
+#include "Abilities/VaesenSkillComponent.h"
+#include "Dom/JsonObject.h"
 
 #include "Appearance/VaesenAppearanceComponent.h"
 #include "Appearance/VaesenAppearancePresets.h"
@@ -49,6 +63,10 @@ namespace VaesenPlayerCharacter
 
 AVaesenPlayerCharacter::AVaesenPlayerCharacter()
 {
+	// Its own player gets its gameplay effects in full; everyone else its tags and cues.
+	AbilitySystem->SetReplicationMode(EGameplayEffectReplicationMode::Mixed);
+	Skills = CreateDefaultSubobject<UVaesenSkillComponent>(TEXT("Skills"));
+	Combat = CreateDefaultSubobject<UVaesenCombatComponent>(TEXT("Combat"));
 	Appearance = CreateDefaultSubobject<UVaesenAppearanceComponent>(TEXT("Appearance"));
 	// The camera follows the controller's rotation; the character itself turns toward its movement (see base class).
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
@@ -173,6 +191,25 @@ void AVaesenPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIn
 		PlayerInputComponent->BindKey(EKeys::LeftShift, IE_Pressed, this, &AVaesenPlayerCharacter::BeginGallop);
 		PlayerInputComponent->BindKey(EKeys::LeftShift, IE_Released, this, &AVaesenPlayerCharacter::EndGallop);
 	}
+	if (AttackAction)
+	{
+		EnhancedInput->BindAction(AttackAction, ETriggerEvent::Started, this, &AVaesenPlayerCharacter::AttackPressed);
+	}
+	else
+	{
+		PlayerInputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &AVaesenPlayerCharacter::AttackPressed);
+	}
+	if (ReloadAction)
+	{
+		EnhancedInput->BindAction(ReloadAction, ETriggerEvent::Started, this, &AVaesenPlayerCharacter::ReloadPressed);
+	}
+	else
+	{
+		PlayerInputComponent->BindKey(EKeys::R, IE_Pressed, this, &AVaesenPlayerCharacter::ReloadPressed);
+	}
+	PlayerInputComponent->BindKey(EKeys::T, IE_Pressed, this, &AVaesenPlayerCharacter::TreatPressed);
+	PlayerInputComponent->BindKey(EKeys::V, IE_Pressed, this, &AVaesenPlayerCharacter::FocusPressed);
+	PlayerInputComponent->BindKey(EKeys::V, IE_Released, this, &AVaesenPlayerCharacter::FocusReleased);
 	if (WalkAction)
 	{
 		EnhancedInput->BindAction(WalkAction, ETriggerEvent::Started, this, &AVaesenPlayerCharacter::ToggleWalk);
@@ -356,6 +393,8 @@ void AVaesenPlayerCharacter::Tick(float DeltaSeconds)
 		return;
 	}
 
+	VaesenRulesDebug::DrawOverlay(*this);
+
 	CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, DesiredCameraDistance, DeltaSeconds, ZoomInterpSpeed);
 
 	// The saddle lifts the camera with the rider.
@@ -483,6 +522,208 @@ void AVaesenPlayerCharacter::PossessedBy(AController* NewController)
 	Super::PossessedBy(NewController);
 	ApplyCharacterAppearance();
 	ApplySavedInventory();
+	ApplyCharacterStats();
+	if (!Injuries->OnNotStabilised.IsBoundToObject(this))
+	{
+		Injuries->OnNotStabilised.AddUObject(this, &AVaesenPlayerCharacter::TakenOutOfMystery);
+	}
+}
+
+void AVaesenPlayerCharacter::AttackPressed()
+{
+	// Not from the saddle, and not while the mouse is for the inventory.
+	const AVaesenPlayerController* const Player = Cast<AVaesenPlayerController>(GetController());
+	if (!MountState.Horse && !(Player && Player->IsInventoryOpen()))
+	{
+		Combat->Attack();
+	}
+}
+
+void AVaesenPlayerCharacter::ReloadPressed()
+{
+	Combat->Reload();
+}
+
+void AVaesenPlayerCharacter::ServerRulesDebug_Implementation(const FString& Command)
+{
+	VaesenRulesDebug::Run(*this, Command);
+}
+
+void AVaesenPlayerCharacter::ApplyCharacterStats()
+{
+	const AVaesenPlayerState* const State = GetPlayerState<AVaesenPlayerState>();
+	if (!HasAuthority() || !State || !State->GetSavedAttributes())
+	{
+		return;
+	}
+
+	for (const TPair<FGameplayTag, FGameplayAttribute>& One : UVaesenAttributeSet::CoreAttributes())
+	{
+		// "Attribute.Physique" is "physique" in the record.
+		const FString Field = One.Value.GetName().ToLower();
+		double Value = 0.0;
+		if (State->GetSavedAttributes()->TryGetNumberField(Field, Value))
+		{
+			AbilitySystem->SetNumericAttributeBase(One.Value, FMath::Clamp((float)Value, UVaesenAttributeSet::MinAttribute, UVaesenAttributeSet::MaxAttribute));
+		}
+	}
+
+	TMap<FGameplayTag, int32> Known;
+	if (const TSharedPtr<FJsonObject>& Saved = State->GetSavedSkills())
+	{
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& One : Saved->Values)
+		{
+			// A skill this build does not have (another setting's, or a later one) is left in the record, unused.
+			const FGameplayTag Skill = FGameplayTag::RequestGameplayTag(FName(*One.Key), false);
+			double Value = 0.0;
+			if (Skill.IsValid() && One.Value.IsValid() && One.Value->TryGetNumber(Value))
+			{
+				Known.Add(Skill, (int32)Value);
+			}
+		}
+	}
+	Skills->SetSkills(Known);
+	RefillPools();
+	ApplySavedInjuries();
+}
+
+void AVaesenPlayerCharacter::ApplySavedInjuries()
+{
+	const AVaesenPlayerState* const State = GetPlayerState<AVaesenPlayerState>();
+	if (!HasAuthority() || !State || bInjuriesRestored)
+	{
+		return;
+	}
+	bInjuriesRestored = true;
+	Injuries->RestoreFromJson(State->GetSavedInjuries());
+	// The time between mysteries heals, and worsens what nobody treated.
+	if (State->GetInjuriesSavedAt() > 0.0)
+	{
+		const double RealMinutes = FMath::Max(0.0, (FDateTime::UtcNow().ToUnixTimestamp() - State->GetInjuriesSavedAt()) / 60.0);
+		Injuries->PassTime((float)(RealMinutes * UVaesenRulesSettings::Get()->DowntimeMinutesPerRealMinute));
+	}
+	Injuries->OnInjuriesChanged.AddUObject(this, &AVaesenPlayerCharacter::MarkInjuriesChanged);
+}
+
+void AVaesenPlayerCharacter::MarkInjuriesChanged()
+{
+	bInjuriesChanged = true;
+	// The player state carries them to the next map of this server, where the record is not read again.
+	if (AVaesenPlayerState* const State = GetPlayerState<AVaesenPlayerState>())
+	{
+		State->SetSavedInjuries(Injuries->ToJson(), FDateTime::UtcNow());
+	}
+	if (!GetWorldTimerManager().IsTimerActive(SaveInjuriesTimer))
+	{
+		GetWorldTimerManager().SetTimer(SaveInjuriesTimer, this, &AVaesenPlayerCharacter::SaveInjuriesNow, 3.0f, false);
+	}
+}
+
+void AVaesenPlayerCharacter::SaveInjuriesNow()
+{
+	bInjuriesChanged = false;
+	UVaesenServerApiSubsystem* const ServerApi = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVaesenServerApiSubsystem>() : nullptr;
+	// The same character as the inventory's: known only once the API answered about it.
+	if (ServerApi && !SavedInventoryCharacterId.IsEmpty())
+	{
+		FString Json;
+		FJsonSerializer::Serialize(Injuries->ToJson(), TJsonWriterFactory<>::Create(&Json));
+		ServerApi->SaveInjuries(SavedInventoryCharacterId, Json);
+	}
+}
+
+void AVaesenPlayerCharacter::TakenOutOfMystery()
+{
+	VaesenConditions::Apply(*AbilitySystem, {}, FGameplayTagContainer::CreateFromArray(TArray<FGameplayTag>{ VaesenTags::State_TakenOut, VaesenTags::State_Unconscious }));
+	UE_LOG(LogVaesenRules, Log, TEXT("%s is out of the mystery"), *GetName());
+}
+
+void AVaesenPlayerCharacter::TreatPressed()
+{
+	const AController* const Player = GetController();
+	if (!Player || !IsLocallyControlled())
+	{
+		return;
+	}
+	// Whoever is looked at, within reach; else oneself.
+	FVector Origin;
+	FRotator View;
+	Player->GetPlayerViewPoint(Origin, View);
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(VaesenTreat), false, this);
+	FCollisionObjectQueryParams Objects(ECC_Pawn);
+	const float Reach = UVaesenRulesSettings::Get()->TreatRange + FVector::Dist(Origin, GetActorLocation());
+	AVaesenBaseCharacter* Patient = GetWorld()->LineTraceSingleByObjectType(Hit, Origin, Origin + View.Vector() * Reach, Objects, Params)
+		? Cast<AVaesenBaseCharacter>(Hit.GetActor()) : nullptr;
+	if (!Patient)
+	{
+		Patient = this;
+	}
+
+	// The injury that most needs it: one that bleeds first, then the worst.
+	const UVaesenRulesSettings* const Rules = UVaesenRulesSettings::Get();
+	const FVaesenActiveInjury* Chosen = nullptr;
+	bool bChosenSurgery = false;
+	for (const FVaesenActiveInjury& Injury : Patient->GetInjuries()->GetInjuries())
+	{
+		const FVaesenInjuryDefinition* const Definition = Rules->FindInjury(Injury.InjuryId);
+		if (!Definition || Injury.bTreated || Definition->RequiredTreatment == EVaesenTreatment::None)
+		{
+			continue;
+		}
+		const bool bSurgery = Definition->RequiredTreatment == EVaesenTreatment::Surgery;
+		if (bSurgery && Patient == this)
+		{
+			continue;
+		}
+		if (!Chosen || (Injury.bBleeding && !Chosen->bBleeding) || (Injury.bBleeding == Chosen->bBleeding && Injury.Severity > Chosen->Severity))
+		{
+			Chosen = &Injury;
+			bChosenSurgery = bSurgery;
+		}
+	}
+	if (Chosen || (Patient != this && Patient->GetInjuries()->IsDowned()))
+	{
+		ServerTreat(Patient, Chosen ? Chosen->Key : 0, bChosenSurgery);
+	}
+}
+
+void AVaesenPlayerCharacter::ServerTreat_Implementation(AVaesenBaseCharacter* Patient, int32 InjuryKey, bool bSurgery)
+{
+	if (Patient)
+	{
+		FGameplayEventData Data;
+		Data.Instigator = this;
+		Data.Target = Patient;
+		Data.EventMagnitude = InjuryKey;
+		AbilitySystem->HandleGameplayEvent(bSurgery ? VaesenTags::Ability_Surgery : VaesenTags::Ability_FirstAid, &Data);
+	}
+}
+
+void AVaesenPlayerCharacter::FocusPressed()
+{
+	ServerSetFocus(true);
+}
+
+void AVaesenPlayerCharacter::FocusReleased()
+{
+	ServerSetFocus(false);
+}
+
+void AVaesenPlayerCharacter::ServerSetFocus_Implementation(bool bFocus)
+{
+	if (bFocus)
+	{
+		FGameplayEventData Data;
+		Data.Instigator = this;
+		Data.Target = this;
+		AbilitySystem->HandleGameplayEvent(VaesenTags::Ability_Focus, &Data);
+	}
+	else
+	{
+		const FGameplayTagContainer Focus(VaesenTags::Ability_Focus);
+		AbilitySystem->CancelAbilities(&Focus);
+	}
 }
 
 void AVaesenPlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -490,6 +731,10 @@ void AVaesenPlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (bInventoryChanged)
 	{
 		SaveInventoryNow();
+	}
+	if (bInjuriesChanged)
+	{
+		SaveInjuriesNow();
 	}
 	// A rider who leaves the world leaves the horse standing.
 	if (bMountApplied)

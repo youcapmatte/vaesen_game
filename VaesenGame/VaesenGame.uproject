@@ -70,6 +70,10 @@
 		{
 			"Name": "VaesenVoice",
 			"Enabled": true
+		},
+		{
+			"Name": "GameplayAbilities",
+			"Enabled": true
 		}
 	]
 }

@@ -172,12 +172,30 @@ void AVaesenGameModeBase::LoadCharacterAppearance(AVaesenPlayerState* PlayerStat
 		{
 			const TSharedPtr<FJsonObject>* Belongings = nullptr;
 			State->SetSavedInventory(Record->TryGetObjectField(TEXT("inventory"), Belongings) ? *Belongings : nullptr);
+
+			// Who the investigator is: the record's, never the client's.
+			const TSharedPtr<FJsonObject>* Attributes = nullptr;
+			const TSharedPtr<FJsonObject>* Skills = nullptr;
+			FString Class;
+			Record->TryGetStringField(TEXT("class"), Class);
+			State->SetSavedStats(Record->TryGetObjectField(TEXT("attributes"), Attributes) ? *Attributes : nullptr,
+				Record->TryGetObjectField(TEXT("skills"), Skills) ? *Skills : nullptr, Class);
+
+			const TArray<TSharedPtr<FJsonValue>>* Injuries = nullptr;
+			FString SavedAt;
+			FDateTime At(0);
+			if (Record->TryGetStringField(TEXT("injuriesSavedAt"), SavedAt))
+			{
+				FDateTime::ParseIso8601(*SavedAt, At);
+			}
+			State->SetSavedInjuries(Record->TryGetArrayField(TEXT("injuries"), Injuries) ? *Injuries : TArray<TSharedPtr<FJsonValue>>(), At);
 		}
 
 		if (AVaesenPlayerCharacter* const Character = State->GetPawn<AVaesenPlayerCharacter>())
 		{
 			Character->ApplyCharacterAppearance();
 			Character->ApplySavedInventory();
+			Character->ApplyCharacterStats();
 		}
 	});
 }

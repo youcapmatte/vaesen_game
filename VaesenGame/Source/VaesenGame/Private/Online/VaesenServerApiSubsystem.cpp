@@ -91,6 +91,14 @@ void UVaesenServerApiSubsystem::SaveInventory(const FString& CharacterId, const 
 	}
 }
 
+void UVaesenServerApiSubsystem::SaveInjuries(const FString& CharacterId, const FString& InjuriesJson)
+{
+	if (!CharacterId.IsEmpty())
+	{
+		Send(TEXT("PUT"), FString::Printf(TEXT("/api/sessions/server/characters/%s/injuries"), *FGenericPlatformHttp::UrlEncode(CharacterId)), InjuriesJson);
+	}
+}
+
 void UVaesenServerApiSubsystem::Send(const FString& Verb, const FString& Path, const FString& Body)
 {
 	// No machine credentials yet: the API leaves these endpoints open in Development.

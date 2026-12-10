@@ -518,6 +518,8 @@ public sealed partial class GuildService : IGuildService
             LastName = lastName!,
             Class = CharacterRules.NormalizeClass(characterClass, _characterOptions.Value.EffectiveClasses),
             HealthPoints = request?.HealthPoints ?? Character.DefaultHealthPoints,
+            Attributes = _characterOptions.Value.ArchetypeOf(characterClass)?.Attributes.Copy() ?? new CharacterAttributes(),
+            Skills = new Dictionary<string, int>(_characterOptions.Value.ArchetypeOf(characterClass)?.Skills ?? [], StringComparer.Ordinal),
             Appearance = AppearanceRules.Normalize(request?.Appearance, _characterOptions.Value.Appearance),
             CreatedBy = creator.Id,
             UpdatedBy = creator.Id,

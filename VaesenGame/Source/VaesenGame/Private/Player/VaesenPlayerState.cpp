@@ -23,5 +23,8 @@ void AVaesenPlayerState::CopyProperties(APlayerState* PlayerState)
 		VaesenPlayerState->PlayerSessionId = PlayerSessionId;
 		VaesenPlayerState->SetCharacterId(CharacterId);
 		VaesenPlayerState->CharacterAppearance = CharacterAppearance;
+		VaesenPlayerState->SetSavedStats(SavedAttributes, SavedSkills, CharacterClass);
+		VaesenPlayerState->SavedInjuries = SavedInjuries;
+		VaesenPlayerState->InjuriesSavedAt = InjuriesSavedAt;
 	}
 }

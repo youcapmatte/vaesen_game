@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using Vaesen.Framework.Common.Models;
 using Vaesen.Framework.Common.Services;
 using Vaesen.Framework.Core.Api;
@@ -20,11 +21,13 @@ public sealed class GameServerController : ControllerBase
 {
     private readonly WorldSessionService _sessions;
     private readonly ICharacterService _characters;
+    private readonly ILogger<GameServerController> _logger;
 
-    public GameServerController(WorldSessionService sessions, ICharacterService characters)
+    public GameServerController(WorldSessionService sessions, ICharacterService characters, ILogger<GameServerController> logger)
     {
         _sessions = sessions;
         _characters = characters;
+        _logger = logger;
     }
 
     /// <summary>A character joining the server's world: what the server needs to spawn it (its appearance).</summary>
@@ -43,6 +46,40 @@ public sealed class GameServerController : ControllerBase
         return saved.Success ? Ok(new ResultBase().Ok())
             : saved.ErrorCode == ErrorCodes.NotFound ? NotFound(new ResultBase().Fail(saved.ErrorMessage, saved.ErrorCode))
             : BadRequest(new ResultBase().Fail(saved.ErrorMessage, saved.ErrorCode));
+    }
+
+    /// <summary>
+    /// The injuries a character in the server's world has now: saved, so it still has them (less what has healed) in
+    /// its next mystery. The server sends them when they change and when the character leaves.
+    /// </summary>
+    [HttpPut("characters/{characterId}/injuries")]
+    public async Task<ActionResult<ResultBase>> SaveInjuries([FromRoute] string characterId, [FromBody] List<CharacterInjury>? injuries, CancellationToken cancellationToken)
+    {
+        var saved = await _characters.SaveInjuriesAsync(characterId, injuries ?? [], cancellationToken).ConfigureAwait(false);
+        return saved.Success ? Ok(new ResultBase().Ok())
+            : saved.ErrorCode == ErrorCodes.NotFound ? NotFound(new ResultBase().Fail(saved.ErrorMessage, saved.ErrorCode))
+            : BadRequest(new ResultBase().Fail(saved.ErrorMessage, saved.ErrorCode));
+    }
+
+    /// <summary>
+    /// The hidden checks and the injuries of the server's world, a batch at a time: written to the log as they are
+    /// (one line each, "RuleLog"), to balance the rules from. Nothing of it is kept on the characters.
+    /// </summary>
+    [HttpPost("rule-log")]
+    public ActionResult<ResultBase> RuleLog([FromBody] RuleLogRequest? request)
+    {
+        var entries = request?.Entries ?? [];
+        if (entries.Count > RuleLogRequest.MaxEntries)
+        {
+            return BadRequest(new ResultBase().Fail("Too many entries in one batch.", ErrorCodes.Invalid));
+        }
+
+        foreach (var entry in entries)
+        {
+            _logger.LogInformation("RuleLog {Entry}", entry.ToString(Newtonsoft.Json.Formatting.None));
+        }
+
+        return Ok(new ResultBase().Ok());
     }
 
     /// <summary>
