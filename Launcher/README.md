@@ -277,7 +277,9 @@ Not done yet:
 - Norse Games has no icon of its own: the window, the exe and the Start menu entry use Vaesen's (`Assets\vaesen.ico`).
 - Game pictures are built in: a new game shows its first letter until the catalog can point to art on the host.
 
-- The macOS and Linux builds compile here but have not been run on those systems.
+- The Linux build was run on Ubuntu 24.04 in a container on 2026-12-10 (the tests; installing, updating and starting
+  the game; a sign-in; `secret-tool`). A browser saves it without the executable bit: `chmod +x` it once. It has no
+  menu entry. The macOS builds compile here but have not been run.
 - macOS wants an `.app` bundle that is signed and notarized, Windows a signed exe; otherwise the OS warns on first start.
 - The manifest is not signed: its integrity rests on HTTPS to the update host.
 - Vaesen is packaged for Win64 and Linux; there is no `Mac` manifest yet.
