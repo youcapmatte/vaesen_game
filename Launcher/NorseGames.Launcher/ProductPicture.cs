@@ -5,7 +5,7 @@ using Avalonia.Platform;
 namespace NorseGames.Launcher;
 
 /// <summary>
-/// The shop's pictures: Assets/Products/{product id}.png, built into the launcher (Art/draw.py makes them). A product
+/// The shop's pictures: Assets/Products/{product id}.png, built into the launcher (Art/crop.py makes them). A product
 /// without one shows the first letter of its name.
 /// </summary>
 public static class ProductPicture
