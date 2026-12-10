@@ -48,6 +48,9 @@ public enum StoreProductKind
     /// <summary>A mystery for a game. Buying it gives the account the mystery (<see cref="Account.OwnedMysteryIds"/>).</summary>
     Mystery,
 
+    /// <summary>Something added to a game that is not a mystery: the adventures of Valhalla.</summary>
+    Adventure,
+
     /// <summary>
     /// A yearly subscription to a game: every mystery released while it is paid for becomes the subscriber's to keep
     /// (<see cref="StoreProduct.ReleasedAt"/>), and those from before it against a catch-up fee
@@ -101,6 +104,18 @@ public sealed class StoreProduct
     /// Those who bought it when it was new thereby had it that much earlier.
     /// </summary>
     public int CatchUpAfterMonths { get; set; }
+
+    /// <summary>
+    /// Announced but not out: the store shows it, with <see cref="AnnouncedAmount"/> as its price, and refuses to sell
+    /// it. It needs no price at the payment provider until this is taken away.
+    /// </summary>
+    public bool ComingSoon { get; set; }
+
+    /// <summary>For something that is coming: the price it is announced at, in the currency's smallest unit (2900 = 29.00).</summary>
+    public long? AnnouncedAmount { get; set; }
+
+    /// <summary>The currency of <see cref="AnnouncedAmount"/>: an ISO code in lowercase.</summary>
+    public string AnnouncedCurrency { get; set; } = "eur";
 }
 
 public enum PurchaseStatus
@@ -294,6 +309,10 @@ public sealed class StoreProductView
     /// <summary>How often the price is charged, e.g. "year". Null for something bought once.</summary>
     [JsonProperty("interval")]
     public string? Interval { get; set; }
+
+    /// <summary>Announced but not out: it cannot be bought yet.</summary>
+    [JsonProperty("comingSoon")]
+    public bool ComingSoon { get; set; }
 
     /// <summary>For a subscription: the caller has one that is not over.</summary>
     [JsonProperty("owned")]

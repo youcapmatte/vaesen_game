@@ -69,6 +69,9 @@ public sealed class StoreService(
     public const string ProductRequired = "product_required";
     public const string PaymentFailed = "payment_failed";
 
+    /// <summary>The product is announced but not out (<see cref="StoreProduct.ComingSoon"/>).</summary>
+    public const string NotOutYet = "not_out_yet";
+
     /// <summary>The terms of purchase in force were not accepted.</summary>
     public const string TermsRequired = "terms_required";
 
@@ -95,7 +98,7 @@ public sealed class StoreService(
         {
             try
             {
-                prices = await payments.GetPricesAsync(Products.SelectMany(LookupKeys).ToList(), cancellationToken).ConfigureAwait(false);
+                prices = await payments.GetPricesAsync(Products.Where(p => !p.ComingSoon).SelectMany(LookupKeys).ToList(), cancellationToken).ConfigureAwait(false);
             }
             catch (PaymentException e)
             {
@@ -119,8 +122,9 @@ public sealed class StoreService(
                     Kind = product.Kind,
                     GameId = product.GameId,
                     Requires = product.Requires,
-                    Amount = price?.Amount,
-                    Currency = price?.Currency,
+                    Amount = product.ComingSoon ? product.AnnouncedAmount : price?.Amount,
+                    Currency = product.ComingSoon ? product.AnnouncedCurrency : price?.Currency,
+                    ComingSoon = product.ComingSoon,
                     Interval = price?.Interval,
                     Owned = owned.Contains(product.Id),
                     Subscription = ToView(OngoingSubscription(bought, product.Id)),
@@ -151,6 +155,11 @@ public sealed class StoreService(
         if (product is null || !IsReleased(product))
         {
             return ret.Fail("There is no such product.", ErrorCodes.NotFound);
+        }
+
+        if (product.ComingSoon)
+        {
+            return ret.Fail($"{product.Name} is not out yet.", NotOutYet);
         }
 
         if (!payments.IsConfigured)

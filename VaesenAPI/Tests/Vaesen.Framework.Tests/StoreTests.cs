@@ -41,12 +41,32 @@ public class StoreTests
         var store = await GetStoreAsync(factory.CreatePlayerClient(Player));
 
         Assert.True(store.Open);
-        Assert.Equal([Game, "vaesen-yearly", "vaesen-dance-of-dreams", Wolf], store.Products.Select(p => p.Id));
+        Assert.Equal([Game, "vaesen-yearly", "vaesen-dance-of-dreams", Wolf], store.Products.Where(p => p.GameId == Game).Select(p => p.Id));
         Assert.All(store.Products, p => Assert.False(p.Owned));
         Assert.Equal((2999L, "eur"), (store.Products[0].Amount, store.Products[0].Currency));
         Assert.Equal((999L, "eur"), (store.Products[3].Amount, store.Products[3].Currency));
         Assert.Equal(StoreProductKind.Mystery, store.Products[3].Kind);
         Assert.Equal([Game], store.Products[3].Requires);
+    }
+
+    [Fact]
+    public async Task AGameThatIsComing_IsShownWithItsPrice_AndCannotBeBought()
+    {
+        await using var factory = new VaesenApiFactory();
+        var client = factory.CreatePlayerClient(Player);
+
+        var coming = (await GetStoreAsync(client)).Products.Where(p => p.GameId == "valhalla").ToList();
+
+        Assert.Equal((StoreProductKind.Game, 2900L, "eur"), (coming[0].Kind, coming[0].Amount, coming[0].Currency));
+        Assert.Equal(5, coming.Count(p => p.Kind == StoreProductKind.Adventure));
+        Assert.All(coming, p => Assert.True(p.ComingSoon && !p.Owned));
+
+        foreach (var product in coming)
+        {
+            Assert.Equal("not_out_yet", (await (await CheckoutAsync(client, product.Id)).ReadResultAsync<CheckoutView>()).ErrorCode);
+        }
+
+        Assert.Empty(factory.Payments.Orders);
     }
 
     [Fact]
@@ -229,7 +249,7 @@ public class StoreTests
         var account = (await (await factory.CreateClient().GetAsync($"/api/accounts/{game.AccountId}")).ReadResultAsync<Account>()).Result!;
         Assert.Equal([WolfMystery], account.OwnedMysteryIds);
         var store = await GetStoreAsync(client);
-        Assert.Equal([true, false, false, true], store.Products.Select(p => p.Owned));
+        Assert.Equal([true, false, false, true], store.Products.Where(p => p.GameId == Game).Select(p => p.Owned));
     }
 
     [Fact]
@@ -286,8 +306,8 @@ public class StoreTests
         var refused = await CheckoutAsync(client, Game);
 
         Assert.False(store.Open);
-        Assert.Equal(4, store.Products.Count);
-        Assert.All(store.Products, p => Assert.Null(p.Amount));
+        Assert.Equal(4, store.Products.Count(p => p.GameId == Game));
+        Assert.All(store.Products.Where(p => p.GameId == Game), p => Assert.Null(p.Amount));
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
         Assert.Equal(StoreService.StoreClosed, (await refused.ReadResultAsync<CheckoutView>()).ErrorCode);
     }
