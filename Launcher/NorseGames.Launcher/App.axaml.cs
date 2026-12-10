@@ -28,7 +28,9 @@ public class App : Application
                     ?.GamesFor(GamePlatform.Current),
                 account,
                 new StoreClient(StoreSettings.FromEnvironment(), AccountHttp, account.GetAccessTokenAsync),
-                OpenBrowser);
+                OpenBrowser,
+                new FriendsClient(StoreSettings.FromEnvironment(), AccountHttp, account.GetAccessTokenAsync),
+                UserIdle.Get);
             desktop.MainWindow = new MainWindow { DataContext = viewModel };
             _ = viewModel.StartAsync();
         }

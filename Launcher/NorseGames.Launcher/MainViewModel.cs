@@ -16,6 +16,8 @@ namespace NorseGames.Launcher;
 /// <param name="account">The player's Norse Games account; without one the launcher has no account area.</param>
 /// <param name="store">The store; without one, or signed out, no game page shows anything to buy.</param>
 /// <param name="openBrowser">Opens the payment page in the player's browser.</param>
+/// <param name="friends">The friends list; without one, or signed out, there is no friends panel.</param>
+/// <param name="idle">How long the computer has been untouched, or null when it cannot tell: makes the player away to their friends.</param>
 /// <param name="fetchGames">Reads the catalog from the update host; null from it means the host has none.</param>
 public partial class MainViewModel : ObservableObject
 {
@@ -44,7 +46,9 @@ public partial class MainViewModel : ObservableObject
         Func<CancellationToken, Task<IReadOnlyList<GameDefinition>?>>? fetchGames = null,
         AccountService? account = null,
         IStoreClient? store = null,
-        Action<Uri>? openBrowser = null)
+        Action<Uri>? openBrowser = null,
+        IFriendsClient? friends = null,
+        Func<TimeSpan?>? idle = null)
     {
         _store = store;
         _openBrowser = openBrowser;
@@ -61,7 +65,14 @@ public partial class MainViewModel : ObservableObject
         if (Games.Count == 0)
             throw new ArgumentException("The launcher needs at least one game.", nameof(games));
         _selectedGame = Games.FirstOrDefault(game => game.Game.Id == settings.SelectedGame) ?? Games[0];
+        if (_account is not null && friends is not null)
+            Friends = new FriendsViewModel(friends, idle ?? (() => null),
+                () => Games.FirstOrDefault(game => game.State == GameState.Running)?.Game.Id,
+                id => Games.FirstOrDefault(game => game.Game.Id == id)?.Name);
     }
+
+    /// <summary>The player's friends, or null when the launcher does not know where to ask.</summary>
+    public FriendsViewModel? Friends { get; }
 
     public ObservableCollection<GameViewModel> Games { get; }
 
@@ -224,6 +235,11 @@ public partial class MainViewModel : ObservableObject
         {
             Order = null;
             ShowStore(null);
+            Friends?.Stop();
+        }
+        else
+        {
+            Friends?.Start();
         }
     }
 
@@ -542,7 +558,19 @@ public partial class MainViewModel : ObservableObject
         Show(null);
         AccountMessage = "";
         AccountNotice = "";
+        // While the launcher still has the sign-in to say it with.
+        if (Friends is not null)
+            await Friends.LeaveAsync();
         await Task.Run(() => _account.SignOutAsync());
+    }
+
+    /// <summary>The window is closing: friends see the player go at once.</summary>
+    public Task CloseAsync()
+    {
+        if (Friends is not { IsAvailable: true } friends)
+            return Task.CompletedTask;
+        friends.Stop();
+        return friends.LeaveAsync();
     }
 
     /// <summary>

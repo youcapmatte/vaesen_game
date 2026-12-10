@@ -147,6 +147,75 @@
       <Setter Property="CornerRadius" Value="3" />
     </Style>
 
+    <!-- Friends -->
+    <Style Selector="Ellipse.status">
+      <Setter Property="Width" Value="12" />
+      <Setter Property="Height" Value="12" />
+      <Setter Property="Fill" Value="#5B635E" />
+      <Setter Property="Stroke" Value="#101614" />
+      <Setter Property="StrokeThickness" Value="2" />
+    </Style>
+    <Style Selector="Ellipse.status.online">
+      <Setter Property="Fill" Value="{StaticResource Good}" />
+    </Style>
+    <Style Selector="Ellipse.status.away">
+      <Setter Property="Fill" Value="{StaticResource Amber}" />
+    </Style>
+    <Style Selector="Button.row">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="8,7" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.row:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#14FFFFFF" />
+    </Style>
+    <Style Selector="Button.icon">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource InkMuted}" />
+      <Setter Property="Padding" Value="8,4" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.small">
+      <Setter Property="Padding" Value="10,5" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.badge">
+      <Setter Property="Background" Value="{StaticResource Amber}" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="MinWidth" Value="18" />
+      <Setter Property="Height" Value="18" />
+      <Setter Property="Padding" Value="5,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.badge TextBlock">
+      <Setter Property="Foreground" Value="#17130A" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.bad">
+      <Setter Property="Foreground" Value="{StaticResource Bad}" />
+    </Style>
+    <Style Selector="Border.bubble">
+      <Setter Property="Background" Value="#1FFFFFFF" />
+      <Setter Property="CornerRadius" Value="10,10,10,2" />
+      <Setter Property="Padding" Value="11,7" />
+      <Setter Property="MaxWidth" Value="250" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
+    <Style Selector="Border.bubble.mine">
+      <Setter Property="Background" Value="#4DD9A441" />
+      <Setter Property="CornerRadius" Value="10,10,2,10" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+
     <!-- The list of games -->
     <Style Selector="ListBox.games">
       <Setter Property="Background" Value="Transparent" />
@@ -186,6 +255,16 @@
                 <Button x:Name="SignUpButton" Classes="quiet" Content="Create account" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                         Command="{Binding ShowSignUpCommand}" />
               </StackPanel>
+              <Button x:Name="FriendsButton" Classes="quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,0,0,8"
+                      IsVisible="{Binding Friends.IsAvailable, FallbackValue=False}" Command="{Binding Friends.ToggleCommand}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                  <TextBlock Text="Friends" FontWeight="SemiBold" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Friends.OnlineText}" FontSize="12" VerticalAlignment="Center" />
+                  <Border Grid.Column="2" Classes="badge" IsVisible="{Binding Friends.HasBadge, FallbackValue=False}">
+                    <TextBlock x:Name="FriendsBadge" Text="{Binding Friends.BadgeText}" />
+                  </Border>
+                </Grid>
+              </Button>
               <StackPanel IsVisible="{Binding IsSignedIn}" Spacing="2">
                 <TextBlock Classes="muted" Text="SIGNED IN AS" FontSize="11" LetterSpacing="2" Margin="8,0,0,2" />
                 <TextBlock x:Name="AccountName" Text="{Binding AccountName}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="8,0" />
@@ -508,6 +587,200 @@
         </Border>
       </Grid>
     </Grid>
+
+    <!-- Friends: over the right side of the page -->
+    <Border x:Name="FriendsPanel" IsVisible="{Binding Friends.IsOpen, FallbackValue=False}" HorizontalAlignment="Right" Width="340"
+            Background="#101614" BorderBrush="#26FFFFFF" BorderThickness="1,0,0,0" BoxShadow="-8 0 24 0 #80000000">
+      <Panel DataContext="{Binding Friends}" x:DataType="vm:FriendsViewModel">
+
+        <!-- Everyone -->
+        <DockPanel x:Name="FriendsList" IsVisible="{Binding IsListOpen}" Margin="16,18,16,16">
+          <StackPanel DockPanel.Dock="Top" Spacing="12" Margin="0,0,0,14">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10" Margin="8,0,0,0">
+              <Ellipse Classes="status" Classes.online="{Binding IsOnline}" Classes.away="{Binding IsAway}" VerticalAlignment="Center" ToolTip.Tip="{Binding StatusText}" />
+              <StackPanel Grid.Column="1">
+                <TextBlock Classes="muted" Text="YOUR NORSEID" FontSize="11" LetterSpacing="2" />
+                <TextBlock x:Name="OwnNorseId" Text="{Binding NorseId}" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+              <Button Grid.Column="2" Classes="quiet small" Content="Copy" Click="OnCopyNorseIdClick" />
+              <Button Grid.Column="3" Classes="icon" Content="✕" Command="{Binding ToggleCommand}" ToolTip.Tip="Close" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <TextBox x:Name="AddBox" Text="{Binding AddName}" PlaceholderText="Add a friend by NorseID" MaxLength="64">
+                <TextBox.KeyBindings>
+                  <KeyBinding Gesture="Enter" Command="{Binding AddCommand}" />
+                </TextBox.KeyBindings>
+              </TextBox>
+              <Button Grid.Column="1" Classes="quiet" Content="Add" Command="{Binding AddCommand}" />
+            </Grid>
+            <TextBlock x:Name="FriendsMessage" Classes="muted" Classes.bad="{Binding IsMessageBad}" Text="{Binding Message}" FontSize="12" TextWrapping="Wrap" Margin="8,0"
+                       IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock Classes="bad" Text="{Binding ConnectionText}" FontSize="12" TextWrapping="Wrap" Margin="8,0"
+                       IsVisible="{Binding ConnectionText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+              <StackPanel IsVisible="{Binding HasIncoming}" Margin="0,0,0,12">
+                <TextBlock Classes="muted" Text="FRIEND REQUESTS" FontSize="11" LetterSpacing="2" Margin="8,0,0,6" />
+                <ItemsControl x:Name="IncomingPeople" ItemsSource="{Binding Incoming}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FriendPersonViewModel">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="8,4,0,4">
+                        <TextBlock Text="{Binding NorseId}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                          <Button Classes="quiet small" Content="Accept" Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
+                                  Command="{Binding AcceptCommand}" />
+                          <Button Classes="quiet small" Content="Decline" Command="{Binding RemoveCommand}" />
+                          <Button Classes="icon" Content="⋯" ToolTip.Tip="More">
+                            <Button.Flyout>
+                              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Header="Block" Command="{Binding BlockCommand}" />
+                              </MenuFlyout>
+                            </Button.Flyout>
+                          </Button>
+                        </StackPanel>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              <StackPanel IsVisible="{Binding HasFriends}" Margin="0,0,0,12">
+                <TextBlock Classes="muted" Text="{Binding FriendsTitle}" FontSize="11" LetterSpacing="2" Margin="8,0,0,6" />
+                <ItemsControl x:Name="FriendRows" ItemsSource="{Binding Friends}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FriendViewModel">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <Button Classes="row" Command="{Binding OpenChatCommand}">
+                          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="11">
+                            <Panel Width="36" Height="36">
+                              <Ellipse Fill="#1FFFFFFF" />
+                              <TextBlock Text="{Binding Initial}" FontFamily="{StaticResource TitleFont}" FontSize="18" Foreground="{StaticResource Amber}"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+                              <Ellipse Classes="status" Classes.online="{Binding IsOnline}" Classes.away="{Binding IsAway}"
+                                       HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+                            </Panel>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding NorseId}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                              <TextBlock Classes="muted" Text="{Binding StatusText}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <Border Grid.Column="2" Classes="badge" IsVisible="{Binding HasUnread}">
+                              <TextBlock Text="{Binding UnreadText}" />
+                            </Border>
+                          </Grid>
+                        </Button>
+                        <Button Grid.Column="1" Classes="icon" Content="⋯" ToolTip.Tip="More">
+                          <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                              <MenuItem Header="Send a message" Command="{Binding OpenChatCommand}" />
+                              <MenuItem Header="Remove friend" Command="{Binding RemoveCommand}" />
+                              <MenuItem Header="Block" Command="{Binding BlockCommand}" />
+                            </MenuFlyout>
+                          </Button.Flyout>
+                        </Button>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              <StackPanel x:Name="NoFriends" IsVisible="{Binding IsEmpty}" Margin="8,20" Spacing="6">
+                <TextBlock Text="No friends here yet" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                <TextBlock Classes="muted" Text="Ask someone you know for their NorseID and add them above, or give them yours." FontSize="12"
+                           TextWrapping="Wrap" TextAlignment="Center" />
+              </StackPanel>
+              <StackPanel IsVisible="{Binding HasOutgoing}" Margin="0,0,0,12">
+                <TextBlock Classes="muted" Text="WAITING FOR AN ANSWER" FontSize="11" LetterSpacing="2" Margin="8,0,0,6" />
+                <ItemsControl x:Name="OutgoingPeople" ItemsSource="{Binding Outgoing}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FriendPersonViewModel">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="8,4,0,4">
+                        <TextBlock Text="{Binding NorseId}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                          <Button Classes="quiet small" Content="Take back" Command="{Binding RemoveCommand}" />
+                        </StackPanel>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              <StackPanel IsVisible="{Binding HasBlocked}" Margin="0,0,0,12">
+                <TextBlock Classes="muted" Text="BLOCKED" FontSize="11" LetterSpacing="2" Margin="8,0,0,6" />
+                <ItemsControl x:Name="BlockedPeople" ItemsSource="{Binding Blocked}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FriendPersonViewModel">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="8,4,0,4">
+                        <TextBlock Text="{Binding NorseId}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                          <Button Classes="quiet small" Content="Unblock" Command="{Binding AcceptCommand}" />
+                        </StackPanel>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+
+        <!-- One conversation -->
+        <DockPanel x:Name="ChatPanel" IsVisible="{Binding IsChatOpen}">
+          <Border DockPanel.Dock="Top" BorderBrush="#1FFFFFFF" BorderThickness="0,0,0,1" Padding="10,14,16,12">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="10">
+              <Button x:Name="ChatBack" Classes="icon" Content="‹" FontSize="20" Command="{Binding Chat.CloseCommand}" ToolTip.Tip="All friends" />
+              <Ellipse Grid.Column="1" Classes="status" Classes.online="{Binding Chat.Friend.IsOnline, FallbackValue=False}"
+                       Classes.away="{Binding Chat.Friend.IsAway, FallbackValue=False}" VerticalAlignment="Center" />
+              <StackPanel Grid.Column="2">
+                <TextBlock x:Name="ChatName" Text="{Binding Chat.Friend.NorseId}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="muted" Text="{Binding Chat.Friend.StatusText}" FontSize="12" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+              <Button Grid.Column="3" Classes="icon" Content="✕" Command="{Binding ToggleCommand}" ToolTip.Tip="Close" />
+            </Grid>
+          </Border>
+          <StackPanel DockPanel.Dock="Bottom" Margin="16,8,16,16" Spacing="8" DataContext="{Binding Chat}" x:DataType="vm:ChatViewModel">
+            <TextBlock Classes="bad" Text="{Binding Message}" FontSize="12" TextWrapping="Wrap"
+                       IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <TextBox x:Name="ChatBox" Text="{Binding Text}" PlaceholderText="Write a message" MaxLength="1000" TextWrapping="Wrap" MaxHeight="110">
+                <TextBox.KeyBindings>
+                  <KeyBinding Gesture="Enter" Command="{Binding SendCommand}" />
+                </TextBox.KeyBindings>
+              </TextBox>
+              <Button Grid.Column="1" Classes="quiet" Content="Send" VerticalAlignment="Bottom" Command="{Binding SendCommand}" />
+            </Grid>
+          </StackPanel>
+          <Panel DataContext="{Binding Chat}" x:DataType="vm:ChatViewModel">
+            <TextBlock Classes="muted" Text="Nothing written yet. Say hello." FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       IsVisible="{Binding IsEmpty, FallbackValue=False}" />
+            <ScrollViewer x:Name="ChatScroll" HorizontalScrollBarVisibility="Disabled" Padding="16,12,16,0">
+              <StackPanel VerticalAlignment="Bottom">
+                <Button Classes="link" Content="Earlier messages" HorizontalAlignment="Center" Margin="0,0,0,10"
+                        IsVisible="{Binding HasEarlier, FallbackValue=False}" Command="{Binding LoadEarlierCommand}" />
+                <ItemsControl x:Name="ChatMessages" ItemsSource="{Binding Messages}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ChatMessageViewModel">
+                      <Border Classes="bubble" Classes.mine="{Binding IsMine}">
+                        <StackPanel Spacing="2">
+                          <SelectableTextBlock Text="{Binding Text}" Foreground="{StaticResource Ink}" FontSize="13" TextWrapping="Wrap" />
+                          <TextBlock Classes="muted" Text="{Binding TimeText}" FontSize="10" HorizontalAlignment="Right" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </ScrollViewer>
+          </Panel>
+        </DockPanel>
+      </Panel>
+    </Border>
+
+    <!-- A message or a request that came while the player was looking at something else -->
+    <Button x:Name="FriendsNotice" Classes="quiet" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="240,22,0,0" Padding="16,11"
+            Background="#1C2420" BorderBrush="{StaticResource Amber}" BorderThickness="1"
+            Command="{Binding Friends.OpenNoticeCommand}"
+            IsVisible="{Binding Friends.Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}">
+      <TextBlock Text="{Binding Friends.Notice}" FontSize="13" FontWeight="SemiBold" MaxWidth="360" TextTrimming="CharacterEllipsis" />
+    </Button>
 
     <!-- The launcher's own settings -->
     <Border IsVisible="{Binding IsSettingsOpen}" Background="#99000000" />

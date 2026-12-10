@@ -208,6 +208,24 @@ none of it. The API is at `StoreSettings.DefaultApiUrl`, or `NORSEGAMES_API_URL`
 The label at the top of the page shows the player's own subscription ("Active", "Payment needed") and is hidden without
 one.
 
+## Friends
+
+Signed in, **Friends** in the sidebar opens a panel over the right side of the window (`Friends.cs`, `FriendsViewModel`):
+the player's own NorseID to give away, a box to add someone by theirs, requests to answer, who is online and what they
+play, and a conversation with each friend. A number on the button counts unread messages and requests; what is new also
+shows as a line at the top of the window, and on Windows the taskbar button lights up when the launcher is not in front.
+Everything is kept by the API (VaesenAPI/README.md, "Friends"); the launcher keeps nothing.
+
+While the player is signed in the launcher asks the API every 10 seconds (3 with a conversation open). That is also what
+shows them as **online**: Auth0 knows who signed in but not who is still there. Each time it says how long the keyboard
+and mouse have been untouched, in any program (`UserIdle.cs`); after 10 minutes friends see **Away**, and the first touch
+makes it **Online** again within about a second. Closing the launcher or signing out says goodbye, so friends see it at
+once; after a crash or a lost connection it takes 45 seconds.
+
+- Windows and macOS always know the idle time. Linux knows it under X11 and under GNOME on Wayland; on other Wayland
+  desktops only the launcher's own window counts, and a running game counts as being there.
+- A game controller is not keyboard or mouse: someone who only uses one shows as away after ten minutes.
+
 ## May the account play
 
 `ISubscriptionService` (an older name: it has nothing to do with the yearly subscription) answers whether the account may play a given game; that game's Play is disabled when it

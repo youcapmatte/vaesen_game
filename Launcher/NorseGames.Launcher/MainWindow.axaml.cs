@@ -1,6 +1,10 @@
+using System.Runtime.InteropServices;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 
 namespace NorseGames.Launcher;
 
@@ -12,15 +16,109 @@ public partial class MainWindow : Window
         DataContextChanged += (_, _) =>
         {
             if (DataContext is MainViewModel launcher)
+            {
                 launcher.PropertyChanged += OnLauncherChanged;
+                if (launcher.Friends is { } friends)
+                {
+                    friends.PropertyChanged += OnFriendsChanged;
+                    friends.Noticed += CallForAttention;
+                }
+            }
         };
         // Back from the browser, perhaps from a page where the subscription was changed.
         Activated += async (_, _) =>
         {
-            if (DataContext is MainViewModel launcher)
-                await launcher.ReturnedAsync();
+            if (DataContext is not MainViewModel launcher)
+                return;
+            if (launcher.Friends is { } friends)
+            {
+                friends.IsWindowActive = true;
+                await friends.SeenAsync();
+            }
+            await launcher.ReturnedAsync();
         };
+        Deactivated += (_, _) =>
+        {
+            if (DataContext is MainViewModel { Friends: { } friends })
+                friends.IsWindowActive = false;
+        };
+        AddHandler(PointerMovedEvent, (_, _) => OnTouched(), RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(KeyDownEvent, (_, _) => OnTouched(), RoutingStrategies.Tunnel, handledEventsToo: true);
     }
+
+    private void OnTouched()
+    {
+        if (DataContext is MainViewModel { Friends: { } friends })
+            friends.Touched();
+    }
+
+    private bool _saidGoodbye;
+
+    /// <summary>The window is gone at once; the launcher itself only when it has told the player's friends, which takes a moment.</summary>
+    protected override async void OnClosing(WindowClosingEventArgs e)
+    {
+        base.OnClosing(e);
+        if (e.Cancel || _saidGoodbye || e.CloseReason == WindowCloseReason.OSShutdown || DataContext is not MainViewModel { Friends.IsAvailable: true } launcher)
+            return;
+        e.Cancel = true;
+        _saidGoodbye = true;
+        Hide();
+        await launcher.CloseAsync();
+        Close();
+    }
+
+    private ChatViewModel? _chat;
+
+    /// <summary>A conversation that opens shows its last message, and is ready to type in.</summary>
+    private void OnFriendsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is not (nameof(FriendsViewModel.Chat) or nameof(FriendsViewModel.IsOpen)) || sender is not FriendsViewModel friends)
+            return;
+        if (_chat is not null)
+            _chat.Grew -= ScrollChat;
+        _chat = friends.Chat;
+        if (_chat is null || !friends.IsOpen)
+            return;
+        _chat.Grew += ScrollChat;
+        ScrollChat();
+        Dispatcher.UIThread.Post(() => ChatBox.Focus());
+    }
+
+    /// <summary>When the new message has its place in the window.</summary>
+    private void ScrollChat() => Dispatcher.UIThread.Post(() => ChatScroll.ScrollToEnd(), DispatcherPriority.Background);
+
+    private async void OnCopyNorseIdClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel { Friends: { } friends } || Clipboard is null)
+            return;
+        await Clipboard.SetTextAsync(friends.NorseId);
+        friends.IsMessageBad = false;
+        friends.Message = "Copied. Give it to a friend so they can add you.";
+    }
+
+    /// <summary>Something new while the player is in another window: the launcher's button on the taskbar lights up.</summary>
+    private void CallForAttention()
+    {
+        if (!OperatingSystem.IsWindows() || IsActive || TryGetPlatformHandle() is not { Handle: var handle } || handle == IntPtr.Zero)
+            return;
+        // The taskbar button, until the window is in front.
+        var flash = new FlashInfo { Size = (uint)Marshal.SizeOf<FlashInfo>(), Window = handle, Flags = 2 | 12, Count = 3 };
+        FlashWindowEx(ref flash);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FlashInfo
+    {
+        public uint Size;
+        public IntPtr Window;
+        public uint Flags;
+        public uint Count;
+        public uint Timeout;
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool FlashWindowEx(ref FlashInfo info);
 
     /// <summary>A form that opens is ready to type in: the cursor is in its first box that is still empty.</summary>
     private void OnLauncherChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
