@@ -275,7 +275,10 @@ Not done yet:
   `Web\common\server\launcher\launcher.ts` need the new names. Until then pass `-Version` to the script; a download
   under the old name still installs as Norse Games.
 - Norse Games has no icon of its own: the window, the exe and the Start menu entry use Vaesen's (`Assets\vaesen.ico`).
-- Game pictures are built in: a new game shows its first letter until the catalog can point to art on the host.
+- Game and shop pictures are built in (`Assets/Games/{game id}.png`, `Assets/Products/{product id}.png`; `Art/draw.py` draws
+  them): a new game or product shows its first letter until the catalog can point to art on the host.
+- A game with `"comingSoon": true` in the catalog is shown with its shop and has nothing to install (launcher 0.5.0 and later;
+  older ones say they could not check it for updates). Valhalla is one: a name and pictures, not a game.
 
 - The Linux build was run on Ubuntu 24.04 in a container on 2026-12-10 (the tests; installing, updating and starting
   the game; a sign-in; `secret-tool`). A browser saves it without the executable bit: `chmod +x` it once. It has no

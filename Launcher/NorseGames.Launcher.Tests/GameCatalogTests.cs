@@ -132,5 +132,6 @@ public class GameCatalogTests
         var catalog = GameCatalog.FromJson(File.ReadAllText(Path.Combine(directory, "Catalog", "live.json")));
         Assert.Equal("live", catalog.Channel);
         Assert.Equal(LegacyVaesenLauncher.Game.HostPath, catalog.Find(LegacyVaesenLauncher.Game.Id)!.HostPath);
+        Assert.Equal([("vaesen", false), ("valhalla", true)], catalog.GamesFor(GamePlatform.Current).Select(game => (game.Id, game.ComingSoon)));
     }
 }

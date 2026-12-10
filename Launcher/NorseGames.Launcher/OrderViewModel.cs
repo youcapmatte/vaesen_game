@@ -83,6 +83,7 @@ public sealed class OfferedMysteryViewModel(StoreItemViewModel mystery, StoreOff
 {
     public string Name => mystery.Name;
     public string Initial => mystery.Initial;
+    public Avalonia.Media.Imaging.Bitmap? Picture => mystery.Picture;
     public StoreOfferState State => offered.State;
 
     /// <summary>The player has it, or gets it as soon as they subscribe.</summary>

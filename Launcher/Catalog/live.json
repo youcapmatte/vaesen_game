@@ -10,6 +10,15 @@
       "platforms": [ "Win64", "Linux", "Mac" ],
       "sortOrder": 1,
       "visible": true
+    },
+    {
+      "id": "valhalla",
+      "name": "Valhalla",
+      "tagline": "Earn your place in Odin's hall",
+      "platforms": [],
+      "sortOrder": 2,
+      "visible": true,
+      "comingSoon": true
     }
   ]
 }

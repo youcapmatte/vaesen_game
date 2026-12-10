@@ -23,7 +23,7 @@ public sealed record StoreSettings
 }
 
 /// <summary>One thing the store sells, as it stands for the signed-in player.</summary>
-/// <param name="Kind">"Game", "Mystery" or "Subscription".</param>
+/// <param name="Kind">"Game", "Mystery", "Adventure" or "Subscription".</param>
 /// <param name="GameId">The game it is, or belongs to: the game's id in the catalog.</param>
 /// <param name="Requires">The ids of the products the player must own first.</param>
 /// <param name="Amount">The price in the currency's smallest unit (2999 = 29.99), or null when it has none.</param>
@@ -31,8 +31,9 @@ public sealed record StoreSettings
 /// <param name="Subscription">The player's own subscription, when the product is one and they have it.</param>
 /// <param name="Offer">For a subscription the player does not have: what it would bring them.</param>
 /// <param name="IncludedFrom">For a mystery the player lacks: when their subscription brings it.</param>
+/// <param name="ComingSoon">Announced but not out: it has a price and cannot be bought yet.</param>
 public sealed record StoreProduct(string Id, string Name, string Description, string Kind, string GameId, IReadOnlyList<string> Requires, long? Amount, string? Currency, bool Owned,
-    string? Interval = null, StoreSubscription? Subscription = null, StoreOffer? Offer = null, DateTimeOffset? IncludedFrom = null)
+    string? Interval = null, StoreSubscription? Subscription = null, StoreOffer? Offer = null, DateTimeOffset? IncludedFrom = null, bool ComingSoon = false)
 {
     /// <summary>The price as the player reads it, e.g. "€29.99" or "€59.00 / year". Empty without a price.</summary>
     public string PriceText => MoneyText.Length > 0 && Interval is { Length: > 0 } ? $"{MoneyText} / {Interval}" : MoneyText;
@@ -156,7 +157,8 @@ public sealed class StoreClient(StoreSettings settings, HttpClient http, Func<Ca
                 Text(p, "interval"),
                 p.TryGetProperty("subscription", out var subscription) && subscription.ValueKind == JsonValueKind.Object ? Subscription(subscription) : null,
                 p.TryGetProperty("offer", out var offer) && offer.ValueKind == JsonValueKind.Object ? Offer(offer) : null,
-                Date(p, "includedFrom")));
+                Date(p, "includedFrom"),
+                p.TryGetProperty("comingSoon", out var coming) && coming.ValueKind == JsonValueKind.True));
         }
         return new StoreListing(result.TryGetProperty("open", out var open) && open.ValueKind == JsonValueKind.True, products);
     }

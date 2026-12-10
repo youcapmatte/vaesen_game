@@ -20,6 +20,8 @@ public enum GameState
     /// <summary>The game is running.</summary>
     Running,
     Failed,
+    /// <summary>The game is announced but not out: there is nothing to install.</summary>
+    ComingSoon,
 }
 
 /// <summary>One game in the launcher: its page, and its entry in the list of games.</summary>
@@ -72,6 +74,14 @@ public partial class GameViewModel(
 
     [ObservableProperty] private bool _hasStoreItems;
     [ObservableProperty] private bool _hasShopAddOns;
+
+    /// <summary>Over the add-ons: what this game calls them ("MYSTERIES", "ADVENTURES").</summary>
+    [ObservableProperty] private string _shopAddOnsTitle = "";
+
+    /// <summary>The shop has something that can be bought, so it says how paying works.</summary>
+    [ObservableProperty] private bool _hasStoreItemsForSale;
+
+    public bool IsOut => !game.ComingSoon;
 
     /// <summary>The page shows the game's shop instead of the game.</summary>
     [ObservableProperty]
@@ -135,13 +145,17 @@ public partial class GameViewModel(
         SubscriptionText = IsSubscriptionActive ? "Active" : subscription is { IsPaymentNeeded: true } ? "Payment needed" : "";
         HasStoreItems = StoreItems.Count > 0;
         HasShopAddOns = ShopAddOns.Count > 0;
+        ShopAddOnsTitle = ShopAddOns.FirstOrDefault()?.Product.Kind is not { Length: > 0 } kind ? ""
+            : (kind.EndsWith('y') ? kind[..^1] + "ies" : kind + "s").ToUpperInvariant();
+        HasStoreItemsForSale = StoreItems.Any(item => !item.IsComingSoon);
         ShopNotice = "";
         IsShopAvailable = HasStoreItems;
         if (!HasStoreItems)
             IsShopOpen = false;
 
         var toAdd = ShopAddOns.Count(item => !item.IsOwned);
-        ShopPrompt = ShopGames.FirstOrDefault(item => !item.IsOwned) is { } unowned ? unowned.Name + " is not in your library yet."
+        ShopPrompt = HasStoreItems && !HasStoreItemsForSale ? "See what is coming to " + game.Name + "."
+            : ShopGames.FirstOrDefault(item => !item.IsOwned) is { } unowned ? unowned.Name + " is not in your library yet."
             : toAdd == 1 ? "1 more mystery to play."
             : toAdd > 1 ? toAdd + " more mysteries to play."
             : "";
@@ -166,6 +180,7 @@ public partial class GameViewModel(
         GameState.UpdateAvailable => "Update",
         GameState.Running => "Playing",
         GameState.Failed => "Retry",
+        GameState.ComingSoon => "Coming soon",
         _ => "Play",
     };
 
@@ -177,6 +192,7 @@ public partial class GameViewModel(
         GameState.UpdateAvailable => "Update available",
         GameState.Working => "Updating…",
         GameState.Running => "Playing",
+        GameState.ComingSoon => "Coming soon",
         _ => _installed is null ? "Not installed" : InstalledVersionText,
     };
 
@@ -206,6 +222,12 @@ public partial class GameViewModel(
     /// <summary>Asks whether the account may play and compares what is installed with what is published.</summary>
     public async Task RefreshAsync()
     {
+        if (game.ComingSoon)
+        {
+            Show(GameState.ComingSoon, "Coming soon", $"{game.Name} is not out yet. You will be able to install it here.");
+            return;
+        }
+
         State = GameState.Checking;
         StatusText = "Checking for updates…";
         DetailText = "";

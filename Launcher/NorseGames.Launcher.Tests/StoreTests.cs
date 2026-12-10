@@ -121,7 +121,7 @@ public class StoreTests
                  {"productId":"dance","state":"Included","releasedAt":null,"includedFrom":null},
                  {"productId":"wolf","state":"Later","releasedAt":"2026-12-03T12:00:00Z","includedFrom":"2027-03-03T12:00:00Z"},
                  {"productId":"odd","state":"SomethingNew"}]}},
-              {"id":"unpriced","name":"Later","kind":"Mystery","gameId":"vaesen","amount":null,"currency":null,"owned":false,"includedFrom":"2027-03-03T12:00:00Z"}]},
+              {"id":"unpriced","name":"Later","kind":"Mystery","gameId":"vaesen","amount":null,"currency":null,"owned":false,"includedFrom":"2027-03-03T12:00:00Z","comingSoon":true}]},
              "errorMessage":"","errorCode":null}
             """));
 
@@ -132,6 +132,7 @@ public class StoreTests
         Assert.Equal(new StoreProduct("vaesen", "Vaesen", "The base game.", "Game", "vaesen", store.Products[0].Requires, 2999, "eur", true), store.Products[0]);
         Assert.Empty(store.Products[0].Requires);
         Assert.Equal(["vaesen", "dance"], store.Products[1].Requires);
+        Assert.Equal([false, false, false, true], store.Products.Select(p => p.ComingSoon));
         Assert.Equal(("€9.99", false), (store.Products[1].PriceText, store.Products[1].Owned));
         Assert.Equal("€59.00 / year", store.Products[2].PriceText);
         Assert.Equal(new StoreSubscription(StoreSubscriptionState.PastDue, true, new DateTimeOffset(2027, 12, 10, 12, 0, 0, TimeSpan.Zero)), store.Products[2].Subscription);
@@ -201,13 +202,13 @@ public class StoreTests
 
     // ---- The window ---------------------------------------------------------------------------------------
 
-    private static async Task<(MainWindow Window, MainViewModel Launcher, FakeSignInService Service, List<Uri> Opened)> OpenSignedInAsync(TestGame game, FakeStore store)
+    private static async Task<(MainWindow Window, MainViewModel Launcher, FakeSignInService Service, List<Uri> Opened)> OpenSignedInAsync(TestGame game, FakeStore store, params GameDefinition[] more)
     {
         var service = new FakeSignInService();
         var opened = new List<Uri>();
         var account = new AccountService(service.Settings(), new MemoryCredentialStore(), Http, address => service.Browse(address));
         var launcher = new MainViewModel(game.Settings(), new PlaceholderSubscriptionService(), () => { },
-            games: [game.Game], account: account, store: store, openBrowser: opened.Add)
+            games: [game.Game, .. more], account: account, store: store, openBrowser: opened.Add)
         {
             PaymentPollInterval = TimeSpan.FromMilliseconds(40),
         };
@@ -588,6 +589,57 @@ public class StoreTests
         // Signed out there is no shop to reach.
         launcher.SignOutCommand.Execute(null);
         await WaitForAsync(() => !page.IsShopAvailable);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task A_game_that_is_coming_shows_its_shop_and_has_nothing_to_install_or_buy()
+    {
+        using var game = new TestGame();
+        var store = new FakeStore();
+        StoreProduct Coming(string id, string name, string description, string kind = "Adventure") =>
+            new(id, name, description, kind, "valhalla", kind == "Game" ? [] : ["valhalla"], kind == "Game" ? 2900 : 999, "eur", false, ComingSoon: true);
+        store.More.AddRange(
+        [
+            Coming("valhalla", "Valhalla", "The base game. Lead your warband from a burning shore to the gates of Odin's hall.", "Game"),
+            Coming("valhalla-longship-of-the-dead", "The Longship of the Dead", "A ship with no living crew drifts into the fjord, and it has come for your jarl."),
+            Coming("valhalla-wolfs-chain", "The Wolf's Chain", "The chain that holds Fenrir has lost a link. Find it before the next red moon."),
+            Coming("valhalla-serpents-tide", "The Serpent's Tide", "The boats no longer come home. Something is coiled around the islands."),
+            Coming("valhalla-roots-of-yggdrasil", "The Roots of Yggdrasil", "The world tree is withering. Find what gnaws at its roots."),
+            Coming("valhalla-forge-of-surt", "The Forge of Surt", "The mountains of the south burn. Steal the fire giant's sword before he draws it."),
+            new("vaesen-dance-of-dreams", "The Dance of Dreams", "A guest of the Witch Cat Inn lies buried, and will not lie still.", "Mystery", "vaesen", ["vaesen"], 999, "eur", false),
+        ]);
+        var (window, launcher, service, _) = await OpenSignedInAsync(game, store,
+            new GameDefinition { Id = "valhalla", Name = "Valhalla", Tagline = "Earn your place in Odin's hall", SortOrder = 2, ComingSoon = true });
+        using var __ = service;
+
+        // Vaesen's own shop: its mysteries have pictures. A product without one keeps its letter.
+        launcher.SelectedGame.ShowShopCommand.Execute(null);
+        Assert.Equal("MYSTERIES", launcher.SelectedGame.ShopAddOnsTitle);
+        Assert.All(launcher.SelectedGame.ShopAddOns, item => Assert.NotNull(item.Picture));
+        Assert.Null(ProductPicture.For("no-such-product"));
+        Assert.Null(ProductPicture.For("../Games/vaesen"));
+        window.Height = 1000;
+        Screenshot(window, "40-vaesen-shop-pictures");
+
+        var page = launcher.Games[1];
+        launcher.SelectedGame = page;
+        await page.RefreshAsync();
+        Assert.Equal((GameState.ComingSoon, "Coming soon", "Coming soon"), (page.State, page.PrimaryText, page.ListStatusText));
+        Assert.False(page.PrimaryCommand.CanExecute(null));
+        Assert.Equal("See what is coming to Valhalla.", page.ShopPrompt);
+        Screenshot(window, "41-valhalla");
+
+        page.ShowShopCommand.Execute(null);
+        Assert.Equal(("ADVENTURES", 5, false), (page.ShopAddOnsTitle, page.ShopAddOns.Count, page.HasStoreItemsForSale));
+        Assert.Equal(("€29.00", "Coming soon"), (page.ShopGames[0].PriceText, page.ShopGames[0].Note));
+        Assert.All(page.StoreItems, item =>
+        {
+            Assert.NotNull(item.Picture);
+            Assert.True(item is { IsComingSoon: true, IsBuyVisible: false, IsLocked: false });
+            Assert.False(item.BuyCommand.CanExecute(null));
+        });
+        Screenshot(window, "42-valhalla-shop");
         window.Close();
     }
 

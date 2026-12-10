@@ -104,6 +104,7 @@
       <Setter Property="Padding" Value="18" />
     </Style>
     <Style Selector="Border.art">
+      <Setter Property="ClipToBounds" Value="True" />
       <Setter Property="CornerRadius" Value="6" />
       <Setter Property="Background">
         <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
@@ -269,14 +270,17 @@
                              Text="{Binding SubscriptionText}" FontWeight="SemiBold" VerticalAlignment="Center" />
                 </StackPanel>
               </Border>
-              <Button Classes="quiet" Content="Options" Command="{Binding ToggleSettingsCommand}" />
+              <Button Classes="quiet" Content="Options" Command="{Binding ToggleSettingsCommand}" IsVisible="{Binding IsOut}" />
             </StackPanel>
           </Grid>
 
           <!-- Middle: title, and what the shop has for this player -->
           <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="24" IsVisible="{Binding IsGamePageOpen}">
             <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="10">
-              <TextBlock x:Name="GameTitle" Text="{Binding Title}" FontFamily="{StaticResource TitleFont}" FontSize="92" LetterSpacing="14" />
+              <!-- A long name gets smaller rather than cut off. -->
+              <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
+                <TextBlock x:Name="GameTitle" Text="{Binding Title}" FontFamily="{StaticResource TitleFont}" FontSize="92" LetterSpacing="14" />
+              </Viewbox>
               <TextBlock Classes="muted" Text="{Binding Tagline}" FontSize="18" LetterSpacing="2" Margin="6,0,0,0" />
             </StackPanel>
 
@@ -317,8 +321,12 @@
                     <Border Classes="card" Margin="0,0,0,2">
                       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="22">
                         <Border Grid.Column="0" Classes="art" Width="170" Height="120">
-                          <TextBlock Text="{Binding Initial}" FontFamily="{StaticResource TitleFont}" FontSize="72" Foreground="{StaticResource Amber}"
-                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                          <Panel>
+                            <!-- The letter shows where a product has no picture. -->
+                            <TextBlock Text="{Binding Initial}" FontFamily="{StaticResource TitleFont}" FontSize="72" Foreground="{StaticResource Amber}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Image Source="{Binding Picture}" Stretch="UniformToFill" />
+                          </Panel>
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
                           <TextBlock Classes="muted" Text="{Binding KindText}" FontSize="11" LetterSpacing="2" />
@@ -327,6 +335,8 @@
                         </StackPanel>
                         <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="8" Width="190">
                           <TextBlock Text="{Binding PriceText}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding IsBuyVisible}" />
+                          <TextBlock Text="{Binding PriceText}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding IsComingSoon}" />
+                          <TextBlock Text="Coming soon" Foreground="{StaticResource Amber}" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding IsComingSoon}" />
                           <Button Classes="quiet" Content="Buy now" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="14,11"
                                   Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
                                   Command="{Binding BuyCommand}" IsVisible="{Binding IsBuyVisible}" />
@@ -385,7 +395,7 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
 
-              <TextBlock Classes="muted" Text="MYSTERIES" FontSize="11" LetterSpacing="2" Margin="2,6,0,-4" IsVisible="{Binding HasShopAddOns}" />
+              <TextBlock Classes="muted" Text="{Binding ShopAddOnsTitle}" FontSize="11" LetterSpacing="2" Margin="2,6,0,-4" IsVisible="{Binding HasShopAddOns}" />
               <ItemsControl x:Name="ShopAddOns" ItemsSource="{Binding ShopAddOns}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate>
@@ -396,10 +406,14 @@
                   <DataTemplate x:DataType="vm:StoreItemViewModel">
                     <Border Classes="card" Width="272" Margin="0,0,16,16" Padding="0" ClipToBounds="True">
                       <StackPanel>
-                        <Border Classes="art" Height="96" CornerRadius="8,8,0,0">
+                        <Border Classes="art" Height="96" CornerRadius="7,7,0,0">
                           <Grid>
-                            <TextBlock Text="{Binding Initial}" FontFamily="{StaticResource TitleFont}" FontSize="60" Foreground="{StaticResource Amber}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Panel>
+                              <!-- The letter shows where a product has no picture. -->
+                              <TextBlock Text="{Binding Initial}" FontFamily="{StaticResource TitleFont}" FontSize="60" Foreground="{StaticResource Amber}"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+                              <Image Source="{Binding Picture}" Stretch="UniformToFill" />
+                            </Panel>
                             <Border Background="#B3000000" IsVisible="{Binding IsLocked}">
                               <TextBlock Text="{Binding LockText}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
                                          TextWrapping="Wrap" TextAlignment="Center" Margin="14,0" />
@@ -420,6 +434,8 @@
                             <Button Grid.Column="1" Classes="quiet" Content="Buy"
                                     Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold" Padding="22,8"
                                     Command="{Binding BuyCommand}" IsVisible="{Binding IsBuyVisible}" />
+                            <TextBlock Grid.Column="1" Text="Coming soon" Foreground="{StaticResource Amber}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       IsVisible="{Binding IsComingSoon}" />
                           </Grid>
                           <StackPanel Spacing="6" IsVisible="{Binding IsBuying}">
                             <TextBlock Classes="muted" Text="Pay in your browser, then come back here." FontSize="12" TextWrapping="Wrap" />
@@ -434,7 +450,7 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
 
-              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="2,0,0,8" IsVisible="{Binding HasStoreItems}"
+              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="2,0,0,8" IsVisible="{Binding HasStoreItemsForSale}"
                          Text="Payment is made on Stripe's page in your browser. The launcher never sees your card." />
             </StackPanel>
           </ScrollViewer>
@@ -549,8 +565,12 @@
                     <StackPanel Spacing="8">
                       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                         <Border Grid.Column="0" Classes="art" Width="40" Height="40" VerticalAlignment="Top">
-                          <TextBlock Text="{Binding Initial}" FontFamily="{StaticResource TitleFont}" FontSize="24" Foreground="{StaticResource Amber}"
-                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                          <Panel>
+                            <!-- The letter shows where a product has no picture. -->
+                            <TextBlock Text="{Binding Initial}" FontFamily="{StaticResource TitleFont}" FontSize="24" Foreground="{StaticResource Amber}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Image Source="{Binding Picture}" Stretch="UniformToFill" />
+                          </Panel>
                         </Border>
                         <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                           <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap" />

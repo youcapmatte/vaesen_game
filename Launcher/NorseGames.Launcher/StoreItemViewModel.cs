@@ -21,6 +21,7 @@ public partial class StoreItemViewModel(StoreProduct product, bool storeOpen, st
 
     /// <summary>Under the name: what it is, or what it needs first.</summary>
     public string Note { get; } = product.Owned ? "In your library"
+        : product.ComingSoon ? "Coming soon"
         : requiredName is not null ? "Needs " + requiredName
         : product.Kind;
 
@@ -61,7 +62,12 @@ public partial class StoreItemViewModel(StoreProduct product, bool storeOpen, st
     /// <summary>Over the name on its card in the shop.</summary>
     public string KindText => IsGame ? "BASE GAME" : IsSubscription ? "YEARLY SUBSCRIPTION" : product.Kind.ToUpperInvariant();
 
-    /// <summary>The first letter of the name, for the card's picture until the product has one of its own.</summary>
+    public Avalonia.Media.Imaging.Bitmap? Picture => ProductPicture.For(product.Id);
+
+    /// <summary>Announced but not out: shown with its price, and cannot be bought.</summary>
+    public bool IsComingSoon => product is { ComingSoon: true, Owned: false };
+
+    /// <summary>The first letter of the name, for a product without a picture.</summary>
     public string Initial => product.Name.TrimStart().StartsWith("The ", StringComparison.OrdinalIgnoreCase) && product.Name.Trim().Length > 4
         ? product.Name.Trim()[4..5].ToUpperInvariant()
         : product.Name.Trim()[..Math.Min(1, product.Name.Trim().Length)].ToUpperInvariant();
@@ -70,7 +76,7 @@ public partial class StoreItemViewModel(StoreProduct product, bool storeOpen, st
     /// Something else has to be bought first. Also a mystery that is owned: a subscription can bring a follow-up to
     /// a mystery the player does not have.
     /// </summary>
-    public bool IsLocked => requiredName is not null;
+    public bool IsLocked => requiredName is not null && !IsComingSoon;
     public string LockText => requiredName is null ? "" : product.Owned ? $"Needs {requiredName} to play" : "Needs " + requiredName;
 
     public string BuyText { get; } = product.PriceText.Length > 0 ? "Buy  " + product.PriceText : "Buy";
@@ -84,9 +90,9 @@ public partial class StoreItemViewModel(StoreProduct product, bool storeOpen, st
     /// <summary>Why buying did not work, or empty.</summary>
     [ObservableProperty] private string _message = "";
 
-    public bool CanBuy => !product.Owned && storeOpen && product.Amount is not null && requiredName is null && !IsBuying;
+    public bool CanBuy => !product.Owned && !product.ComingSoon && storeOpen && product.Amount is not null && requiredName is null && !IsBuying;
 
-    public bool IsBuyVisible => !product.Owned && !IsBuying && requiredName is null;
+    public bool IsBuyVisible => !product.Owned && !product.ComingSoon && !IsBuying && requiredName is null;
 
     /// <summary>Cancelled when the player stops waiting.</summary>
     public CancellationToken BeginWaiting()

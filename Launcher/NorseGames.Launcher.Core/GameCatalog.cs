@@ -28,10 +28,12 @@ public sealed record GameDefinition
     public int SortOrder { get; init; }
     /// <summary>A game that is in the catalog but not shown yet.</summary>
     public bool Visible { get; init; } = true;
+    /// <summary>Announced but not out: the launcher shows it and its shop, and has nothing to install.</summary>
+    public bool ComingSoon { get; init; }
 
     public bool Equals(GameDefinition? other) =>
         other is not null && Id == other.Id && Name == other.Name && Tagline == other.Tagline && HostPath == other.HostPath
-        && SortOrder == other.SortOrder && Visible == other.Visible && Platforms.SequenceEqual(other.Platforms);
+        && SortOrder == other.SortOrder && Visible == other.Visible && ComingSoon == other.ComingSoon && Platforms.SequenceEqual(other.Platforms);
 
     public override int GetHashCode() => HashCode.Combine(Id, Name, HostPath);
 }
