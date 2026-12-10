@@ -63,6 +63,68 @@
       <Setter Property="CornerRadius" Value="6" />
     </Style>
 
+    <!-- The field being typed in is marked in the launcher's own colour, not the system's accent (which may be red). -->
+    <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
+      <Setter Property="BorderBrush" Value="{StaticResource Amber}" />
+    </Style>
+    <Style Selector="ComboBox:focus-visible /template/ Border#Background">
+      <Setter Property="BorderBrush" Value="{StaticResource Amber}" />
+    </Style>
+
+    <Style Selector="Button.tab">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource InkMuted}" />
+      <Setter Property="Padding" Value="2,8" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="LetterSpacing" Value="2" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="BorderThickness" Value="0,0,0,2" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.tab:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource Ink}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.tab.selected">
+      <Setter Property="Foreground" Value="{StaticResource Ink}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Amber}" />
+    </Style>
+    <Style Selector="Button.tab.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{StaticResource Amber}" />
+    </Style>
+
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="#CC0D1311" />
+      <Setter Property="BorderBrush" Value="#1FFFFFFF" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="18" />
+    </Style>
+    <Style Selector="Border.art">
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Background">
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Offset="0" Color="#3A2F17" />
+          <GradientStop Offset="1" Color="#131C18" />
+        </LinearGradientBrush>
+      </Setter>
+    </Style>
+
+    <Style Selector="Button.link">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource Amber}" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#F0C36A" />
+    </Style>
+
     <Style Selector="Ellipse.dot">
       <Setter Property="Fill" Value="{StaticResource Bad}" />
     </Style>
@@ -114,6 +176,28 @@
           </StackPanel>
 
           <StackPanel DockPanel.Dock="Bottom" Spacing="10">
+            <!-- The player's account -->
+            <StackPanel x:Name="AccountArea" IsVisible="{Binding IsAccountAvailable}" Spacing="8" Margin="0,0,0,8">
+              <StackPanel IsVisible="{Binding IsSignedOut}" Spacing="8">
+                <Button x:Name="SignInButton" Classes="quiet" Content="Sign in" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                        Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
+                        Command="{Binding ShowSignInCommand}" />
+                <Button x:Name="SignUpButton" Classes="quiet" Content="Create account" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                        Command="{Binding ShowSignUpCommand}" />
+              </StackPanel>
+              <StackPanel IsVisible="{Binding IsSignedIn}" Spacing="2">
+                <TextBlock Classes="muted" Text="SIGNED IN AS" FontSize="11" LetterSpacing="2" Margin="8,0,0,2" />
+                <TextBlock x:Name="AccountName" Text="{Binding AccountName}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="8,0" />
+                <TextBlock Classes="muted" Text="{Binding AccountEmail}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="8,0"
+                           IsVisible="{Binding AccountEmail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <Button Classes="quiet" Content="Sign out" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,8,0,0"
+                        Command="{Binding SignOutCommand}" />
+              </StackPanel>
+              <TextBlock x:Name="AccountNotice" Classes="muted" Text="{Binding AccountNotice}" FontSize="12" TextWrapping="Wrap" Margin="8,0"
+                         IsVisible="{Binding AccountNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <TextBlock x:Name="AccountMessage" Text="{Binding AccountMessage}" Foreground="{StaticResource Bad}" FontSize="12" TextWrapping="Wrap" Margin="8,0"
+                         IsVisible="{Binding AccountMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
             <Button Classes="quiet" Content="Settings" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                     Command="{Binding ToggleSettingsCommand}" />
             <TextBlock Classes="muted" Text="{Binding LauncherVersionText}" FontSize="12" HorizontalAlignment="Center" />
@@ -169,27 +253,194 @@
 
         <Grid RowDefinitions="Auto,*,Auto" Margin="40,28,40,32">
 
-          <!-- Top: subscription and the game's options -->
-          <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="12">
-            <Border Background="#1FFFFFFF" CornerRadius="6" Padding="14,8">
-              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <TextBlock Classes="muted" Text="Subscription" VerticalAlignment="Center" />
-                <Ellipse Classes="dot" Classes.active="{Binding IsSubscriptionActive}" Width="8" Height="8" VerticalAlignment="Center" />
-                <TextBlock x:Name="SubscriptionStatus" Classes="subscription" Classes.active="{Binding IsSubscriptionActive}"
-                           Text="{Binding SubscriptionText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <!-- Top: the page's two sides, subscription and the game's options -->
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <StackPanel x:Name="PageTabs" Grid.Column="0" Orientation="Horizontal" Spacing="22" VerticalAlignment="Center" IsVisible="{Binding IsShopAvailable}">
+              <Button x:Name="GameTab" Classes="tab" Classes.selected="{Binding IsGamePageOpen}" Content="GAME" Command="{Binding ShowGameCommand}" />
+              <Button x:Name="ShopTab" Classes="tab" Classes.selected="{Binding IsShopOpen}" Content="SHOP" Command="{Binding ShowShopCommand}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="12">
+              <Border x:Name="SubscriptionPill" Background="#1FFFFFFF" CornerRadius="6" Padding="14,8"
+                      IsVisible="{Binding SubscriptionText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <TextBlock Classes="muted" Text="Subscription" VerticalAlignment="Center" />
+                  <Ellipse Classes="dot" Classes.active="{Binding IsSubscriptionActive}" Width="8" Height="8" VerticalAlignment="Center" />
+                  <TextBlock x:Name="SubscriptionStatus" Classes="subscription" Classes.active="{Binding IsSubscriptionActive}"
+                             Text="{Binding SubscriptionText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
+              </Border>
+              <Button Classes="quiet" Content="Options" Command="{Binding ToggleSettingsCommand}" />
+            </StackPanel>
+          </Grid>
+
+          <!-- Middle: title, and what the shop has for this player -->
+          <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="24" IsVisible="{Binding IsGamePageOpen}">
+            <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="10">
+              <TextBlock x:Name="GameTitle" Text="{Binding Title}" FontFamily="{StaticResource TitleFont}" FontSize="92" LetterSpacing="14" />
+              <TextBlock Classes="muted" Text="{Binding Tagline}" FontSize="18" LetterSpacing="2" Margin="6,0,0,0" />
+            </StackPanel>
+
+            <Border x:Name="ShopPrompt" Grid.Column="1" Width="250" VerticalAlignment="Center"
+                    IsVisible="{Binding ShopPrompt, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                    Background="#B30A0E0D" BorderBrush="#33D9A441" BorderThickness="1" CornerRadius="8" Padding="16,14">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="muted" Text="SHOP" FontSize="11" LetterSpacing="2" />
+                <TextBlock Text="{Binding ShopPrompt}" FontSize="14" TextWrapping="Wrap" />
+                <Button Classes="quiet" Content="Open the shop" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                        Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
+                        Command="{Binding ShowShopCommand}" />
               </StackPanel>
             </Border>
-            <Button Classes="quiet" Content="Options" Command="{Binding ToggleSettingsCommand}" />
-          </StackPanel>
+          </Grid>
 
-          <!-- Middle: title -->
-          <StackPanel Grid.Row="1" VerticalAlignment="Center" Spacing="10">
-            <TextBlock x:Name="GameTitle" Text="{Binding Title}" FontFamily="{StaticResource TitleFont}" FontSize="92" LetterSpacing="14" />
-            <TextBlock Classes="muted" Text="{Binding Tagline}" FontSize="18" LetterSpacing="2" Margin="6,0,0,0" />
-          </StackPanel>
+          <!-- The shop: the game, and the mysteries to add to it -->
+          <ScrollViewer x:Name="ShopPage" Grid.Row="1" Grid.RowSpan="2" Margin="0,18,-14,-10" Padding="0,0,14,0"
+                        IsVisible="{Binding IsShopOpen}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="14">
+              <Border x:Name="ShopNotice" Classes="card" IsVisible="{Binding ShopNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <StackPanel Spacing="10" HorizontalAlignment="Left">
+                  <TextBlock Text="{Binding ShopNotice}" FontSize="16" FontWeight="SemiBold" />
+                  <TextBlock Classes="muted" Text="Nothing has changed in your library. Try again in a moment." FontSize="13" />
+                  <Button Classes="quiet" Content="Try again" HorizontalAlignment="Left" Command="{Binding RetryShopCommand}" />
+                </StackPanel>
+              </Border>
+              <Border x:Name="ShopClosed" Classes="card" Padding="18,12" BorderBrush="#33D9A441" IsVisible="{Binding IsShopClosed}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                  <TextBlock Text="The shop is closed right now: you can look, but nothing can be bought." VerticalAlignment="Center"
+                             FontSize="13" TextWrapping="Wrap" />
+                  <Button Grid.Column="1" Classes="quiet" Content="Try again" Command="{Binding RetryShopCommand}" />
+                </Grid>
+              </Border>
+              <ItemsControl x:Name="ShopGames" ItemsSource="{Binding ShopGames}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:StoreItemViewModel">
+                    <Border Classes="card" Margin="0,0,0,2">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="22">
+                        <Border Grid.Column="0" Classes="art" Width="170" Height="120">
+                          <TextBlock Text="{Binding Initial}" FontFamily="{StaticResource TitleFont}" FontSize="72" Foreground="{StaticResource Amber}"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
+                          <TextBlock Classes="muted" Text="{Binding KindText}" FontSize="11" LetterSpacing="2" />
+                          <TextBlock Text="{Binding Name}" FontFamily="{StaticResource TitleFont}" FontSize="30" />
+                          <TextBlock Classes="muted" Text="{Binding Description}" FontSize="13" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="8" Width="190">
+                          <TextBlock Text="{Binding PriceText}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding IsBuyVisible}" />
+                          <Button Classes="quiet" Content="Buy now" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="14,11"
+                                  Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
+                                  Command="{Binding BuyCommand}" IsVisible="{Binding IsBuyVisible}" />
+                          <TextBlock Text="✓  In your library" Foreground="{StaticResource Good}" FontWeight="SemiBold" HorizontalAlignment="Right"
+                                     IsVisible="{Binding IsOwned}" />
+                        <StackPanel Spacing="6" IsVisible="{Binding IsBuying}">
+                          <TextBlock Classes="muted" Text="Pay in your browser, then come back here." FontSize="12" TextWrapping="Wrap" />
+                          <Button Classes="quiet" Content="Cancel" HorizontalAlignment="Left" Command="{Binding CancelBuyCommand}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding Message}" Foreground="{StaticResource Bad}" FontSize="12" TextWrapping="Wrap"
+                                   IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <ItemsControl x:Name="ShopSubscriptions" ItemsSource="{Binding ShopSubscriptions}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:StoreItemViewModel">
+                    <Border Classes="card" BorderBrush="#66D9A441" Margin="0,0,0,2">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="22">
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="6">
+                          <TextBlock Text="{Binding KindText}" Foreground="{StaticResource Amber}" FontSize="11" LetterSpacing="2" />
+                          <TextBlock Text="{Binding Name}" FontFamily="{StaticResource TitleFont}" FontSize="26" />
+                          <TextBlock Classes="muted" Text="{Binding Description}" FontSize="13" TextWrapping="Wrap" />
+                          <TextBlock Classes="muted" Text="Renews every year until you cancel. What you got during a year stays yours." FontSize="12" TextWrapping="Wrap"
+                                     IsVisible="{Binding !IsOwned}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="8" Width="190">
+                          <TextBlock Text="{Binding PriceText}" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding !IsOwned}" />
+                          <TextBlock Classes="muted" Text="{Binding CatchUpText}" FontSize="12" TextWrapping="Wrap" TextAlignment="Right" HorizontalAlignment="Right"
+                                     IsVisible="{Binding CatchUpText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                          <Button Classes="quiet" Content="Subscribe" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="14,11"
+                                  Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
+                                  Command="{Binding BuyCommand}" IsVisible="{Binding IsBuyVisible}" />
+                          <TextBlock Classes="muted" Text="{Binding LockText}" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding IsLocked}" />
+                          <TextBlock Text="✓  Active" Foreground="{StaticResource Good}" FontWeight="SemiBold" HorizontalAlignment="Right"
+                                     IsVisible="{Binding IsSubscriptionActive}" />
+                          <TextBlock Text="Payment needed" Foreground="{StaticResource Bad}" FontWeight="SemiBold" HorizontalAlignment="Right"
+                                     IsVisible="{Binding IsPaymentNeeded}" />
+                          <TextBlock Classes="muted" Text="{Binding SubscriptionText}" FontSize="12" TextWrapping="Wrap" HorizontalAlignment="Right" TextAlignment="Right"
+                                     IsVisible="{Binding SubscriptionText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                          <Button Classes="quiet" Content="Manage" HorizontalAlignment="Right" Command="{Binding ManageCommand}" IsVisible="{Binding IsOwned}" />
+                          <StackPanel Spacing="6" IsVisible="{Binding IsBuying}">
+                            <TextBlock Classes="muted" Text="Pay in your browser, then come back here." FontSize="12" TextWrapping="Wrap" />
+                            <Button Classes="quiet" Content="Cancel" HorizontalAlignment="Left" Command="{Binding CancelBuyCommand}" />
+                          </StackPanel>
+                          <TextBlock Text="{Binding Message}" Foreground="{StaticResource Bad}" FontSize="12" TextWrapping="Wrap"
+                                     IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <TextBlock Classes="muted" Text="MYSTERIES" FontSize="11" LetterSpacing="2" Margin="2,6,0,-4" IsVisible="{Binding HasShopAddOns}" />
+              <ItemsControl x:Name="ShopAddOns" ItemsSource="{Binding ShopAddOns}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:StoreItemViewModel">
+                    <Border Classes="card" Width="272" Margin="0,0,16,16" Padding="0" ClipToBounds="True">
+                      <StackPanel>
+                        <Border Classes="art" Height="96" CornerRadius="8,8,0,0">
+                          <Grid>
+                            <TextBlock Text="{Binding Initial}" FontFamily="{StaticResource TitleFont}" FontSize="60" Foreground="{StaticResource Amber}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Border Background="#B3000000" IsVisible="{Binding IsLocked}">
+                              <TextBlock Text="{Binding LockText}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                         TextWrapping="Wrap" TextAlignment="Center" Margin="14,0" />
+                            </Border>
+                          </Grid>
+                        </Border>
+                        <StackPanel Margin="16,12,16,14" Spacing="6">
+                          <TextBlock Classes="muted" Text="{Binding KindText}" FontSize="11" LetterSpacing="2" />
+                          <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+                          <TextBlock Classes="muted" Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" MinHeight="32" />
+                          <TextBlock Text="{Binding IncludedText}" Foreground="{StaticResource Amber}" FontSize="12" TextWrapping="Wrap"
+                                     IsVisible="{Binding IncludedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                          <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
+                            <TextBlock Grid.Column="0" Text="{Binding PriceText}" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       IsVisible="{Binding !IsOwned}" />
+                            <TextBlock Grid.Column="0" Text="✓  In your library" Foreground="{StaticResource Good}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       IsVisible="{Binding IsOwned}" />
+                            <Button Grid.Column="1" Classes="quiet" Content="Buy"
+                                    Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold" Padding="22,8"
+                                    Command="{Binding BuyCommand}" IsVisible="{Binding IsBuyVisible}" />
+                          </Grid>
+                          <StackPanel Spacing="6" IsVisible="{Binding IsBuying}">
+                            <TextBlock Classes="muted" Text="Pay in your browser, then come back here." FontSize="12" TextWrapping="Wrap" />
+                            <Button Classes="quiet" Content="Cancel" HorizontalAlignment="Left" Command="{Binding CancelBuyCommand}" />
+                          </StackPanel>
+                          <TextBlock Text="{Binding Message}" Foreground="{StaticResource Bad}" FontSize="12" TextWrapping="Wrap"
+                                     IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="2,0,0,8" IsVisible="{Binding HasStoreItems}"
+                         Text="Payment is made on Stripe's page in your browser. The launcher never sees your card." />
+            </StackPanel>
+          </ScrollViewer>
 
           <!-- Bottom: status, progress and the one big button -->
-          <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="32">
+          <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="32" IsVisible="{Binding IsGamePageOpen}">
             <StackPanel Grid.Column="0" VerticalAlignment="Bottom" Spacing="6">
               <TextBlock x:Name="Status" Text="{Binding StatusText}" FontSize="18" FontWeight="SemiBold" />
               <TextBlock Classes="muted" Text="{Binding DetailText}" FontSize="13" TextTrimming="CharacterEllipsis" />
@@ -261,6 +512,159 @@
                      Text="Where the launcher and every game get their updates. Install folders and launch options are under each game's Options." />
         </StackPanel>
       </DockPanel>
+    </Border>
+
+    <!-- Before paying: what is bought, and the terms to accept -->
+    <Border IsVisible="{Binding IsOrderOpen}" Background="#CC000000" />
+    <Border x:Name="OrderForm" IsVisible="{Binding IsOrderOpen}"
+            HorizontalAlignment="Center" VerticalAlignment="Center" Width="640"
+            Background="#141B18" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="10" Padding="32,26,32,22">
+      <StackPanel DataContext="{Binding Order}" x:DataType="vm:OrderViewModel">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+          <StackPanel Grid.Column="0" Spacing="4">
+            <TextBlock Classes="muted" Text="{Binding Item.KindText}" FontSize="11" LetterSpacing="2" />
+            <TextBlock Text="{Binding Item.Name}" FontFamily="{StaticResource TitleFont}" FontSize="26" TextWrapping="Wrap" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Bottom">
+            <TextBlock Text="{Binding PriceText}" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Right" />
+            <TextBlock Classes="muted" Text="{Binding Note}" FontSize="12" HorizontalAlignment="Right" />
+          </StackPanel>
+        </Grid>
+
+        <!-- Step 1, for a subscription: what it includes -->
+        <StackPanel x:Name="IncludedStep" IsVisible="{Binding IsIncludedStep}">
+          <TextBlock Classes="muted" Text="{Binding PriceParts}" FontSize="12.5" TextWrapping="Wrap" Margin="0,10,0,0"
+                     IsVisible="{Binding PriceParts, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock Classes="label" Text="What you get of the mysteries released so far" />
+          <ScrollViewer MaxHeight="244" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="OfferedMysteries" ItemsSource="{Binding Mysteries}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <UniformGrid Columns="2" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:OfferedMysteryViewModel">
+                  <Border Classes="card" Padding="12" Margin="0,0,8,8">
+                    <StackPanel Spacing="8">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                        <Border Grid.Column="0" Classes="art" Width="40" Height="40" VerticalAlignment="Top">
+                          <TextBlock Text="{Binding Initial}" FontFamily="{StaticResource TitleFont}" FontSize="24" Foreground="{StaticResource Amber}"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap" />
+                          <TextBlock Text="{Binding StateText}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Good}" IsVisible="{Binding IsIncluded}" />
+                          <TextBlock Text="{Binding StateText}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Bad}" IsVisible="{Binding !IsIncluded}" />
+                        </StackPanel>
+                        <Panel Grid.Column="2" VerticalAlignment="Top" Width="20" Height="20" Margin="0,2,0,0">
+                          <Path Data="M3,10 L8,15 L17,5" Stroke="{StaticResource Good}" StrokeThickness="2.6" StrokeLineCap="Round" StrokeJoin="Round"
+                                IsVisible="{Binding IsIncluded}" />
+                          <Path Data="M4,4 L16,16 M16,4 L4,16" Stroke="{StaticResource Bad}" StrokeThickness="2.6" StrokeLineCap="Round"
+                                IsVisible="{Binding !IsIncluded}" />
+                        </Panel>
+                      </Grid>
+                      <TextBlock Classes="muted" Text="{Binding Why}" FontSize="12" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <TextBlock Text="{Binding Hint}" Foreground="{StaticResource Amber}" FontSize="12.5" TextWrapping="Wrap" Margin="0,4,0,0"
+                     IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock Text="New mysteries during your year are yours on the day they are released. You keep everything you get, also if you cancel."
+                     FontSize="12.5" TextWrapping="Wrap" Margin="0,6,0,0" />
+          <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Classes="quiet" Content="Cancel" Command="{Binding CancelCommand}" />
+            <Button x:Name="ToTermsButton" Classes="quiet" Content="Continue"
+                    Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold" Command="{Binding ShowTermsCommand}" />
+          </StackPanel>
+        </StackPanel>
+
+        <!-- Step 2, or the only one: the terms -->
+        <StackPanel IsVisible="{Binding IsTermsStep}">
+        <TextBlock Classes="label" Text="Terms of purchase" />
+        <Border Background="#0A0E0D" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="6" Height="230">
+          <ScrollViewer x:Name="TermsScroll" Padding="16,12" HorizontalScrollBarVisibility="Disabled">
+            <SelectableTextBlock x:Name="TermsText" Text="{Binding Terms}" FontSize="12.5" LineHeight="19" TextWrapping="Wrap" />
+          </ScrollViewer>
+        </Border>
+
+        <CheckBox x:Name="AcceptBox" IsChecked="{Binding IsAccepted}" Margin="0,14,0,0" Content="I have read and accept the terms of purchase" />
+
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10" Margin="0,16,0,0">
+          <TextBlock Grid.Column="0" Classes="muted" Text="You pay on Stripe's page in your browser." FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" />
+          <Button Grid.Column="1" Classes="quiet" Content="Back" Command="{Binding ShowIncludedCommand}" IsVisible="{Binding HasIncludedStep}" />
+          <Button Grid.Column="2" Classes="quiet" Content="Cancel" Command="{Binding CancelCommand}" />
+          <Button x:Name="ContinueButton" Grid.Column="3" Classes="quiet" Content="Continue to payment"
+                  Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold" Command="{Binding ContinueCommand}" />
+        </Grid>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- The account forms: sign in, create an account, ask for a new password -->
+    <Border IsVisible="{Binding IsAccountFormOpen}" Background="#CC000000" />
+    <Border x:Name="AccountForm" IsVisible="{Binding IsAccountFormOpen}" HorizontalAlignment="Center" VerticalAlignment="Center" Width="440"
+            Background="#141B18" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="10" Padding="32,26,32,22">
+      <StackPanel>
+        <TextBlock x:Name="AccountFormTitle" Text="{Binding AccountFormTitle}" FontFamily="{StaticResource TitleFont}" FontSize="26" />
+        <TextBlock Classes="muted" Text="{Binding AccountFormIntro}" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0" />
+
+        <StackPanel IsEnabled="{Binding IsAccountFormIdle}">
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding IsSignUpForm}">
+            <StackPanel Grid.Column="0">
+              <TextBlock Classes="label" Text="First name" />
+              <TextBox x:Name="FirstNameBox" Text="{Binding FormFirstName}" MaxLength="100" />
+            </StackPanel>
+            <StackPanel Grid.Column="1">
+              <TextBlock Classes="label" Text="Last name" />
+              <TextBox x:Name="LastNameBox" Text="{Binding FormLastName}" MaxLength="100" />
+            </StackPanel>
+          </Grid>
+
+          <StackPanel IsVisible="{Binding IsEmailAsked}">
+            <TextBlock Classes="label" Text="E-mail address" />
+            <TextBox x:Name="EmailBox" Text="{Binding FormEmail}" MaxLength="254" />
+          </StackPanel>
+
+          <StackPanel IsVisible="{Binding IsSignUpForm}">
+            <TextBlock Classes="label" Text="Country of residence" />
+            <ComboBox x:Name="CountryBox" ItemsSource="{Binding Countries}" SelectedItem="{Binding FormCountry}"
+                      HorizontalAlignment="Stretch" MaxDropDownHeight="260" PlaceholderText="Choose a country" />
+          </StackPanel>
+
+          <StackPanel IsVisible="{Binding IsPasswordAsked}">
+            <TextBlock Classes="label" Text="Password" />
+            <TextBox x:Name="PasswordBox" Text="{Binding FormPassword}" PasswordChar="•" MaxLength="200" />
+          </StackPanel>
+
+          <StackPanel IsVisible="{Binding IsSignUpForm}">
+            <TextBlock Classes="label" Text="Password again" />
+            <TextBox x:Name="PasswordAgainBox" Text="{Binding FormPasswordAgain}" PasswordChar="•" MaxLength="200" />
+            <TextBlock Classes="muted" Text="At least 8 characters." FontSize="12" Margin="0,6,0,0" />
+          </StackPanel>
+        </StackPanel>
+
+        <TextBlock x:Name="FormMessage" Text="{Binding FormMessage}" Foreground="{StaticResource Bad}" FontSize="13" TextWrapping="Wrap" Margin="0,14,0,0"
+                   IsVisible="{Binding FormMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="0,20,0,0">
+          <ProgressBar Grid.Column="0" IsIndeterminate="True" IsVisible="{Binding IsSigningIn}" VerticalAlignment="Center" Margin="0,0,10,0" />
+          <Button Grid.Column="1" Classes="quiet" Content="Cancel" Command="{Binding CloseAccountFormCommand}" IsCancel="True" />
+          <Button x:Name="FormSubmitButton" Grid.Column="2" Classes="quiet" Content="{Binding AccountFormSubmitText}" IsDefault="True"
+                  Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
+                  Command="{Binding SubmitAccountFormCommand}" />
+        </Grid>
+
+        <StackPanel Orientation="Horizontal" Spacing="18" Margin="0,16,0,0" IsEnabled="{Binding IsAccountFormIdle}">
+          <Button x:Name="ForgotButton" Classes="link" Content="Forgot your password?" IsVisible="{Binding IsSignInForm}" Command="{Binding ShowResetCommand}" />
+          <Button Classes="link" Content="Create an account" IsVisible="{Binding IsSignInForm}" Command="{Binding ShowSignUpCommand}" />
+          <Button Classes="link" Content="I already have an account" IsVisible="{Binding IsSignUpForm}" Command="{Binding ShowSignInCommand}" />
+          <Button Classes="link" Content="Back to sign in" IsVisible="{Binding IsResetForm}" Command="{Binding ShowSignInCommand}" />
+        </StackPanel>
+      </StackPanel>
     </Border>
 
     <!-- The launcher is replacing itself -->

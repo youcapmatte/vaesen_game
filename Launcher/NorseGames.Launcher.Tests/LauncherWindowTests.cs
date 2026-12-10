@@ -56,7 +56,7 @@ public class LauncherWindowTests
     }
 
     [AvaloniaFact]
-    public async Task Offers_install_then_play_and_shows_the_subscription_as_active()
+    public async Task Offers_install_then_play_and_says_nothing_about_a_subscription_it_does_not_know()
     {
         using var game = new TestGame();
         game.Write("Game.exe", "exe");
@@ -71,9 +71,7 @@ public class LauncherWindowTests
         Assert.Equal(GameState.NotInstalled, viewModel.State);
         Assert.Equal("Not installed", viewModel.ListStatusText);
         Assert.Equal("Install", window.FindControl<Button>("PrimaryButton")!.Content);
-        var subscription = window.FindControl<TextBlock>("SubscriptionStatus")!;
-        Assert.Equal("Active", subscription.Text);
-        Assert.Equal(Color.Parse("#4ADE80"), ((ISolidColorBrush)subscription.Foreground!).Color);
+        Assert.False(window.FindControl<Border>("SubscriptionPill")!.IsVisible);
         Screenshot(window, "1-install");
 
         viewModel.PrimaryCommand.Execute(null);

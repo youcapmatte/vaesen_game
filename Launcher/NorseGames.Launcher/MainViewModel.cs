@@ -13,6 +13,9 @@ namespace NorseGames.Launcher;
 /// <param name="createLauncherUpdater">Gives the updater for the launcher itself, or null when it cannot update (a development build).</param>
 /// <param name="installAndRestart">Puts the downloaded launcher in place, starts it and closes this one.</param>
 /// <param name="games">The games to list when the launcher opens: the catalog as it was last read.</param>
+/// <param name="account">The player's Norse Games account; without one the launcher has no account area.</param>
+/// <param name="store">The store; without one, or signed out, no game page shows anything to buy.</param>
+/// <param name="openBrowser">Opens the payment page in the player's browser.</param>
 /// <param name="fetchGames">Reads the catalog from the update host; null from it means the host has none.</param>
 public partial class MainViewModel : ObservableObject
 {
@@ -22,6 +25,14 @@ public partial class MainViewModel : ObservableObject
     private readonly Action<LauncherUpdater>? _installAndRestart;
     private readonly ISubscriptionService _subscriptions;
     private readonly Func<CancellationToken, Task<IReadOnlyList<GameDefinition>?>>? _fetchGames;
+    private readonly AccountService? _account;
+    private readonly IStoreClient? _store;
+    private readonly Action<Uri>? _openBrowser;
+    private CancellationTokenSource? _signIn;
+
+    /// <summary>How often the launcher asks whether the payment has been made, and for how long.</summary>
+    public TimeSpan PaymentPollInterval { get; init; } = TimeSpan.FromSeconds(3);
+    public TimeSpan PaymentTimeout { get; init; } = TimeSpan.FromMinutes(30);
 
     public MainViewModel(
         LauncherSettings settings,
@@ -30,8 +41,14 @@ public partial class MainViewModel : ObservableObject
         Func<LauncherUpdater?>? createLauncherUpdater = null,
         Action<LauncherUpdater>? installAndRestart = null,
         IReadOnlyList<GameDefinition>? games = null,
-        Func<CancellationToken, Task<IReadOnlyList<GameDefinition>?>>? fetchGames = null)
+        Func<CancellationToken, Task<IReadOnlyList<GameDefinition>?>>? fetchGames = null,
+        AccountService? account = null,
+        IStoreClient? store = null,
+        Action<Uri>? openBrowser = null)
     {
+        _store = store;
+        _openBrowser = openBrowser;
+        _account = account is { IsConfigured: true } ? account : null;
         _subscriptions = subscriptions;
         _fetchGames = fetchGames;
         _settings = settings;
@@ -59,6 +76,78 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _isLauncherProgressIndeterminate;
 
     [ObservableProperty] private bool _isSettingsOpen;
+
+    /// <summary>The launcher knows where to sign in: the account area is shown.</summary>
+    public bool IsAccountAvailable => _account is not null;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSignedOut))]
+    private bool _isSignedIn;
+
+    /// <summary>A form has been sent and the launcher waits for the sign-in service's answer.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAccountFormIdle))]
+    private bool _isSigningIn;
+
+    public bool IsSignedOut => IsAccountAvailable && !IsSignedIn;
+
+    /// <summary>Which of the account forms is open over the window.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAccountFormOpen), nameof(IsSignInForm), nameof(IsSignUpForm), nameof(IsResetForm), nameof(IsResetSent),
+        nameof(IsEmailAsked), nameof(IsPasswordAsked), nameof(AccountFormTitle), nameof(AccountFormIntro), nameof(AccountFormSubmitText))]
+    private AccountFormKind _accountForm;
+
+    public bool IsAccountFormOpen => AccountForm != AccountFormKind.None;
+    public bool IsAccountFormIdle => !IsSigningIn;
+    public bool IsSignInForm => AccountForm == AccountFormKind.SignIn;
+    public bool IsSignUpForm => AccountForm == AccountFormKind.SignUp;
+    public bool IsResetForm => AccountForm == AccountFormKind.Reset;
+    public bool IsResetSent => AccountForm == AccountFormKind.ResetSent;
+    public bool IsEmailAsked => AccountForm is AccountFormKind.SignIn or AccountFormKind.SignUp or AccountFormKind.Reset;
+    public bool IsPasswordAsked => AccountForm is AccountFormKind.SignIn or AccountFormKind.SignUp;
+
+    public string AccountFormTitle => AccountForm switch
+    {
+        AccountFormKind.SignUp => "Create your account",
+        AccountFormKind.Reset => "Reset your password",
+        AccountFormKind.ResetSent => "Check your mail",
+        _ => "Sign in",
+    };
+
+    public string AccountFormIntro => AccountForm switch
+    {
+        AccountFormKind.SignUp => "One Norse Games account for the launcher and every game.",
+        AccountFormKind.Reset => "Enter the e-mail address of your account and we send you a link to choose a new password.",
+        AccountFormKind.ResetSent => "If " + FormEmail.Trim() + " has an account, a mail with a link to choose a new password is on its way. It can take a few minutes; look in the junk folder too.",
+        _ => "With your Norse Games account.",
+    };
+
+    public string AccountFormSubmitText => AccountForm switch
+    {
+        AccountFormKind.SignUp => "Create account",
+        AccountFormKind.Reset => "Send the link",
+        AccountFormKind.ResetSent => "Back to sign in",
+        _ => "Sign in",
+    };
+
+    [ObservableProperty] private string _formFirstName = "";
+    [ObservableProperty] private string _formLastName = "";
+    [ObservableProperty] private string _formEmail = "";
+    [ObservableProperty] private Country? _formCountry;
+    [ObservableProperty] private string _formPassword = "";
+    [ObservableProperty] private string _formPasswordAgain = "";
+    /// <summary>Why the form was not accepted, or empty.</summary>
+    [ObservableProperty] private string _formMessage = "";
+
+    public IReadOnlyList<Country> Countries => Country.All;
+
+    /// <summary>Something for the signed-in player to know (a mail to open), or empty.</summary>
+    [ObservableProperty] private string _accountNotice = "";
+
+    [ObservableProperty] private string _accountName = "";
+    [ObservableProperty] private string _accountEmail = "";
+    /// <summary>Why signing in did not work, or empty.</summary>
+    [ObservableProperty] private string _accountMessage = "";
     [ObservableProperty] private string _updateUrl;
 
     /// <summary>The running launcher's version, as major.minor.patch.</summary>
@@ -99,10 +188,361 @@ public partial class MainViewModel : ObservableObject
     {
         if (await UpdateLauncherAsync())
             return;
+        var restore = RestoreAccountAsync();
         // The games it already knows first: the player sees those at once, and a game is only replaced when idle.
         await RefreshAsync();
         var added = await UpdateGamesAsync();
         await Task.WhenAll(added.Select(game => game.RefreshAsync()));
+        await restore;
+        if (added.Count > 0)
+            await LoadStoreAsync();
+    }
+
+    /// <summary>Signs in again as whoever was signed in when the launcher closed.</summary>
+    public async Task RestoreAccountAsync()
+    {
+        if (_account is null)
+            return;
+        try
+        {
+            Show(await Task.Run(() => _account.RestoreAsync()));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            // A keyring that cannot be read: the player signs in again.
+        }
+        await LoadStoreAsync();
+    }
+
+    private void Show(Account? account)
+    {
+        AccountName = account?.DisplayName ?? "";
+        // Under the name only when it says something the name does not.
+        AccountEmail = account is not null && account.Email != account.DisplayName ? account.Email : "";
+        IsSignedIn = account is not null;
+        if (account is null)
+        {
+            Order = null;
+            ShowStore(null);
+        }
+    }
+
+    /// <summary>Reads the store as the signed-in player and shows each game its products. Signed out, or unreachable: nothing to buy.</summary>
+    public async Task LoadStoreAsync()
+    {
+        if (_store is null || !IsSignedIn)
+        {
+            ShowStore(null);
+            return;
+        }
+        try
+        {
+            using var work = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var token = work.Token;
+            ShowStore(await Task.Run(() => _store.GetAsync(token), token));
+        }
+        catch (StoreException e) when (e.Code == StoreException.SignedOut)
+        {
+            ShowStore(null);
+        }
+        catch (Exception e) when (e is StoreException or OperationCanceledException)
+        {
+            // What was shown stays: a store that cannot be read for a moment has not changed what the player owns.
+            // A page with nothing shown yet says so, instead of looking as if there were no shop.
+            foreach (var game in Games)
+            {
+                game.ReloadShop ??= LoadStoreAsync;
+                game.ShowShopUnavailable("The shop cannot be reached right now.");
+            }
+        }
+    }
+
+    private void ShowStore(StoreListing? listing)
+    {
+        foreach (var game in Games)
+        {
+            // A purchase the player is in the middle of keeps its row, so the wait is not lost from sight.
+            var waiting = game.StoreItems.Where(item => item.IsBuying).ToList();
+            game.ReloadShop ??= LoadStoreAsync;
+            game.ShowStore((listing?.Products ?? []).Where(product => product.GameId == game.Game.Id).Select(product =>
+                waiting.FirstOrDefault(item => item.Id == product.Id && !product.Owned)
+                ?? new StoreItemViewModel(product, listing!.Open, RequiredName(listing, product), BuyAsync, ManageAsync)),
+                closed: listing is { Open: false });
+        }
+    }
+
+    /// <summary>What the player must own first and does not: "A", "A and B", "A, B and C". Null when nothing is missing.</summary>
+    private static string? RequiredName(StoreListing listing, StoreProduct product)
+    {
+        var missing = product.Requires
+            .Select(id => (Id: id, Product: listing.Products.FirstOrDefault(other => other.Id == id)))
+            .Where(required => required.Product is not { Owned: true })
+            .ToList();
+        // Without the game itself, the game is what to buy now; the mysteries it also needs come after.
+        if (missing.FirstOrDefault(required => required.Product?.Kind == "Game") is { Product: { } game })
+            return game.Name;
+        var names = missing.Select(required => required.Product?.Name ?? required.Id).ToList();
+        return names.Count switch
+        {
+            0 => null,
+            1 => names[0],
+            _ => string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1],
+        };
+    }
+
+    private bool _isManaging;
+
+    /// <summary>Opens the page where the player cancels their subscription or changes card.</summary>
+    private async Task ManageAsync(StoreItemViewModel item)
+    {
+        if (_store is null || _openBrowser is null)
+            return;
+        item.Message = "";
+        try
+        {
+            using var work = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var token = work.Token;
+            _openBrowser(await Task.Run(() => _store.OpenSubscriptionPageAsync(token), token));
+            _isManaging = true;
+        }
+        catch (StoreException e)
+        {
+            item.Message = e.Message;
+        }
+        catch (OperationCanceledException)
+        {
+            item.Message = "The store cannot be reached right now.";
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
+        {
+            item.Message = "The browser could not be opened.";
+        }
+    }
+
+    /// <summary>The player came back to the launcher's window: after managing the subscription, shows how it stands now.</summary>
+    public Task ReturnedAsync()
+    {
+        if (!_isManaging)
+            return Task.CompletedTask;
+        _isManaging = false;
+        return LoadStoreAsync();
+    }
+
+    /// <summary>The purchase the player is asked to accept the terms for, or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsOrderOpen))]
+    private OrderViewModel? _order;
+
+    public bool IsOrderOpen => Order is not null;
+
+    /// <summary>Shows what is to be bought and the terms of purchase. Accepting them goes on to <see cref="PayAsync"/>.</summary>
+    private async Task BuyAsync(StoreItemViewModel item)
+    {
+        if (_store is null || _openBrowser is null || item.IsBuying)
+            return;
+        item.Message = "";
+        try
+        {
+            using var work = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var token = work.Token;
+            var terms = await Task.Run(() => _store.GetTermsAsync(token), token);
+            if (IsSignedIn)
+                Order = new OrderViewModel(item, terms, OfferedMysteries(item), () => Order = null, PayAsync);
+        }
+        catch (StoreException e)
+        {
+            item.Message = e.Message;
+        }
+        catch (OperationCanceledException)
+        {
+            item.Message = "The store cannot be reached right now.";
+        }
+    }
+
+    /// <summary>What a subscription brings of the mysteries that are out, with the names and prices the shop shows.</summary>
+    private List<OfferedMysteryViewModel> OfferedMysteries(StoreItemViewModel item)
+    {
+        if (item.Product.Offer is not { } offer)
+            return [];
+        var shown = Games.SelectMany(game => game.StoreItems).ToList();
+        return offer.Mysteries
+            .Select(offered => (Offered: offered, Mystery: shown.FirstOrDefault(other => other.Id == offered.ProductId)))
+            .Where(pair => pair.Mystery is not null)
+            .Select(pair => new OfferedMysteryViewModel(pair.Mystery!, pair.Offered, offer.CatchUpAfterMonths))
+            // What is not included comes first: in a long list it must not be out of sight. What is owned matters least.
+            .OrderBy(mystery => mystery.State switch { StoreOfferState.NotIncluded or StoreOfferState.Later => 0, StoreOfferState.Included => 1, _ => 2 })
+            .ToList();
+    }
+
+    /// <summary>Opens the payment page for a product and waits until the store has seen the payment.</summary>
+    private async Task PayAsync(StoreItemViewModel item, string acceptedTerms)
+    {
+        if (_store is null || _openBrowser is null || item.IsBuying)
+            return;
+        item.Message = "";
+        item.IsBuying = true;
+        var token = item.BeginWaiting();
+        try
+        {
+            var checkout = await Task.Run(() => _store.StartCheckoutAsync(item.Id, acceptedTerms, token), token);
+            _openBrowser(checkout.Url);
+            var until = DateTime.UtcNow + PaymentTimeout;
+            while (true)
+            {
+                await Task.Delay(PaymentPollInterval, token);
+                PurchaseState state;
+                try
+                {
+                    state = await Task.Run(() => _store.ConfirmAsync(checkout.PurchaseId, token), token);
+                }
+                catch (StoreException e) when (e.Code is null)
+                {
+                    // The store could not be reached this once: ask again.
+                    state = PurchaseState.Pending;
+                }
+                if (state == PurchaseState.Paid)
+                    break;
+                if (state != PurchaseState.Pending)
+                {
+                    item.Message = "The payment page closed without a payment.";
+                    break;
+                }
+                if (DateTime.UtcNow > until)
+                {
+                    item.Message = "No payment was seen. If you did pay, it shows here the next time the launcher opens.";
+                    break;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (StoreException e)
+        {
+            item.Message = e.Code == StoreException.AlreadyOwned ? "" : e.Message;
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
+        {
+            item.Message = "The browser could not be opened.";
+        }
+        finally
+        {
+            item.IsBuying = false;
+        }
+        await LoadStoreAsync();
+    }
+
+    [RelayCommand]
+    private void ShowSignIn() => OpenAccountForm(AccountFormKind.SignIn);
+
+    [RelayCommand]
+    private void ShowSignUp() => OpenAccountForm(AccountFormKind.SignUp);
+
+    [RelayCommand]
+    private void ShowReset() => OpenAccountForm(AccountFormKind.Reset);
+
+    /// <summary>Opens a form, or goes from one to another keeping the address typed so far. Passwords never carry over.</summary>
+    private void OpenAccountForm(AccountFormKind form)
+    {
+        if (_account is null || IsSigningIn || IsSignedIn)
+            return;
+        FormPassword = "";
+        FormPasswordAgain = "";
+        FormMessage = "";
+        AccountMessage = "";
+        AccountNotice = "";
+        if (form == AccountFormKind.SignUp)
+            FormCountry ??= Country.Here;
+        AccountForm = form;
+    }
+
+    /// <summary>Closes the form, stopping what it was waiting for.</summary>
+    [RelayCommand]
+    private void CloseAccountForm()
+    {
+        _signIn?.Cancel();
+        FormPassword = "";
+        FormPasswordAgain = "";
+        FormMessage = "";
+        AccountForm = AccountFormKind.None;
+    }
+
+    /// <summary>The form's button: signs in, makes the account, or asks for the mail with the link.</summary>
+    [RelayCommand]
+    private async Task SubmitAccountFormAsync()
+    {
+        if (_account is null || IsSigningIn || AccountForm is AccountFormKind.None)
+            return;
+        var form = AccountForm;
+        if (form == AccountFormKind.ResetSent)
+        {
+            OpenAccountForm(AccountFormKind.SignIn);
+            return;
+        }
+        if (form == AccountFormKind.SignUp && FormPassword != FormPasswordAgain)
+        {
+            FormMessage = "The two passwords are not the same.";
+            return;
+        }
+
+        FormMessage = "";
+        IsSigningIn = true;
+        using var work = _signIn = new CancellationTokenSource();
+        var token = work.Token;
+        var email = FormEmail.Trim();
+        var password = FormPassword;
+        var details = new NewAccount(FormFirstName, FormLastName, email, FormCountry?.Code ?? "", password);
+        try
+        {
+            switch (form)
+            {
+                case AccountFormKind.SignIn:
+                    Show(await Task.Run(() => _account.SignInWithPasswordAsync(email, password, token), token));
+                    break;
+                case AccountFormKind.SignUp:
+                    Show(await Task.Run(() => _account.SignUpAsync(details, token), token));
+                    AccountNotice = "We sent a mail to " + email + ". Open it to confirm your address.";
+                    break;
+                case AccountFormKind.Reset:
+                    await Task.Run(() => _account.RequestPasswordResetAsync(email, token), token);
+                    AccountForm = AccountFormKind.ResetSent;
+                    break;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (SignInException e)
+        {
+            // Still on the form it was sent from: the player may have closed it meanwhile.
+            if (AccountForm == form)
+                FormMessage = e.Message;
+        }
+        finally
+        {
+            _signIn = null;
+            IsSigningIn = false;
+        }
+
+        if (!IsSignedIn)
+            return;
+        FormPassword = "";
+        FormPasswordAgain = "";
+        FormFirstName = "";
+        FormLastName = "";
+        AccountForm = AccountFormKind.None;
+        await LoadStoreAsync();
+    }
+
+    [RelayCommand]
+    private async Task SignOutAsync()
+    {
+        if (_account is null)
+            return;
+        Show(null);
+        AccountMessage = "";
+        AccountNotice = "";
+        await Task.Run(() => _account.SignOutAsync());
     }
 
     /// <summary>
@@ -230,4 +670,16 @@ public partial class MainViewModel : ObservableObject
         IsSettingsOpen = false;
         await Task.WhenAll(Games.Select(game => game.RefreshIfIdleAsync()));
     }
+}
+
+/// <summary>The account forms the launcher shows over its window.</summary>
+public enum AccountFormKind
+{
+    None,
+    SignIn,
+    SignUp,
+    /// <summary>Asking for the mail with a link to choose a new password.</summary>
+    Reset,
+    /// <summary>The mail has been asked for.</summary>
+    ResetSent,
 }

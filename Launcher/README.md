@@ -145,9 +145,72 @@ Settings are saved in `%APPDATA%\Norse Games\Launcher\settings.json` (`~/.config
 `~/Library/Application Support` on macOS): the update server, the game shown last, and per game the install folder
 and launch options. A game installs to `%LOCALAPPDATA%\Norse Games\Games\<name>` unless changed.
 
-## Subscription
+## Accounts
 
-`ISubscriptionService` answers whether the account may play a given game; that game's Play is disabled when it
+Players sign in with one Norse Games account (Auth0), with an e-mail address and a password: Google and Discord
+are switched off for the application in Auth0, because the game's own login screen signs in to the same account and
+can only ask for an address and a password. The account area is at the bottom of the game list: **Sign in** and
+**Create account** open the launcher's own forms over the window (`MainViewModel`, `AccountFormKind`).
+
+- **Sign in** sends the address and password to Auth0's token endpoint (the password grant, held to the connection
+  `Username-Password-Authentication`; `AccountService.SignInWithPasswordAsync`).
+- **Create account** asks for first name, last name, address, country of residence and a password (twice), sends
+  them to Auth0's `dbconnections/signup` and signs in (`SignUpAsync`). The country goes into the user's
+  `user_metadata.country` as a two-letter code; the list is the system's (`Country.All`). Auth0 then mails a link to
+  confirm the address.
+- **Forgot your password?** asks Auth0 to mail a link (`dbconnections/change_password`); the new password is chosen
+  on Auth0's page, which that link opens.
+
+The password is typed into the launcher and sent to Auth0 over TLS; it is kept nowhere and written to no log. The
+mails come from Auth0, which on this tenant still uses its built-in test sender: fine for trying things, but it is
+limited and says Auth0, so set up a mail provider in Auth0 (Branding > Email Provider) before real players come.
+Signing in through the browser (OAuth authorization code with PKCE, `AccountService.SignInAsync`) is still in the
+code and tested, but no button leads to it.
+
+The refresh token stays in the system's store for secrets (`CredentialStore.cs`: Windows Credential
+Manager, the macOS keychain through `security`, the Linux Secret Service through `secret-tool`), never in a file;
+on a Linux machine without `secret-tool` the player is signed in until the launcher closes. **Sign out** removes it
+and revokes it at Auth0.
+
+The tenant and the launcher's client id are in `AccountSettings` (`DefaultAuthority`, `DefaultClientId`), or in
+`NORSEGAMES_AUTH_AUTHORITY` and `NORSEGAMES_AUTH_CLIENT_ID` for a development tenant. **Without a client id the
+launcher shows no account area.** The Auth0 application has to be:
+
+- type **Native**, with **Refresh Token** among its grant types and refresh token rotation on;
+- **Allowed Callback URLs**: `http://127.0.0.1:51789/callback, http://127.0.0.1:51790/callback, http://127.0.0.1:51791/callback`.
+
+- allowed to use the **Vaesen API** (`https://api.vaesen.game`, in the API's **Application Access** tab), which has
+  **Allow Offline Access** on. The launcher asks for its tokens for that API (`AccountSettings.DefaultAudience`,
+  or `NORSEGAMES_AUTH_AUDIENCE`): the store takes no others.
+
+Not there yet: nothing requires an account (Play works signed out, and without owning the game), the game does not
+get the sign-in (it has its own stand-in login), and the subscription below does not look at the account.
+
+## Store
+
+Signed in, a game's page has two sides, **Game** and **Shop** (`Store.cs`, `StoreItemViewModel`, and the shop
+part of `GameViewModel`). The shop shows the game as a wide card with its price and **Buy now**, and under it the
+yearly subscription (**Subscribe**; once active, when it renews or ends and **Manage**, which opens Stripe's page for
+cancelling or changing card) and the mysteries as cards with a price and **Buy**. A mystery is locked until everything
+it needs is owned and says what that is ("Needs Vaesen", "Needs The Dance of Dreams"); what is owned says "In your
+library". The Game side shows a small prompt that leads to the shop while something is
+missing ("Vaesen is not in your library yet."). The cards' pictures are the first letter of the name until products
+have pictures of their own, and the descriptions are the API's (`Store:Products` in its settings).
+Buy first shows what is bought and the terms of purchase (`OrderViewModel`, `GET api/store/terms`), which have to be
+accepted every time. For a subscription there is a step before the terms: each mystery that is out, with a tick or a cross
+and why (the `offer` the API gives with the product), and what today's price is made of. It then asks the API for a payment page (`POST api/store/checkout`, with the version that was accepted), opens it in the system browser (Stripe Checkout: the launcher never sees a card) and
+asks every few seconds whether the payment has arrived (`POST api/store/purchases/{id}/confirm`), for up to half an
+hour or until the player presses Cancel. A payment made after that is found the next time the store is read.
+
+Products, prices and who owns what all come from the API (VaesenAPI/README.md, "The store"); the launcher keeps
+none of it. The API is at `StoreSettings.DefaultApiUrl`, or `NORSEGAMES_API_URL` for one on this machine.
+
+The label at the top of the page shows the player's own subscription ("Active", "Payment needed") and is hidden without
+one.
+
+## May the account play
+
+`ISubscriptionService` (an older name: it has nothing to do with the yearly subscription) answers whether the account may play a given game; that game's Play is disabled when it
 may not. `PlaceholderSubscriptionService` always answers Active. When sign-in exists, replace it with one that asks
 the game's API (VaesenAPI for Vaesen; where it is registered: `App.axaml.cs`).
 

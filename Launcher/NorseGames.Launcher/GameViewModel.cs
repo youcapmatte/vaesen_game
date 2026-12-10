@@ -44,10 +44,14 @@ public partial class GameViewModel(
     [ObservableProperty] private bool _isProgressVisible;
     [ObservableProperty] private bool _isProgressIndeterminate;
 
-    [ObservableProperty] private string _subscriptionText = "Checking…";
+    /// <summary>Whether the account may play this game (<see cref="ISubscriptionService"/>).</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(PrimaryCommand))]
-    private bool _isSubscriptionActive;
+    private bool _mayPlay;
+
+    /// <summary>The player's yearly subscription, at the top of the page: "Active" or "Payment needed". Empty without one.</summary>
+    [ObservableProperty] private string _subscriptionText = "";
+    [ObservableProperty] private bool _isSubscriptionActive;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ListStatusText))]
@@ -57,6 +61,91 @@ public partial class GameViewModel(
     [ObservableProperty] private string _launchArguments = settings.For(game).LaunchArguments;
 
     public GameDefinition Game => game;
+
+    /// <summary>What the store sells for this game, as it stands for the signed-in player. Empty when nobody is signed in.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<StoreItemViewModel> StoreItems { get; } = [];
+
+    /// <summary>The shop's shelves: the game itself, the yearly subscription to it, and what is added to it (mysteries).</summary>
+    public System.Collections.ObjectModel.ObservableCollection<StoreItemViewModel> ShopGames { get; } = [];
+    public System.Collections.ObjectModel.ObservableCollection<StoreItemViewModel> ShopSubscriptions { get; } = [];
+    public System.Collections.ObjectModel.ObservableCollection<StoreItemViewModel> ShopAddOns { get; } = [];
+
+    [ObservableProperty] private bool _hasStoreItems;
+    [ObservableProperty] private bool _hasShopAddOns;
+
+    /// <summary>The page shows the game's shop instead of the game.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsGamePageOpen))]
+    private bool _isShopOpen;
+
+    public bool IsGamePageOpen => !IsShopOpen;
+
+    /// <summary>On the game's page, what the shop has for this player ("Vaesen is not in your library yet."), or empty.</summary>
+    [ObservableProperty] private string _shopPrompt = "";
+
+    /// <summary>The page has a Shop side: there is something to show, or a reason why there is not.</summary>
+    [ObservableProperty] private bool _isShopAvailable;
+
+    /// <summary>Why the shop is empty ("The shop cannot be reached right now."), or empty.</summary>
+    [ObservableProperty] private string _shopNotice = "";
+
+    /// <summary>Reads the store again. Set by the launcher, which knows who is signed in.</summary>
+    public Func<Task>? ReloadShop { get; set; }
+
+    [RelayCommand]
+    private void ShowShop()
+    {
+        IsShopOpen = IsShopAvailable;
+    }
+
+    /// <summary>The shop shows its products but is not selling right now.</summary>
+    [ObservableProperty] private bool _isShopClosed;
+
+    [RelayCommand]
+    private Task RetryShopAsync() => ReloadShop?.Invoke() ?? Task.CompletedTask;
+
+    /// <summary>The store could not be read: what was shown stays, and a shop with nothing in it says why.</summary>
+    public void ShowShopUnavailable(string notice)
+    {
+        if (HasStoreItems)
+            return;
+        ShopNotice = notice;
+        IsShopAvailable = true;
+        ShopPrompt = "";
+    }
+
+    [RelayCommand]
+    private void ShowGame() => IsShopOpen = false;
+
+    /// <summary>Shows these products in the game's shop.</summary>
+    public void ShowStore(IEnumerable<StoreItemViewModel> items, bool closed = false)
+    {
+        IsShopClosed = closed;
+        StoreItems.Clear();
+        ShopGames.Clear();
+        ShopSubscriptions.Clear();
+        ShopAddOns.Clear();
+        foreach (var item in items)
+        {
+            StoreItems.Add(item);
+            (item.IsGame ? ShopGames : item.IsSubscription ? ShopSubscriptions : ShopAddOns).Add(item);
+        }
+        var subscription = ShopSubscriptions.FirstOrDefault();
+        IsSubscriptionActive = subscription is { IsSubscriptionActive: true };
+        SubscriptionText = IsSubscriptionActive ? "Active" : subscription is { IsPaymentNeeded: true } ? "Payment needed" : "";
+        HasStoreItems = StoreItems.Count > 0;
+        HasShopAddOns = ShopAddOns.Count > 0;
+        ShopNotice = "";
+        IsShopAvailable = HasStoreItems;
+        if (!HasStoreItems)
+            IsShopOpen = false;
+
+        var toAdd = ShopAddOns.Count(item => !item.IsOwned);
+        ShopPrompt = ShopGames.FirstOrDefault(item => !item.IsOwned) is { } unowned ? unowned.Name + " is not in your library yet."
+            : toAdd == 1 ? "1 more mystery to play."
+            : toAdd > 1 ? toAdd + " more mysteries to play."
+            : "";
+    }
     public string Name => game.Name;
     /// <summary>The name as the page's headline sets it.</summary>
     public string Title { get; } = game.Name.ToUpperInvariant();
@@ -114,7 +203,7 @@ public partial class GameViewModel(
     /// <summary>Refreshes unless the game is being installed, updated or played.</summary>
     public Task RefreshIfIdleAsync() => IsIdle ? RefreshAsync() : Task.CompletedTask;
 
-    /// <summary>Asks for the subscription and compares what is installed with what is published.</summary>
+    /// <summary>Asks whether the account may play and compares what is installed with what is published.</summary>
     public async Task RefreshAsync()
     {
         State = GameState.Checking;
@@ -122,7 +211,7 @@ public partial class GameViewModel(
         DetailText = "";
         IsProgressVisible = false;
 
-        await RefreshSubscriptionAsync();
+        await RefreshMayPlayAsync();
 
         _check = null;
         _installed = Installation.LoadManifest();
@@ -170,7 +259,7 @@ public partial class GameViewModel(
         }
     }
 
-    private async Task RefreshSubscriptionAsync()
+    private async Task RefreshMayPlayAsync()
     {
         SubscriptionStatus status;
         try
@@ -181,13 +270,7 @@ public partial class GameViewModel(
         {
             status = new SubscriptionStatus(SubscriptionState.Unknown);
         }
-        IsSubscriptionActive = status.CanPlay;
-        SubscriptionText = status.State switch
-        {
-            SubscriptionState.Active => "Active",
-            SubscriptionState.Inactive => "Inactive",
-            _ => "Unknown",
-        };
+        MayPlay = status.CanPlay;
     }
 
     private void Show(GameState state, string status, string detail)
@@ -200,7 +283,7 @@ public partial class GameViewModel(
     private bool CanRunPrimary() => State switch
     {
         GameState.NotInstalled or GameState.UpdateAvailable or GameState.Failed => true,
-        GameState.Ready => IsSubscriptionActive,
+        GameState.Ready => MayPlay,
         _ => false,
     };
 
