@@ -58,6 +58,10 @@ DynamoDB is a key-value / document database. Everything you need to know to use 
 | T1 | All published terms for playing (the newest of each agreement is in force) | `Query GSI1 GSI1PK=PLAYTERMS` |
 | T2 | Has an account accepted these versions? | `BatchGetItem PK={acceptanceId}`; the id is made from the account and the version |
 | T3 | Everything an account has accepted | `Query GSI1 GSI1PK=ACCOUNT#{accountId}, GSI1SK begins_with PLAYTERMS#` |
+| F1 | An account's friends, requests and blocks | `Query GSI1 GSI1PK=ACCOUNT#{accountId}, GSI1SK begins_with FRIEND#` |
+| F2 | How two accounts stand to each other | `BatchGetItem PK={friendLinkId}`, one for each side; the id is made from the two account ids |
+| F3 | The newest messages between two accounts, or those before a time | `Query GSI1 GSI1PK=CHAT#{lower accountId}#{higher}, GSI1SK < {time}`, last first, 50 at a time |
+| F4 | Which friends are online | F1 -> `BatchGetItem PK=presence-{account's guid}` |
 
 ### Keys
 
@@ -77,6 +81,9 @@ Every model is stored by the generic `BaseRepository<T>` as **its JSON document*
 | Purchase | `purchase-...` | `ITEM` | `ACCOUNT#{accountId}` | `PURCHASE#{productId}#{purchaseId}` | `accountId`, `productId`, `productName`, `status` (`Pending`, `Paid`, `Expired`, `Refunded`), `provider`, `checkoutId`, `paymentId`, `amount`, `currency`, `paidAt`, `termsVersion`, `termsAcceptedAt`; for a subscription `catchUp` and `subscription` (`id`, `customerId`, `running`, `pastDue`, `renews`, `periods`) |
 | Terms for playing (one version) | `playterms-...` | `ITEM` | `PLAYTERMS` | `{key}#{number, six digits}` | `key` (`game`, `mysteries`, `subscription` or a product id), `number`, `title`, `text`. Never changed |
 | Acceptance of them | `playtermsacceptance-...` | `ITEM` | `ACCOUNT#{accountId}` | `PLAYTERMS#{key}#{number, six digits}` | `accountId`, `termsId`, `key`, `number`; `createdAt` is when. Never changed |
+| Friend link (one for each side) | `friendlink-...` | `ITEM` | `ACCOUNT#{ownerId}` | `FRIEND#{otherId}` | `ownerId`, `otherId`, `otherName`, `state` (`None`, `Requested`, `Asked`, `Friends`, `Blocked`), `unread`. Both sides change in one transaction |
+| Message between friends | `chatmessage-...` | `ITEM` | `CHAT#{lower accountId}#{higher}` | `{sentAt}#{id}` | `fromId`, `toId`, `text`, `sentAt`. Never changed, kept for good |
+| Presence (one per account) | `presence-{account's guid}` | `ITEM` | | | `seenAt`, `activeAt`, `playing`, `left`. Written about every 20 seconds while the launcher is open |
 | Config (one per type) | `config-{type}`, e.g. `config-gameversion` | `ITEM` | | | `value` (the settings document), `Type = Config<GameVersion>` |
 | Reservation (unique value) | `USERNAME#{lowercase}`, `AUTH0#{auth0UserId}`, `EMAIL#{lowercase}` (only for an address set with `PUT /api/accounts/{id}/email`), `GUILDNAME#{lowercase}`, `CHARNAME#{lowercase}`, `PLAYTERMS#{key}#{number}` | `USERNAME`, `AUTH0`, `EMAIL`, `GUILDNAME`, `CHARNAME`, `PLAYTERMS` | | | `OwnerId` (the id holding it), `Type = Reservation` |
 

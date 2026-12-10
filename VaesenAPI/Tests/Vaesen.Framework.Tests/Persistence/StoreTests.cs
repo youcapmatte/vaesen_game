@@ -20,6 +20,8 @@ public class InMemoryStoreTests : StoreContract
     protected override ICharacterStore Characters => _database;
 
     protected override IConfigStore<GameVersion> GameVersions => _database;
+
+    protected override IFriendStore Friends => _database;
 }
 
 /// <summary>The real repositories against DynamoDB Local. Skipped when Docker isn't available.</summary>
@@ -32,6 +34,8 @@ public class DynamoDbStoreTests(DynamoDbFixture fixture) : StoreContract, IClass
     protected override ICharacterStore Characters => fixture.Characters;
 
     protected override IConfigStore<GameVersion> GameVersions => fixture.GameVersions;
+
+    protected override IFriendStore Friends => fixture.Friends;
 
     protected override void SkipIfUnavailable() => DynamoDbFixture.SkipIfDockerUnavailable();
 }
@@ -56,6 +60,8 @@ public sealed class DynamoDbFixture : IAsyncLifetime
 
     public ConfigRepository<GameVersion> GameVersions { get; private set; } = null!;
 
+    public FriendRepository Friends { get; private set; } = null!;
+
     public static void SkipIfDockerUnavailable() =>
         Skip.IfNot(IsDockerAvailable, "Docker is not available; install Docker Desktop to run DynamoDB tests.");
 
@@ -79,6 +85,7 @@ public sealed class DynamoDbFixture : IAsyncLifetime
         Characters = new CharacterRepository(_client, options, TimeProvider.System);
         Guilds = new GuildRepository(_client, options, TimeProvider.System, Accounts, Characters);
         GameVersions = new ConfigRepository<GameVersion>(_client, options, TimeProvider.System);
+        Friends = new FriendRepository(_client, options, TimeProvider.System);
     }
 
     public async Task DisposeAsync()

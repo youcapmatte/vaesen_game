@@ -108,6 +108,28 @@ The subscription's price, its webhook events and the customer portal are set up 
 
 Not there yet: refunds (a refund in Stripe does not take the product back), and paying for a follow-up and what it needs in one go. A subscription can give a follow-up to a mystery the player does not own; the launcher says what is missing, but travel to the case does not check it (Docs/Todo-Ownership-Check.md).
 
+## Friends
+
+Friends across every Norse Games game: requests, blocking, messages and who is online. What the launcher's friends list calls. Code: `FriendController`, `FriendService`, `FriendRepository`. A person is found by their **NorseID**, which is the account's `username` (made from the first part of the e-mail address; it cannot be changed yet).
+
+| | Who | What |
+|---|---|---|
+| `POST api/friends/sync` `{ playing, idleSeconds }` | player | the list: `{ norseId, status, friends, incoming, outgoing, blocked }`. Also what shows the caller as online |
+| `POST api/friends/leave` | player | the launcher closes or signs out: offline at once |
+| `POST api/friends/requests` `{ norseId }` | player | asks someone; when they have asked the caller already, the two are friends at once |
+| `POST api/friends/{accountId}/accept` | player | says yes to a request |
+| `DELETE api/friends/{accountId}` | player | ends a friendship, declines a request or takes one back |
+| `PUT`, `DELETE api/friends/{accountId}/block` | player | blocks, unblocks |
+| `GET api/friends/{accountId}/messages?before=` | player | 50 messages, oldest first |
+| `POST api/friends/{accountId}/messages` `{ text }` | player | sends one (friends only, at most 1000 characters) |
+| `POST api/friends/{accountId}/messages/read` | player | the caller has seen them |
+
+- **Online** does not come from Auth0: that only knows when someone signed in, not whether they are still there. The sign-in says who is asking, and the launcher asking every ten seconds says that they are here. `Presence.StatusAt` decides: nothing heard for 45 seconds, or a goodbye, is **Offline**; the computer untouched for 10 minutes is **Away**; the rest is **Online**. With the launcher open on several computers the one touched last counts.
+- **Blocking** is not told: to the one who is blocked the friendship is over, and their new requests look like any that has not been answered.
+- **Limits**: 200 friends, 50 unanswered requests, and per person 20 messages in ten seconds and 20 requests a minute (`FriendLimits`, 429 `too_fast`; counted in the API's memory, so per task).
+
+Everything under `api/friends` is outside the access key, because the launcher has none: it must ask for a sign-in.
+
 ## Terms for playing
 
 Accepted in the game, on its login screen, and apart from the terms of purchase above. Code: `PlayTermsController`, `PlayTermsService`, `PlayTermsRepository`; in the game `UVaesenTermsWidget` (`WBP_Terms`), opened by `UVaesenLoginWidget` after a sign-in.

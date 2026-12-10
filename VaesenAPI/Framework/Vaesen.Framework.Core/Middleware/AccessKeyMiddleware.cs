@@ -12,7 +12,8 @@ namespace Vaesen.Framework.Core.Middleware;
 /// <summary>
 /// When Access:Key is set, turns away every request that doesn't send it as X-Vaesen-Key (401 "access_key_required").
 /// Health checks are let through, for the load balancer, and so is the store (api/store): the launcher calls it
-/// with a person's own sign-in, Stripe with its signature, and a browser when it comes back from paying.
+/// with a person's own sign-in, Stripe with its signature, and a browser when it comes back from paying. Friends
+/// (api/friends) too: only the launcher calls it, always with a person's own sign-in.
 /// See <see cref="AccessOptions"/>.
 /// </summary>
 public sealed class AccessKeyMiddleware(IOptions<AccessOptions> options) : IMiddleware
@@ -32,6 +33,7 @@ public sealed class AccessKeyMiddleware(IOptions<AccessOptions> options) : IMidd
         if (_key.Length == 0
             || context.Request.Path.StartsWithSegments("/health")
             || context.Request.Path.StartsWithSegments("/api/store")
+            || context.Request.Path.StartsWithSegments("/api/friends")
             || CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(context.Request.Headers[HeaderName].ToString()), _key))
         {
             await next(context).ConfigureAwait(false);

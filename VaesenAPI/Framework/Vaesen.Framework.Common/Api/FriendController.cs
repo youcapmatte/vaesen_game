@@ -1,0 +1,79 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Vaesen.Framework.Common.Models;
+using Vaesen.Framework.Common.Services;
+using Vaesen.Framework.Core.Api;
+using Vaesen.Framework.Core.Models;
+using Vaesen.Framework.Core.Security;
+
+namespace Vaesen.Framework.Common.Api;
+
+/// <summary>
+/// The signed-in player's friends and messages. What the launcher's friends list calls, which has no access key
+/// (<see cref="Core.Middleware.AccessKeyMiddleware"/>): everything here must ask for a sign-in.
+/// </summary>
+[Authorize(Policy = Policies.Player)]
+[ApiController]
+[Route("api/friends")]
+public sealed class FriendController(IFriendService friends, IAccountService accounts) : ControllerBase
+{
+    /// <summary>The friends list. Calling it also shows the caller as online, playing the game they name.</summary>
+    [HttpPost("sync")]
+    public Task<ActionResult<ResultBase<FriendsView>>> Sync([FromBody] FriendsSyncRequest? request, CancellationToken cancellationToken) =>
+        AsCallerAsync(caller => friends.SyncAsync(
+            caller, request?.Playing, TimeSpan.FromSeconds(double.IsFinite(request?.IdleSeconds ?? 0) ? Math.Clamp(request?.IdleSeconds ?? 0, 0, 1e7) : 0), cancellationToken), cancellationToken);
+
+    /// <summary>The caller closes their launcher or signs out: offline at once.</summary>
+    [HttpPost("leave")]
+    public Task<ActionResult<ResultBase<bool>>> Leave(CancellationToken cancellationToken) =>
+        AsCallerAsync(caller => friends.LeaveAsync(caller, cancellationToken), cancellationToken);
+
+    /// <summary>Asks the player with a NorseID to be friends. 404 when nobody has it.</summary>
+    [EnableRateLimiting(FriendLimits.Requests)]
+    [HttpPost("requests")]
+    public Task<ActionResult<ResultBase<FriendsView>>> RequestFriend([FromBody] FriendRequestRequest? request, CancellationToken cancellationToken) =>
+        AsCallerAsync(caller => friends.RequestAsync(caller, request?.NorseId ?? "", cancellationToken), cancellationToken);
+
+    [HttpPost("{accountId}/accept")]
+    public Task<ActionResult<ResultBase<FriendsView>>> Accept([FromRoute] string accountId, CancellationToken cancellationToken) =>
+        AsCallerAsync(caller => friends.AcceptAsync(caller, accountId, cancellationToken), cancellationToken);
+
+    /// <summary>Ends a friendship, declines a request or takes the caller's own back.</summary>
+    [HttpDelete("{accountId}")]
+    public Task<ActionResult<ResultBase<FriendsView>>> Remove([FromRoute] string accountId, CancellationToken cancellationToken) =>
+        AsCallerAsync(caller => friends.RemoveAsync(caller, accountId, cancellationToken), cancellationToken);
+
+    [HttpPut("{accountId}/block")]
+    public Task<ActionResult<ResultBase<FriendsView>>> Block([FromRoute] string accountId, CancellationToken cancellationToken) =>
+        AsCallerAsync(caller => friends.BlockAsync(caller, accountId, cancellationToken), cancellationToken);
+
+    [HttpDelete("{accountId}/block")]
+    public Task<ActionResult<ResultBase<FriendsView>>> Unblock([FromRoute] string accountId, CancellationToken cancellationToken) =>
+        AsCallerAsync(caller => friends.UnblockAsync(caller, accountId, cancellationToken), cancellationToken);
+
+    /// <summary>The newest messages with a friend, oldest of them first. Pass the first one's sentAt as before for earlier ones.</summary>
+    [HttpGet("{accountId}/messages")]
+    public Task<ActionResult<ResultBase<IReadOnlyList<ChatMessageView>>>> Messages(
+        [FromRoute] string accountId, [FromQuery] DateTimeOffset? before, CancellationToken cancellationToken) =>
+        AsCallerAsync(caller => friends.ListMessagesAsync(caller, accountId, before?.UtcDateTime, cancellationToken), cancellationToken);
+
+    [EnableRateLimiting(FriendLimits.Messages)]
+    [HttpPost("{accountId}/messages")]
+    public Task<ActionResult<ResultBase<ChatMessageView>>> Send(
+        [FromRoute] string accountId, [FromBody] SendMessageRequest? request, CancellationToken cancellationToken) =>
+        AsCallerAsync(caller => friends.SendAsync(caller, accountId, request?.Text ?? "", cancellationToken), cancellationToken);
+
+    /// <summary>The caller has seen every message from this friend.</summary>
+    [HttpPost("{accountId}/messages/read")]
+    public Task<ActionResult<ResultBase<FriendsView>>> Read([FromRoute] string accountId, CancellationToken cancellationToken) =>
+        AsCallerAsync(caller => friends.MarkReadAsync(caller, accountId, cancellationToken), cancellationToken);
+
+    private async Task<ActionResult<ResultBase<T>>> AsCallerAsync<T>(Func<Account, Task<ResultBase<T>>> act, CancellationToken cancellationToken)
+    {
+        var account = await accounts.SignInAsync(User.GetSubject(), cancellationToken).ConfigureAwait(false);
+        return this.ToActionResult(account is { Success: true, Result: { } caller }
+            ? await act(caller).ConfigureAwait(false)
+            : new ResultBase<T>().Fail(account.ErrorMessage, account.ErrorCode));
+    }
+}

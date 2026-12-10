@@ -1,0 +1,216 @@
+using System.Security.Cryptography;
+using System.Text;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Converters;
+using Vaesen.Framework.Core.Models;
+
+namespace Vaesen.Framework.Common.Models;
+
+public enum FriendState
+{
+    /// <summary>Nothing between them (any more).</summary>
+    None,
+
+    /// <summary>The owner has asked the other to be friends and waits for the answer.</summary>
+    Requested,
+
+    /// <summary>The other has asked the owner, who has not answered.</summary>
+    Asked,
+
+    Friends,
+
+    /// <summary>
+    /// The owner wants nothing from the other. The other is not told: their requests look sent and are never answered.
+    /// </summary>
+    Blocked,
+}
+
+/// <summary>
+/// How one account (the owner) stands to another. Two accounts have two links, one for each side, always changed
+/// together. The id is made from the two account ids, so there can only be one of each.
+/// </summary>
+public sealed class FriendLink : BaseCore
+{
+    [JsonProperty("ownerId")]
+    public string OwnerId { get; set; } = "";
+
+    [JsonProperty("otherId")]
+    public string OtherId { get; set; } = "";
+
+    /// <summary>The other's NorseID as it was when the link was last changed. Usernames cannot change yet; when they can, this must follow.</summary>
+    [JsonProperty("otherName")]
+    public string OtherName { get; set; } = "";
+
+    [JsonProperty("state")]
+    [JsonConverter(typeof(StringEnumConverter))]
+    public FriendState State { get; set; }
+
+    /// <summary>Messages from the other that the owner has not read.</summary>
+    [JsonProperty("unread")]
+    public int Unread { get; set; }
+
+    public static string IdFor(string ownerId, string otherId) =>
+        FormatId(GetDefaultPrefix<FriendLink>(), new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"{ownerId}|{otherId}")).AsSpan(0, 16)));
+
+    public static FriendLink Between(Account owner, Account other) => new()
+    {
+        Id = IdFor(owner.Id, other.Id),
+        OwnerId = owner.Id,
+        OtherId = other.Id,
+        OtherName = other.Username,
+    };
+}
+
+/// <summary>A message between two friends. Never changed.</summary>
+public sealed class ChatMessage : BaseCore
+{
+    [JsonProperty("fromId")]
+    public string FromId { get; set; } = "";
+
+    [JsonProperty("toId")]
+    public string ToId { get; set; } = "";
+
+    [JsonProperty("text")]
+    public string Text { get; set; } = "";
+
+    [JsonProperty("sentAt")]
+    public DateTime SentAt { get; set; }
+}
+
+public enum OnlineStatus
+{
+    Offline,
+
+    /// <summary>The launcher is open, but nobody has touched the computer for <see cref="Presence.AwayAfter"/>.</summary>
+    Away,
+
+    Online,
+}
+
+/// <summary>
+/// When an account's launcher was last heard from, when its player last did something, and the game they were playing.
+/// One per account: someone with the launcher open on two computers is as present as on the one they use.
+/// </summary>
+public sealed class Presence : BaseCore
+{
+    /// <summary>A launcher asks at least every ten seconds: silent for this long means closed or cut off.</summary>
+    public static readonly TimeSpan OfflineAfter = TimeSpan.FromSeconds(45);
+
+    public static readonly TimeSpan AwayAfter = TimeSpan.FromMinutes(10);
+
+    [JsonProperty("seenAt")]
+    public DateTime SeenAt { get; set; }
+
+    /// <summary>When the player last touched the computer, as their launcher told it.</summary>
+    [JsonProperty("activeAt")]
+    public DateTime ActiveAt { get; set; }
+
+    /// <summary>The launcher said goodbye (closed, or signed out) and has not been heard from since.</summary>
+    [JsonProperty("left")]
+    public bool Left { get; set; }
+
+    [JsonProperty("playing")]
+    public string? Playing { get; set; }
+
+    public OnlineStatus StatusAt(DateTime now) =>
+        Left || now - SeenAt >= OfflineAfter ? OnlineStatus.Offline
+        : now - ActiveAt >= AwayAfter ? OnlineStatus.Away
+        : OnlineStatus.Online;
+
+    /// <summary>"account-{guid}" has "presence-{guid}".</summary>
+    public static string IdFor(string accountId) => "presence-" + accountId["account-".Length..];
+}
+
+/// <summary>Everything the launcher's friends list shows.</summary>
+public sealed class FriendsView
+{
+    /// <summary>The caller's own NorseID: what they give to someone who wants to add them.</summary>
+    [JsonProperty("norseId")]
+    public string NorseId { get; set; } = "";
+
+    /// <summary>How the caller looks to their friends.</summary>
+    [JsonProperty("status")]
+    [JsonConverter(typeof(StringEnumConverter))]
+    public OnlineStatus Status { get; set; }
+
+    /// <summary>Those online first, then those away, then by name.</summary>
+    [JsonProperty("friends")]
+    public List<FriendView> Friends { get; set; } = [];
+
+    /// <summary>Who waits for the caller's answer.</summary>
+    [JsonProperty("incoming")]
+    public List<PersonView> Incoming { get; set; } = [];
+
+    /// <summary>Whose answer the caller waits for.</summary>
+    [JsonProperty("outgoing")]
+    public List<PersonView> Outgoing { get; set; } = [];
+
+    [JsonProperty("blocked")]
+    public List<PersonView> Blocked { get; set; } = [];
+}
+
+public class PersonView
+{
+    [JsonProperty("accountId")]
+    public string AccountId { get; set; } = "";
+
+    [JsonProperty("norseId")]
+    public string NorseId { get; set; } = "";
+}
+
+public sealed class FriendView : PersonView
+{
+    [JsonProperty("status")]
+    [JsonConverter(typeof(StringEnumConverter))]
+    public OnlineStatus Status { get; set; }
+
+    /// <summary>The game they are playing (its id in the launcher's catalog), or null.</summary>
+    [JsonProperty("playing")]
+    public string? Playing { get; set; }
+
+    /// <summary>When they were last online; null when they never opened a launcher that tells.</summary>
+    [JsonProperty("seenAt")]
+    public DateTime? SeenAt { get; set; }
+
+    [JsonProperty("unread")]
+    public int Unread { get; set; }
+}
+
+public sealed class ChatMessageView
+{
+    [JsonProperty("id")]
+    public string Id { get; set; } = "";
+
+    /// <summary>The caller wrote it.</summary>
+    [JsonProperty("mine")]
+    public bool Mine { get; set; }
+
+    [JsonProperty("text")]
+    public string Text { get; set; } = "";
+
+    [JsonProperty("sentAt")]
+    public DateTime SentAt { get; set; }
+}
+
+public sealed class FriendsSyncRequest
+{
+    /// <summary>The game the caller is playing, or null.</summary>
+    [JsonProperty("playing")]
+    public string? Playing { get; set; }
+
+    /// <summary>How long ago the caller last touched their keyboard or mouse.</summary>
+    [JsonProperty("idleSeconds")]
+    public double IdleSeconds { get; set; }
+}
+
+public sealed class FriendRequestRequest
+{
+    [JsonProperty("norseId")]
+    public string NorseId { get; set; } = "";
+}
+
+public sealed class SendMessageRequest
+{
+    [JsonProperty("text")]
+    public string Text { get; set; } = "";
+}

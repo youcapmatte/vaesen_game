@@ -1,0 +1,411 @@
+using Vaesen.Framework.Common.Models;
+using Vaesen.Framework.Common.Repositorys;
+using Vaesen.Framework.Core.Models;
+
+namespace Vaesen.Framework.Common.Services;
+
+/// <summary>
+/// Friends, across every Norse Games game: asking, answering, blocking, messages and who is online. A person is
+/// found by their NorseID, which is their account's username. The acting account is always the signed-in caller's.
+/// </summary>
+public interface IFriendService
+{
+    /// <summary>
+    /// The caller's friends list. Asked for every few seconds by an open launcher, which is also how others see that
+    /// the caller is online and what they play.
+    /// </summary>
+    /// <param name="idle">How long ago the caller last touched their computer: long enough makes them away.</param>
+    Task<ResultBase<FriendsView>> SyncAsync(Account caller, string? playing, TimeSpan idle, CancellationToken cancellationToken = default);
+
+    /// <summary>The caller closes their launcher or signs out: they are offline at once, not only when the silence is noticed.</summary>
+    Task<ResultBase<bool>> LeaveAsync(Account caller, CancellationToken cancellationToken = default);
+
+    /// <summary>Asks someone to be friends. When they have asked the caller already, the two are friends at once.</summary>
+    Task<ResultBase<FriendsView>> RequestAsync(Account caller, string norseId, CancellationToken cancellationToken = default);
+
+    Task<ResultBase<FriendsView>> AcceptAsync(Account caller, string otherId, CancellationToken cancellationToken = default);
+
+    /// <summary>Ends a friendship, declines a request or takes the caller's own back. Nothing between them: nothing happens.</summary>
+    Task<ResultBase<FriendsView>> RemoveAsync(Account caller, string otherId, CancellationToken cancellationToken = default);
+
+    /// <summary>Ends whatever is between them, and hides what the other sends from then on. The other is not told.</summary>
+    Task<ResultBase<FriendsView>> BlockAsync(Account caller, string otherId, CancellationToken cancellationToken = default);
+
+    Task<ResultBase<FriendsView>> UnblockAsync(Account caller, string otherId, CancellationToken cancellationToken = default);
+
+    /// <summary>The newest messages with a friend, oldest of them first; earlier ones with <paramref name="before"/>.</summary>
+    Task<ResultBase<IReadOnlyList<ChatMessageView>>> ListMessagesAsync(Account caller, string otherId, DateTime? before, CancellationToken cancellationToken = default);
+
+    Task<ResultBase<ChatMessageView>> SendAsync(Account caller, string otherId, string text, CancellationToken cancellationToken = default);
+
+    /// <summary>The caller has seen every message from this friend.</summary>
+    Task<ResultBase<FriendsView>> MarkReadAsync(Account caller, string otherId, CancellationToken cancellationToken = default);
+}
+
+public sealed class FriendService(IFriendStore friends, IAccountStore accounts, TimeProvider timeProvider) : IFriendService
+{
+    public const string NotFriends = "not_friends";
+    public const string AlreadyFriends = "already_friends";
+    public const string TooManyFriends = "too_many_friends";
+
+    public const int MaxFriends = 200;
+
+    /// <summary>Requests one person may have waiting for an answer.</summary>
+    public const int MaxRequests = 50;
+
+    public const int MaxMessageLength = 1000;
+    public const int MessagesPerPage = 50;
+
+    /// <summary>A sign of life is only written down when the last one is this old, or others would see a difference.</summary>
+    private static readonly TimeSpan PresenceWrittenEvery = TimeSpan.FromSeconds(20);
+
+    private const int Attempts = 8;
+
+    private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
+
+    public async Task<ResultBase<FriendsView>> SyncAsync(Account caller, string? playing, TimeSpan idle, CancellationToken cancellationToken = default)
+    {
+        playing = string.IsNullOrWhiteSpace(playing) || playing.Length > 64 ? null : playing.Trim();
+        var id = Presence.IdFor(caller.Id);
+        var presence = (await friends.GetPresencesAsync([id], cancellationToken).ConfigureAwait(false)).FirstOrDefault() ?? new Presence { Id = id };
+        var now = Now;
+        var before = (presence.StatusAt(now), presence.Playing, presence.Left);
+        var old = presence.Version == 0 || now - presence.SeenAt >= PresenceWrittenEvery;
+
+        // The latest of what every open launcher has told: a computer left on at home makes nobody away.
+        var activeAt = now - (idle < TimeSpan.Zero ? TimeSpan.Zero : idle > TimeSpan.FromDays(30) ? TimeSpan.FromDays(30) : idle);
+        presence.ActiveAt = activeAt > presence.ActiveAt ? activeAt : presence.ActiveAt;
+        presence.SeenAt = now;
+        presence.Playing = playing;
+        presence.Left = false;
+        if (old || before != (presence.StatusAt(now), presence.Playing, presence.Left))
+        {
+            await friends.SavePresenceAsync(presence, cancellationToken).ConfigureAwait(false);
+        }
+
+        return await ViewAsync(caller, null, cancellationToken, presence).ConfigureAwait(false);
+    }
+
+    public async Task<ResultBase<bool>> LeaveAsync(Account caller, CancellationToken cancellationToken = default)
+    {
+        var presence = (await friends.GetPresencesAsync([Presence.IdFor(caller.Id)], cancellationToken).ConfigureAwait(false)).FirstOrDefault();
+        if (presence is { Left: false })
+        {
+            presence.Left = true;
+            presence.SeenAt = Now;
+            presence.Playing = null;
+            await friends.SavePresenceAsync(presence, cancellationToken).ConfigureAwait(false);
+        }
+
+        return new ResultBase<bool>().Ok(true);
+    }
+
+    public async Task<ResultBase<FriendsView>> RequestAsync(Account caller, string norseId, CancellationToken cancellationToken = default)
+    {
+        var ret = new ResultBase<FriendsView>();
+        norseId = (norseId ?? "").Trim();
+        if (norseId.Length == 0)
+        {
+            return ret.Fail("Enter the NorseID of the player to add.", ErrorCodes.Invalid);
+        }
+
+        var other = norseId.Length > 64 ? null : await accounts.GetByUsernameAsync(norseId, cancellationToken).ConfigureAwait(false);
+        if (other is null)
+        {
+            return ret.Fail("There is no player with that NorseID.", ErrorCodes.NotFound);
+        }
+
+        if (other.Id == caller.Id)
+        {
+            return ret.Fail("That is your own NorseID.", ErrorCodes.Invalid);
+        }
+
+        var links = await friends.ListLinksAsync(caller.Id, cancellationToken).ConfigureAwait(false);
+        if (links.Count(l => l.State == FriendState.Friends) >= MaxFriends)
+        {
+            return ret.Fail($"You can have {MaxFriends} friends.", TooManyFriends);
+        }
+
+        if (links.Count(l => l.State == FriendState.Requested) >= MaxRequests)
+        {
+            return ret.Fail("Too many of your requests are waiting for an answer. Take one back first.", TooManyFriends);
+        }
+
+        return await ChangeAsync(caller, other, (mine, theirs) =>
+        {
+            switch (mine.State)
+            {
+                case FriendState.Friends:
+                    return new ResultBase().Fail($"You and {other.Username} are friends already.", AlreadyFriends);
+                case FriendState.Blocked:
+                    return new ResultBase().Fail($"You have blocked {other.Username}. Unblock them first.", ErrorCodes.Invalid);
+                case FriendState.Requested:
+                    return new ResultBase().Ok();
+                case FriendState.Asked:
+                    mine.State = theirs.State = FriendState.Friends;
+                    return new ResultBase().Ok();
+                default:
+                    mine.State = FriendState.Requested;
+
+                    // Whoever has blocked the caller sees nothing, and the caller is not told.
+                    if (theirs.State != FriendState.Blocked)
+                    {
+                        theirs.State = FriendState.Asked;
+                    }
+
+                    return new ResultBase().Ok();
+            }
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    public Task<ResultBase<FriendsView>> AcceptAsync(Account caller, string otherId, CancellationToken cancellationToken = default) =>
+        ChangeAsync(caller, otherId, (mine, theirs) =>
+        {
+            if (mine.State == FriendState.Friends)
+            {
+                return new ResultBase().Ok();
+            }
+
+            if (mine.State != FriendState.Asked)
+            {
+                return new ResultBase().Fail("That request has been taken back.", ErrorCodes.NotFound);
+            }
+
+            mine.State = theirs.State = FriendState.Friends;
+            return new ResultBase().Ok();
+        }, cancellationToken);
+
+    public Task<ResultBase<FriendsView>> RemoveAsync(Account caller, string otherId, CancellationToken cancellationToken = default) =>
+        ChangeAsync(caller, otherId, (mine, theirs) =>
+        {
+            if (mine.State != FriendState.Blocked)
+            {
+                End(mine);
+                if (theirs.State != FriendState.Blocked)
+                {
+                    End(theirs);
+                }
+            }
+
+            return new ResultBase().Ok();
+        }, cancellationToken);
+
+    public Task<ResultBase<FriendsView>> BlockAsync(Account caller, string otherId, CancellationToken cancellationToken = default) =>
+        ChangeAsync(caller, otherId, (mine, theirs) =>
+        {
+            End(mine);
+            mine.State = FriendState.Blocked;
+            if (theirs.State != FriendState.Blocked)
+            {
+                End(theirs);
+            }
+
+            return new ResultBase().Ok();
+        }, cancellationToken);
+
+    public Task<ResultBase<FriendsView>> UnblockAsync(Account caller, string otherId, CancellationToken cancellationToken = default) =>
+        ChangeAsync(caller, otherId, (mine, theirs) =>
+        {
+            if (mine.State == FriendState.Blocked)
+            {
+                End(mine);
+
+                // What they asked meanwhile was never seen: they may ask again.
+                if (theirs.State == FriendState.Requested)
+                {
+                    End(theirs);
+                }
+            }
+
+            return new ResultBase().Ok();
+        }, cancellationToken);
+
+    public async Task<ResultBase<IReadOnlyList<ChatMessageView>>> ListMessagesAsync(
+        Account caller, string otherId, DateTime? before, CancellationToken cancellationToken = default)
+    {
+        var ret = new ResultBase<IReadOnlyList<ChatMessageView>>();
+        if (await FriendAsync(caller, otherId, cancellationToken).ConfigureAwait(false) is null)
+        {
+            return ret.Fail("You are not friends with this player.", NotFriends);
+        }
+
+        var messages = await friends.ListMessagesAsync(caller.Id, otherId, MessagesPerPage, before, cancellationToken).ConfigureAwait(false);
+        return ret.Ok(messages.Select(m => Show(m, caller)).ToList());
+    }
+
+    public async Task<ResultBase<ChatMessageView>> SendAsync(Account caller, string otherId, string text, CancellationToken cancellationToken = default)
+    {
+        var ret = new ResultBase<ChatMessageView>();
+        text = (text ?? "").Trim();
+        if (text.Length is 0 or > MaxMessageLength)
+        {
+            return ret.Fail(text.Length == 0 ? "Write something first." : $"A message can be {MaxMessageLength} characters long.", ErrorCodes.Invalid);
+        }
+
+        var saved = new ResultBase();
+        for (var attempt = 0; attempt < Attempts; attempt++)
+        {
+            // Friendship always goes both ways, so the other's side says both that they are friends and whom to tell.
+            var theirs = (await friends.GetLinksAsync([FriendLink.IdFor(otherId, caller.Id)], cancellationToken).ConfigureAwait(false)).FirstOrDefault();
+            if (theirs is not { State: FriendState.Friends })
+            {
+                return ret.Fail("You are not friends with this player.", NotFriends);
+            }
+
+            theirs.Unread++;
+            var message = new ChatMessage { FromId = caller.Id, ToId = otherId, Text = text, SentAt = Now, CreatedBy = caller.Id };
+            saved = await friends.SaveAsync([theirs], message, cancellationToken).ConfigureAwait(false);
+            if (saved.Success)
+            {
+                return ret.Ok(Show(message, caller));
+            }
+
+            if (saved.ErrorCode != ErrorCodes.Conflict)
+            {
+                break;
+            }
+        }
+
+        return ret.Fail(saved.ErrorMessage, saved.ErrorCode);
+    }
+
+    public async Task<ResultBase<FriendsView>> MarkReadAsync(Account caller, string otherId, CancellationToken cancellationToken = default)
+    {
+        var ret = new ResultBase<FriendsView>();
+        for (var attempt = 0; attempt < Attempts; attempt++)
+        {
+            if (await FriendAsync(caller, otherId, cancellationToken).ConfigureAwait(false) is not { } mine)
+            {
+                return ret.Fail("You are not friends with this player.", NotFriends);
+            }
+
+            if (mine.Unread == 0)
+            {
+                return await ViewAsync(caller, mine, cancellationToken).ConfigureAwait(false);
+            }
+
+            mine.Unread = 0;
+            if ((await friends.SaveAsync([mine], null, cancellationToken).ConfigureAwait(false)).Success)
+            {
+                return await ViewAsync(caller, mine, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        return ret.Fail("The data was changed by someone else at the same time. Try again.", ErrorCodes.Conflict);
+    }
+
+    private static void End(FriendLink link)
+    {
+        link.State = FriendState.None;
+        link.Unread = 0;
+    }
+
+    private async Task<FriendLink?> FriendAsync(Account caller, string otherId, CancellationToken cancellationToken) =>
+        (await friends.GetLinksAsync([FriendLink.IdFor(caller.Id, otherId)], cancellationToken).ConfigureAwait(false))
+            .FirstOrDefault(link => link.State == FriendState.Friends);
+
+    private async Task<ResultBase<FriendsView>> ChangeAsync(
+        Account caller, string otherId, Func<FriendLink, FriendLink, ResultBase> change, CancellationToken cancellationToken)
+    {
+        var other = Account.IsValidId<Account>(otherId) ? await accounts.GetAsync(otherId, cancellationToken).ConfigureAwait(false) : null;
+        return other is null || other.Id == caller.Id
+            ? new ResultBase<FriendsView>().Fail("There is no such player.", ErrorCodes.NotFound)
+            : await ChangeAsync(caller, other, change, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Changes both sides of what is between two accounts, again from the start when someone else changed it meanwhile.</summary>
+    private async Task<ResultBase<FriendsView>> ChangeAsync(
+        Account caller, Account other, Func<FriendLink, FriendLink, ResultBase> change, CancellationToken cancellationToken)
+    {
+        var ret = new ResultBase<FriendsView>();
+        var saved = new ResultBase();
+        for (var attempt = 0; attempt < Attempts; attempt++)
+        {
+            var mine = FriendLink.Between(caller, other);
+            var theirs = FriendLink.Between(other, caller);
+            var stored = await friends.GetLinksAsync([mine.Id, theirs.Id], cancellationToken).ConfigureAwait(false);
+            mine = stored.FirstOrDefault(link => link.Id == mine.Id) ?? mine;
+            theirs = stored.FirstOrDefault(link => link.Id == theirs.Id) ?? theirs;
+
+            var before = (mine.State, theirs.State);
+            var changed = change(mine, theirs);
+            if (!changed.Success)
+            {
+                return ret.Fail(changed.ErrorMessage, changed.ErrorCode);
+            }
+
+            if (before == (mine.State, theirs.State))
+            {
+                return await ViewAsync(caller, mine, cancellationToken).ConfigureAwait(false);
+            }
+
+            mine.OtherName = other.Username;
+            theirs.OtherName = caller.Username;
+            mine.UpdatedBy = theirs.UpdatedBy = caller.Id;
+            saved = await friends.SaveAsync([mine, theirs], null, cancellationToken).ConfigureAwait(false);
+            if (saved.Success)
+            {
+                return await ViewAsync(caller, mine, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (saved.ErrorCode != ErrorCodes.Conflict)
+            {
+                break;
+            }
+        }
+
+        return ret.Fail(saved.ErrorMessage, saved.ErrorCode);
+    }
+
+    /// <param name="justSaved">A link read or written a moment ago, which the list may not have caught up with.</param>
+    /// <param name="own">The caller's presence when it is known already.</param>
+    private async Task<ResultBase<FriendsView>> ViewAsync(Account caller, FriendLink? justSaved, CancellationToken cancellationToken, Presence? own = null)
+    {
+        var now = Now;
+        var ownId = Presence.IdFor(caller.Id);
+        var links = (await friends.ListLinksAsync(caller.Id, cancellationToken).ConfigureAwait(false))
+            .Where(link => link.Id != justSaved?.Id)
+            .Concat(justSaved is null ? [] : [justSaved])
+            .OrderBy(link => link.OtherName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var mates = links.Where(link => link.State == FriendState.Friends).ToList();
+        var wanted = mates.Select(link => Presence.IdFor(link.OtherId)).Concat(own is null ? [ownId] : []).ToList();
+        var presenceById = wanted.Count == 0
+            ? []
+            : (await friends.GetPresencesAsync(wanted, cancellationToken).ConfigureAwait(false)).ToDictionary(p => p.Id, StringComparer.Ordinal);
+
+        List<PersonView> People(FriendState state) =>
+            links.Where(link => link.State == state).Select(link => new PersonView { AccountId = link.OtherId, NorseId = link.OtherName }).ToList();
+
+        return new ResultBase<FriendsView>().Ok(new FriendsView
+        {
+            NorseId = caller.Username,
+            Status = (own ?? presenceById.GetValueOrDefault(ownId))?.StatusAt(now) ?? OnlineStatus.Offline,
+            Friends = mates.Select(link =>
+            {
+                var presence = presenceById.GetValueOrDefault(Presence.IdFor(link.OtherId));
+                var status = presence?.StatusAt(now) ?? OnlineStatus.Offline;
+                return new FriendView
+                {
+                    AccountId = link.OtherId,
+                    NorseId = link.OtherName,
+                    Status = status,
+                    Playing = status == OnlineStatus.Offline ? null : presence!.Playing,
+                    SeenAt = presence?.SeenAt,
+                    Unread = link.Unread,
+                };
+            }).OrderByDescending(friend => friend.Status).ToList(),
+            Incoming = People(FriendState.Asked),
+            Outgoing = People(FriendState.Requested),
+            Blocked = People(FriendState.Blocked),
+        });
+    }
+
+    private static ChatMessageView Show(ChatMessage message, Account caller) => new()
+    {
+        Id = message.Id,
+        Mine = message.FromId == caller.Id,
+        Text = message.Text,
+        SentAt = message.SentAt,
+    };
+}

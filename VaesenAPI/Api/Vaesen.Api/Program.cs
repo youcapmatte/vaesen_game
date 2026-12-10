@@ -98,6 +98,9 @@ else
 app.UseAuthentication();
 app.UseAuthorization();
 
+// After authentication: how fast someone may send is counted per person (FriendLimits).
+app.UseRateLimiter();
+
 // Liveness: the process is up. Readiness: its dependencies (DynamoDB, ...) are reachable too.
 app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = check => !check.Tags.Contains(CoreServiceExtensions.ReadyHealthTag) });
 app.MapHealthChecks("/health/ready");

@@ -13,7 +13,7 @@ namespace Vaesen.Framework.Common.Services;
 
 public static class CommonServiceExtensions
 {
-    /// <summary>Accounts, guilds, characters and the store. Controllers: AccountController, StoreController, GuildController, CharacterController, GameVersionController, PlayTermsController, IdentityController, DevController.</summary>
+    /// <summary>Accounts, guilds, characters and the store. Controllers: AccountController, StoreController, GuildController, CharacterController, GameVersionController, PlayTermsController, FriendController, IdentityController, DevController.</summary>
     public static IServiceCollection AddCommonServices(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<AccountRepository>();
@@ -48,6 +48,12 @@ public static class CommonServiceExtensions
         services.AddSingleton<PlayTermsRepository>();
         services.AddSingleton<IPlayTermsStore>(sp => sp.GetRequiredService<PlayTermsRepository>());
         services.AddSingleton<IPlayTermsService, PlayTermsService>();
+
+        // Friends, their messages and who is online: what the launcher's friends list shows.
+        services.AddSingleton<FriendRepository>();
+        services.AddSingleton<IFriendStore>(sp => sp.GetRequiredService<FriendRepository>());
+        services.AddSingleton<IFriendService, FriendService>();
+        services.AddFriendLimits();
 
         // Subscriptions are not sold: every player counts as subscribed.
         services.AddSingleton<ISubscriptionService, UnrestrictedSubscriptionService>();
