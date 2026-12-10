@@ -19,8 +19,50 @@ public abstract class StoreContract
 
     protected abstract IConfigStore<GameVersion> GameVersions { get; }
 
+    protected abstract IFriendStore Friends { get; }
+
     protected virtual void SkipIfUnavailable()
     {
+    }
+
+    [SkippableFact]
+    public async Task Friends_LinksMessagesAndPresence_AreStored_AndAClashSavesNothing()
+    {
+        SkipIfUnavailable();
+        var (one, other) = (NewAccount(), NewAccount());
+        var (mine, theirs) = (FriendLink.Between(one, other), FriendLink.Between(other, one));
+        mine.State = theirs.State = FriendState.Friends;
+        Assert.True((await Friends.SaveAsync([mine, theirs])).Success);
+
+        var start = new DateTime(2026, 12, 10, 18, 0, 0, DateTimeKind.Utc);
+        for (var i = 0; i < 5; i++)
+        {
+            theirs.Unread++;
+            var message = new ChatMessage { FromId = i % 2 == 0 ? one.Id : other.Id, ToId = i % 2 == 0 ? other.Id : one.Id, Text = "Message " + i, SentAt = start.AddSeconds(i) };
+            Assert.True((await Friends.SaveAsync([theirs], message)).Success);
+        }
+
+        var link = Assert.Single(await Friends.ListLinksAsync(other.Id));
+        Assert.Equal((FriendState.Friends, 5, one.Username), (link.State, link.Unread, link.OtherName));
+        Assert.Equal(2, (await Friends.GetLinksAsync([mine.Id, theirs.Id, "friendlink-none"])).Count);
+        Assert.Equal(["Message 3", "Message 4"], (await Friends.ListMessagesAsync(one.Id, other.Id, 2, null)).Select(m => m.Text));
+        Assert.Equal(["Message 1", "Message 2"], (await Friends.ListMessagesAsync(other.Id, one.Id, 2, start.AddSeconds(3))).Select(m => m.Text));
+
+        // Read before someone else changed it: neither the link nor the message is saved.
+        var stale = (await Friends.GetLinksAsync([mine.Id])).Single();
+        mine.Unread = 1;
+        Assert.True((await Friends.SaveAsync([mine])).Success);
+        stale.Unread = 9;
+        var lost = new ChatMessage { FromId = other.Id, ToId = one.Id, Text = "Lost", SentAt = start.AddSeconds(9) };
+        Assert.Equal(ErrorCodes.Conflict, (await Friends.SaveAsync([stale], lost)).ErrorCode);
+        Assert.Equal("Message 4", (await Friends.ListMessagesAsync(one.Id, other.Id, 1, null)).Single().Text);
+
+        var presence = new Presence { Id = Presence.IdFor(one.Id), SeenAt = start, ActiveAt = start };
+        await Friends.SavePresenceAsync(presence);
+        presence.Playing = "vaesen";
+        await Friends.SavePresenceAsync(presence);
+        var stored = Assert.Single(await Friends.GetPresencesAsync([presence.Id, Presence.IdFor(other.Id)]));
+        Assert.Equal(("vaesen", start), (stored.Playing, stored.ActiveAt));
     }
 
     /// <summary>Unique values are unique per table, so tests sharing a database need their own.</summary>

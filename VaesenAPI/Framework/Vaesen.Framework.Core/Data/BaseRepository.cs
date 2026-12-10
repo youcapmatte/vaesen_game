@@ -286,6 +286,30 @@ public class BaseRepository<T> : IBaseRepository<T> where T : BaseCore
         return results;
     }
 
+    /// <summary>The last <paramref name="limit"/> items whose GSI1PK is <paramref name="partitionKey"/>, last first; those before a sort key when given.</summary>
+    protected async Task<IReadOnlyList<T>> QueryIndexNewestAsync(string partitionKey, int limit, string? beforeSortKey, CancellationToken cancellationToken)
+    {
+        var values = new Dictionary<string, AttributeValue> { [":pk"] = new(partitionKey) };
+        var condition = "GSI1PK = :pk";
+        if (!string.IsNullOrEmpty(beforeSortKey))
+        {
+            condition += " AND GSI1SK < :before";
+            values[":before"] = new(beforeSortKey);
+        }
+
+        var response = await DynamoDb.QueryAsync(new QueryRequest
+        {
+            TableName = TableName,
+            IndexName = DataServiceOptions.Gsi1,
+            KeyConditionExpression = condition,
+            ExpressionAttributeValues = values,
+            ScanIndexForward = false,
+            Limit = limit,
+        }, cancellationToken).ConfigureAwait(false);
+
+        return (response.Items ?? []).Select(FromItem).Where(item => !item.IsDeleted).ToList();
+    }
+
     /// <summary>Override to put the item in GSI1, e.g. characters under their guild.</summary>
     protected virtual (string PartitionKey, string SortKey)? GetIndexKeys(T item) => null;
 

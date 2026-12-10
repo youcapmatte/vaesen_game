@@ -65,6 +65,7 @@ public sealed class VaesenApiFactory(bool useTestAuth = true) : WebApplicationFa
             services.AddSingleton<IGuildStore>(database);
             services.AddSingleton<IPurchaseStore>(database);
             services.AddSingleton<IPlayTermsStore>(database);
+            services.AddSingleton<IFriendStore>(database);
             services.AddSingleton<Vaesen.Framework.Common.Services.IPaymentProvider>(Payments);
             services.AddSingleton<Vaesen.Framework.Common.Services.IPlayerProfileSource>(Profiles);
             services.AddSingleton<Vaesen.Framework.Mystery.Data.ICaseRunStore>(new InMemoryCaseRunStore());

@@ -10,7 +10,7 @@ namespace Vaesen.Framework.Tests.Fakes;
 /// In-memory stand-in for the DynamoDB repositories, with the same rules: reads return copies, writes check versions
 /// and unique values, and multi-item writes are all or nothing. Register one instance for all store interfaces.
 /// </summary>
-public sealed class InMemoryDatabase : IAccountStore, ICharacterStore, IGuildStore, IPurchaseStore, IPlayTermsStore, IConfigStore<GameVersion>
+public sealed class InMemoryDatabase : IAccountStore, ICharacterStore, IGuildStore, IPurchaseStore, IPlayTermsStore, IFriendStore, IConfigStore<GameVersion>
 {
     private readonly Dictionary<string, BaseCore> _items = new(StringComparer.Ordinal);
 
@@ -224,6 +224,37 @@ public sealed class InMemoryDatabase : IAccountStore, ICharacterStore, IGuildSto
 
     public Task<ResultBase> AcceptAsync(PlayTermsAcceptance acceptance, CancellationToken cancellationToken = default) =>
         Task.FromResult(Commit([Create(acceptance)], []));
+
+    // ---- Friends --------------------------------------------------------------------------------------------
+
+    public Task<IReadOnlyList<FriendLink>> GetLinksAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default) =>
+        Task.FromResult(ListItems<FriendLink>(l => ids.Contains(l.Id), l => (l.Id, 0)));
+
+    public Task<IReadOnlyList<FriendLink>> ListLinksAsync(string ownerId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(ListItems<FriendLink>(l => l.OwnerId == ownerId, l => (l.OtherId, 0)));
+
+    public Task<ResultBase> SaveAsync(IReadOnlyList<FriendLink> links, ChatMessage? message = null, CancellationToken cancellationToken = default)
+    {
+        var writes = links.Select(l => l.Version == 0 ? Create(l) : Update(l)).ToList();
+        if (message is not null)
+        {
+            writes.Add(Create(message));
+        }
+
+        return Task.FromResult(Commit(writes, []));
+    }
+
+    public Task<IReadOnlyList<ChatMessage>> ListMessagesAsync(string accountId, string otherId, int limit, DateTime? before, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<ChatMessage>>(ListItems<ChatMessage>(
+                m => ((m.FromId == accountId && m.ToId == otherId) || (m.FromId == otherId && m.ToId == accountId)) && (before is null || m.SentAt < before),
+                m => (m.SentAt.ToString("o"), 0))
+            .TakeLast(limit).ToList());
+
+    public Task<IReadOnlyList<Presence>> GetPresencesAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default) =>
+        Task.FromResult(ListItems<Presence>(p => ids.Contains(p.Id), p => (p.Id, 0)));
+
+    public Task SavePresenceAsync(Presence presence, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Commit([presence.Version == 0 ? Create(presence) : Update(presence)], []));
 
     private IReadOnlyList<T> ListItems<T>(Func<T, bool> where, Func<T, (string, int)> order) where T : BaseCore
     {
