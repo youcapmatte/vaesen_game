@@ -233,13 +233,19 @@ public sealed class InMemoryDatabase : IAccountStore, ICharacterStore, IGuildSto
     public Task<IReadOnlyList<FriendLink>> ListLinksAsync(string ownerId, CancellationToken cancellationToken = default) =>
         Task.FromResult(ListItems<FriendLink>(l => l.OwnerId == ownerId, l => (l.OtherId, 0)));
 
-    public Task<ResultBase> SaveAsync(IReadOnlyList<FriendLink> links, ChatMessage? message = null, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<Inbox>> GetInboxesAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default) =>
+        Task.FromResult(ListItems<Inbox>(i => ids.Contains(i.Id), i => (i.Id, 0)));
+
+    public Task<ResultBase> SaveAsync(
+        IReadOnlyList<FriendLink> links, ChatMessage? message = null, IReadOnlyList<Inbox>? inboxes = null, CancellationToken cancellationToken = default)
     {
         var writes = links.Select(l => l.Version == 0 ? Create(l) : Update(l)).ToList();
         if (message is not null)
         {
             writes.Add(Create(message));
         }
+
+        writes.AddRange((inboxes ?? []).Select(i => i.Version == 0 ? Create(i) : Update(i)));
 
         return Task.FromResult(Commit(writes, []));
     }

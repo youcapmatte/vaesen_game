@@ -121,6 +121,65 @@ public sealed class Presence : BaseCore
     public static string IdFor(string accountId) => "presence-" + accountId["account-".Length..];
 }
 
+public enum NotificationKind
+{
+    /// <summary>Someone asks to be friends.</summary>
+    FriendRequest,
+
+    /// <summary>Someone said yes to the owner's request.</summary>
+    FriendAccepted,
+}
+
+/// <summary>Something that happened to an account, for its owner to see.</summary>
+public sealed class Notification
+{
+    [JsonProperty("id")]
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+
+    [JsonProperty("kind")]
+    [JsonConverter(typeof(StringEnumConverter))]
+    public NotificationKind Kind { get; set; }
+
+    /// <summary>Whom it is about.</summary>
+    [JsonProperty("accountId")]
+    public string AccountId { get; set; } = "";
+
+    [JsonProperty("norseId")]
+    public string NorseId { get; set; } = "";
+
+    [JsonProperty("createdAt")]
+    public DateTime CreatedAt { get; set; }
+
+    [JsonProperty("read")]
+    public bool Read { get; set; }
+}
+
+/// <summary>An account's latest notifications. One per account, so what is kept never grows beyond <see cref="Max"/>.</summary>
+public sealed class Inbox : BaseCore
+{
+    public const int Max = 30;
+
+    /// <summary>The latest first.</summary>
+    [JsonProperty("notifications")]
+    public List<Notification> Notifications { get; set; } = [];
+
+    /// <summary>"account-{guid}" has "inbox-{guid}".</summary>
+    public static string IdFor(string accountId) => "inbox-" + accountId["account-".Length..];
+
+    /// <summary>Adds a notification in place of an older one that says the same.</summary>
+    public void Add(NotificationKind kind, Account about, DateTime now)
+    {
+        Remove(kind, about.Id);
+        Notifications.Insert(0, new Notification { Kind = kind, AccountId = about.Id, NorseId = about.Username, CreatedAt = now });
+        if (Notifications.Count > Max)
+        {
+            Notifications.RemoveRange(Max, Notifications.Count - Max);
+        }
+    }
+
+    public void Remove(NotificationKind kind, string aboutId) => Notifications.RemoveAll(n => n.Kind == kind && n.AccountId == aboutId);
+}
+
 /// <summary>Everything the launcher's friends list shows.</summary>
 public sealed class FriendsView
 {
@@ -147,6 +206,10 @@ public sealed class FriendsView
 
     [JsonProperty("blocked")]
     public List<PersonView> Blocked { get; set; } = [];
+
+    /// <summary>What happened to the caller, the latest first.</summary>
+    [JsonProperty("notifications")]
+    public List<Notification> Notifications { get; set; } = [];
 }
 
 public class PersonView

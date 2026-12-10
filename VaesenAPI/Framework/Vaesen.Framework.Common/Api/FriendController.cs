@@ -69,6 +69,16 @@ public sealed class FriendController(IFriendService friends, IAccountService acc
     public Task<ActionResult<ResultBase<FriendsView>>> Read([FromRoute] string accountId, CancellationToken cancellationToken) =>
         AsCallerAsync(caller => friends.MarkReadAsync(caller, accountId, cancellationToken), cancellationToken);
 
+    /// <summary>The caller has looked at their notifications.</summary>
+    [HttpPost("notifications/read")]
+    public Task<ActionResult<ResultBase<FriendsView>>> ReadNotifications(CancellationToken cancellationToken) =>
+        AsCallerAsync(caller => friends.ReadNotificationsAsync(caller, cancellationToken), cancellationToken);
+
+    /// <summary>Empties the list of notifications.</summary>
+    [HttpDelete("notifications")]
+    public Task<ActionResult<ResultBase<FriendsView>>> ClearNotifications(CancellationToken cancellationToken) =>
+        AsCallerAsync(caller => friends.ClearNotificationsAsync(caller, cancellationToken), cancellationToken);
+
     private async Task<ActionResult<ResultBase<T>>> AsCallerAsync<T>(Func<Account, Task<ResultBase<T>>> act, CancellationToken cancellationToken)
     {
         var account = await accounts.SignInAsync(User.GetSubject(), cancellationToken).ConfigureAwait(false);

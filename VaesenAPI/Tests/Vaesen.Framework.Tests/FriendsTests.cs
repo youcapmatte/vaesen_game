@@ -261,6 +261,58 @@ public class FriendsTests
     }
 
     [Fact]
+    public async Task ARequestAndAYes_AreNotified_AndKeptUntilCleared()
+    {
+        await using var factory = new VaesenApiFactory();
+        var (elsa, elsaId) = await PersonAsync(factory, "elsa");
+        var (nils, nilsId) = await PersonAsync(factory, "nils");
+
+        await AskAsync(elsa, "nils");
+        var told = Assert.Single((await SyncAsync(nils)).Notifications);
+        Assert.Equal((NotificationKind.FriendRequest, elsaId, "elsa", false), (told.Kind, told.AccountId, told.NorseId, told.Read));
+        Assert.Empty((await SyncAsync(elsa)).Notifications);
+
+        // Taken back: nothing to tell any more. Asked again and again: told once.
+        await elsa.DeleteAsync($"{Friends}/{nilsId}");
+        Assert.Empty((await SyncAsync(nils)).Notifications);
+        await AskAsync(elsa, "nils");
+        await AskAsync(elsa, "nils");
+        Assert.Single((await SyncAsync(nils)).Notifications);
+
+        var read = (await (await nils.PostAsync($"{Friends}/notifications/read", null)).ReadResultAsync<FriendsView>()).Result!;
+        Assert.True(read.Notifications.Single().Read);
+
+        // Answered: gone for the one who answered, told to the one who asked.
+        var accepted = (await (await nils.PostAsync($"{Friends}/{elsaId}/accept", null)).ReadResultAsync<FriendsView>()).Result!;
+        Assert.Empty(accepted.Notifications);
+        var yes = Assert.Single((await SyncAsync(elsa)).Notifications);
+        Assert.Equal((NotificationKind.FriendAccepted, nilsId, "nils", false), (yes.Kind, yes.AccountId, yes.NorseId, yes.Read));
+
+        Assert.Empty((await (await elsa.DeleteAsync($"{Friends}/notifications")).ReadResultAsync<FriendsView>()).Result!.Notifications);
+        Assert.Single((await SyncAsync(elsa)).Friends);
+    }
+
+    [Fact]
+    public async Task SomeoneBlocked_NotifiesNobody_AndTheListHasAnEnd()
+    {
+        await using var factory = new VaesenApiFactory();
+        var (elsa, _) = await PersonAsync(factory, "elsa");
+        var (nils, nilsId) = await PersonAsync(factory, "nils");
+        await elsa.PutAsync($"{Friends}/{nilsId}/block", null);
+        await AskAsync(nils, "elsa");
+        Assert.Empty((await SyncAsync(elsa)).Notifications);
+
+        for (var i = 0; i < Inbox.Max + 2; i++)
+        {
+            var (other, _) = await PersonAsync(factory, "player" + i);
+            Assert.Equal(HttpStatusCode.OK, (await AskAsync(other, "elsa")).StatusCode);
+        }
+
+        var list = (await SyncAsync(elsa)).Notifications;
+        Assert.Equal((Inbox.Max, "player" + (Inbox.Max + 1)), (list.Count, list[0].NorseId));
+    }
+
+    [Fact]
     public async Task Flooding_IsStopped_ForThatPersonOnly()
     {
         await using var factory = new VaesenApiFactory();

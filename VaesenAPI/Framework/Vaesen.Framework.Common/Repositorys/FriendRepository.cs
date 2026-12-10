@@ -17,10 +17,14 @@ public interface IFriendStore
     Task<IReadOnlyList<FriendLink>> ListLinksAsync(string ownerId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Saves the links, new or changed, and the message if there is one: all or nothing. Fails with
-    /// <see cref="ErrorCodes.Conflict"/> when a link was changed since it was read.
+    /// Saves the links and inboxes, new or changed, and the message if there is one: all or nothing. Fails with
+    /// <see cref="ErrorCodes.Conflict"/> when a link or an inbox was changed since it was read.
     /// </summary>
-    Task<ResultBase> SaveAsync(IReadOnlyList<FriendLink> links, ChatMessage? message = null, CancellationToken cancellationToken = default);
+    Task<ResultBase> SaveAsync(
+        IReadOnlyList<FriendLink> links, ChatMessage? message = null, IReadOnlyList<Inbox>? inboxes = null, CancellationToken cancellationToken = default);
+
+    /// <summary>Those of the inboxes that exist, by <see cref="Inbox.IdFor"/>.</summary>
+    Task<IReadOnlyList<Inbox>> GetInboxesAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default);
 
     /// <summary>The newest messages between two accounts, oldest of them first; those sent before <paramref name="before"/> when given.</summary>
     Task<IReadOnlyList<ChatMessage>> ListMessagesAsync(string accountId, string otherId, int limit, DateTime? before, CancellationToken cancellationToken = default);
@@ -38,6 +42,7 @@ public interface IFriendStore
 ///   {chatMessageId} / ITEM                                  a message
 ///   GSI1: CHAT#{lower account id}#{higher} / {sentAt}#{id}  the messages between two accounts, in order
 ///   presence-{account's guid} / ITEM                        when the account's launcher was last heard from
+///   inbox-{account's guid} / ITEM                           the account's latest notifications
 /// </summary>
 public sealed class FriendRepository : BaseRepository<FriendLink>, IFriendStore
 {
@@ -45,12 +50,14 @@ public sealed class FriendRepository : BaseRepository<FriendLink>, IFriendStore
 
     private readonly Messages _messages;
     private readonly BaseRepository<Presence> _presences;
+    private readonly BaseRepository<Inbox> _inboxes;
 
     public FriendRepository(IAmazonDynamoDB dynamoDb, IOptions<DataServiceOptions> options, TimeProvider timeProvider)
         : base(dynamoDb, options, timeProvider)
     {
         _messages = new Messages(dynamoDb, options, timeProvider);
         _presences = new BaseRepository<Presence>(dynamoDb, options, timeProvider);
+        _inboxes = new BaseRepository<Inbox>(dynamoDb, options, timeProvider);
     }
 
     public Task<IReadOnlyList<FriendLink>> GetLinksAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default) =>
@@ -59,13 +66,19 @@ public sealed class FriendRepository : BaseRepository<FriendLink>, IFriendStore
     public Task<IReadOnlyList<FriendLink>> ListLinksAsync(string ownerId, CancellationToken cancellationToken = default) =>
         QueryIndexAsync(PurchaseRepository.AccountIndexKey(ownerId), IndexSortPrefix, cancellationToken);
 
-    public Task<ResultBase> SaveAsync(IReadOnlyList<FriendLink> links, ChatMessage? message = null, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<Inbox>> GetInboxesAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default) =>
+        _inboxes.GetItemsAsync(ids, cancellationToken);
+
+    public Task<ResultBase> SaveAsync(
+        IReadOnlyList<FriendLink> links, ChatMessage? message = null, IReadOnlyList<Inbox>? inboxes = null, CancellationToken cancellationToken = default)
     {
         var writes = links.Select(link => link.Version == 0 ? PrepareCreate(link) : PrepareUpdate(link)).ToList();
         if (message is not null)
         {
             writes.Add(_messages.PrepareCreate(message));
         }
+
+        writes.AddRange((inboxes ?? []).Select(inbox => inbox.Version == 0 ? _inboxes.PrepareCreate(inbox) : _inboxes.PrepareUpdate(inbox)));
 
         return DataTransaction.ExecuteAsync(DynamoDb, writes, cancellationToken);
     }

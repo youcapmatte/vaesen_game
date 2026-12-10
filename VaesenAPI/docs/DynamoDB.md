@@ -62,6 +62,7 @@ DynamoDB is a key-value / document database. Everything you need to know to use 
 | F2 | How two accounts stand to each other | `BatchGetItem PK={friendLinkId}`, one for each side; the id is made from the two account ids |
 | F3 | The newest messages between two accounts, or those before a time | `Query GSI1 GSI1PK=CHAT#{lower accountId}#{higher}, GSI1SK < {time}`, last first, 50 at a time |
 | F4 | Which friends are online | F1 -> `BatchGetItem PK=presence-{account's guid}` |
+| F5 | An account's notifications | `GetItem PK=inbox-{account's guid}, SK=ITEM` |
 
 ### Keys
 
@@ -84,6 +85,7 @@ Every model is stored by the generic `BaseRepository<T>` as **its JSON document*
 | Friend link (one for each side) | `friendlink-...` | `ITEM` | `ACCOUNT#{ownerId}` | `FRIEND#{otherId}` | `ownerId`, `otherId`, `otherName`, `state` (`None`, `Requested`, `Asked`, `Friends`, `Blocked`), `unread`. Both sides change in one transaction |
 | Message between friends | `chatmessage-...` | `ITEM` | `CHAT#{lower accountId}#{higher}` | `{sentAt}#{id}` | `fromId`, `toId`, `text`, `sentAt`. Never changed, kept for good |
 | Presence (one per account) | `presence-{account's guid}` | `ITEM` | | | `seenAt`, `activeAt`, `playing`, `left`. Written about every 20 seconds while the launcher is open |
+| Inbox (one per account) | `inbox-{account's guid}` | `ITEM` | | | `notifications`, the latest 30 (`id`, `kind`, `accountId`, `norseId`, `createdAt`, `read`) |
 | Config (one per type) | `config-{type}`, e.g. `config-gameversion` | `ITEM` | | | `value` (the settings document), `Type = Config<GameVersion>` |
 | Reservation (unique value) | `USERNAME#{lowercase}`, `AUTH0#{auth0UserId}`, `EMAIL#{lowercase}` (only for an address set with `PUT /api/accounts/{id}/email`), `GUILDNAME#{lowercase}`, `CHARNAME#{lowercase}`, `PLAYTERMS#{key}#{number}` | `USERNAME`, `AUTH0`, `EMAIL`, `GUILDNAME`, `CHARNAME`, `PLAYTERMS` | | | `OwnerId` (the id holding it), `Type = Reservation` |
 

@@ -40,6 +40,12 @@ public interface IFriendService
 
     /// <summary>The caller has seen every message from this friend.</summary>
     Task<ResultBase<FriendsView>> MarkReadAsync(Account caller, string otherId, CancellationToken cancellationToken = default);
+
+    /// <summary>The caller has looked at their notifications. They stay in the list.</summary>
+    Task<ResultBase<FriendsView>> ReadNotificationsAsync(Account caller, CancellationToken cancellationToken = default);
+
+    /// <summary>Empties the caller's list of notifications. Requests stay to be answered.</summary>
+    Task<ResultBase<FriendsView>> ClearNotificationsAsync(Account caller, CancellationToken cancellationToken = default);
 }
 
 public sealed class FriendService(IFriendStore friends, IAccountStore accounts, TimeProvider timeProvider) : IFriendService
@@ -254,7 +260,7 @@ public sealed class FriendService(IFriendStore friends, IAccountStore accounts, 
 
             theirs.Unread++;
             var message = new ChatMessage { FromId = caller.Id, ToId = otherId, Text = text, SentAt = Now, CreatedBy = caller.Id };
-            saved = await friends.SaveAsync([theirs], message, cancellationToken).ConfigureAwait(false);
+            saved = await friends.SaveAsync([theirs], message, null, cancellationToken).ConfigureAwait(false);
             if (saved.Success)
             {
                 return ret.Ok(Show(message, caller));
@@ -285,13 +291,77 @@ public sealed class FriendService(IFriendStore friends, IAccountStore accounts, 
             }
 
             mine.Unread = 0;
-            if ((await friends.SaveAsync([mine], null, cancellationToken).ConfigureAwait(false)).Success)
+            if ((await friends.SaveAsync([mine], null, null, cancellationToken).ConfigureAwait(false)).Success)
             {
                 return await ViewAsync(caller, mine, cancellationToken).ConfigureAwait(false);
             }
         }
 
         return ret.Fail("The data was changed by someone else at the same time. Try again.", ErrorCodes.Conflict);
+    }
+
+    public Task<ResultBase<FriendsView>> ReadNotificationsAsync(Account caller, CancellationToken cancellationToken = default) =>
+        ChangeInboxAsync(caller, inbox =>
+        {
+            var unread = inbox.Notifications.Where(n => !n.Read).ToList();
+            unread.ForEach(n => n.Read = true);
+            return unread.Count > 0;
+        }, cancellationToken);
+
+    public Task<ResultBase<FriendsView>> ClearNotificationsAsync(Account caller, CancellationToken cancellationToken = default) =>
+        ChangeInboxAsync(caller, inbox =>
+        {
+            var any = inbox.Notifications.Count > 0;
+            inbox.Notifications.Clear();
+            return any;
+        }, cancellationToken);
+
+    /// <param name="change">False from it means that nothing had to change.</param>
+    private async Task<ResultBase<FriendsView>> ChangeInboxAsync(Account caller, Func<Inbox, bool> change, CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < Attempts; attempt++)
+        {
+            var inbox = (await InboxesAsync([caller.Id], cancellationToken).ConfigureAwait(false))[0];
+            if (!change(inbox) || (await friends.SaveAsync([], null, [inbox], cancellationToken).ConfigureAwait(false)).Success)
+            {
+                return await ViewAsync(caller, null, cancellationToken, inbox: inbox).ConfigureAwait(false);
+            }
+        }
+
+        return new ResultBase<FriendsView>().Fail("The data was changed by someone else at the same time. Try again.", ErrorCodes.Conflict);
+    }
+
+    /// <summary>The accounts' inboxes in that order; a new one for who has none.</summary>
+    private async Task<List<Inbox>> InboxesAsync(IReadOnlyList<string> accountIds, CancellationToken cancellationToken)
+    {
+        var stored = await friends.GetInboxesAsync(accountIds.Select(Inbox.IdFor).ToList(), cancellationToken).ConfigureAwait(false);
+        return accountIds.Select(Inbox.IdFor).Select(id => stored.FirstOrDefault(i => i.Id == id) ?? new Inbox { Id = id }).ToList();
+    }
+
+    /// <summary>
+    /// What a change between two people means for one of them: a request or a yes is told, and a request that no longer
+    /// waits for an answer is not shown any more.
+    /// </summary>
+    private bool Notify(Inbox inbox, FriendState before, FriendState now, Account about)
+    {
+        if (before == FriendState.Asked && now != FriendState.Asked)
+        {
+            inbox.Remove(NotificationKind.FriendRequest, about.Id);
+        }
+        else if (now == FriendState.Asked)
+        {
+            inbox.Add(NotificationKind.FriendRequest, about, Now);
+        }
+        else if (before == FriendState.Requested && now == FriendState.Friends)
+        {
+            inbox.Add(NotificationKind.FriendAccepted, about, Now);
+        }
+        else
+        {
+            return false;
+        }
+
+        return true;
     }
 
     private static void End(FriendLink link)
@@ -342,10 +412,22 @@ public sealed class FriendService(IFriendStore friends, IAccountStore accounts, 
             mine.OtherName = other.Username;
             theirs.OtherName = caller.Username;
             mine.UpdatedBy = theirs.UpdatedBy = caller.Id;
-            saved = await friends.SaveAsync([mine, theirs], null, cancellationToken).ConfigureAwait(false);
+            var inboxes = await InboxesAsync([caller.Id, other.Id], cancellationToken).ConfigureAwait(false);
+            var told = new List<Inbox>();
+            if (before.Item1 != mine.State && Notify(inboxes[0], before.Item1, mine.State, other))
+            {
+                told.Add(inboxes[0]);
+            }
+
+            if (before.Item2 != theirs.State && Notify(inboxes[1], before.Item2, theirs.State, caller))
+            {
+                told.Add(inboxes[1]);
+            }
+
+            saved = await friends.SaveAsync([mine, theirs], null, told, cancellationToken).ConfigureAwait(false);
             if (saved.Success)
             {
-                return await ViewAsync(caller, mine, cancellationToken).ConfigureAwait(false);
+                return await ViewAsync(caller, mine, cancellationToken, inbox: inboxes[0]).ConfigureAwait(false);
             }
 
             if (saved.ErrorCode != ErrorCodes.Conflict)
@@ -359,8 +441,11 @@ public sealed class FriendService(IFriendStore friends, IAccountStore accounts, 
 
     /// <param name="justSaved">A link read or written a moment ago, which the list may not have caught up with.</param>
     /// <param name="own">The caller's presence when it is known already.</param>
-    private async Task<ResultBase<FriendsView>> ViewAsync(Account caller, FriendLink? justSaved, CancellationToken cancellationToken, Presence? own = null)
+    /// <param name="inbox">The caller's inbox when it is known already.</param>
+    private async Task<ResultBase<FriendsView>> ViewAsync(
+        Account caller, FriendLink? justSaved, CancellationToken cancellationToken, Presence? own = null, Inbox? inbox = null)
     {
+        inbox ??= (await InboxesAsync([caller.Id], cancellationToken).ConfigureAwait(false))[0];
         var now = Now;
         var ownId = Presence.IdFor(caller.Id);
         var links = (await friends.ListLinksAsync(caller.Id, cancellationToken).ConfigureAwait(false))
@@ -398,6 +483,7 @@ public sealed class FriendService(IFriendStore friends, IAccountStore accounts, 
             Incoming = People(FriendState.Asked),
             Outgoing = People(FriendState.Requested),
             Blocked = People(FriendState.Blocked),
+            Notifications = inbox.Notifications,
         });
     }
 

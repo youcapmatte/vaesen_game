@@ -63,6 +63,18 @@ public abstract class StoreContract
         await Friends.SavePresenceAsync(presence);
         var stored = Assert.Single(await Friends.GetPresencesAsync([presence.Id, Presence.IdFor(other.Id)]));
         Assert.Equal(("vaesen", start), (stored.Playing, stored.ActiveAt));
+
+        // Notifications are saved with the link they are about, or not at all.
+        var inbox = new Inbox { Id = Inbox.IdFor(one.Id) };
+        inbox.Add(NotificationKind.FriendAccepted, other, start);
+        Assert.True((await Friends.SaveAsync([mine], null, [inbox])).Success);
+        var old = (await Friends.GetInboxesAsync([inbox.Id])).Single();
+        Assert.Equal((NotificationKind.FriendAccepted, other.Id, start), (old.Notifications[0].Kind, old.Notifications[0].AccountId, old.Notifications[0].CreatedAt));
+        inbox.Notifications[0].Read = true;
+        Assert.True((await Friends.SaveAsync([], null, [inbox])).Success);
+        mine.Unread = 7;
+        Assert.Equal(ErrorCodes.Conflict, (await Friends.SaveAsync([mine], null, [old])).ErrorCode);
+        Assert.Equal(1, (await Friends.GetLinksAsync([mine.Id])).Single().Unread);
     }
 
     /// <summary>Unique values are unique per table, so tests sharing a database need their own.</summary>
