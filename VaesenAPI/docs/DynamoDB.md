@@ -46,12 +46,18 @@ DynamoDB is a key-value / document database. Everything you need to know to use 
 | A1 | Get an account | `GetItem PK={accountId}, SK=ITEM` |
 | A2 | Find an account by username (case-insensitive) | `GetItem PK=USERNAME#{lowercase}, SK=USERNAME` -> `OwnerId` -> A1 |
 | A3 | Find an account by Auth0 user | `GetItem PK=AUTH0#{auth0UserId}, SK=AUTH0` -> `OwnerId` -> A1 |
+| A4 | Find the account an e-mail address was set aside for (first sign-in) | `GetItem PK=EMAIL#{lowercase}, SK=EMAIL` -> `OwnerId` -> A1 |
 | A4 | An account's guilds | A1 -> `guildIds` -> `BatchGetItem` |
 | G1 | Get a guild (members, characters, who plays what) | `GetItem PK={guildId}, SK=ITEM` |
 | G2 | Find a guild by name (case-insensitive) | `GetItem PK=GUILDNAME#{lowercase}, SK=GUILDNAME` -> `OwnerId` -> G1 |
 | C1 | Get a character | `GetItem PK={characterId}, SK=ITEM` |
 | C2 | List a guild's characters | `Query GSI1 GSI1PK=GUILD#{guildId}, GSI1SK begins_with CHAR#` (or G1 -> `characterIds` -> `BatchGetItem`) |
 | C3 | Is a character name free? / find a character by name | `GetItem PK=CHARNAME#{lowercase name}, SK=CHARNAME` -> `OwnerId` -> C1 |
+| P1 | Get a purchase | `GetItem PK={purchaseId}, SK=ITEM` |
+| P2 | What has an account bought? (all its purchases, by product) | `Query GSI1 GSI1PK=ACCOUNT#{accountId}, GSI1SK begins_with PURCHASE#` |
+| T1 | All published terms for playing (the newest of each agreement is in force) | `Query GSI1 GSI1PK=PLAYTERMS` |
+| T2 | Has an account accepted these versions? | `BatchGetItem PK={acceptanceId}`; the id is made from the account and the version |
+| T3 | Everything an account has accepted | `Query GSI1 GSI1PK=ACCOUNT#{accountId}, GSI1SK begins_with PLAYTERMS#` |
 
 ### Keys
 
@@ -68,8 +74,11 @@ Every model is stored by the generic `BaseRepository<T>` as **its JSON document*
 | Model (Account, Character, ...) | `{id}`, e.g. `account-3f2b...` | `ITEM` | set by the repository, if indexed | | the model's JSON fields (`username`, `subscription`, `createdAt`, `version`, ...), `Type` |
 | Guild | `guild-...` | `ITEM` | | | `name`, `memberAccountIds`, `characterIds`, `characterAssignments` (`characterId`, `accountId`, `assignedAt`), `invitations` (`accountId`, `invitedByAccountId`, `invitedAt`), ... |
 | Character | `character-...` | `ITEM` | `GUILD#{guildId}` | `CHAR#{name}` | `guildId`, `name`, `firstName`, `lastName`, `class`, `healthPoints`, ... |
+| Purchase | `purchase-...` | `ITEM` | `ACCOUNT#{accountId}` | `PURCHASE#{productId}#{purchaseId}` | `accountId`, `productId`, `productName`, `status` (`Pending`, `Paid`, `Expired`, `Refunded`), `provider`, `checkoutId`, `paymentId`, `amount`, `currency`, `paidAt`, `termsVersion`, `termsAcceptedAt`; for a subscription `catchUp` and `subscription` (`id`, `customerId`, `running`, `pastDue`, `renews`, `periods`) |
+| Terms for playing (one version) | `playterms-...` | `ITEM` | `PLAYTERMS` | `{key}#{number, six digits}` | `key` (`game`, `mysteries`, `subscription` or a product id), `number`, `title`, `text`. Never changed |
+| Acceptance of them | `playtermsacceptance-...` | `ITEM` | `ACCOUNT#{accountId}` | `PLAYTERMS#{key}#{number, six digits}` | `accountId`, `termsId`, `key`, `number`; `createdAt` is when. Never changed |
 | Config (one per type) | `config-{type}`, e.g. `config-gameversion` | `ITEM` | | | `value` (the settings document), `Type = Config<GameVersion>` |
-| Reservation (unique value) | `USERNAME#{lowercase}`, `AUTH0#{auth0UserId}`, `GUILDNAME#{lowercase}`, `CHARNAME#{lowercase}` | `USERNAME`, `AUTH0`, `GUILDNAME`, `CHARNAME` | | | `OwnerId` (the id holding it), `Type = Reservation` |
+| Reservation (unique value) | `USERNAME#{lowercase}`, `AUTH0#{auth0UserId}`, `EMAIL#{lowercase}` (only for an address set with `PUT /api/accounts/{id}/email`), `GUILDNAME#{lowercase}`, `CHARNAME#{lowercase}`, `PLAYTERMS#{key}#{number}` | `USERNAME`, `AUTH0`, `EMAIL`, `GUILDNAME`, `CHARNAME`, `PLAYTERMS` | | | `OwnerId` (the id holding it), `Type = Reservation` |
 
 Every item has a `Type` attribute (`Account`, `Character`, `Reservation`). It isn't needed by the API, but it makes the console readable and helps if you ever export data.
 

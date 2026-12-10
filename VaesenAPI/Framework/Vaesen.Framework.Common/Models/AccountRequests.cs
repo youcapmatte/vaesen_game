@@ -14,3 +14,9 @@ public sealed class CreateAccountRequest
     [JsonProperty("auth0UserId")]
     public string? Auth0UserId { get; set; }
 }
+
+public sealed class SetAccountEmailRequest
+{
+    [JsonProperty("email")]
+    public string? Email { get; set; }
+}

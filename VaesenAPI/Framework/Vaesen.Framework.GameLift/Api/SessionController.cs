@@ -25,12 +25,14 @@ public sealed class SessionController : ControllerBase
     private readonly WorldSessionService _sessions;
     private readonly IAccountStore _accounts;
     private readonly IGameVersionService _versions;
+    private readonly IPlayTermsService _terms;
 
-    public SessionController(WorldSessionService sessions, IAccountStore accounts, IGameVersionService versions)
+    public SessionController(WorldSessionService sessions, IAccountStore accounts, IGameVersionService versions, IPlayTermsService terms)
     {
         _sessions = sessions;
         _accounts = accounts;
         _versions = versions;
+        _terms = terms;
     }
 
     [HttpGet("worlds")]
@@ -79,7 +81,8 @@ public sealed class SessionController : ControllerBase
 
     /// <summary>
     /// Puts the character the player just claimed (Play) into the world: back into the instance it just left if that's
-    /// still running, else its guild's hub. Same answers as join; 403 if the caller doesn't hold the character's claim.
+    /// still running, else its guild's hub. Same answers as join; 403 if the caller doesn't hold the character's claim, or
+    /// has terms for playing left to accept ("play_terms_required").
     /// </summary>
     [HttpPost("enter")]
     public async Task<ActionResult<ResultBase<JoinWorldResponse>>> Enter([FromBody] EnterWorldRequest? request, CancellationToken cancellationToken)
@@ -93,6 +96,14 @@ public sealed class SessionController : ControllerBase
         if (accountId is null)
         {
             return StatusCode(StatusCodes.Status403Forbidden, new ResultBase<JoinWorldResponse>().Fail("No account for this sign-in.", ErrorCodes.Forbidden));
+        }
+
+        // Only on the way in: terms published while someone plays wait for the next time (travel does not ask).
+        if (await _accounts.GetAsync(accountId, cancellationToken).ConfigureAwait(false) is { } account
+            && (await _terms.GetPendingAsync(account, cancellationToken).ConfigureAwait(false)).Count > 0)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden,
+                new ResultBase<JoinWorldResponse>().Fail(PlayTermsService.TermsRequiredMessage, PlayTermsService.TermsRequired));
         }
 
         // The dev login token for a character carries it; an explicit one in the body wins.

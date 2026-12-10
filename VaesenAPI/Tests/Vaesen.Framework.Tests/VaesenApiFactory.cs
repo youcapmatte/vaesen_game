@@ -30,6 +30,11 @@ public sealed class VaesenApiFactory(bool useTestAuth = true) : WebApplicationFa
 
     public TestClock Clock { get; } = new();
 
+    public FakePaymentProvider Payments { get; } = new();
+
+    /// <summary>What the sign-in service says about each subject; a subject not in it has no profile.</summary>
+    public FakePlayerProfiles Profiles { get; } = new();
+
     public HttpClient CreatePlayerClient(string subject = "auth0|player-1")
     {
         var client = CreateClient();
@@ -58,6 +63,10 @@ public sealed class VaesenApiFactory(bool useTestAuth = true) : WebApplicationFa
             services.AddSingleton<IAccountStore>(database);
             services.AddSingleton<ICharacterStore>(database);
             services.AddSingleton<IGuildStore>(database);
+            services.AddSingleton<IPurchaseStore>(database);
+            services.AddSingleton<IPlayTermsStore>(database);
+            services.AddSingleton<Vaesen.Framework.Common.Services.IPaymentProvider>(Payments);
+            services.AddSingleton<Vaesen.Framework.Common.Services.IPlayerProfileSource>(Profiles);
             services.AddSingleton<Vaesen.Framework.Mystery.Data.ICaseRunStore>(new InMemoryCaseRunStore());
             services.AddSingleton<IConfigStore<GameVersion>>(database);
             services.RemoveAll<IHostedService>();

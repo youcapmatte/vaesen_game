@@ -9,11 +9,12 @@ class UButton;
 class UEditableTextBox;
 class UTextBlock;
 class UVaesenLoginProgressWidget;
+class UVaesenTermsWidget;
 
 /**
  * Login screen: username/email and password. Pressing Login shows the progress box with the login steps;
  * on success the Character Select map opens, Cancel returns to the form.
- * The login itself is fake for now (see UVaesenApiSubsystem::Login).
+ * When there are terms for playing the account hasn't accepted, they come first (UVaesenSettings::TermsWidget).
  *
  * Widget Blueprint (e.g. WBP_Login, parent class VaesenLoginWidget) controls by these exact names:
  *   UsernameTextBox  (Text Box)
@@ -29,6 +30,13 @@ UCLASS(Abstract)
 class VAESENGAME_API UVaesenLoginWidget : public UUserWidget
 {
 	GENERATED_BODY()
+
+public:
+	/**
+	 * The session has an account: shows the terms it has to accept, if any, and then opens the Character Select map.
+	 * Called by the form, and after a login without it (-DevPlayer).
+	 */
+	void ContinueAfterLogin();
 
 protected:
 	virtual void NativeOnInitialized() override;
@@ -57,9 +65,18 @@ private:
 	void HandlePasswordCommitted(const FText& Text, ETextCommit::Type CommitMethod);
 
 	void HandleLoginCancelled();
+	void ShowTerms(const TArray<struct FVaesenPlayTerms>& Terms);
+	void HandleTermsAccepted();
+	void HandleTermsDeclined();
+	void CloseTerms();
+	void OpenCharacterSelect();
+	void ShowLoginError(const FString& Error);
 	bool HasRequiredWidgets() const;
 	void SetFormEnabled(bool bEnabled);
 	void SetStatus(const FText& Message);
+
+	UPROPERTY(Transient)
+	TObjectPtr<UVaesenTermsWidget> TermsWidget;
 
 	bool bLoggingIn = false;
 };

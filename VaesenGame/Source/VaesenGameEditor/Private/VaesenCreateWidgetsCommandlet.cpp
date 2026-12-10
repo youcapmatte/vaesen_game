@@ -16,6 +16,7 @@
 #include "Components/OverlaySlot.h"
 #include "Components/UniformGridPanel.h"
 #include "Components/ProgressBar.h"
+#include "Components/ScrollBox.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/Spacer.h"
@@ -70,6 +71,7 @@
 #include "UI/Inventory/VaesenInventorySlotWidget.h"
 #include "UI/Inventory/VaesenItemTooltipWidget.h"
 #include "UI/Loading/VaesenLoadingScreenWidget.h"
+#include "UI/Login/VaesenTermsWidget.h"
 #include "UI/Widgets/VaesenButton.h"
 #include "UI/Widgets/VaesenComboBox.h"
 #include "UI/Widgets/VaesenEditableTextBox.h"
@@ -85,6 +87,7 @@ namespace VaesenCreateWidgets
 {
 	const TCHAR* PickGuildPath = TEXT("/Game/Vaesen/UI/Guild/WBP_PickGuild");
 	const TCHAR* CreateGuildPath = TEXT("/Game/Vaesen/UI/Guild/WBP_CreateGuild");
+	const TCHAR* TermsPath = TEXT("/Game/Vaesen/UI/Login/WBP_Terms");
 	const TCHAR* CreateCharacterPath = TEXT("/Game/Vaesen/UI/CharacterSelect/WBP_CreateCharacter");
 	const TCHAR* LoadingScreenPath = TEXT("/Game/Vaesen/UI/Loading/WBP_LoadingScreen");
 	const TCHAR* CharacterSelectPath = TEXT("/Game/Vaesen/UI/CharacterSelect/WBP_CharacterSelect");
@@ -768,6 +771,41 @@ return lerp(SceneColor.rgb, Color.rgb, Amount);)");
 		FBuilder::AddRow(Content, B.ButtonRow({
 			B.Button(TEXT("CancelButton"), LOCTEXT("Cancel", "Cancel")),
 			B.Button(TEXT("CreateButton"), LOCTEXT("FoundGuild", "Found guild")) }), 8.0f);
+		FBuilder::AddRow(Content, B.StatusLine(), 0.0f);
+		Finish(Blueprint);
+	}
+
+	/** The terms for playing, shown over the login screen. */
+	void CreateTerms()
+	{
+		UWidgetBlueprint* Blueprint = CreateBlueprint(TermsPath, UVaesenTermsWidget::StaticClass());
+		if (!Blueprint)
+		{
+			return;
+		}
+
+		const FBuilder B{ Blueprint->WidgetTree };
+		UVerticalBox* Content = B.DialogFrame(820.0f);
+		FBuilder::AddRow(Content, B.Text(NAME_None, LOCTEXT("TermsTitle", "Before you play"), EVaesenTextRole::Title), 4.0f);
+		UVaesenTextBlock* Intro = B.Text(NAME_None, LOCTEXT("TermsIntro", "Please read the terms below. You can accept them when you have come to the end."), EVaesenTextRole::Label);
+		Intro->SetAutoWrapText(true);
+		FBuilder::AddRow(Content, Intro, 16.0f);
+
+		USizeBox* Size = B.Make<USizeBox>();
+		Size->SetHeightOverride(480.0f);
+		FBuilder::AddRow(Content, Size, 12.0f);
+		UBorder* Page = B.Make<UBorder>();
+		Page->SetBrush(FSlateRoundedBoxBrush(FLinearColor(0.02f, 0.017f, 0.013f, 1.0f), 4.0f, FLinearColor(Brass.R, Brass.G, Brass.B, 0.35f), 1.0f));
+		Page->SetPadding(FMargin(20.0f, 16.0f, 8.0f, 16.0f));
+		Size->SetContent(Page);
+		UScrollBox* Scroll = B.Make<UScrollBox>(TEXT("TermsScrollBox"));
+		Scroll->SetAlwaysShowScrollbar(true);
+		Page->SetContent(Scroll);
+
+		FBuilder::AddRow(Content, B.Text(TEXT("HintText"), LOCTEXT("TermsHint", "Scroll to the end to accept."), EVaesenTextRole::Label), 12.0f);
+		FBuilder::AddRow(Content, B.ButtonRow({
+			B.Button(TEXT("DeclineButton"), LOCTEXT("TermsDecline", "Back to login")),
+			B.Button(TEXT("AcceptButton"), LOCTEXT("TermsAccept", "Accept")) }), 8.0f);
 		FBuilder::AddRow(Content, B.StatusLine(), 0.0f);
 		Finish(Blueprint);
 	}
@@ -1748,6 +1786,13 @@ UVaesenCreateWidgetsCommandlet::UVaesenCreateWidgetsCommandlet()
 int32 UVaesenCreateWidgetsCommandlet::Main(const FString& Params)
 {
 	using namespace VaesenCreateWidgets;
+
+	CreateTerms();
+	FString Only;
+	if (FParse::Value(*Params, TEXT("Only="), Only) && Only == TEXT("Terms"))
+	{
+		return 0;
+	}
 
 	// Dialogs first: WBP_CharacterSelect embeds them.
 	CreatePickGuild();

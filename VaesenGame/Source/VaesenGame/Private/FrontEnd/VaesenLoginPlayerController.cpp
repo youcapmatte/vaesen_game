@@ -10,6 +10,7 @@
 #include "Online/VaesenApiSubsystem.h"
 #include "Sound/SoundBase.h"
 #include "UI/Loading/VaesenLoadingScreenSubsystem.h"
+#include "UI/Login/VaesenLoginWidget.h"
 
 void AVaesenLoginPlayerController::BeginPlay()
 {
@@ -74,7 +75,15 @@ void AVaesenLoginPlayerController::TryDevAutoLogin()
 
 		if (bSuccess)
 		{
-			This->GetGameInstance()->GetSubsystem<UVaesenLoadingScreenSubsystem>()->TravelToMap(UVaesenSettings::Get()->CharacterSelectMap, /*bShowLoadingScreen*/ false);
+			// The login screen goes on from here, as after its own login: it may have terms to show first.
+			if (UVaesenLoginWidget* const LoginScreen = Cast<UVaesenLoginWidget>(This->ScreenWidget))
+			{
+				LoginScreen->ContinueAfterLogin();
+			}
+			else
+			{
+				This->GetGameInstance()->GetSubsystem<UVaesenLoadingScreenSubsystem>()->TravelToMap(UVaesenSettings::Get()->CharacterSelectMap, /*bShowLoadingScreen*/ false);
+			}
 		}
 		else
 		{

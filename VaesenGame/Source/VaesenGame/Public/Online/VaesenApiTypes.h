@@ -17,6 +17,34 @@ struct FVaesenCharacterAssignment
 	FString AccountId;
 };
 
+/** An agreement the player has to accept before playing (GET /api/play-terms/pending). */
+USTRUCT(BlueprintType)
+struct FVaesenPlayTerms
+{
+	GENERATED_BODY()
+
+	/** "playterms-{guid}": this version of this agreement. */
+	UPROPERTY(BlueprintReadOnly, Category = "Vaesen|Terms")
+	FString Id;
+
+	/** "game", "mysteries", "subscription" or a product's store id. */
+	UPROPERTY(BlueprintReadOnly, Category = "Vaesen|Terms")
+	FString Key;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Vaesen|Terms")
+	int32 Number = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Vaesen|Terms")
+	FString Title;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Vaesen|Terms")
+	FString Text;
+
+	/** The player accepted an earlier version of it. */
+	UPROPERTY(BlueprintReadOnly, Category = "Vaesen|Terms")
+	bool IsUpdate = false;
+};
+
 /** A guild (GET /api/guilds/...). */
 USTRUCT(BlueprintType)
 struct FVaesenGuild

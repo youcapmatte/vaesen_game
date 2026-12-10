@@ -13,7 +13,7 @@ namespace Vaesen.Framework.Common.Services;
 
 public static class CommonServiceExtensions
 {
-    /// <summary>Accounts, guilds, characters and billing. Controllers: AccountController, GuildController, CharacterController, GameVersionController, IdentityController, DevController.</summary>
+    /// <summary>Accounts, guilds, characters and the store. Controllers: AccountController, StoreController, GuildController, CharacterController, GameVersionController, PlayTermsController, IdentityController, DevController.</summary>
     public static IServiceCollection AddCommonServices(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<AccountRepository>();
@@ -29,12 +29,27 @@ public static class CommonServiceExtensions
         services.Configure<CharacterOptions>(configuration.GetSection(CharacterOptions.SectionName));
         services.Configure<GuildOptions>(configuration.GetSection(GuildOptions.SectionName));
 
+        // Who a token belongs to (its e-mail address), asked of Auth0 when a person signs in for the first time.
+        services.AddHttpContextAccessor();
+        services.AddHttpClient<IPlayerProfileSource, Auth0PlayerProfileSource>(client => client.Timeout = TimeSpan.FromSeconds(10));
         services.AddSingleton<IAccountService, AccountService>();
         services.AddSingleton<IGuildService, GuildService>();
         services.AddSingleton<ICharacterService, CharacterService>();
         services.AddSingleton<IGameVersionService, GameVersionService>();
 
-        // No payment provider yet: every player counts as subscribed.
+        // The store: products and Stripe's keys from the "Store" section, purchases in the table.
+        services.Configure<StoreOptions>(configuration.GetSection(StoreOptions.SectionName));
+        services.AddSingleton<PurchaseRepository>();
+        services.AddSingleton<IPurchaseStore>(sp => sp.GetRequiredService<PurchaseRepository>());
+        services.AddHttpClient<IPaymentProvider, StripePaymentProvider>(client => client.Timeout = TimeSpan.FromSeconds(20));
+        services.AddSingleton<IStoreService, StoreService>();
+
+        // The terms for playing, and who accepted them.
+        services.AddSingleton<PlayTermsRepository>();
+        services.AddSingleton<IPlayTermsStore>(sp => sp.GetRequiredService<PlayTermsRepository>());
+        services.AddSingleton<IPlayTermsService, PlayTermsService>();
+
+        // Subscriptions are not sold: every player counts as subscribed.
         services.AddSingleton<ISubscriptionService, UnrestrictedSubscriptionService>();
 
         services.Configure<DevOptions>(configuration.GetSection(DevOptions.SectionName));

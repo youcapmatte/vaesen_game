@@ -1,0 +1,25 @@
+PLACEHOLDER TEXT. These terms are a draft for testing and are to be replaced before anything is sold.
+
+1. Who you buy from
+You buy from [company name], [registration number], [address]. You can reach us at [e-mail address].
+
+2. What you buy
+You buy the right to play the game or mystery for your own use, through your Norse Games account. It cannot be sold on or moved to another account. Mysteries need the base game, and some need earlier mysteries. The shop shows what is needed before you buy.
+
+3. Price and payment
+The price is the one shown when you buy. Payment is made on Stripe's page. We never see or store your card details.
+
+4. Yearly subscription
+The subscription is paid for a year at a time and renews automatically at the price you signed up for, until you cancel. You can cancel at any time under Manage in the shop. It then ends when the year you have paid for is over. You keep every mystery that was released during a year you paid for.
+
+5. Delivery
+What you buy is added to your account as soon as the payment has gone through.
+
+6. Right of withdrawal and refunds
+[To be written: the right of withdrawal, what happens to it when a digital product is delivered at once, and how to ask for a refund.]
+
+7. Changes and availability
+[To be written: changes to these terms, online services that the game needs, and what happens if they are closed.]
+
+8. Law and complaints
+[To be written: which law applies, and where a complaint can be taken.]

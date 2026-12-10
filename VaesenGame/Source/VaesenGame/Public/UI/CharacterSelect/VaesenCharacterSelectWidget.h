@@ -39,7 +39,7 @@ class UVaesenCharacterCreatorWidget;
  *   CreateGuildDialog       (WBP_CreateGuild, a VaesenCreateGuildWidget)             - hidden until opened
  *   CreateCharacterDialog   (WBP_CreateCharacter, a VaesenCreateCharacterWidget)     - hidden until opened
  *   StatusText              (Text)
- *   GuildPanel              (a VaesenGuildPanelWidget; optional) - the guild's members, invitations, and leaving, handing
+ *   GuildMembersPanel       (a VaesenGuildPanelWidget; optional) - the guild's members, invitations, and leaving, handing
  *                           over or deleting the guild. Without one in the Blueprint the screen makes one at the top right.
  *   LoadingThrobber         (Circular Throbber)   - shown while the screen loads something; buttons are disabled meanwhile
  * Remembers the last guild and character picked on this machine. A character another member is playing can't be
@@ -92,8 +92,9 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> StatusText;
 
+	/** Not "GuildPanel": WBP_CharacterSelect has a Vertical Box by that name, which would be bound here and crash. */
 	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UVaesenGuildPanelWidget> GuildPanel;
+	TObjectPtr<UVaesenGuildPanelWidget> GuildMembersPanel;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UCircularThrobber> LoadingThrobber;

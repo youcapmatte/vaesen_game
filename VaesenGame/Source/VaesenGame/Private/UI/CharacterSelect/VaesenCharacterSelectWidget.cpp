@@ -100,12 +100,12 @@ void UVaesenCharacterSelectWidget::NativeOnInitialized()
 	}
 
 	// The guild panel builds itself, so a Blueprint without one gets it at the top right of its canvas, under the dialogs.
-	if (!GuildPanel)
+	if (!GuildMembersPanel)
 	{
 		if (UCanvasPanel* const Canvas = Cast<UCanvasPanel>(GetRootWidget()))
 		{
-			GuildPanel = CreateWidget<UVaesenGuildPanelWidget>(this, UVaesenGuildPanelWidget::StaticClass());
-			if (UCanvasPanelSlot* const PanelSlot = GuildPanel ? Canvas->AddChildToCanvas(GuildPanel) : nullptr)
+			GuildMembersPanel = CreateWidget<UVaesenGuildPanelWidget>(this, UVaesenGuildPanelWidget::StaticClass());
+			if (UCanvasPanelSlot* const PanelSlot = GuildMembersPanel ? Canvas->AddChildToCanvas(GuildMembersPanel) : nullptr)
 			{
 				PanelSlot->SetAnchors(FAnchors(1.0f, 0.0f));
 				PanelSlot->SetAlignment(FVector2D(1.0f, 0.0f));
@@ -116,12 +116,12 @@ void UVaesenCharacterSelectWidget::NativeOnInitialized()
 		}
 		else
 		{
-			UE_LOG(LogVaesenApi, Warning, TEXT("%s has no GuildPanel and its root isn't a Canvas Panel; add a VaesenGuildPanelWidget named GuildPanel."), *GetClass()->GetName());
+			UE_LOG(LogVaesenApi, Warning, TEXT("%s has no GuildMembersPanel and its root isn't a Canvas Panel; add a VaesenGuildPanelWidget named GuildMembersPanel."), *GetClass()->GetName());
 		}
 	}
-	if (GuildPanel)
+	if (GuildMembersPanel)
 	{
-		GuildPanel->OnGuildsChanged.AddUObject(this, &UVaesenCharacterSelectWidget::HandleGuildsChanged);
+		GuildMembersPanel->OnGuildsChanged.AddUObject(this, &UVaesenCharacterSelectWidget::HandleGuildsChanged);
 	}
 }
 
@@ -234,10 +234,10 @@ void UVaesenCharacterSelectWidget::LoadGuilds(const FString& GuildIdToSelect)
 			{
 				NoGuildSession->SetSelectedGuild(FVaesenGuildRef());
 			}
-			if (This->GuildPanel)
+			if (This->GuildMembersPanel)
 			{
 				// Still shows who has invited the account.
-				This->GuildPanel->SetGuild(FString(), FString());
+				This->GuildMembersPanel->SetGuild(FString(), FString());
 			}
 			This->PreviewSelected();
 			This->SetStatus(This->PendingStatus.IsEmpty()
@@ -273,9 +273,9 @@ void UVaesenCharacterSelectWidget::SelectGuild(const FVaesenGuild& Guild, const 
 		Session->SetSelectedGuild(SelectedGuild);
 	}
 
-	if (GuildPanel)
+	if (GuildMembersPanel)
 	{
-		GuildPanel->SetGuild(Guild.Id, Guild.Name);
+		GuildMembersPanel->SetGuild(Guild.Id, Guild.Name);
 	}
 
 	LoadCharacters(CharacterIdToSelect);
@@ -338,9 +338,9 @@ void UVaesenCharacterSelectWidget::LoadCharacters(const FString& CharacterIdToSe
 void UVaesenCharacterSelectWidget::RefreshRoster()
 {
 	// Who joined or left, and who has invited the account (also with no guild selected).
-	if (GuildPanel && !IsLoading() && !IsDialogOpen())
+	if (GuildMembersPanel && !IsLoading() && !IsDialogOpen())
 	{
-		GuildPanel->Refresh(true);
+		GuildMembersPanel->Refresh(true);
 	}
 
 	// Don't change the list under the player: not while loading, in a dialog or with the list open.
@@ -717,7 +717,7 @@ void UVaesenCharacterSelectWidget::UpdateButtons()
 	const FVaesenRosterEntry* Selected = GetSelectedEntry();
 	VaesenCharacterSelect::SetEnabled(PlayButton, bIdle && Selected && CanPlay(*Selected));
 	VaesenCharacterSelect::SetEnabled(CreateCharacterButton, bIdle && GetSelectedGuild() != nullptr && bCharactersLoaded);
-	VaesenCharacterSelect::SetEnabled(GuildPanel, bIdle && bGuildsLoaded);
+	VaesenCharacterSelect::SetEnabled(GuildMembersPanel, bIdle && bGuildsLoaded);
 }
 
 void UVaesenCharacterSelectWidget::BeginLoading()

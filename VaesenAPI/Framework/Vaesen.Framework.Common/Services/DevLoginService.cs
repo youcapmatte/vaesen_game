@@ -13,10 +13,13 @@ namespace Vaesen.Framework.Common.Services;
 /// Development-only login: get a token without a password. The token is validated like an Auth0 token
 /// (see CommonServiceExtensions.AddDevServices), so every other endpoint behaves exactly as in production.
 ///
-/// Two ways in:
+/// Three ways in:
 ///   { "playerId": "ingrid" }                                 a seed player from the "Dev" config section
+///   { "accountId": "account-..." }                           a real account, as if its player had signed in
 ///   { "accountId": "account-...", "characterId": "character-..." }  a real account playing one of its guild's
-///                                                            characters (it must be assigned to that account)
+///                                                            characters (it must be assigned to that account).
+///                                                            Every player passes here to get into the game, so it
+///                                                            is refused while there are terms to accept.
 /// </summary>
 public interface IDevLoginService
 {
@@ -35,6 +38,7 @@ public sealed class DevLoginService : IDevLoginService
     private readonly IAccountStore _accounts;
     private readonly ICharacterStore _characters;
     private readonly IGuildStore _guilds;
+    private readonly IPlayTermsService _terms;
 
     public DevLoginService(
         IOptions<DevOptions> options,
@@ -42,7 +46,8 @@ public sealed class DevLoginService : IDevLoginService
         TimeProvider timeProvider,
         IAccountStore accounts,
         ICharacterStore characters,
-        IGuildStore guilds)
+        IGuildStore guilds,
+        IPlayTermsService terms)
     {
         _options = options;
         _auth0 = auth0;
@@ -50,6 +55,7 @@ public sealed class DevLoginService : IDevLoginService
         _accounts = accounts;
         _characters = characters;
         _guilds = guilds;
+        _terms = terms;
     }
 
     public IReadOnlyList<DevGuild> GetGuilds() => _options.Value.Guilds;
@@ -62,6 +68,13 @@ public sealed class DevLoginService : IDevLoginService
         }
 
         var ret = new ResultBase<DevLoginResult>();
+        if (!string.IsNullOrWhiteSpace(request?.AccountId))
+        {
+            return await FindAccountAsync(request.AccountId, cancellationToken).ConfigureAwait(false) is { } account
+                ? ret.Ok(IssueToken($"dev|{account.Id}", account.Username, guildId: null, account.Id, characterId: null))
+                : ret.Fail("Account not found.", ErrorCodes.NotFound);
+        }
+
         var (guild, player) = _options.Value.FindPlayer(request?.PlayerId);
         if (guild is null || player is null)
         {
@@ -75,9 +88,7 @@ public sealed class DevLoginService : IDevLoginService
     {
         var ret = new ResultBase<DevLoginResult>();
 
-        var account = Account.IsValidId<Account>(request.AccountId)
-            ? await _accounts.GetAsync(request.AccountId!, cancellationToken).ConfigureAwait(false)
-            : null;
+        var account = await FindAccountAsync(request.AccountId, cancellationToken).ConfigureAwait(false);
         if (account is null)
         {
             return ret.Fail("Account not found.", ErrorCodes.NotFound);
@@ -97,10 +108,18 @@ public sealed class DevLoginService : IDevLoginService
             return ret.Fail("This account doesn't play this character. Assign it first.", ErrorCodes.Forbidden);
         }
 
+        if ((await _terms.GetPendingAsync(account, cancellationToken).ConfigureAwait(false)).Count > 0)
+        {
+            return ret.Fail(PlayTermsService.TermsRequiredMessage, PlayTermsService.TermsRequired);
+        }
+
         return ret.Ok(IssueToken($"dev|{account.Id}", character.Name, guild.Id, account.Id, character.Id));
     }
 
-    private DevLoginResult IssueToken(string subject, string name, string guildId, string? accountId, string? characterId)
+    private async Task<Account?> FindAccountAsync(string? accountId, CancellationToken cancellationToken) =>
+        Account.IsValidId<Account>(accountId) ? await _accounts.GetAsync(accountId!, cancellationToken).ConfigureAwait(false) : null;
+
+    private DevLoginResult IssueToken(string subject, string name, string? guildId, string? accountId, string? characterId)
     {
         var dev = _options.Value;
         var now = _timeProvider.GetUtcNow().UtcDateTime;
@@ -110,8 +129,12 @@ public sealed class DevLoginService : IDevLoginService
         {
             new("sub", subject),
             new("name", name),
-            new("guild", guildId),
         };
+        if (guildId is not null)
+        {
+            claims.Add(new Claim("guild", guildId));
+        }
+
         if (characterId is not null)
         {
             claims.Add(new Claim("character", characterId));
@@ -134,7 +157,7 @@ public sealed class DevLoginService : IDevLoginService
             ExpiresIn = (int)(expires - now).TotalSeconds,
             PlayerId = subject,
             PlayerName = name,
-            GuildId = guildId,
+            GuildId = guildId ?? "",
             AccountId = accountId,
             CharacterId = characterId,
         };

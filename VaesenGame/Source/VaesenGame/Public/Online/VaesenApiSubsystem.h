@@ -4,7 +4,6 @@
 #include "Interfaces/IHttpRequest.h"
 #include "Online/VaesenApiTypes.h"
 #include "Subsystems/GameInstanceSubsystem.h"
-#include "TimerManager.h"
 #include "VaesenApiSubsystem.generated.h"
 
 DECLARE_LOG_CATEGORY_EXTERN(LogVaesenApi, Log, All);
@@ -34,22 +33,33 @@ public:
 	using FResultCallback = TFunction<void(bool bSuccess, const FString& Error)>;
 	using FEnterWorldCallback = TFunction<void(bool bSuccess, const FVaesenEnterWorldResponse& Response, const FString& Error)>;
 	using FVoiceJoinCallback = TFunction<void(bool bSuccess, const FVaesenVoiceJoinResponse& Response, const FString& Error)>;
+	using FTermsCallback = TFunction<void(bool bSuccess, const TArray<FVaesenPlayTerms>& Pending, const FString& Error)>;
 	using FProgressCallback = TFunction<void(const FText& Message)>;
 
 	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
 
 	/**
-	 * Account login from the login screen. OnProgress receives one status message per step ("Authenticating...");
-	 * each replaces the previous one. Pass no OnProgress to skip the step messages (e.g. -DevPlayer).
+	 * Account login from the login screen: Auth0 checks the e-mail address and password (UVaesenSettings::Auth0Domain;
+	 * e-mail and password only, no Google or Discord), then the API gives the account of that person, making one on
+	 * their first sign-in (POST /api/identity/sign-in). OnProgress receives one status message per step
+	 * ("Authenticating..."); each replaces the previous one.
 	 *
-	 * PARTLY FAKE FOR NOW: the account is looked up by username in the API ("Verifying account..."; unknown
-	 * usernames fail), but the password isn't checked and the other steps only show a message for a moment.
-	 * Will be replaced by Auth0; callers don't need to change.
+	 * Without OnProgress it is the login of -DevPlayer=<username>: the account is looked up by username and no
+	 * password is asked for; the API's dev login gives the token. Only an API running as Development allows that.
 	 */
-	void Login(const FString& UsernameOrEmail, const FString& Password, FProgressCallback OnProgress, FResultCallback OnComplete);
+	void Login(const FString& Email, const FString& Password, FProgressCallback OnProgress, FResultCallback OnComplete);
 
 	/** Stops a login in progress. Its callbacks are not called. */
 	void CancelLogin();
+
+	/**
+	 * What the signed-in account has to accept before it may play (GET /api/play-terms/pending): the newest version of
+	 * the game's terms, and of those for what the account has. Empty: nothing. The API refuses PlayCharacter until then.
+	 */
+	void GetPendingTerms(FTermsCallback OnComplete);
+
+	/** Accepts the terms with these ids (POST /api/play-terms/accept). Gives what is still pending. */
+	void AcceptTerms(const TArray<FString>& TermsIds, FTermsCallback OnComplete);
 
 	/** The signed-in account's guilds (GET /api/guilds/by-account/{accountId}). */
 	void GetMyGuilds(FGuildsCallback OnComplete);
@@ -138,22 +148,32 @@ private:
 	/** Turns a failed or non-2xx response into a readable error; empty when the request succeeded. */
 	static FString GetError(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bConnectedSuccessfully);
 
-	void RunNextLoginStep();
-	void ScheduleNextLoginStep();
 	void FinishLogin(bool bSuccess, const FString& Error);
 
-	/** Looks up the pending username in the API; on success stores the account and calls OnFound. */
+	/** Asks Auth0 for a token for the pending e-mail address and this password; then RequestAccount. */
+	void Authenticate(const FString& Password);
+
+	/** Asks the API for the account of the person PendingAccountToken belongs to; then the login is done. */
+	void RequestAccount();
+
+	/** -DevPlayer: looks up the pending username in the API; on success stores the account and calls OnFound. */
 	void VerifyAccount(TFunction<void()> OnFound);
+
+	/** -DevPlayer: gets a token for the pending account, as a sign-in would have given; then the login is done. */
+	void RequestDevAccountToken();
+
+	/** Sends a request that answers with the terms still pending. */
+	void SendForTerms(const TSharedRef<IHttpRequest, ESPMode::ThreadSafe>& Request, FTermsCallback OnComplete);
+
+	/** Why Auth0 turned a sign-in down, in words for the player. */
+	static FString GetSignInError(FHttpResponsePtr Response, bool bConnectedSuccessfully);
 
 	/** Login in progress. */
 	FString PendingAccountName;
 	FVaesenAccount PendingAccount;
-	TArray<FText> PendingLoginSteps;
-	/** Remaining step count at which the account lookup runs; INDEX_NONE once done. */
-	int32 VerifyAccountAtRemainingSteps = INDEX_NONE;
+	FString PendingAccountToken;
 	/** Incremented by every login/cancel, so responses of an abandoned login are ignored. */
 	int32 LoginAttempt = 0;
 	FProgressCallback LoginProgress;
 	FResultCallback LoginComplete;
-	FTimerHandle LoginStepTimer;
 };

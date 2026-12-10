@@ -10,7 +10,7 @@ namespace Vaesen.Framework.Tests.Fakes;
 /// In-memory stand-in for the DynamoDB repositories, with the same rules: reads return copies, writes check versions
 /// and unique values, and multi-item writes are all or nothing. Register one instance for all store interfaces.
 /// </summary>
-public sealed class InMemoryDatabase : IAccountStore, ICharacterStore, IGuildStore, IConfigStore<GameVersion>
+public sealed class InMemoryDatabase : IAccountStore, ICharacterStore, IGuildStore, IPurchaseStore, IPlayTermsStore, IConfigStore<GameVersion>
 {
     private readonly Dictionary<string, BaseCore> _items = new(StringComparer.Ordinal);
 
@@ -56,6 +56,26 @@ public sealed class InMemoryDatabase : IAccountStore, ICharacterStore, IGuildSto
 
         return Task.FromResult(ret);
     }
+
+    public Task<Account?> GetByEmailAsync(string email, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Read<Account>(Owner("EMAIL", email.Trim().ToLowerInvariant())));
+
+    public Task<ResultBase> SetEmailAsync(Account account, string? previousEmail, CancellationToken cancellationToken = default)
+    {
+        var newKey = string.IsNullOrWhiteSpace(account.Email) ? null : account.Email.Trim().ToLowerInvariant();
+        var oldKey = string.IsNullOrWhiteSpace(previousEmail) ? null : previousEmail.Trim().ToLowerInvariant();
+        var holdsOld = oldKey is not null && oldKey != newKey && Owner("EMAIL", oldKey) == account.Id;
+        var holdsNew = newKey is not null && Owner("EMAIL", newKey) == account.Id;
+        return Task.FromResult(Commit(
+            [Update(account)],
+            newKey is null || holdsNew ? [] : [("EMAIL", newKey, account.Id, "Another account has this e-mail address.", AccountRepository.EmailTaken)],
+            releases: holdsOld ? [("EMAIL", oldKey!, account.Id)] : []));
+    }
+
+    public Task<ResultBase> LinkAuth0UserAsync(Account account, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Commit(
+            [Update(account)],
+            [("AUTH0", account.Auth0UserId!, account.Id, "This Auth0 user already has an account.", AccountRepository.Auth0UserTaken)]));
 
     // ---- Characters -----------------------------------------------------------------------------------------
 
@@ -161,6 +181,56 @@ public sealed class InMemoryDatabase : IAccountStore, ICharacterStore, IGuildSto
         }
 
         return Task.FromResult(ret);
+    }
+
+    // ---- Purchases ------------------------------------------------------------------------------------------
+
+    Task<Purchase?> IPurchaseStore.GetAsync(string purchaseId, CancellationToken cancellationToken) => Task.FromResult(Read<Purchase>(purchaseId));
+
+    public Task<IReadOnlyList<Purchase>> ListByAccountAsync(string accountId, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            return Task.FromResult<IReadOnlyList<Purchase>>(_items.Values
+                .OfType<Purchase>()
+                .Where(p => p.AccountId == accountId && !p.IsDeleted)
+                .OrderBy(p => p.ProductId, StringComparer.Ordinal).ThenBy(p => p.Id, StringComparer.Ordinal)
+                .Select(Clone)
+                .ToList());
+        }
+    }
+
+    public Task<ResultBase> CreateAsync(Purchase purchase, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Commit([Create(purchase)], []));
+
+    public Task<ResultBase> UpdateAsync(Purchase purchase, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Commit([Update(purchase)], []));
+
+    // ---- Terms for playing ----------------------------------------------------------------------------------
+
+    public Task<IReadOnlyList<PlayTerms>> ListTermsAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(ListItems<PlayTerms>(_ => true, t => (t.Key, t.Number)));
+
+    public Task<ResultBase> PublishAsync(PlayTerms terms, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Commit(
+            [Create(terms)],
+            [("PLAYTERMS", $"{terms.Key}#{terms.Number}", terms.Id, "Someone else just published a version of these terms.", ErrorCodes.Conflict)]));
+
+    public Task<IReadOnlyList<PlayTermsAcceptance>> GetAcceptancesAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default) =>
+        Task.FromResult(ListItems<PlayTermsAcceptance>(a => ids.Contains(a.Id), a => (a.Key, a.Number)));
+
+    public Task<IReadOnlyList<PlayTermsAcceptance>> ListAcceptancesAsync(string accountId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(ListItems<PlayTermsAcceptance>(a => a.AccountId == accountId, a => (a.Key, a.Number)));
+
+    public Task<ResultBase> AcceptAsync(PlayTermsAcceptance acceptance, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Commit([Create(acceptance)], []));
+
+    private IReadOnlyList<T> ListItems<T>(Func<T, bool> where, Func<T, (string, int)> order) where T : BaseCore
+    {
+        lock (_lock)
+        {
+            return _items.Values.OfType<T>().Where(i => !i.IsDeleted && where(i)).OrderBy(order).Select(Clone).ToList();
+        }
     }
 
     // ---- Storage --------------------------------------------------------------------------------------------

@@ -42,6 +42,14 @@ public sealed class AccountController : ControllerBase
     public async Task<ActionResult<ResultBase<Account>>> GrantMystery([FromRoute] string accountId, [FromRoute] string mysteryId, CancellationToken cancellationToken) =>
         this.ToActionResult(await _accounts.GrantMysteryAsync(accountId, mysteryId, cancellationToken).ConfigureAwait(false));
 
+    /// <summary>
+    /// Sets the account's e-mail address. Whoever then signs in with that address, confirmed, gets this account:
+    /// how an account from before sign-in is handed to its player. An empty address takes it away again.
+    /// </summary>
+    [HttpPut("{accountId}/email")]
+    public async Task<ActionResult<ResultBase<Account>>> SetEmail([FromRoute] string accountId, [FromBody] SetAccountEmailRequest? request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await _accounts.SetEmailAsync(accountId, request?.Email, cancellationToken).ConfigureAwait(false));
+
     [HttpGet("by-username/{username}")]
     public async Task<ActionResult<ResultBase<Account>>> GetByUsername([FromRoute] string username, CancellationToken cancellationToken) =>
         this.ToActionResult(await _accounts.GetByUsernameAsync(username, cancellationToken).ConfigureAwait(false));

@@ -11,6 +11,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Terms\*.txt" LogicalName="Terms/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Vaesen.Framework.Core\Vaesen.Framework.Core.csproj" />
   </ItemGroup>
 

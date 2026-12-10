@@ -93,6 +93,20 @@ export class VaesenTestStack extends cdk.Stack {
       generateSecretString: { passwordLength: 48, excludePunctuation: true },
     });
 
+    // The store's sign-in and payment provider. Both are optional: without "auth0Domain" nobody can sign in to the
+    // store, and without "stripeKeysSecretArn" it is closed (products are listed, nothing can be bought).
+    // The Stripe secret is made by hand: {"secretKey": "sk_test_...", "webhookSecret": "whsec_..."} in Secrets
+    // Manager, its ARN in cdk.json as "stripeKeysSecretArn".
+    const auth0Domain = this.node.tryGetContext('auth0Domain') as string | undefined;
+    const stripeKeysArn = this.node.tryGetContext('stripeKeysSecretArn') as string | undefined;
+    const stripeKeys = stripeKeysArn ? secretsmanager.Secret.fromSecretCompleteArn(this, 'StripeKeys', stripeKeysArn) : undefined;
+    const stripeSecrets: Record<string, ecs.Secret> = stripeKeys
+      ? {
+          Store__Stripe__SecretKey: ecs.Secret.fromSecretsManager(stripeKeys, 'secretKey'),
+          Store__Stripe__WebhookSecret: ecs.Secret.fromSecretsManager(stripeKeys, 'webhookSecret'),
+        }
+      : {};
+
     const api = new ecsPatterns.ApplicationLoadBalancedFargateService(this, 'Api', {
       cluster,
       cpu: 256,
@@ -125,10 +139,15 @@ export class VaesenTestStack extends cdk.Stack {
           Sessions__GameLift__AliasId: alias.attrAliasId,
           Voice__Url: `wss://${props.voiceDomainName}`,
           Voice__ApiKey: voiceKeyName,
+          // The store (api/store): the launcher's sign-in is an Auth0 token for the "Vaesen API", and the payment
+          // page sends the buyer back to a page under the API's public address.
+          Auth0__Domain: auth0Domain ?? '',
+          Store__PublicUrl: `https://${props.apiDomainName}`,
         },
         secrets: {
           Dev__SigningKey: ecs.Secret.fromSecretsManager(signingKey),
           Voice__ApiSecret: ecs.Secret.fromSecretsManager(voiceSecret),
+          ...stripeSecrets,
         },
       },
     });

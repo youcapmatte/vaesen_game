@@ -74,7 +74,7 @@ DECLARE_MULTICAST_DELEGATE_TwoParams(FVaesenGuildsChangedSignature, const FStrin
  * Leaving, deleting and handing over ask first.
  *
  * Builds its own controls, so it needs no Widget Blueprint. UVaesenCharacterSelectWidget makes one at the top right
- * of its canvas unless its Blueprint holds one named "GuildPanel" (place it there to lay it out yourself).
+ * of its canvas unless its Blueprint holds one named "GuildMembersPanel" (place it there to lay it out yourself).
  */
 UCLASS()
 class VAESENGAME_API UVaesenGuildPanelWidget : public UUserWidget

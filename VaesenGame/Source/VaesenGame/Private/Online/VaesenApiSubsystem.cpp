@@ -140,56 +140,170 @@ namespace VaesenApiEnvelope
 	}
 }
 
-namespace VaesenFakeLogin
-{
-	/** Each step message stays up for StepSeconds +/- StepJitterSeconds. */
-	constexpr float StepSeconds = 1.0f;
-	constexpr float StepJitterSeconds = 0.3f;
-
-	/** Index of the step that really looks the account up in the API. */
-	constexpr int32 VerifyAccountStep = 2;
-
-	TArray<FText> GetSteps()
-	{
-		return {
-			LOCTEXT("StepConnecting", "Connecting..."),
-			LOCTEXT("StepAuthenticating", "Authenticating..."),
-			LOCTEXT("StepVerifyingAccount", "Verifying account..."),
-			LOCTEXT("StepCheckingSubscription", "Checking subscription..."),
-			LOCTEXT("StepSuccess", "Success!"),
-		};
-	}
-}
-
 bool UVaesenApiSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
 	return Super::ShouldCreateSubsystem(Outer) && !IsRunningDedicatedServer();
 }
 
-void UVaesenApiSubsystem::Login(const FString& UsernameOrEmail, const FString& Password, FProgressCallback OnProgress, FResultCallback OnComplete)
+void UVaesenApiSubsystem::Login(const FString& Email, const FString& Password, FProgressCallback OnProgress, FResultCallback OnComplete)
 {
 	CancelLogin();
 
 	LoginProgress = MoveTemp(OnProgress);
 	LoginComplete = MoveTemp(OnComplete);
-	PendingAccountName = UsernameOrEmail.TrimStartAndEnd();
+	PendingAccountName = Email.TrimStartAndEnd();
 
 	if (PendingAccountName.IsEmpty() || Password.IsEmpty())
 	{
-		FinishLogin(false, TEXT("Enter your account name and password."));
+		FinishLogin(false, TEXT("Enter your e-mail address and password."));
 		return;
 	}
 
 	if (!LoginProgress)
 	{
-		// Nobody is watching (e.g. -DevPlayer): just look the account up.
-		VerifyAccount([this]() { FinishLogin(true, FString()); });
+		// Nobody is watching (-DevPlayer): just look the account up by username.
+		VerifyAccount([this]() { RequestDevAccountToken(); });
 		return;
 	}
 
-	PendingLoginSteps = VaesenFakeLogin::GetSteps();
-	VerifyAccountAtRemainingSteps = PendingLoginSteps.Num() - VaesenFakeLogin::VerifyAccountStep;
-	RunNextLoginStep();
+	Authenticate(Password);
+}
+
+void UVaesenApiSubsystem::Authenticate(const FString& Password)
+{
+	const UVaesenSettings* Settings = UVaesenSettings::Get();
+	if (Settings->Auth0Domain.IsEmpty() || Settings->Auth0ClientId.IsEmpty())
+	{
+		FinishLogin(false, TEXT("Sign-in isn't set up in this build (Auth0Domain and Auth0ClientId in the Vaesen settings)."));
+		return;
+	}
+
+	LoginProgress(LOCTEXT("StepAuthenticating", "Authenticating..."));
+
+	// Auth0's password grant, held to the one connection with e-mail addresses and passwords. "openid email" lets
+	// the API ask Auth0 for the address the first time this person signs in.
+	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("grant_type"), TEXT("http://auth0.com/oauth/grant-type/password-realm"));
+	Body->SetStringField(TEXT("realm"), Settings->Auth0Connection);
+	Body->SetStringField(TEXT("client_id"), Settings->Auth0ClientId);
+	Body->SetStringField(TEXT("audience"), Settings->Auth0Audience);
+	Body->SetStringField(TEXT("scope"), TEXT("openid email"));
+	Body->SetStringField(TEXT("username"), PendingAccountName);
+	Body->SetStringField(TEXT("password"), Password);
+
+	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request = FHttpModule::Get().CreateRequest();
+	Request->SetURL(FString::Printf(TEXT("https://%s/oauth/token"), *Settings->Auth0Domain));
+	Request->SetVerb(TEXT("POST"));
+	Request->SetHeader(TEXT("Accept"), TEXT("application/json"));
+	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
+	Request->SetContentAsString(VaesenApiEnvelope::ToJson(Body));
+
+	const int32 Attempt = LoginAttempt;
+	Request->OnProcessRequestComplete().BindWeakLambda(this,
+		[this, Attempt](FHttpRequestPtr Req, FHttpResponsePtr Response, bool bConnected)
+		{
+			if (Attempt != LoginAttempt)
+			{
+				return; // Cancelled or superseded while the request was in flight.
+			}
+
+			FString Error = GetSignInError(Response, bConnected);
+			if (Error.IsEmpty())
+			{
+				TSharedPtr<FJsonObject> Token;
+				if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Response->GetContentAsString()), Token) || !Token.IsValid()
+					|| !Token->TryGetStringField(TEXT("access_token"), PendingAccountToken) || PendingAccountToken.IsEmpty())
+				{
+					Error = TEXT("Unexpected response from the sign-in service.");
+				}
+			}
+
+			if (!Error.IsEmpty())
+			{
+				FinishLogin(false, Error);
+				return;
+			}
+
+			RequestAccount();
+		});
+
+	Request->ProcessRequest();
+}
+
+FString UVaesenApiSubsystem::GetSignInError(FHttpResponsePtr Response, bool bConnectedSuccessfully)
+{
+	if (!bConnectedSuccessfully || !Response.IsValid())
+	{
+		return TEXT("Could not reach the sign-in service. Check your internet connection.");
+	}
+
+	if (EHttpResponseCodes::IsOk(Response->GetResponseCode()))
+	{
+		return FString();
+	}
+
+	// Auth0 answers {"error": "invalid_grant", "error_description": "Wrong email or password."}.
+	FString Code;
+	FString Description;
+	TSharedPtr<FJsonObject> Body;
+	if (FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Response->GetContentAsString()), Body) && Body.IsValid())
+	{
+		Body->TryGetStringField(TEXT("error"), Code);
+		Body->TryGetStringField(TEXT("error_description"), Description);
+	}
+
+	UE_LOG(LogVaesenApi, Warning, TEXT("Sign-in turned down: %d %s (%s)"), Response->GetResponseCode(), *Code, *Description);
+
+	if (Code == TEXT("invalid_grant"))
+	{
+		return TEXT("Wrong e-mail address or password.");
+	}
+	if (Code == TEXT("too_many_attempts") || Response->GetResponseCode() == EHttpResponseCodes::TooManyRequests)
+	{
+		return TEXT("Too many attempts. Wait a while, then try again.");
+	}
+	if (Code == TEXT("mfa_required"))
+	{
+		return TEXT("This account asks for a second step when signing in, which the game can't do yet.");
+	}
+	if (Code == TEXT("unauthorized") && !Description.IsEmpty())
+	{
+		// A blocked account, for one.
+		return FString::Printf(TEXT("Sign-in was refused: %s"), *Description);
+	}
+	return TEXT("Sign-in failed. Try again in a moment.");
+}
+
+void UVaesenApiSubsystem::RequestAccount()
+{
+	LoginProgress(LOCTEXT("StepVerifyingAccount", "Verifying account..."));
+
+	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request = CreateRequest(TEXT("POST"), TEXT("/api/identity/sign-in"));
+	Request->SetHeader(TEXT("Authorization"), TEXT("Bearer ") + PendingAccountToken);
+
+	const int32 Attempt = LoginAttempt;
+	Request->OnProcessRequestComplete().BindWeakLambda(this,
+		[this, Attempt](FHttpRequestPtr Req, FHttpResponsePtr Response, bool bConnected)
+		{
+			if (Attempt != LoginAttempt)
+			{
+				return; // Cancelled or superseded while the request was in flight.
+			}
+
+			FString Error = GetError(Req, Response, bConnected);
+			if (Error.IsEmpty())
+			{
+				VaesenApiEnvelope::ReadObject(Response->GetContentAsString(), PendingAccount, Error);
+			}
+			if (Error.IsEmpty() && PendingAccount.Id.IsEmpty())
+			{
+				Error = TEXT("Unexpected response from the API.");
+			}
+
+			FinishLogin(Error.IsEmpty(), Error);
+		});
+
+	Request->ProcessRequest();
 }
 
 void UVaesenApiSubsystem::VerifyAccount(TFunction<void()> OnFound)
@@ -231,58 +345,87 @@ void UVaesenApiSubsystem::VerifyAccount(TFunction<void()> OnFound)
 	Request->ProcessRequest();
 }
 
+void UVaesenApiSubsystem::RequestDevAccountToken()
+{
+	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("accountId"), PendingAccount.Id);
+	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request = CreateRequest(TEXT("POST"), TEXT("/api/dev/login"));
+	Request->SetContentAsString(VaesenApiEnvelope::ToJson(Body));
+
+	const int32 Attempt = LoginAttempt;
+	Request->OnProcessRequestComplete().BindWeakLambda(this,
+		[this, Attempt](FHttpRequestPtr Req, FHttpResponsePtr Response, bool bConnected)
+		{
+			if (Attempt != LoginAttempt)
+			{
+				return; // Cancelled or superseded while the request was in flight.
+			}
+
+			FString Error = GetError(Req, Response, bConnected);
+			FVaesenDevLoginResponse Login;
+			if (Error.IsEmpty())
+			{
+				VaesenApiEnvelope::ReadObject(Response->GetContentAsString(), Login, Error);
+			}
+
+			PendingAccountToken = Login.AccessToken;
+			FinishLogin(Error.IsEmpty(), Error);
+		});
+	Request->ProcessRequest();
+}
+
+void UVaesenApiSubsystem::GetPendingTerms(FTermsCallback OnComplete)
+{
+	SendForTerms(CreateRequest(TEXT("GET"), TEXT("/api/play-terms/pending")), MoveTemp(OnComplete));
+}
+
+void UVaesenApiSubsystem::AcceptTerms(const TArray<FString>& TermsIds, FTermsCallback OnComplete)
+{
+	TArray<TSharedPtr<FJsonValue>> Ids;
+	for (const FString& Id : TermsIds)
+	{
+		Ids.Add(MakeShared<FJsonValueString>(Id));
+	}
+	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetArrayField(TEXT("termsIds"), Ids);
+
+	const auto Request = CreateRequest(TEXT("POST"), TEXT("/api/play-terms/accept"));
+	Request->SetContentAsString(VaesenApiEnvelope::ToJson(Body));
+	SendForTerms(Request, MoveTemp(OnComplete));
+}
+
+void UVaesenApiSubsystem::SendForTerms(const TSharedRef<IHttpRequest, ESPMode::ThreadSafe>& Request, FTermsCallback OnComplete)
+{
+	Request->OnProcessRequestComplete().BindWeakLambda(this,
+		[OnComplete = MoveTemp(OnComplete)](FHttpRequestPtr Req, FHttpResponsePtr Response, bool bConnected)
+		{
+			TArray<FVaesenPlayTerms> Pending;
+			FString Error = GetError(Req, Response, bConnected);
+			if (Error.IsEmpty())
+			{
+				VaesenApiEnvelope::ReadArray(Response->GetContentAsString(), Pending, Error);
+			}
+			OnComplete(Error.IsEmpty(), Pending, Error);
+		});
+	Request->ProcessRequest();
+}
+
 void UVaesenApiSubsystem::CancelLogin()
 {
-	if (UGameInstance* GameInstance = GetGameInstance())
-	{
-		GameInstance->GetTimerManager().ClearTimer(LoginStepTimer);
-	}
 	++LoginAttempt;
-	PendingLoginSteps.Reset();
 	PendingAccountName.Reset();
 	PendingAccount = FVaesenAccount();
-	VerifyAccountAtRemainingSteps = INDEX_NONE;
+	PendingAccountToken.Reset();
 	LoginProgress = nullptr;
 	LoginComplete = nullptr;
-}
-
-void UVaesenApiSubsystem::RunNextLoginStep()
-{
-	if (PendingLoginSteps.IsEmpty())
-	{
-		FinishLogin(true, FString());
-		return;
-	}
-
-	const bool bVerifyNow = PendingLoginSteps.Num() == VerifyAccountAtRemainingSteps;
-	LoginProgress(PendingLoginSteps[0]);
-	PendingLoginSteps.RemoveAt(0);
-
-	if (bVerifyNow)
-	{
-		// The real step: wait for the API before moving on.
-		VerifyAccountAtRemainingSteps = INDEX_NONE;
-		VerifyAccount([this]() { ScheduleNextLoginStep(); });
-		return;
-	}
-
-	ScheduleNextLoginStep();
-}
-
-void UVaesenApiSubsystem::ScheduleNextLoginStep()
-{
-	const float Delay = VaesenFakeLogin::StepSeconds
-		+ FMath::FRandRange(-VaesenFakeLogin::StepJitterSeconds, VaesenFakeLogin::StepJitterSeconds);
-	GetGameInstance()->GetTimerManager().SetTimer(
-		LoginStepTimer, FTimerDelegate::CreateUObject(this, &UVaesenApiSubsystem::RunNextLoginStep), Delay, false);
 }
 
 void UVaesenApiSubsystem::FinishLogin(bool bSuccess, const FString& Error)
 {
 	if (bSuccess)
 	{
-		GetSession()->SetAccount(PendingAccount);
-		UE_LOG(LogVaesenApi, Log, TEXT("Logged in as account '%s' (%s); password not checked yet"), *PendingAccount.Username, *PendingAccount.Id);
+		GetSession()->SetAccount(PendingAccount, PendingAccountToken);
+		UE_LOG(LogVaesenApi, Log, TEXT("Logged in as account '%s' (%s)"), *PendingAccount.Username, *PendingAccount.Id);
 	}
 
 	// Reset before calling back: the callback may start another login or change level.

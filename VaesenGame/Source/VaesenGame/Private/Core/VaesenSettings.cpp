@@ -30,6 +30,8 @@ void UVaesenSettings::AddApiHeaders(IHttpRequest& Request) const
 UVaesenSettings::UVaesenSettings()
 {
 	ApiBaseUrl = TEXT("http://localhost:5230");
+	Auth0Audience = TEXT("https://api.vaesen.game");
+	Auth0Connection = TEXT("Username-Password-Authentication");
 	LoginMap = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Vaesen/Maps/L_Login.L_Login")));
 	CharacterSelectMap = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Vaesen/Maps/L_CharacterSelect.L_CharacterSelect")));
 	GuildHubMap = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Vaesen/Maps/L_Gyllencreutz.L_Gyllencreutz")));

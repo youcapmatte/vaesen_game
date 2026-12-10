@@ -60,7 +60,7 @@ public sealed class DevLoginRequest
     [JsonProperty("playerId")]
     public string? PlayerId { get; set; }
 
-    /// <summary>Or: a real account playing <see cref="CharacterId"/> (assigned to it in the guild).</summary>
+    /// <summary>Or: a real account, playing <see cref="CharacterId"/> (assigned to it in the guild) if that is given.</summary>
     [JsonProperty("accountId")]
     public string? AccountId { get; set; }
 

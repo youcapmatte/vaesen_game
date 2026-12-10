@@ -11,15 +11,17 @@ void UVaesenSessionSubsystem::Logout()
 	SelectedGuild = FVaesenGuildRef();
 	SelectedCharacter = FVaesenCharacterRef();
 	AccessToken.Reset();
+	AccountToken.Reset();
 	OnSessionChanged.Broadcast();
 }
 
-void UVaesenSessionSubsystem::SetAccount(const FVaesenAccount& InAccount)
+void UVaesenSessionSubsystem::SetAccount(const FVaesenAccount& InAccount, const FString& InAccountToken)
 {
 	Account = InAccount;
 	SelectedGuild = FVaesenGuildRef();
 	SelectedCharacter = FVaesenCharacterRef();
 	AccessToken.Reset();
+	AccountToken = InAccountToken;
 	OnSessionChanged.Broadcast();
 }
 

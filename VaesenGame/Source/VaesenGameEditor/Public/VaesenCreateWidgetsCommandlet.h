@@ -10,6 +10,7 @@
  *   /Game/Vaesen/UI/Guild/WBP_PickGuild, WBP_CreateGuild
  *   /Game/Vaesen/UI/CharacterSelect/WBP_CreateCharacter
  *   /Game/Vaesen/UI/Loading/WBP_LoadingScreen
+ *   /Game/Vaesen/UI/Login/WBP_Terms (-Only=Terms creates just this one)
  * and adds whatever WBP_CharacterSelect is missing (guild name and buttons, a character panel, the three dialogs, the
  * throbber). The character panel replaces plain PlayerComboBox / PlayButton / StatusText controls with Vaesen ones of
  * the same names and removes the obsolete GuildComboBox; everything else there is left alone. Other existing

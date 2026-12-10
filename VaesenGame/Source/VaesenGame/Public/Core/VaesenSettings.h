@@ -10,6 +10,7 @@ class UUserWidget;
 class UVaesenInteractionCardWidget;
 class UVaesenInventoryScreenWidget;
 class UVaesenQuickBarWidget;
+class UVaesenTermsWidget;
 class UVaesenLoadingScreenWidget;
 class UVaesenUIStyle;
 
@@ -64,6 +65,25 @@ public:
 	FString ApiAccessKey;
 
 	/**
+	 * Auth0 tenant the login screen signs in to, e.g. "dev-abc123.us.auth0.com". With Auth0ClientId it replaces
+	 * the look-up by username: the e-mail address and password typed are checked by Auth0.
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Sign-in")
+	FString Auth0Domain;
+
+	/** Client ID of the Auth0 application the game signs in as. It needs the "Password" grant type. Not a secret. */
+	UPROPERTY(Config, EditAnywhere, Category = "Sign-in")
+	FString Auth0ClientId;
+
+	/** Identifier of Vaesen.Api in Auth0: what the token is asked for. Must be the API's Auth0:Audience. */
+	UPROPERTY(Config, EditAnywhere, Category = "Sign-in")
+	FString Auth0Audience;
+
+	/** The Auth0 database connection holding e-mail addresses and passwords: the only way to sign in from the game. */
+	UPROPERTY(Config, EditAnywhere, Category = "Sign-in")
+	FString Auth0Connection;
+
+	/**
 	 * The API this build talks to, without a trailing slash: -ApiBaseUrl= on the command line (how a server on a
 	 * GameLift fleet is pointed at the deployed API), else LiveApiBaseUrl in Shipping builds, else ApiBaseUrl.
 	 */
@@ -85,6 +105,10 @@ public:
 	/** Widget shown on the login map, e.g. WBP_Login (parent class VaesenLoginWidget). */
 	UPROPERTY(Config, EditAnywhere, Category = "UI")
 	TSoftClassPtr<UUserWidget> LoginScreenWidget;
+
+	/** Shown over the login screen when there are terms to accept, e.g. WBP_Terms (parent class VaesenTermsWidget). */
+	UPROPERTY(Config, EditAnywhere, Category = "UI")
+	TSoftClassPtr<UVaesenTermsWidget> TermsWidget;
 
 	/** Widget shown on the character select map. */
 	UPROPERTY(Config, EditAnywhere, Category = "UI")

@@ -1,6 +1,8 @@
 {
   "app": "npx ts-node --prefer-ts-exts bin/vaesen.ts",
   "context": {
+    "stripeKeysSecretArn": "arn:aws:secretsmanager:eu-central-1:851725162772:secret:vaesen-test/stripe-keys-pirmJL",
+    "auth0Domain": "dev-re8bixoo5abz4icf.us.auth0.com",
     "directorKeysSecretArn": "arn:aws:secretsmanager:eu-central-1:851725162772:secret:vaesen-test/npc-director-keys-X54knW"
   },
   "watch": {

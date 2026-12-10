@@ -77,16 +77,22 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Vaesen|Session")
 	FVaesenSessionChangedSignature OnSessionChanged;
 
-	/** A new login: replaces the account and clears earlier selections and token. */
-	void SetAccount(const FVaesenAccount& InAccount);
+	/**
+	 * A new login: replaces the account and clears earlier selections and tokens. InAccountToken is the token the
+	 * sign-in gave for the account (empty for a login without a password, -DevPlayer).
+	 */
+	void SetAccount(const FVaesenAccount& InAccount, const FString& InAccountToken = FString());
 
 	void SetSelectedGuild(const FVaesenGuildRef& Guild);
 
 	/** The character to play, with the API token issued for it. */
 	void SetSelectedCharacter(const FVaesenCharacterRef& Character, const FString& InAccessToken);
 
-	/** Bearer token for Vaesen.Api; empty until a character is picked. Not exposed to Blueprints. */
-	const FString& GetAccessToken() const { return AccessToken; }
+	/**
+	 * Bearer token for Vaesen.Api: the picked character's, and until one is picked the account's from the sign-in.
+	 * Not exposed to Blueprints.
+	 */
+	const FString& GetAccessToken() const { return AccessToken.IsEmpty() ? AccountToken : AccessToken; }
 
 	/** Why the last trip into the world failed (or the connection to it was lost); shown on character select. */
 	void SetTravelError(const FText& Error) { TravelError = Error; }
@@ -109,6 +115,9 @@ private:
 	UPROPERTY()
 	FVaesenCharacterRef SelectedCharacter;
 
+	/** The picked character's token. */
 	FString AccessToken;
+	/** The account's token from the sign-in. */
+	FString AccountToken;
 	FText TravelError;
 };
