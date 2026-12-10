@@ -571,10 +571,10 @@ void AVaesenPlayerCharacter::ApplyCharacterStats()
 	TMap<FGameplayTag, int32> Known;
 	if (const TSharedPtr<FJsonObject>& Saved = State->GetSavedSkills())
 	{
-		for (const TPair<FString, TSharedPtr<FJsonValue>>& One : Saved->Values)
+		for (const auto& One : Saved->Values)
 		{
 			// A skill this build does not have (another setting's, or a later one) is left in the record, unused.
-			const FGameplayTag Skill = FGameplayTag::RequestGameplayTag(FName(*One.Key), false);
+			const FGameplayTag Skill = FGameplayTag::RequestGameplayTag(FName(*FString(One.Key)), false);
 			double Value = 0.0;
 			if (Skill.IsValid() && One.Value.IsValid() && One.Value->TryGetNumber(Value))
 			{
