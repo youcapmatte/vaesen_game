@@ -28,7 +28,29 @@ public sealed class FakeFriends
         private string? _playing;
         private DateTimeOffset? _seen;
 
+        private readonly List<FriendNotification> _inbox = [];
+
         public FriendsException? Failure { get; set; }
+        public int UnreadNotifications => _inbox.Count(n => !n.Read);
+
+        private void Tell(string kind, string about, bool say = true)
+        {
+            _inbox.RemoveAll(n => n.Kind == kind && n.AccountId == about);
+            if (say)
+                _inbox.Insert(0, new FriendNotification(Guid.NewGuid().ToString(), kind, about, about, DateTimeOffset.UtcNow, false));
+        }
+
+        /// <summary>Something an API newer than the launcher tells of.</summary>
+        public void TellUnknown() => Tell("SomethingNew", "someone");
+
+        public Task<FriendsList> ReadNotificationsAsync(CancellationToken ct = default) => Do(() =>
+        {
+            for (var i = 0; i < _inbox.Count; i++)
+                _inbox[i] = _inbox[i] with { Read = true };
+        });
+
+        public Task<FriendsList> ClearNotificationsAsync(CancellationToken ct = default) => Do(_inbox.Clear);
+
         public int Syncs { get; private set; }
         public FriendStatus Status => _status;
         public string? Playing => _playing;
@@ -55,6 +77,7 @@ public sealed class FakeFriends
             }
             _asking.Add(other.Name);
             other._asked.Add(name);
+            other.Tell(FriendNotification.FriendRequest, name);
         });
 
         public Task<FriendsList> AcceptAsync(string accountId, CancellationToken ct = default) => Do(() => Befriend(all._people[accountId]));
@@ -99,12 +122,15 @@ public sealed class FakeFriends
         private void Befriend(Client other)
         {
             End(other);
+            other.Tell(FriendNotification.FriendAccepted, name);
             _friends.Add(other.Name);
             other._friends.Add(name);
         }
 
         private void End(Client other)
         {
+            Tell(FriendNotification.FriendRequest, other.Name, say: false);
+            other.Tell(FriendNotification.FriendRequest, name, say: false);
             foreach (var set in new[] { _friends, _asked, _asking })
                 set.Remove(other.Name);
             foreach (var set in new[] { other._friends, other._asked, other._asking })
@@ -122,7 +148,7 @@ public sealed class FakeFriends
                 return Task.FromResult(new FriendsList(name, _status,
                     _friends.Select(n => all._people[n]).OrderByDescending(p => p._status)
                         .Select(p => new Friend(p.Name, p.Name, p._status, p._status == FriendStatus.Offline ? null : p._playing, p._seen, Unread(p.Name))).ToList(),
-                    People(_asked), People(_asking), People(_blocked)));
+                    People(_asked), People(_asking), People(_blocked), _inbox.ToList()));
             }
         }
     }
@@ -279,16 +305,16 @@ public class FriendsTests
         Assert.Equal(("Friend request sent.", false, ""), (elsa.Message, elsa.IsMessageBad, elsa.AddName));
 
         // The other sees it wherever they are in the launcher, and the line leads to the panel.
-        await WaitForAsync(() => nils.Badge == 1 && nils.Notice.Length > 0, "the request arrives");
-        Assert.Equal("elsa wants to be your friend", nils.Notice);
+        await WaitForAsync(() => nils.Badge == 1 && nils.Notifications.Notice.Length > 0, "the request arrives");
+        Assert.Equal("elsa wants to be your friend", nils.Notifications.Notice);
         Screenshot(nilsWindow, "31-friend-request-notice");
-        await nils.OpenNoticeCommand.ExecuteAsync(null);
+        await nils.Notifications.OpenNoticeCommand.ExecuteAsync(null);
         Assert.True(nils.IsOpen && nils.IsListOpen && nils.HasIncoming);
         Screenshot(nilsWindow, "32-friend-request");
         await nils.Incoming.Single().AcceptCommand.ExecuteAsync(null);
         Assert.Equal(("elsa", "Online", 0), (nils.Friends.Single().NorseId, nils.Friends.Single().StatusText, nils.Badge));
         await WaitForAsync(() => elsa.HasFriends && !elsa.HasOutgoing, "both have the other");
-        Assert.Equal("nils is now your friend", elsa.Notice);
+        Assert.Equal("nils accepted your friend request", elsa.Notifications.Notice);
 
         // A message while the other looks at their list: counted, not read.
         await elsa.Friends.Single().OpenChatCommand.ExecuteAsync(null);
@@ -303,11 +329,11 @@ public class FriendsTests
         await WaitForAsync(() => chat.Messages.Count == 1, "the message is sent");
         Assert.Equal(("", "Shall we go to Gruvbo tonight?", true), (chat.Text, chat.Messages[0].Text, chat.Messages[0].IsMine));
         await WaitForAsync(() => nils.Badge == 1, "the message arrives");
-        Assert.Equal(("New message from elsa", 1), (nils.Notice, nils.Friends.Single().Unread));
+        Assert.Equal(("New message from elsa", 1), (nils.Notifications.Notice, nils.Friends.Single().Unread));
         Screenshot(nilsWindow, "33-friend-message");
 
         // Opened: read. And what comes while it is open shows by itself.
-        await nils.OpenNoticeCommand.ExecuteAsync(null);
+        await nils.Notifications.OpenNoticeCommand.ExecuteAsync(null);
         await WaitForAsync(() => nils.Badge == 0 && nils.Chat!.Messages.Count == 1, "the message is read");
         Assert.Equal(0, nilsApi.Unread("elsa"));
         nils.Chat!.Text = "Yes! At eight, after supper. I have not been there since the wolf took the miller's sheep.";
@@ -414,6 +440,78 @@ public class FriendsTests
         Assert.Equal("nils", elsa.Blocked.Single().NorseId);
         await elsa.Blocked.Single().AcceptCommand.ExecuteAsync(null);
         Assert.False(elsa.HasBlocked);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Being_added_is_told_on_the_desktop_and_waits_behind_the_bell()
+    {
+        using var game = new TestGame();
+        using var service = new FakeSignInService();
+        var api = new FakeFriends();
+        var (elsaApi, nilsApi, toraApi) = (api.Person("elsa"), api.Person("nils"), api.Person("tora"));
+
+        // Two asked while the launcher was closed: told when it opens, and they wait in the list.
+        await nilsApi.RequestAsync("elsa");
+        await toraApi.RequestAsync("elsa");
+        elsaApi.TellUnknown();
+        var (window, launcher, elsa, _) = await OpenAsync(game, service, elsaApi);
+        var bell = elsa.Notifications;
+        Assert.Equal(("You have 2 new notifications", 2), (bell.Notice, bell.Unread));
+        Assert.True(window.FindControl<Button>("BellButton")!.IsEffectivelyVisible);
+        Screenshot(window, "36-notifications-waiting");
+
+        // Opened: seen, but still marked while the player reads them. The friends panel makes room.
+        elsa.ToggleCommand.Execute(null);
+        await bell.OpenNoticeCommand.ExecuteAsync(null);
+        Assert.True(bell.IsOpen && !elsa.IsOpen);
+        Assert.Equal((0, 0, ""), (bell.Unread, elsaApi.UnreadNotifications, bell.Notice));
+        Assert.Equal([("tora wants to be your friend", true, true), ("nils wants to be your friend", true, true)], bell.Items.Select(i => (i.Text, i.IsNew, i.CanAnswer)));
+        Screenshot(window, "37-notifications");
+        await bell.Items[1].AcceptCommand.ExecuteAsync(null);
+        Assert.Equal("nils", elsa.Friends.Single().NorseId);
+        Assert.Equal("tora wants to be your friend", bell.Items.Single().Text);
+        await bell.ToggleCommand.ExecuteAsync(null);
+        await bell.ToggleCommand.ExecuteAsync(null);
+        Assert.False(bell.Items.Single().IsNew);
+        await bell.ToggleCommand.ExecuteAsync(null);
+        Assert.Null(window.Popup);
+
+        // The player is in another window: the corner of the screen says it, and clicking goes there.
+        elsa.IsWindowActive = false;
+        var ivarApi = api.Person("ivar");
+        await ivarApi.RequestAsync("elsa");
+        await WaitForAsync(() => window.Popup is not null, "it shows on the desktop");
+        var popup = window.Popup!;
+        Assert.Equal("ivar wants to be your friend", popup.FindControl<TextBlock>("NoticeText")!.Text);
+        Assert.False(popup.ShowActivated);
+        Screenshot(popup, "38-notification-on-the-desktop");
+        popup.FindControl<Button>("OpenButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await WaitForAsync(() => window.Popup is null && elsa.IsOpen && elsaApi.UnreadNotifications == 0, "the launcher shows the request");
+        Assert.Contains(elsa.Incoming, person => person.NorseId == "ivar");
+
+        // A message too; and it goes by itself.
+        elsa.IsWindowActive = false;
+        elsa.ToggleCommand.Execute(null);
+        bell.NoticeFor = TimeSpan.FromMilliseconds(150);
+        await nilsApi.SendAsync("elsa", "Are you there?");
+        await WaitForAsync(() => window.Popup is not null, "the message shows on the desktop");
+        Assert.Equal("New message from nils", bell.Notice);
+        await WaitForAsync(() => window.Popup is null, "and goes by itself");
+
+        // Not wanted on the desktop: the bell still counts.
+        launcher.ToggleSettingsCommand.Execute(null);
+        launcher.DesktopNotifications = false;
+        await launcher.SaveSettingsCommand.ExecuteAsync(null);
+        bell.NoticeFor = TimeSpan.FromSeconds(7);
+        await api.Person("sigrid").RequestAsync("elsa");
+        await WaitForAsync(() => bell.Notice == "sigrid wants to be your friend", "it is told in the launcher");
+        Assert.Null(window.Popup);
+        Assert.Equal(1, bell.Unread);
+
+        await bell.ClearCommand.ExecuteAsync(null);
+        Assert.True(bell.IsEmpty);
+        Assert.Equal(3, elsa.Incoming.Count);
         window.Close();
     }
 }

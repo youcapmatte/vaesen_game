@@ -1,0 +1,25 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:NorseGames.Launcher"
+        x:Class="NorseGames.Launcher.NotificationWindow"
+        x:DataType="vm:NotificationsViewModel"
+        Title="Norse Games"
+        Width="340" SizeToContent="Height"
+        CanResize="False" ShowInTaskbar="False" ShowActivated="False" Topmost="True"
+        WindowDecorations="None"
+        Background="#141B18">
+  <Border BorderBrush="#D9A441" BorderThickness="1">
+    <Grid ColumnDefinitions="*,Auto">
+      <Button x:Name="OpenButton" Background="Transparent" CornerRadius="0" Padding="18,14" Cursor="Hand"
+              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Click="OnOpenClick">
+        <StackPanel Spacing="5">
+          <TextBlock Text="NORSE GAMES" FontSize="10" LetterSpacing="3" Foreground="#D9A441" />
+          <TextBlock x:Name="NoticeText" Text="{Binding Notice}" FontSize="14" FontWeight="SemiBold" Foreground="#E9E4D8" TextWrapping="Wrap" />
+          <TextBlock Text="Click to open" FontSize="12" Foreground="#9AA39C" />
+        </StackPanel>
+      </Button>
+      <Button Grid.Column="1" Background="Transparent" Foreground="#9AA39C" Content="✕" Padding="10,8" VerticalAlignment="Top"
+              Command="{Binding CloseNoticeCommand}" />
+    </Grid>
+  </Border>
+</Window>

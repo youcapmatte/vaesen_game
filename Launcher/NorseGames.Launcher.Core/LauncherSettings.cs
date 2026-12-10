@@ -32,6 +32,8 @@ public sealed class LauncherSettings
     public string Channel { get; set; } = "live";
     /// <summary>The id of the game the launcher showed last.</summary>
     public string SelectedGame { get; set; } = "";
+    /// <summary>Show what is new in the corner of the screen when the launcher is not in front.</summary>
+    public bool DesktopNotifications { get; set; } = true;
     /// <summary>By <see cref="GameDefinition.Id"/>.</summary>
     public Dictionary<string, GameSettings> Games { get; set; } = [];
 

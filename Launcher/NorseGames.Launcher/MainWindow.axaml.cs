@@ -21,7 +21,12 @@ public partial class MainWindow : Window
                 if (launcher.Friends is { } friends)
                 {
                     friends.PropertyChanged += OnFriendsChanged;
-                    friends.Noticed += CallForAttention;
+                    friends.Notifications.Noticed += OnNoticed;
+                    friends.Notifications.PropertyChanged += (_, e) =>
+                    {
+                        if (e.PropertyName == nameof(NotificationsViewModel.Notice) && friends.Notifications.Notice.Length == 0)
+                            ClosePopup();
+                    };
                 }
             }
         };
@@ -33,6 +38,7 @@ public partial class MainWindow : Window
             if (launcher.Friends is { } friends)
             {
                 friends.IsWindowActive = true;
+                ClosePopup();
                 await friends.SeenAsync();
             }
             await launcher.ReturnedAsync();
@@ -62,6 +68,7 @@ public partial class MainWindow : Window
             return;
         e.Cancel = true;
         _saidGoodbye = true;
+        ClosePopup();
         Hide();
         await launcher.CloseAsync();
         Close();
@@ -96,7 +103,37 @@ public partial class MainWindow : Window
         friends.Message = "Copied. Give it to a friend so they can add you.";
     }
 
-    /// <summary>Something new while the player is in another window: the launcher's button on the taskbar lights up.</summary>
+    private NotificationWindow? _popup;
+
+    /// <summary>The small window in the corner of the screen, while there is one.</summary>
+    public NotificationWindow? Popup => _popup;
+
+    private void ClosePopup()
+    {
+        _popup?.Close();
+        _popup = null;
+    }
+
+    /// <summary>Something new. The line in this window says it; in another window, the corner of the screen does.</summary>
+    private void OnNoticed()
+    {
+        if (DataContext is not MainViewModel { Friends: { IsWindowActive: false } friends } launcher)
+            return;
+        CallForAttention();
+        // One that is up already shows the new line.
+        if (!launcher.ShowsOnDesktop || _popup is not null)
+            return;
+        _popup = new NotificationWindow(() =>
+        {
+            if (WindowState == WindowState.Minimized)
+                WindowState = WindowState.Normal;
+            Activate();
+            friends.Notifications.OpenNoticeCommand.Execute(null);
+        }) { DataContext = friends.Notifications };
+        _popup.Show();
+    }
+
+    /// <summary>The launcher's button on the taskbar lights up.</summary>
     private void CallForAttention()
     {
         if (!OperatingSystem.IsWindows() || IsActive || TryGetPlatformHandle() is not { Handle: var handle } || handle == IntPtr.Zero)

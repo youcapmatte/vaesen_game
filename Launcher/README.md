@@ -212,9 +212,16 @@ one.
 
 Signed in, **Friends** in the sidebar opens a panel over the right side of the window (`Friends.cs`, `FriendsViewModel`):
 the player's own NorseID to give away, a box to add someone by theirs, requests to answer, who is online and what they
-play, and a conversation with each friend. A number on the button counts unread messages and requests; what is new also
-shows as a line at the top of the window, and on Windows the taskbar button lights up when the launcher is not in front.
+play, and a conversation with each friend. A number on the button counts unread messages and requests.
 Everything is kept by the API (VaesenAPI/README.md, "Friends"); the launcher keeps nothing.
+
+**Notifications** (`NotificationsViewModel`) are behind the bell next to it: a friend request (answered right there) and a yes
+to one's own. The API keeps the latest 30, so what came while the launcher was closed is told when it opens, on any
+computer. New ones, and new messages, show for seven seconds as a line at the top of the window; when the launcher is
+not in front they show in the corner of the screen instead (`NotificationWindow`, the launcher's own small window on
+every platform; it does not take the keyboard) and on Windows the taskbar button lights up. The player can turn the
+desktop ones off under Settings. Nothing is told while the launcher is closed. For a new kind, say what it reads in
+`NotificationViewModel.Describe`.
 
 While the player is signed in the launcher asks the API every 10 seconds (3 with a conversation open). That is also what
 shows them as **online**: Auth0 knows who signed in but not who is still there. Each time it says how long the keyboard

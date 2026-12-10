@@ -60,6 +60,7 @@ public partial class MainViewModel : ObservableObject
         _createLauncherUpdater = createLauncherUpdater;
         _installAndRestart = installAndRestart;
         _updateUrl = settings.UpdateUrl;
+        _desktopNotifications = settings.DesktopNotifications;
 
         Games = [.. (games ?? LegacyVaesenLauncher.Catalog.GamesFor(GamePlatform.Current)).Select(game => new GameViewModel(game, settings, subscriptions, saveSettings))];
         if (Games.Count == 0)
@@ -160,6 +161,11 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Why signing in did not work, or empty.</summary>
     [ObservableProperty] private string _accountMessage = "";
     [ObservableProperty] private string _updateUrl;
+    /// <summary>The tick in the settings; <see cref="ShowsOnDesktop"/> is what is in force.</summary>
+    [ObservableProperty] private bool _desktopNotifications;
+
+    /// <summary>What is new shows in the corner of the screen when the launcher is not in front.</summary>
+    public bool ShowsOnDesktop => _settings.DesktopNotifications;
 
     /// <summary>The running launcher's version, as major.minor.patch.</summary>
     public static Version LauncherVersion
@@ -686,6 +692,7 @@ public partial class MainViewModel : ObservableObject
     private void ToggleSettings()
     {
         UpdateUrl = _settings.UpdateUrl;
+        DesktopNotifications = _settings.DesktopNotifications;
         IsSettingsOpen = !IsSettingsOpen;
     }
 
@@ -694,6 +701,7 @@ public partial class MainViewModel : ObservableObject
     private async Task SaveSettingsAsync()
     {
         _settings.UpdateUrl = UpdateUrl.Trim();
+        _settings.DesktopNotifications = DesktopNotifications;
         _saveSettings();
         IsSettingsOpen = false;
         await Task.WhenAll(Games.Select(game => game.RefreshIfIdleAsync()));

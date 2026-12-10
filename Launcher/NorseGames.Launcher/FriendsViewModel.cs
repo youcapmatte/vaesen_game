@@ -14,8 +14,39 @@ namespace NorseGames.Launcher;
 /// <param name="idle">How long the computer has been untouched; null when this computer cannot tell.</param>
 /// <param name="playing">The id of the game that is running, or null.</param>
 /// <param name="gameName">A game's name by its id, or null when the launcher does not know it.</param>
-public partial class FriendsViewModel(IFriendsClient client, Func<TimeSpan?> idle, Func<string?> playing, Func<string, string?> gameName) : ObservableObject
+public partial class FriendsViewModel : ObservableObject
 {
+    private readonly IFriendsClient client;
+    private readonly Func<TimeSpan?> idle;
+    private readonly Func<string?> playing;
+    private readonly Func<string, string?> gameName;
+
+    public FriendsViewModel(IFriendsClient client, Func<TimeSpan?> idle, Func<string?> playing, Func<string, string?> gameName)
+    {
+        this.client = client;
+        this.idle = idle;
+        this.playing = playing;
+        this.gameName = gameName;
+        Notifications = new NotificationsViewModel(
+            () => ChangeAsync(ct => client.ReadNotificationsAsync(ct), quiet: true),
+            () => ChangeAsync(ct => client.ClearNotificationsAsync(ct)));
+        // One panel at a time: they share the right side of the window.
+        Notifications.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(NotificationsViewModel.IsOpen) && Notifications.IsOpen)
+                IsOpen = false;
+        };
+    }
+
+    /// <summary>The bell, its list, and what is told about new things.</summary>
+    public NotificationsViewModel Notifications { get; }
+
+    partial void OnIsOpenChanged(bool value)
+    {
+        if (value)
+            Notifications.IsOpen = false;
+    }
+
     private readonly SemaphoreSlim _syncing = new(1, 1);
     private CancellationTokenSource? _running;
     private FriendsList? _list;
@@ -27,16 +58,12 @@ public partial class FriendsViewModel(IFriendsClient client, Func<TimeSpan?> idl
     public TimeSpan ChatPollInterval { get; set; } = TimeSpan.FromSeconds(3);
     /// <summary>How often the launcher looks whether the player is back or has started a game; nothing is sent for that.</summary>
     public TimeSpan WatchInterval { get; set; } = TimeSpan.FromSeconds(1);
-    public TimeSpan NoticeFor { get; set; } = TimeSpan.FromSeconds(7);
 
     /// <summary>The API makes someone away after ten minutes.</summary>
     private static readonly TimeSpan AwayAfter = TimeSpan.FromMinutes(10);
 
     /// <summary>The window is the one being used: what is shown in it is being read.</summary>
     public bool IsWindowActive { get; set; } = true;
-
-    /// <summary>Something new the player may not be looking at: the window may call for attention.</summary>
-    public event Action? Noticed;
 
     /// <summary>Signed in: there are friends to show.</summary>
     [ObservableProperty] private bool _isAvailable;
@@ -98,10 +125,6 @@ public partial class FriendsViewModel(IFriendsClient client, Func<TimeSpan?> idl
     public bool IsChatOpen => Chat is not null;
     public bool IsListOpen => Chat is null;
 
-    /// <summary>A line that shows for a few seconds wherever the player is in the launcher, or empty.</summary>
-    [ObservableProperty] private string _notice = "";
-    private string? _noticeFrom;
-
     /// <summary>The player did something in the launcher's own window: what is gone by when the computer cannot tell.</summary>
     public void Touched() => _lastInput = Stopwatch.GetTimestamp();
 
@@ -128,8 +151,9 @@ public partial class FriendsViewModel(IFriendsClient client, Func<TimeSpan?> idl
         _list = null;
         _changes++;
         Chat = null;
+        Notifications.Forget();
         IsOpen = IsAvailable = IsLoaded = false;
-        AddName = Message = ConnectionText = Notice = OnlineText = NorseId = "";
+        AddName = Message = ConnectionText = OnlineText = NorseId = "";
         FriendsTitle = "FRIENDS";
         Status = FriendStatus.Offline;
         Badge = 0;
@@ -239,10 +263,13 @@ public partial class FriendsViewModel(IFriendsClient client, Func<TimeSpan?> idl
                 Chat = null;
         }
         if (before is not null)
-            NoticeNews(before, list);
+            TellOfMessages(before, list);
+        TellOfNotifications(Notifications.Show(list.Notifications ?? [], NotificationRow));
+        if (IsWindowActive)
+            _ = Notifications.LookedAsync();
     }
 
-    private static void Update<T>(ObservableCollection<T> shown, IReadOnlyList<T> wanted) where T : notnull
+    internal static void Update<T>(ObservableCollection<T> shown, IReadOnlyList<T> wanted) where T : notnull
     {
         if (shown.SequenceEqual(wanted))
             return;
@@ -257,45 +284,51 @@ public partial class FriendsViewModel(IFriendsClient client, Func<TimeSpan?> idl
             shown.RemoveAt(shown.Count - 1);
     }
 
-    private void NoticeNews(FriendsList before, FriendsList now)
+    private NotificationViewModel? NotificationRow(FriendNotification notification, bool isNew)
     {
-        if (now.Friends.FirstOrDefault(friend => friend.Unread > (before.Friends.FirstOrDefault(b => b.AccountId == friend.AccountId)?.Unread ?? 0)) is { } writer)
-        {
-            if (!IsReading(writer.AccountId))
-                Notify("New message from " + writer.NorseId, writer.AccountId);
-        }
-        else if (now.Incoming.FirstOrDefault(person => before.Incoming.All(b => b.AccountId != person.AccountId)) is { } asking)
-        {
-            Notify(asking.NorseId + " wants to be your friend", null);
-        }
-        else if (before.Outgoing.FirstOrDefault(person => now.Friends.Any(friend => friend.AccountId == person.AccountId)) is { } accepted)
-        {
-            Notify(accepted.NorseId + " is now your friend", accepted.AccountId);
-        }
+        if (NotificationViewModel.Describe(notification) is not { } text)
+            return null;
+        var request = notification.Kind == FriendNotification.FriendRequest;
+        return new NotificationViewModel(notification, text, isNew,
+            request && _list!.Incoming.Any(person => person.AccountId == notification.AccountId),
+            () => request ? OpenListAsync() : OpenPanelChatAsync(notification.AccountId), AcceptAsync, RemoveAsync);
+    }
+
+    /// <summary>Those that came while the launcher was closed are told when it opens.</summary>
+    private void TellOfNotifications(IReadOnlyList<NotificationViewModel> news)
+    {
+        if (news.Count == 0 || (Notifications.IsOpen && IsWindowActive))
+            return;
+        if (news.Count == 1)
+            Notifications.Tell(news[0].Text, async () =>
+            {
+                await ChangeAsync(ct => client.ReadNotificationsAsync(ct), quiet: true);
+                await news[0].OpenAsync();
+            });
+        else
+            Notifications.Tell($"You have {news.Count} new notifications", Notifications.OpenAsync);
+    }
+
+    private void TellOfMessages(FriendsList before, FriendsList now)
+    {
+        if (now.Friends.FirstOrDefault(friend => friend.Unread > (before.Friends.FirstOrDefault(b => b.AccountId == friend.AccountId)?.Unread ?? 0)) is { } writer
+            && !IsReading(writer.AccountId))
+            Notifications.Tell("New message from " + writer.NorseId, () => OpenPanelChatAsync(writer.AccountId));
     }
 
     private bool IsReading(string accountId) => IsWindowActive && IsOpen && Chat?.AccountId == accountId;
 
-    private async void Notify(string text, string? from)
+    private Task OpenListAsync()
     {
-        Notice = text;
-        _noticeFrom = from;
-        Noticed?.Invoke();
-        await Task.Delay(NoticeFor);
-        if (Notice == text)
-            Notice = "";
+        IsOpen = true;
+        Chat = null;
+        return Task.CompletedTask;
     }
 
-    /// <summary>Goes to what the line was about.</summary>
-    [RelayCommand]
-    private async Task OpenNoticeAsync()
+    private Task OpenPanelChatAsync(string accountId)
     {
-        Notice = "";
         IsOpen = true;
-        if (_noticeFrom is { } from)
-            await OpenChatAsync(from);
-        else
-            Chat = null;
+        return OpenChatAsync(accountId);
     }
 
     [RelayCommand]
@@ -312,6 +345,7 @@ public partial class FriendsViewModel(IFriendsClient client, Func<TimeSpan?> idl
     {
         try
         {
+            await Notifications.LookedAsync();
             if (IsOpen && Chat is { } chat)
                 await chat.RefreshAsync(UnreadFrom(chat.AccountId) > 0, _running?.Token ?? default);
         }

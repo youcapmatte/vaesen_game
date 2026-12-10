@@ -255,16 +255,28 @@
                 <Button x:Name="SignUpButton" Classes="quiet" Content="Create account" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                         Command="{Binding ShowSignUpCommand}" />
               </StackPanel>
-              <Button x:Name="FriendsButton" Classes="quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,0,0,8"
-                      IsVisible="{Binding Friends.IsAvailable, FallbackValue=False}" Command="{Binding Friends.ToggleCommand}">
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                  <TextBlock Text="Friends" FontWeight="SemiBold" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Friends.OnlineText}" FontSize="12" VerticalAlignment="Center" />
-                  <Border Grid.Column="2" Classes="badge" IsVisible="{Binding Friends.HasBadge, FallbackValue=False}">
-                    <TextBlock x:Name="FriendsBadge" Text="{Binding Friends.BadgeText}" />
-                  </Border>
-                </Grid>
-              </Button>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,0,0,8" IsVisible="{Binding Friends.IsAvailable, FallbackValue=False}">
+                <Button x:Name="FriendsButton" Classes="quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                        Command="{Binding Friends.ToggleCommand}">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                    <TextBlock Text="Friends" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Friends.OnlineText}" FontSize="12" VerticalAlignment="Center" />
+                    <Border Grid.Column="2" Classes="badge" IsVisible="{Binding Friends.HasBadge, FallbackValue=False}">
+                      <TextBlock x:Name="FriendsBadge" Text="{Binding Friends.BadgeText}" />
+                    </Border>
+                  </Grid>
+                </Button>
+                <Button x:Name="BellButton" Grid.Column="1" Classes="quiet" Padding="10,0" VerticalAlignment="Stretch" VerticalContentAlignment="Center"
+                        ToolTip.Tip="Notifications" AutomationProperties.Name="Notifications" Command="{Binding Friends.Notifications.ToggleCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Width="15" Height="17" Foreground="{StaticResource Ink}"
+                              Data="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z" />
+                    <Border Classes="badge" IsVisible="{Binding Friends.Notifications.HasUnread, FallbackValue=False}">
+                      <TextBlock x:Name="BellBadge" Text="{Binding Friends.Notifications.UnreadText}" />
+                    </Border>
+                  </StackPanel>
+                </Button>
+              </Grid>
               <StackPanel IsVisible="{Binding IsSignedIn}" Spacing="2">
                 <TextBlock Classes="muted" Text="SIGNED IN AS" FontSize="11" LetterSpacing="2" Margin="8,0,0,2" />
                 <TextBlock x:Name="AccountName" Text="{Binding AccountName}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="8,0" />
@@ -774,12 +786,56 @@
       </Panel>
     </Border>
 
+    <!-- Notifications: in the same place as friends -->
+    <Border x:Name="NotificationsPanel" IsVisible="{Binding Friends.Notifications.IsOpen, FallbackValue=False}" HorizontalAlignment="Right" Width="340"
+            Background="#101614" BorderBrush="#26FFFFFF" BorderThickness="1,0,0,0" BoxShadow="-8 0 24 0 #80000000">
+      <DockPanel DataContext="{Binding Friends.Notifications}" x:DataType="vm:NotificationsViewModel" Margin="16,18,16,16">
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="8,0,0,14">
+          <TextBlock Text="Notifications" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="quiet small" Content="Clear" Command="{Binding ClearCommand}" IsVisible="{Binding !IsEmpty}" />
+          <Button Grid.Column="2" Classes="icon" Content="✕" Command="{Binding ToggleCommand}" ToolTip.Tip="Close" />
+        </Grid>
+        <Panel>
+          <TextBlock Classes="muted" Text="Nothing new." FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsEmpty}" />
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="NotificationRows" ItemsSource="{Binding Items}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:NotificationViewModel">
+                  <StackPanel Margin="0,0,0,6">
+                    <Button Classes="row" Command="{Binding OpenCommand}">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="11">
+                        <Panel Width="36" Height="36" VerticalAlignment="Top">
+                          <Ellipse Fill="#1FFFFFFF" />
+                          <TextBlock Text="{Binding Initial}" FontFamily="{StaticResource TitleFont}" FontSize="18" Foreground="{StaticResource Amber}"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Panel>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                          <TextBlock Text="{Binding Text}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                          <TextBlock Classes="muted" Text="{Binding TimeText}" FontSize="12" />
+                        </StackPanel>
+                        <Ellipse Grid.Column="2" Width="8" Height="8" Fill="{StaticResource Amber}" VerticalAlignment="Center" IsVisible="{Binding IsNew}" />
+                      </Grid>
+                    </Button>
+                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="55,2,0,4" IsVisible="{Binding CanAnswer}">
+                      <Button Classes="quiet small" Content="Accept" Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
+                              Command="{Binding AcceptCommand}" />
+                      <Button Classes="quiet small" Content="Decline" Command="{Binding DeclineCommand}" />
+                    </StackPanel>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Panel>
+      </DockPanel>
+    </Border>
+
     <!-- A message or a request that came while the player was looking at something else -->
     <Button x:Name="FriendsNotice" Classes="quiet" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="240,22,0,0" Padding="16,11"
             Background="#1C2420" BorderBrush="{StaticResource Amber}" BorderThickness="1"
-            Command="{Binding Friends.OpenNoticeCommand}"
-            IsVisible="{Binding Friends.Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}">
-      <TextBlock Text="{Binding Friends.Notice}" FontSize="13" FontWeight="SemiBold" MaxWidth="360" TextTrimming="CharacterEllipsis" />
+            Command="{Binding Friends.Notifications.OpenNoticeCommand}"
+            IsVisible="{Binding Friends.Notifications.Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}">
+      <TextBlock Text="{Binding Friends.Notifications.Notice}" FontSize="13" FontWeight="SemiBold" MaxWidth="360" TextTrimming="CharacterEllipsis" />
     </Button>
 
     <!-- The launcher's own settings -->
@@ -799,6 +855,11 @@
           <TextBox Text="{Binding UpdateUrl}" PlaceholderText="Default" />
           <TextBlock Classes="muted" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
                      Text="Where the launcher and every game get their updates. Install folders and launch options are under each game's Options." />
+
+          <TextBlock Classes="label" Text="Notifications" />
+          <CheckBox x:Name="DesktopNotificationsBox" IsChecked="{Binding DesktopNotifications}" Content="Show them on the desktop" />
+          <TextBlock Classes="muted" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
+                     Text="In the corner of the screen when the launcher is not in front: friend requests, answers and messages." />
         </StackPanel>
       </DockPanel>
     </Border>

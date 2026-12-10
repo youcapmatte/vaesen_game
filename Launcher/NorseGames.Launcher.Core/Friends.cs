@@ -22,14 +22,25 @@ public sealed record FriendPerson(string AccountId, string NorseId);
 /// <param name="Unread">Messages from them the player has not read.</param>
 public sealed record Friend(string AccountId, string NorseId, FriendStatus Status, string? Playing, DateTimeOffset? SeenAt, int Unread);
 
+/// <summary>Something that happened to the player. Kept by the API until they clear it.</summary>
+/// <param name="Kind">One of the names here; an API newer than the launcher may have others.</param>
+/// <param name="Read">The player has looked at it.</param>
+public sealed record FriendNotification(string Id, string Kind, string AccountId, string NorseId, DateTimeOffset CreatedAt, bool Read)
+{
+    public const string FriendRequest = "FriendRequest";
+    public const string FriendAccepted = "FriendAccepted";
+}
+
 /// <summary>The friends list as the API tells it.</summary>
 /// <param name="NorseId">The player's own: what others add them by.</param>
 /// <param name="Status">How the player looks to their friends.</param>
 /// <param name="Incoming">Who waits for the player's answer.</param>
 /// <param name="Outgoing">Whose answer the player waits for.</param>
+/// <param name="Notifications">What happened to the player, the latest first.</param>
 public sealed record FriendsList(
     string NorseId, FriendStatus Status, IReadOnlyList<Friend> Friends,
-    IReadOnlyList<FriendPerson> Incoming, IReadOnlyList<FriendPerson> Outgoing, IReadOnlyList<FriendPerson> Blocked);
+    IReadOnlyList<FriendPerson> Incoming, IReadOnlyList<FriendPerson> Outgoing, IReadOnlyList<FriendPerson> Blocked,
+    IReadOnlyList<FriendNotification>? Notifications = null);
 
 public sealed record FriendMessage(string Id, bool Mine, string Text, DateTimeOffset SentAt);
 
@@ -64,6 +75,10 @@ public interface IFriendsClient
     Task<IReadOnlyList<FriendMessage>> GetMessagesAsync(string accountId, DateTimeOffset? before = null, CancellationToken ct = default);
     Task<FriendMessage> SendAsync(string accountId, string text, CancellationToken ct = default);
     Task<FriendsList> MarkReadAsync(string accountId, CancellationToken ct = default);
+
+    /// <summary>The player has looked at their notifications.</summary>
+    Task<FriendsList> ReadNotificationsAsync(CancellationToken ct = default);
+    Task<FriendsList> ClearNotificationsAsync(CancellationToken ct = default);
 }
 
 /// <summary>Friends over HTTP, as the signed-in player.</summary>
@@ -101,6 +116,12 @@ public sealed class FriendsClient(StoreSettings settings, HttpClient http, Func<
 
     public Task<FriendsList> MarkReadAsync(string accountId, CancellationToken ct = default) =>
         SendAsync<FriendsList>(HttpMethod.Post, Of(accountId) + "/messages/read", null, ct);
+
+    public Task<FriendsList> ReadNotificationsAsync(CancellationToken ct = default) =>
+        SendAsync<FriendsList>(HttpMethod.Post, "notifications/read", null, ct);
+
+    public Task<FriendsList> ClearNotificationsAsync(CancellationToken ct = default) =>
+        SendAsync<FriendsList>(HttpMethod.Delete, "notifications", null, ct);
 
     private static string Of(string accountId) => Uri.EscapeDataString(accountId);
 
