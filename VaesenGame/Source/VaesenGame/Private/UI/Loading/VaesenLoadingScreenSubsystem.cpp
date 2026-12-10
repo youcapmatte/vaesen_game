@@ -512,7 +512,7 @@ void UVaesenLoadingScreenSubsystem::FinishLoading()
 	}
 	if (UVaesenMusicSubsystem* Music = bQuick ? nullptr : GetGameInstance()->GetSubsystem<UVaesenMusicSubsystem>())
 	{
-		Music->EndLoadingMusic(FMath::Max(0.5f, UVaesenSettings::Get()->LoadingScreenFadeOutSeconds));
+		Music->EndLoadingMusic(UVaesenSettings::Get()->LoadingMusicFadeOutSeconds);
 	}
 	SetPhase(EPhase::FadingOut);
 }

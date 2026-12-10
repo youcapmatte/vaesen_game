@@ -16,6 +16,8 @@
 #include "Components/OverlaySlot.h"
 #include "Components/UniformGridPanel.h"
 #include "Components/ProgressBar.h"
+#include "Components/ScaleBox.h"
+#include "Components/ScaleBoxSlot.h"
 #include "Components/ScrollBox.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
@@ -236,6 +238,18 @@ namespace VaesenCreateWidgets
 
 	bool Finish(UBlueprint* Blueprint)
 	{
+		// Widgets made in code need the ID the designer would have given them; the compiler complains without.
+		if (UWidgetBlueprint* WidgetBlueprint = Cast<UWidgetBlueprint>(Blueprint))
+		{
+			WidgetBlueprint->ForEachSourceWidget([WidgetBlueprint](const UWidget* Widget)
+			{
+				if (!WidgetBlueprint->WidgetVariableNameToGuidMap.Contains(Widget->GetFName()))
+				{
+					WidgetBlueprint->OnVariableAdded(Widget->GetFName());
+				}
+			});
+		}
+
 		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(Blueprint);
 		FKismetEditorUtilities::CompileBlueprint(Blueprint);
 		if (Blueprint->Status == BS_Error)
@@ -836,11 +850,49 @@ return lerp(SceneColor.rgb, Color.rgb, Amount);)");
 		Finish(Blueprint);
 	}
 
+	/** Fills the screen with the loading art at any resolution and aspect ratio: never stretched, the edges are cropped. */
+	UScaleBox* MakeBackgroundFill(const FBuilder& B)
+	{
+		UScaleBox* Fill = B.Make<UScaleBox>(TEXT("BackgroundFill"));
+		Fill->bIsVariable = false;
+		Fill->SetStretch(EStretch::ScaleToFill);
+		Fill->SetClipping(EWidgetClipping::ClipToBounds);
+		return Fill;
+	}
+
+	void PutInBackgroundFill(UScaleBox* Fill, UImage* Background)
+	{
+		UScaleBoxSlot* Slot = CastChecked<UScaleBoxSlot>(Fill->AddChild(Background));
+		Slot->SetHorizontalAlignment(HAlign_Center);
+		Slot->SetVerticalAlignment(VAlign_Center);
+	}
+
+	/** Puts an existing WBP_LoadingScreen's BackgroundImage in a scale box, if it isn't in one; the rest is left alone. */
+	void UpdateLoadingScreen()
+	{
+		const FString ObjectPath = FString(LoadingScreenPath) + TEXT(".WBP_LoadingScreen");
+		UWidgetBlueprint* Blueprint = LoadObject<UWidgetBlueprint>(nullptr, *ObjectPath);
+		UImage* Background = Blueprint ? Cast<UImage>(Blueprint->WidgetTree->FindWidget(TEXT("BackgroundImage"))) : nullptr;
+		UPanelWidget* Parent = Background ? Background->GetParent() : nullptr;
+		if (!Parent || Parent->IsA<UScaleBox>())
+		{
+			UE_LOG(LogVaesenCreateWidgets, Display, TEXT("%s: the background needs no change."), LoadingScreenPath);
+			return;
+		}
+
+		// The fill takes over the image's slot, and so its place and alignment.
+		UScaleBox* Fill = MakeBackgroundFill(FBuilder{ Blueprint->WidgetTree });
+		Parent->ReplaceChild(Background, Fill);
+		PutInBackgroundFill(Fill, Background);
+		Finish(Blueprint);
+	}
+
 	void CreateLoadingScreen()
 	{
 		UWidgetBlueprint* Blueprint = CreateBlueprint(LoadingScreenPath, UVaesenLoadingScreenWidget::StaticClass());
 		if (!Blueprint)
 		{
+			UpdateLoadingScreen();
 			return;
 		}
 
@@ -856,8 +908,9 @@ return lerp(SceneColor.rgb, Color.rgb, Amount);)");
 		BlackSlot->SetHorizontalAlignment(HAlign_Fill);
 		BlackSlot->SetVerticalAlignment(VAlign_Fill);
 
-		UImage* Background = B.Make<UImage>(TEXT("BackgroundImage"));
-		UOverlaySlot* BackgroundSlot = Root->AddChildToOverlay(Background);
+		UScaleBox* Fill = MakeBackgroundFill(B);
+		PutInBackgroundFill(Fill, B.Make<UImage>(TEXT("BackgroundImage")));
+		UOverlaySlot* BackgroundSlot = Root->AddChildToOverlay(Fill);
 		BackgroundSlot->SetHorizontalAlignment(HAlign_Fill);
 		BackgroundSlot->SetVerticalAlignment(VAlign_Fill);
 
@@ -1787,9 +1840,16 @@ int32 UVaesenCreateWidgetsCommandlet::Main(const FString& Params)
 {
 	using namespace VaesenCreateWidgets;
 
-	CreateTerms();
 	FString Only;
-	if (FParse::Value(*Params, TEXT("Only="), Only) && Only == TEXT("Terms"))
+	FParse::Value(*Params, TEXT("Only="), Only);
+	if (Only == TEXT("LoadingScreen"))
+	{
+		CreateLoadingScreen();
+		return 0;
+	}
+
+	CreateTerms();
+	if (Only == TEXT("Terms"))
 	{
 		return 0;
 	}

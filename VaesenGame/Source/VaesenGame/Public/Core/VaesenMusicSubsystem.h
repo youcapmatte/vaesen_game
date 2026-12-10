@@ -11,8 +11,9 @@ class USoundBase;
  * Background music that survives map changes. One track plays at a time; starting another crossfades. Asking for the
  * track that's already playing does nothing, so login and character select both ask for the front-end music and it
  * simply carries on between them.
- * While a loading screen is up, UVaesenSettings::LoadingMusic (if set) takes over; it fades out with the loading
- * screen and the new map starts its own music. Clients only.
+ * While a loading screen is up, UVaesenSettings::LoadingMusic (if set) takes over. A new map asks for its music (or for
+ * silence) as soon as it starts, which is before the loading is done: that waits until the loading screen goes, and
+ * then the loading music fades out into it. Clients only.
  */
 UCLASS()
 class VAESENGAME_API UVaesenMusicSubsystem : public UGameInstanceSubsystem
@@ -30,11 +31,19 @@ public:
 	/** Called by the loading screen: switches to the loading music, if one is set. */
 	void BeginLoadingMusic();
 
-	/** Called by the loading screen when it fades out: fades the loading music out (other music keeps playing). */
+	/** Called by the loading screen when it fades out: fades the loading music out and what was asked for meanwhile in. */
 	void EndLoadingMusic(float FadeSeconds = 1.0f);
 
 private:
+	void StartTrack(USoundBase* Music, float FadeSeconds);
 	void FadeOutCurrent(float FadeSeconds);
+
+	/** The loading music is playing; other music waits in AfterLoading. */
+	bool bLoading = false;
+
+	/** Played when the loading is done; null for silence. */
+	UPROPERTY(Transient)
+	TObjectPtr<USoundBase> AfterLoading;
 
 	/** The track playing now. */
 	UPROPERTY(Transient)

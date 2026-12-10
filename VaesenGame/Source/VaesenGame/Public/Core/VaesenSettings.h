@@ -134,9 +134,13 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Audio")
 	TSoftObjectPtr<USoundBase> LoginMusic;
 
-	/** Played while the loading screen is up; fades out with it. Leave empty to keep the current music playing. Looping is set on the sound asset. */
+	/** Played while the loading screen is up; fades out when the loading is done. Leave empty to keep the current music playing. Looping is set on the sound asset. */
 	UPROPERTY(Config, EditAnywhere, Category = "Audio")
 	TSoftObjectPtr<USoundBase> LoadingMusic;
+
+	/** How long the loading music takes to fade out, from when the loading is done: longer than the picture, so it lingers into the new map. */
+	UPROPERTY(Config, EditAnywhere, Category = "Audio", meta = (ClampMin = "0", Units = "s"))
+	float LoadingMusicFadeOutSeconds = 3.0f;
 
 	/** DT_AppearancePresets: everything a character's look may be made of (faces, bodies, grooms, colours). */
 	UPROPERTY(Config, EditAnywhere, Category = "Characters|Appearance", meta = (RequiredAssetDataTags = "RowStructure=/Script/VaesenGame.VaesenAppearancePresetRow"))

@@ -6,6 +6,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
 
+DEFINE_LOG_CATEGORY_STATIC(LogVaesenMusic, Log, All);
+
 bool UVaesenMusicSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
 	return !IsRunningDedicatedServer() && Super::ShouldCreateSubsystem(Outer);
@@ -31,9 +33,20 @@ void UVaesenMusicSubsystem::Deinitialize()
 
 void UVaesenMusicSubsystem::PlayMusic(USoundBase* Music, float FadeSeconds)
 {
+	if (bLoading)
+	{
+		AfterLoading = Music;
+		return;
+	}
+
+	StartTrack(Music, FadeSeconds);
+}
+
+void UVaesenMusicSubsystem::StartTrack(USoundBase* Music, float FadeSeconds)
+{
 	if (!Music)
 	{
-		StopMusic(FadeSeconds);
+		FadeOutCurrent(FadeSeconds);
 		return;
 	}
 
@@ -52,30 +65,40 @@ void UVaesenMusicSubsystem::PlayMusic(USoundBase* Music, float FadeSeconds)
 		/*bPersistAcrossLevelTransition*/ true, /*bAutoDestroy*/ false) : nullptr;
 	if (Current)
 	{
+		UE_LOG(LogVaesenMusic, Log, TEXT("Playing %s"), *Music->GetName());
 		Current->FadeIn(FadeSeconds);
 	}
 }
 
 void UVaesenMusicSubsystem::StopMusic(float FadeSeconds)
 {
-	FadeOutCurrent(FadeSeconds);
+	PlayMusic(nullptr, FadeSeconds);
 }
 
 void UVaesenMusicSubsystem::BeginLoadingMusic()
 {
-	if (USoundBase* LoadingMusic = UVaesenSettings::Get()->LoadingMusic.LoadSynchronous())
+	USoundBase* LoadingMusic = UVaesenSettings::Get()->LoadingMusic.LoadSynchronous();
+	if (!LoadingMusic || bLoading)
 	{
-		PlayMusic(LoadingMusic);
+		return;
 	}
+
+	// Unless the new map asks for something else, what plays now comes back (e.g. the travel failed and we stay here).
+	AfterLoading = Current && Current->IsPlaying() ? Current->Sound : nullptr;
+	bLoading = true;
+	StartTrack(LoadingMusic, 1.0f);
 }
 
 void UVaesenMusicSubsystem::EndLoadingMusic(float FadeSeconds)
 {
-	const USoundBase* LoadingMusic = UVaesenSettings::Get()->LoadingMusic.Get();
-	if (LoadingMusic && Current && Current->Sound == LoadingMusic)
+	if (!bLoading)
 	{
-		StopMusic(FadeSeconds);
+		return;
 	}
+
+	bLoading = false;
+	StartTrack(AfterLoading, FadeSeconds);
+	AfterLoading = nullptr;
 }
 
 void UVaesenMusicSubsystem::FadeOutCurrent(float FadeSeconds)
@@ -83,6 +106,7 @@ void UVaesenMusicSubsystem::FadeOutCurrent(float FadeSeconds)
 	FadingOut.RemoveAll([](const UAudioComponent* Track) { return !Track || !Track->IsPlaying(); });
 	if (Current)
 	{
+		UE_LOG(LogVaesenMusic, Log, TEXT("Fading out %s over %.1f s (active %d, playing %d)"), *GetNameSafe(Current->Sound), FadeSeconds, Current->IsActive(), Current->IsPlaying());
 		Current->FadeOut(FadeSeconds, 0.0f);
 		FadingOut.Add(Current);
 		Current = nullptr;

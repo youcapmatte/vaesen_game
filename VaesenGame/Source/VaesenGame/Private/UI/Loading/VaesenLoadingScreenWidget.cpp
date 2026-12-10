@@ -9,7 +9,8 @@ void UVaesenLoadingScreenWidget::SetBackground(UTexture2D* Texture)
 {
 	if (BackgroundImage)
 	{
-		BackgroundImage->SetBrushFromTexture(Texture);
+		// The texture's own size: the scale box around the image needs it to keep the proportions.
+		BackgroundImage->SetBrushFromTexture(Texture, /*bMatchSize*/ true);
 		BackgroundImage->SetVisibility(Texture ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
 	}
 }

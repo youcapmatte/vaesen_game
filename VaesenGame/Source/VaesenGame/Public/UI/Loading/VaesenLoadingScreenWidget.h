@@ -13,7 +13,9 @@ class UTexture2D;
  * The loading screen shown while traveling between maps (driven by UVaesenLoadingScreenSubsystem).
  *
  * Widget Blueprint (e.g. WBP_LoadingScreen, parent class VaesenLoadingScreenWidget), controls by these exact names:
- *   BackgroundImage   (Image)          - full-screen art: the map's own, else a random one from the settings
+ *   BackgroundImage   (Image)          - full-screen art: the map's own, else a random one from the settings.
+ *                                       Keep it in a Scale Box set to Scale To Fill: it then covers any resolution and
+ *                                       aspect ratio by cropping the edges, never by stretching
  *   MapNameText       (Text)           - e.g. "Gyllencreutz"
  *   TipText           (Text)           - a random tip from the settings
  *   ProgressBar       (Progress Bar)
