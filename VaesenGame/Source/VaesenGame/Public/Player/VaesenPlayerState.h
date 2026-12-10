@@ -40,6 +40,29 @@ public:
 	const TSharedPtr<class FJsonObject>& GetSavedInventory() const { return SavedInventory; }
 	void SetSavedInventory(const TSharedPtr<class FJsonObject>& InInventory) { SavedInventory = InInventory; bInventoryLoaded = true; }
 
+	/**
+	 * The character's attributes and skills as its record has them (the API's "attributes" and "skills" objects, and its
+	 * class); null until the API has answered, and for a character it could not be asked about. Server-only.
+	 */
+	const TSharedPtr<class FJsonObject>& GetSavedAttributes() const { return SavedAttributes; }
+	const TSharedPtr<class FJsonObject>& GetSavedSkills() const { return SavedSkills; }
+	const FString& GetCharacterClass() const { return CharacterClass; }
+	void SetSavedStats(const TSharedPtr<class FJsonObject>& InAttributes, const TSharedPtr<class FJsonObject>& InSkills, const FString& InClass)
+	{
+		SavedAttributes = InAttributes;
+		SavedSkills = InSkills;
+		CharacterClass = InClass;
+	}
+
+	/** The injuries its record has (the API's "injuries"), and how many real minutes ago they were saved. Server-only. */
+	const TArray<TSharedPtr<class FJsonValue>>& GetSavedInjuries() const { return SavedInjuries; }
+	double GetInjuriesSavedAt() const { return InjuriesSavedAt; }
+	void SetSavedInjuries(const TArray<TSharedPtr<class FJsonValue>>& InInjuries, const FDateTime& SavedAt)
+	{
+		SavedInjuries = InInjuries;
+		InjuriesSavedAt = SavedAt.GetTicks() > 0 ? SavedAt.ToUnixTimestamp() : 0.0;
+	}
+
 protected:
 	/** Carry the player session across seamless travel within the same server. */
 	virtual void CopyProperties(APlayerState* PlayerState) override;
@@ -50,6 +73,12 @@ private:
 	FVaesenAppearance CharacterAppearance;
 	TSharedPtr<class FJsonObject> SavedInventory;
 	bool bInventoryLoaded = false;
+	TSharedPtr<class FJsonObject> SavedAttributes;
+	TSharedPtr<class FJsonObject> SavedSkills;
+	FString CharacterClass;
+	TArray<TSharedPtr<class FJsonValue>> SavedInjuries;
+	/** Unix seconds; 0: never saved. */
+	double InjuriesSavedAt = 0.0;
 
 	UPROPERTY(Replicated)
 	FString VoiceIdentity;

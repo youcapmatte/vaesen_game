@@ -26,6 +26,9 @@ public interface ICharacterService
     /// saved before is replaced.
     /// </summary>
     Task<ResultBase<Character>> SaveInventoryAsync(string characterId, CharacterInventory inventory, CancellationToken cancellationToken = default);
+
+    /// <summary>The injuries a character has now, from the game server: in place of those it had.</summary>
+    Task<ResultBase<Character>> SaveInjuriesAsync(string characterId, IReadOnlyList<CharacterInjury> injuries, CancellationToken cancellationToken = default);
 }
 
 public sealed class CharacterService : ICharacterService
@@ -81,6 +84,45 @@ public sealed class CharacterService : ICharacterService
         return ret.Fail("The character kept changing; its inventory was not saved.", ErrorCodes.Conflict);
     }
 
+    public async Task<ResultBase<Character>> SaveInjuriesAsync(string characterId, IReadOnlyList<CharacterInjury> injuries, CancellationToken cancellationToken = default)
+    {
+        var ret = new ResultBase<Character>();
+        ArgumentNullException.ThrowIfNull(injuries);
+        if (injuries.Count > CharacterInjury.MaxInjuries
+            || injuries.Any(i => i is null || string.IsNullOrWhiteSpace(i.InjuryDefinitionId) || i.InjuryDefinitionId.Length > 100
+                || (i.Location?.Length ?? 0) > 100 || (i.Severity?.Length ?? 0) > 40 || (i.AppliedAtMysteryId?.Length ?? 0) > 200
+                || !double.IsFinite(i.RemainingHealTime) || i.RemainingHealTime < 0 || !double.IsFinite(i.WorsensIn) || i.WorsensIn < 0))
+        {
+            return ret.Fail("Those are not injuries that can be saved.", ErrorCodes.Invalid);
+        }
+
+        // Its inventory or where it is can be saved at the same moment: on a conflict, read again.
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            var loaded = await GetAsync(characterId, cancellationToken).ConfigureAwait(false);
+            if (!loaded.Success)
+            {
+                return loaded;
+            }
+
+            var character = loaded.Result!;
+            character.Injuries = injuries.Count > 0 ? [.. injuries] : null;
+            character.InjuriesSavedAt = DateTime.UtcNow;
+            var saved = await _characters.UpdateAsync(character, character.Name, cancellationToken).ConfigureAwait(false);
+            if (saved.Success)
+            {
+                return ret.Ok(character);
+            }
+
+            if (saved.ErrorCode != ErrorCodes.Conflict)
+            {
+                return ret.Fail(saved.ErrorMessage, saved.ErrorCode);
+            }
+        }
+
+        return ret.Fail("The character kept changing; its injuries were not saved.", ErrorCodes.Conflict);
+    }
+
     public async Task<ResultBase<Character>> GetAsync(string characterId, CancellationToken cancellationToken = default)
     {
         if (!Character.IsValidId<Character>(characterId))
@@ -114,7 +156,9 @@ public sealed class CharacterService : ICharacterService
         var invalid = CharacterRules.ValidatePersonName(firstName, "First name")
             ?? CharacterRules.ValidatePersonName(lastName, "Last name")
             ?? CharacterRules.ValidateClass(characterClass, GetClasses())
-            ?? CharacterRules.ValidateHealthPoints(healthPoints);
+            ?? CharacterRules.ValidateHealthPoints(healthPoints)
+            ?? CharacterRules.ValidateAttributes(request?.Attributes)
+            ?? CharacterRules.ValidateSkills(request?.Skills);
         if (invalid is not null)
         {
             return ret.Fail(invalid, ErrorCodes.Invalid);
@@ -126,6 +170,11 @@ public sealed class CharacterService : ICharacterService
         character.Name = Character.FullName(firstName!, lastName!);
         character.Class = CharacterRules.NormalizeClass(characterClass, GetClasses());
         character.HealthPoints = healthPoints;
+        character.Attributes = request?.Attributes ?? character.Attributes;
+        foreach (var (skill, value) in request?.Skills ?? [])
+        {
+            (character.Skills ??= new Dictionary<string, int>(StringComparer.Ordinal))[skill] = value;
+        }
         if (!string.IsNullOrWhiteSpace(request?.UpdatedByAccountId))
         {
             character.UpdatedBy = request.UpdatedByAccountId.Trim();
@@ -158,8 +207,17 @@ public sealed class CharacterService : ICharacterService
         return saved.Success ? ret.Ok(character) : ret.Fail(saved.ErrorMessage, saved.ErrorCode);
     }
 
-    private static ResultBase<Character> Found(Character? character) =>
+    private ResultBase<Character> Found(Character? character) =>
         character is null
             ? new ResultBase<Character>().Fail("Character not found.", ErrorCodes.NotFound)
-            : new ResultBase<Character>().Ok(character);
+            : new ResultBase<Character>().Ok(WithStats(character, _options.Value));
+
+    /// <summary>A character made before attributes existed is read with what its class starts with.</summary>
+    public static Character WithStats(Character character, CharacterOptions options)
+    {
+        var archetype = options.ArchetypeOf(character.Class);
+        character.Attributes ??= archetype?.Attributes.Copy() ?? new CharacterAttributes();
+        character.Skills ??= new Dictionary<string, int>(archetype?.Skills ?? [], StringComparer.Ordinal);
+        return character;
+    }
 }

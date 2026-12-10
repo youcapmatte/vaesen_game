@@ -62,6 +62,39 @@ public sealed class CharactersTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Create_GivesTheClassItsStartingAttributesAndSkills()
+    {
+        var occultist = await CreateCharacterAsync();
+        Assert.Equal(6, occultist.Attributes!.Empathy);
+        Assert.Equal(3, occultist.Attributes.Sight);
+        Assert.Equal(40, occultist.Skills!["Skill.Logic.Folklore"]);
+
+        var plain = (await (await CreateAsync(new { firstName = "Erik", lastName = "Lund", createdByAccountId = _founder.Id })).ReadResultAsync<Character>()).Result!;
+        Assert.Equal(4, plain.Attributes!.Resolve);
+        Assert.Equal(1, plain.Attributes.Sight);
+        Assert.Empty(plain.Skills!);
+    }
+
+    [Fact]
+    public async Task Patch_SetsAttributesAndSkills_AndRefusesValuesOutOfRange()
+    {
+        var character = await CreateCharacterAsync();
+        var attributes = new { physique = 5, precision = 5, logic = 5, empathy = 5, resolve = 8, sight = 2 };
+
+        var changed = (await (await PatchAsync(character.Id, new { attributes, skills = new Dictionary<string, int> { ["Skill.Resolve.Nerve"] = 55 } })).ReadResultAsync<Character>()).Result!;
+        Assert.Equal(8, changed.Attributes!.Resolve);
+        Assert.Equal(55, changed.Skills!["Skill.Resolve.Nerve"]);
+        Assert.Equal(40, changed.Skills["Skill.Logic.Folklore"]);
+
+        var read = (await (await _client.GetAsync($"{Characters}/{character.Id}")).ReadResultAsync<Character>()).Result!;
+        Assert.Equal(8, read.Attributes!.Resolve);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await PatchAsync(character.Id, new { attributes = new { physique = 11, precision = 5, logic = 5, empathy = 5, resolve = 5, sight = 1 } })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await PatchAsync(character.Id, new { skills = new Dictionary<string, int> { ["Skill.Resolve.Nerve"] = 101 } })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await PatchAsync(character.Id, new { skills = new Dictionary<string, int> { ["Nerve"] = 10 } })).StatusCode);
+    }
+
+    [Fact]
     public async Task Create_WithoutOptionalFields_UsesDefaults()
     {
         var character = (await (await CreateAsync(new { firstName = "Erik", lastName = "Lund", createdByAccountId = _founder.Id }))

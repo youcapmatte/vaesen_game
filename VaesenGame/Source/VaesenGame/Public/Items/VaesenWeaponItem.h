@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
 #include "Items/VaesenEquippableItem.h"
 #include "VaesenWeaponItem.generated.h"
 
@@ -24,6 +25,14 @@ public:
 	/** Reach for melee, effective range otherwise. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon", meta = (ClampMin = "0", Units = "cm"))
 	float Range = 150.0f;
+
+	/** A club or a hammer, not an edge: it bruises and breaks where a blade cuts. Melee only. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon", meta = (EditCondition = "WeaponType == EVaesenWeaponType::Melee", EditConditionHides))
+	bool bBlunt = false;
+
+	/** The skill it is used with (Skill.Pistol, Skill.Shotgun...). Unset: Rifle for a two-handed firearm, Pistol for another; MeleeWeapons for a melee weapon. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon", meta = (Categories = "Skill"))
+	FGameplayTag Skill;
 
 	/** Takes both hands (the off hand stays empty). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon")

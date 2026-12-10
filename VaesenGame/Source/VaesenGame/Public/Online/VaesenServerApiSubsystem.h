@@ -30,10 +30,14 @@ public:
 	/** What the character carries, wears and has on its quick keys now, as the API's inventory JSON. */
 	void SaveInventory(const FString& CharacterId, const FString& InventoryJson);
 
+	/** The injuries the character has now, as the API's JSON array. */
+	void SaveInjuries(const FString& CharacterId, const FString& InjuriesJson);
+
 	/** The characters in this world right now. */
 	void SendHeartbeat(const TArray<FString>& CharacterIds);
 
-private:
 	void Post(const FString& Path, const FString& Body) { Send(TEXT("POST"), Path, Body); }
+
+private:
 	void Send(const FString& Verb, const FString& Path, const FString& Body);
 };

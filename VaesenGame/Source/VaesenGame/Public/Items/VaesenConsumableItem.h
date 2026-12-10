@@ -17,6 +17,9 @@ class VAESENGAME_API UVaesenConsumableItem : public UVaesenItem
 public:
 	UVaesenConsumableItem();
 
+	/** Server: its Effects on whoever takes it, by what the rules say each does (Vaesen Rules > Remedies). An effect the rules do not know does nothing. */
+	virtual void Use_Implementation(AVaesenPlayerCharacter* Character) override;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Consumable")
 	EVaesenConsumableType ConsumableType = EVaesenConsumableType::Food;
 

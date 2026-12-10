@@ -1,9 +1,15 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AbilitySystemInterface.h"
 #include "GameFramework/Character.h"
 #include "VaesenBaseCharacter.generated.h"
 
+class UAbilitySystemComponent;
+class UVaesenAttributeSet;
+class UVaesenConditionSet;
+class UVaesenInjuryComponent;
+class UVaesenVitalsComponent;
 class USkeletalMeshComponent;
 class UVaesenEquipmentComponent;
 enum class EVaesenEquipmentSlot : uint8;
@@ -18,9 +24,16 @@ enum class EVaesenEquipmentSlot : uint8;
  * has an empty "worn over" layer on top, for armor that doesn't replace the part (a hat over the head); Back is such
  * a layer for cloaks. Assign the parts' meshes in the Blueprint (the SKM_Manny_* parts). What's worn is the Equipment
  * component's business.
+ *
+ * Gameplay Ability System: every character has an ability system component, and is both its owner and its avatar.
+ * It sits on the character and not on the player state because the character is the investigator: it belongs to the
+ * guild, any member may play it, and it keeps its effects while its player drives a carriage (and so possesses the
+ * carriage). Players' characters replicate in Mixed mode (their own player gets the effects in full, everyone else
+ * tags and cues), NPCs in Minimal. Every character has the attributes and pools of UVaesenAttributeSet
+ * (Docs/Stats-And-Injuries.md); the three that follow from others are kept right by UVaesenDerivedAttributesEffect.
  */
 UCLASS(Abstract)
-class VAESENGAME_API AVaesenBaseCharacter : public ACharacter
+class VAESENGAME_API AVaesenBaseCharacter : public ACharacter, public IAbilitySystemInterface
 {
 	GENERATED_BODY()
 
@@ -30,6 +43,24 @@ public:
 
 	virtual void PostInitializeComponents() override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual void PossessedBy(AController* NewController) override;
+	virtual void OnRep_Controller() override;
+
+	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override { return AbilitySystem; }
+
+	const UVaesenAttributeSet* GetAttributes() const { return Attributes; }
+	const UVaesenConditionSet* GetConditions() const { return Conditions; }
+	UVaesenVitalsComponent* GetVitals() const { return Vitals; }
+	UVaesenInjuryComponent* GetInjuries() const { return Injuries; }
+
+	/** A fall is checked for injury where it ends (server). */
+	virtual void Landed(const FHitResult& Hit) override;
+
+	/** Not with an injury that forbids it, nor down, collapsed, unconscious or broken. */
+	virtual bool CanJumpInternal_Implementation() const override;
+
+	/** Server: Stamina and Composure to their most, as at the start of a mystery. */
+	void RefillPools();
 
 	/**
 	 * Which NPC this is: the name of its file in NpcDirector/npcs (e.g. "caretaker"); empty for players' characters.
@@ -106,6 +137,28 @@ protected:
 	/** What the character wears and holds. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Equipment")
 	TObjectPtr<UVaesenEquipmentComponent> Equipment;
+
+	virtual void BeginPlay() override;
+
+	/** The character's attributes and pools. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Abilities")
+	TObjectPtr<UVaesenAttributeSet> Attributes;
+
+	/** What the character's condition (injuries, pain, exhaustion) makes of what it does: multipliers, 1 when well. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Abilities")
+	TObjectPtr<UVaesenConditionSet> Conditions;
+
+	/** Keeps the pools and their states. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Abilities")
+	TObjectPtr<UVaesenVitalsComponent> Vitals;
+
+	/** The injuries the character has. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Abilities")
+	TObjectPtr<UVaesenInjuryComponent> Injuries;
+
+	/** The character's abilities, effects and gameplay tags. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Abilities")
+	TObjectPtr<UAbilitySystemComponent> AbilitySystem;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Replicated, Category = "NPC")
 	FString NpcId;

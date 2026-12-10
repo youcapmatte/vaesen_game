@@ -31,6 +31,10 @@ public:
 	/** Minutes since midnight, now. */
 	double GetMinute() const;
 
+	/** In-world minutes a real second. */
+	float GetRate() const { return Rate; }
+	bool IsRunning() const { return bRunning; }
+
 	/** The world's clock in this world, or null before the server has set one. */
 	static AVaesenWorldTime* Get(const UWorld* World);
 

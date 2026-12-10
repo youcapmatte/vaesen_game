@@ -17,6 +17,8 @@ class USpringArmComponent;
 class UVaesenInteractorComponent;
 class UVaesenInventoryComponent;
 class UVaesenQuickSlotComponent;
+class UVaesenSkillComponent;
+class UVaesenCombatComponent;
 class UVaesenAppearanceComponent;
 struct FVaesenAppearance;
 struct FInputActionValue;
@@ -72,6 +74,20 @@ public:
 	 * character leaves. A character that has never been saved keeps what a new one is given.
 	 */
 	void ApplySavedInventory();
+
+	/**
+	 * Server: makes the character the investigator of its record (once its player state has it from the API): the
+	 * six attributes, the skills, and full pools. Without a record it stays the ordinary person every character starts as.
+	 */
+	void ApplyCharacterStats();
+
+	UFUNCTION(BlueprintPure, Category = "Abilities")
+	UVaesenSkillComponent* GetSkills() const { return Skills; }
+	UVaesenCombatComponent* GetCombat() const { return Combat; }
+
+	/** The player's own machine: asks the server for a rules debug command ("injure SprainLeg", see VaesenRulesDebug). */
+	UFUNCTION(Server, Reliable)
+	void ServerRulesDebug(const FString& Command);
 
 	/** Server: gives the character a made-up look, the same one every time for the same seed. For NPCs. */
 	void ApplyGeneratedAppearance(uint32 Seed);
@@ -176,6 +192,47 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Inventory")
 	TObjectPtr<UVaesenQuickSlotComponent> QuickSlots;
+
+	/** The investigator's skills, 0 to 100 each. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Abilities")
+	TObjectPtr<UVaesenSkillComponent> Skills;
+
+	/** Striking and shooting with what is held. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Abilities")
+	TObjectPtr<UVaesenCombatComponent> Combat;
+
+	/** Attack and reload: the left mouse button and R until actions are assigned. */
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> AttackAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> ReloadAction;
+
+	void AttackPressed();
+	void ReloadPressed();
+
+	/** Treat (T): the one looked at and within reach, else oneself; the injury that most needs it. Focus (V): while held. */
+	void TreatPressed();
+	void FocusPressed();
+	void FocusReleased();
+
+	UFUNCTION(Server, Reliable)
+	void ServerTreat(AVaesenBaseCharacter* Patient, int32 InjuryKey, bool bSurgery);
+
+	UFUNCTION(Server, Reliable)
+	void ServerSetFocus(bool bFocus);
+
+	/** Server: the record's injuries, once, less what healed since they were saved; from then on they are saved as they change. */
+	void ApplySavedInjuries();
+	void MarkInjuriesChanged();
+	void SaveInjuriesNow();
+
+	/** Server: went down and nobody came. Out of the mystery: unconscious until it ends. It does not die. */
+	void TakenOutOfMystery();
+
+	bool bInjuriesRestored = false;
+	bool bInjuriesChanged = false;
+	FTimerHandle SaveInjuriesTimer;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> MoveAction;

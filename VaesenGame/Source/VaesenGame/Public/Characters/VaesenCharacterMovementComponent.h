@@ -51,6 +51,13 @@ public:
 	void SetRideLocked(bool bLocked) { bRideLocked = bLocked; }
 	bool IsRideLocked() const { return bRideLocked; }
 
+	/**
+	 * On foot, the gallop key is the sprint key. Whether the character is sprinting now: the key is held and nothing
+	 * forbids it (State.Exhausted, State.Downed, an injury with Injury.Block.Sprint). The same on the player's machine
+	 * and the server: the key travels with every move, the tags replicate.
+	 */
+	bool IsSprinting() const;
+
 	virtual float GetMaxSpeed() const override;
 	virtual float GetMaxAcceleration() const override;
 	virtual float GetMaxBrakingDeceleration() const override;

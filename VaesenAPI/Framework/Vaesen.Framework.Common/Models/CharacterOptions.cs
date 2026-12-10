@@ -25,6 +25,13 @@ public sealed class CharacterOptions
 
     public IReadOnlyList<string> EffectiveClasses => Classes.Count > 0 ? Classes : DefaultClasses;
 
+    /// <summary>What a character of each class starts with. Empty means <see cref="Archetype.Defaults"/>.</summary>
+    public List<Archetype> Archetypes { get; set; } = [];
+
+    /// <summary>The class's archetype, or null for no class or one without an archetype (such a character starts at the plain values).</summary>
+    public Archetype? ArchetypeOf(string? characterClass) =>
+        (Archetypes.Count > 0 ? Archetypes : Archetype.Defaults).FirstOrDefault(a => string.Equals(a.Class, characterClass, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>What a character's appearance may contain ("Characters:Appearance").</summary>
     public AppearanceOptions Appearance { get; set; } = new();
 }
