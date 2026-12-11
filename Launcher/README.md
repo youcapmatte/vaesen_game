@@ -1,4 +1,4 @@
-# Norse Games launcher
+# Norse Launcher
 
 Desktop launcher for Windows, macOS and Linux (Avalonia, .NET 10). It is Norse Games' launcher, not one game's:
 it lists the games, and for each one installs and updates it, shows the subscription status and starts it. Vaesen
@@ -251,12 +251,17 @@ Gives one self-contained file of about 47 MB per platform in `publish\<runtime>`
 
 ## Where the launcher lives on Windows
 
-The download is one file with a long name (`NorseGamesLauncher-0.3.0-win-x64.exe`). The first time it runs it copies
-itself to `%LOCALAPPDATA%\Norse Games\Launcher\NorseGamesLauncher.exe`, adds **Norse Games** to the Start menu (which is
+The download is one file with a long name (`NorseLauncher-0.7.3-win-x64.exe`). The first time it runs it copies
+itself to `%LOCALAPPDATA%\Norse Games\Launcher\NorseGamesLauncher.exe`, adds **Norse Launcher** to the Start menu (which is
 what Windows search finds, with the icon) and carries on from the installed copy (`LauncherInstaller.cs`). The
 download can be deleted afterwards. Running an old download again starts the installed launcher; a newer download
 replaces it. If installing fails, the launcher runs from where it is. There is no uninstaller yet, and macOS and
 Linux have no menu entry.
+
+Up to 0.7.2 the launcher was called Norse Games, like the company. Since 0.7.3 it is **Norse Launcher** in the window, the
+Start menu (the old entry is removed) and the download's name. What players do not see kept its name, so that updates,
+pinned icons, settings and sign-ins carry on: `NorseGamesLauncher.exe`, the `Norse Games` folders and the
+`Norse Games Launcher` entry in the system's credential store.
 
 ## Taking over from the Vaesen Launcher
 
@@ -265,7 +270,7 @@ Up to 0.2.x this was the Vaesen Launcher. Machines that have it move over by the
 1. The installed Vaesen Launcher finds 0.3.0 in `launcher-updates/latest.json` like any other update, downloads it
    into its own place (`%LOCALAPPDATA%\Vaesen\Launcher\VaesenLauncher.exe`) and starts it.
 2. That file is the Norse Games launcher under the old name. It installs itself to
-   `%LOCALAPPDATA%\Norse Games\Launcher`, adds **Norse Games** to the Start menu and starts from there.
+   `%LOCALAPPDATA%\Norse Games\Launcher`, adds **Norse Launcher** to the Start menu and starts from there.
 3. The installed launcher removes the old program file and the **Vaesen Launcher** Start menu entry.
 4. The first time settings are read, the old ones (`%APPDATA%\Vaesen\Launcher\settings.json`) are carried over: the
    update server, and for Vaesen the install folder and launch options. A game in the old default folder
@@ -296,11 +301,9 @@ Launcher 0.1.0 has no self-update: it has to be downloaded again once.
 
 Not done yet:
 
-- The download site (NexusTable) still reads the version from `Launcher\Vaesen.Launcher\Vaesen.Launcher.csproj` and
-  names the download `VaesenLauncher-<version>-<runtime>`: `Infra\publish-launcher.ps1` and
-  `Web\common\server\launcher\launcher.ts` need the new names. Until then pass `-Version` to the script; a download
-  under the old name still installs as Norse Games.
-- Norse Games has no icon of its own: the window, the exe and the Start menu entry use Vaesen's (`Assets\vaesen.ico`).
+- The download site names the file `NorseLauncher-<version>-<runtime>`. Launchers before 0.7.3 do not know themselves by
+  that name and would not install: do not offer an older one there again.
+- The launcher has no icon of its own: the window, the exe and the Start menu entry use Vaesen's (`Assets\vaesen.ico`).
 - Game and shop pictures are built in (`Assets/Games/{game id}.png`, `Assets/Products/{product id}.png`; `Art/crop.py` cuts the
   shop's from the paintings in `Art/Products`, `Art/draw.py` draws Valhalla's icon): a new game or product shows its first letter until the catalog can point to art on the host.
 - A game with `"comingSoon": true` in the catalog is shown with its shop and has nothing to install (launcher 0.5.0 and later;

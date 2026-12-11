@@ -15,7 +15,7 @@ public class LegacyVaesenLauncherTests
         public string OldLauncher => Path.Combine(OldLauncherDirectory, "VaesenLauncher.exe");
         public string OldShortcut => Path.Combine(Root, "Start Menu", "Vaesen Launcher.lnk");
         public string NewDirectory => Path.Combine(Root, "Local", "Norse Games", "Launcher");
-        public string NewShortcut => Path.Combine(Root, "Start Menu", "Norse Games.lnk");
+        public string NewShortcut => Path.Combine(Root, "Start Menu", "Norse Launcher.lnk");
 
         public void WriteOldSettings(string json)
         {

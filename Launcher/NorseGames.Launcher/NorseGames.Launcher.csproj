@@ -7,10 +7,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>NorseGamesLauncher</AssemblyName>
     <RootNamespace>NorseGames.Launcher</RootNamespace>
-    <Version>0.7.2</Version>
+    <Version>0.7.3</Version>
     <!-- What Windows shows for the file: in its properties, in Task Manager and in "Open with". -->
-    <Product>Norse Games</Product>
-    <AssemblyTitle>Norse Games</AssemblyTitle>
+    <Product>Norse Launcher</Product>
+    <AssemblyTitle>Norse Launcher</AssemblyTitle>
     <Company>Norse Games</Company>
     <ApplicationIcon>Assets\vaesen.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>

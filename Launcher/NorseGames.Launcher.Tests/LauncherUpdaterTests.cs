@@ -94,6 +94,8 @@ public class LauncherUpdaterTests
     }
 
     [Theory]
+    [InlineData("NorseLauncher-0.7.3-win-x64.exe", true)]
+    [InlineData("NorseLauncher-0.7.3-osx-arm64", true)]
     [InlineData("NorseGamesLauncher.exe", true)]
     [InlineData("NorseGamesLauncher-0.3.0-win-x64.exe", true)]
     [InlineData("NorseGamesLauncher-0.3.0-linux-x64", true)]

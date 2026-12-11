@@ -40,6 +40,8 @@ public sealed class LauncherUpdater(IUpdateSource source, Version current, strin
 
     /// <summary>What a published launcher's file name starts with.</summary>
     public const string ExecutablePrefix = "NorseGamesLauncher";
+    /// <summary>What the download site's file name starts with, since 0.7.3.</summary>
+    public const string DownloadPrefix = "NorseLauncher";
 
     /// <summary>Started with this, a launcher exits at once with code 0: proof that the file runs on this machine.</summary>
     public const string SelfTestArgument = "--self-test";
@@ -75,10 +77,11 @@ public sealed class LauncherUpdater(IUpdateSource source, Version current, strin
     /// <summary>Whether a process path is a launcher as players get it, not a development run.</summary>
     public static bool IsPublishedLauncher(string path)
     {
-        // The download site hands the file out as NorseGamesLauncher-<version>-<runtime>; "dotnet" is a development
+        // The download site hands the file out as NorseLauncher-<version>-<runtime>; "dotnet" is a development
         // run. A Vaesen Launcher that updated itself to this one still has its old file name.
         var name = Path.GetFileName(path);
         if (!name.StartsWith(ExecutablePrefix, StringComparison.OrdinalIgnoreCase)
+            && !name.StartsWith(DownloadPrefix, StringComparison.OrdinalIgnoreCase)
             && !name.StartsWith(LegacyVaesenLauncher.ExecutablePrefix, StringComparison.OrdinalIgnoreCase))
             return false;
         // A published launcher is one file; the build output has its assemblies beside it.

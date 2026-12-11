@@ -11,7 +11,7 @@ public class LauncherInstallerTests
         public string Download => Path.Combine(Root, "Downloads", "NorseGamesLauncher-0.3.0-win-x64.exe");
         public string InstallDirectory => Path.Combine(Root, "Norse Games", "Launcher");
         public string Installed => Path.Combine(InstallDirectory, LauncherInstaller.ExecutableName);
-        public string Shortcut => Path.Combine(Root, "Start Menu", "Norse Games.lnk");
+        public string Shortcut => Path.Combine(Root, "Start Menu", "Norse Launcher.lnk");
         /// <summary>The version each file claims: its text is "launcher x.y.z".</summary>
         public List<string> ShortcutTargets { get; } = [];
 
@@ -78,6 +78,22 @@ public class LauncherInstallerTests
 
         // Once at the install, once after the update, and not on every start after that.
         Assert.Equal(2, fixture.ShortcutTargets.Count);
+    }
+
+    [Fact]
+    public void A_launcher_that_updated_itself_takes_its_new_name_in_the_start_menu()
+    {
+        using var fixture = new Fixture();
+        // What 0.7.2 leaves: the launcher in its folder, and the entry it had then.
+        Directory.CreateDirectory(fixture.InstallDirectory);
+        File.WriteAllText(fixture.Installed, "launcher 0.7.3");
+        Directory.CreateDirectory(Path.GetDirectoryName(fixture.Shortcut)!);
+        var previous = Path.Combine(Path.GetDirectoryName(fixture.Shortcut)!, "Norse Games.lnk");
+        File.WriteAllText(previous, fixture.Installed);
+
+        Assert.Null(fixture.Installer(runningPath: fixture.Installed, version: "0.7.3").Install());
+
+        Assert.Equal(["Norse Launcher.lnk"], Directory.GetFiles(Path.GetDirectoryName(fixture.Shortcut)!).Select(Path.GetFileName));
     }
 
     [Fact]

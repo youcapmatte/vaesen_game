@@ -3,7 +3,7 @@
         xmlns:vm="using:NorseGames.Launcher"
         x:Class="NorseGames.Launcher.NotificationWindow"
         x:DataType="vm:NotificationsViewModel"
-        Title="Norse Games"
+        Title="Norse Launcher"
         Width="340" SizeToContent="Height"
         CanResize="False" ShowInTaskbar="False" ShowActivated="False" Topmost="True"
         WindowDecorations="None"

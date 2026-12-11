@@ -7,9 +7,9 @@ namespace NorseGames.Launcher.Core;
 
 /// <summary>
 /// Gives the launcher a fixed home on Windows. The download is one file with a long name
-/// (NorseGamesLauncher-0.3.0-win-x64.exe) that sits wherever the browser put it; Windows search and the Start menu
+/// (NorseLauncher-0.7.3-win-x64.exe) that sits wherever the browser put it; Windows search and the Start menu
 /// only know a program by a shortcut. So the first time it runs, the launcher copies itself to
-/// <c>%LOCALAPPDATA%\Norse Games\Launcher\NorseGamesLauncher.exe</c>, adds "Norse Games" to the Start menu and
+/// <c>%LOCALAPPDATA%\Norse Games\Launcher\NorseGamesLauncher.exe</c>, adds "Norse Launcher" to the Start menu and
 /// carries on from there. The download can be deleted afterwards. The same happens to a Vaesen Launcher that has
 /// just updated itself to this one (<see cref="LegacyVaesenLauncher"/>).
 /// </summary>
@@ -21,7 +21,10 @@ public sealed class LauncherInstaller(
     Func<string, Version?> readVersion,
     Action<string, string> createShortcut)
 {
-    public const string ShortcutName = "Norse Games";
+    public const string ShortcutName = "Norse Launcher";
+    /// <summary>The Start menu entry up to 0.7.2, when the launcher was called Norse Games like the company.</summary>
+    public const string PreviousShortcutName = "Norse Games";
+    /// <summary>Not the launcher's name: installed launchers replace this file when they update, and pinned icons point to it.</summary>
     public const string ExecutableName = "NorseGamesLauncher.exe";
 
     public string InstalledPath => Path.Combine(installDirectory, ExecutableName);
@@ -74,7 +77,20 @@ public sealed class LauncherInstaller(
             Directory.CreateDirectory(Path.GetDirectoryName(shortcutPath)!);
             createShortcut(shortcutPath, installed);
         }
+        RemovePreviousShortcut();
         return isInstalled ? null : installed;
+    }
+
+    private void RemovePreviousShortcut()
+    {
+        try
+        {
+            File.Delete(Path.Combine(Path.GetDirectoryName(shortcutPath)!, PreviousShortcutName + ".lnk"));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Two entries for one launcher until the next time it opens.
+        }
     }
 
     /// <summary>A launcher that is running cannot be overwritten, but it can be renamed; the .old file goes the next time a launcher opens.</summary>

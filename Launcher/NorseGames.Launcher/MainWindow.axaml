@@ -3,7 +3,7 @@
         xmlns:vm="using:NorseGames.Launcher"
         x:Class="NorseGames.Launcher.MainWindow"
         x:DataType="vm:MainViewModel"
-        Title="Norse Games"
+        Title="Norse Launcher"
         Icon="/Assets/vaesen.ico"
         Width="1180" Height="600"
         CanResize="False"
@@ -237,12 +237,12 @@
   <Grid>
     <Grid ColumnDefinitions="240,*">
 
-      <!-- Left: Norse Games and its games -->
+      <!-- Left: the launcher's name and the games -->
       <Border Grid.Column="0" Background="#0A0E0D" BorderBrush="#1AFFFFFF" BorderThickness="0,0,1,0" Padding="16,26,16,20">
         <DockPanel>
           <StackPanel DockPanel.Dock="Top" Margin="8,0,0,26" Spacing="2">
             <TextBlock Text="NORSE" FontFamily="{StaticResource TitleFont}" FontSize="26" LetterSpacing="6" />
-            <TextBlock Text="GAMES" FontSize="11" LetterSpacing="9" Foreground="{StaticResource Amber}" Margin="2,0,0,0" />
+            <TextBlock Text="LAUNCHER" FontSize="11" LetterSpacing="5" Foreground="{StaticResource Amber}" Margin="2,0,0,0" />
           </StackPanel>
 
           <StackPanel DockPanel.Dock="Bottom" Spacing="10">

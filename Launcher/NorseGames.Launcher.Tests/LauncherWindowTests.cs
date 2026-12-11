@@ -66,7 +66,7 @@ public class LauncherWindowTests
         var viewModel = launcher.SelectedGame;
 
         await launcher.RefreshAsync();
-        Assert.Equal("Norse Games", window.Title);
+        Assert.Equal("Norse Launcher", window.Title);
         Assert.Equal("VAESEN", window.FindControl<TextBlock>("GameTitle")!.Text);
         Assert.Equal(GameState.NotInstalled, viewModel.State);
         Assert.Equal("Not installed", viewModel.ListStatusText);

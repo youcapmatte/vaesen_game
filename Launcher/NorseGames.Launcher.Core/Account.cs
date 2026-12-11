@@ -623,9 +623,9 @@ public sealed class AccountService(AccountSettings settings, ICredentialStore st
                 var answer = split < 0 ? [] : ParseQuery(target![(split + 1)..]);
                 var ours = path == "/callback" && answer.GetValueOrDefault("state") == state;
                 var failed = ours && answer.ContainsKey("error");
-                await RespondAsync(stream, ours ? 200 : 404, !ours ? Page("Nothing here", "This address belongs to the Norse Games launcher.")
-                    : failed ? Page("Not signed in", "Go back to the Norse Games launcher to try again. You can close this tab.")
-                    : Page("You are signed in", "Go back to the Norse Games launcher. You can close this tab."), read.Token);
+                await RespondAsync(stream, ours ? 200 : 404, !ours ? Page("Nothing here", "This address belongs to the Norse Launcher.")
+                    : failed ? Page("Not signed in", "Go back to the Norse Launcher to try again. You can close this tab.")
+                    : Page("You are signed in", "Go back to the Norse Launcher. You can close this tab."), read.Token);
                 if (ours)
                     return answer;
             }
@@ -664,7 +664,7 @@ public sealed class AccountService(AccountSettings settings, ICredentialStore st
     }
 
     private static string Page(string title, string text) =>
-        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Norse Games</title><style>" +
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Norse Launcher</title><style>" +
         "body{margin:0;height:100vh;display:grid;place-items:center;background:#0D1311;color:#E9E4D8;font-family:system-ui,sans-serif}" +
         "main{text-align:center}h1{font-family:Georgia,serif;font-weight:normal;letter-spacing:.08em}p{color:#9AA39C}" +
         $"</style></head><body><main><h1>{WebUtility.HtmlEncode(title)}</h1><p>{WebUtility.HtmlEncode(text)}</p></main></body></html>";
