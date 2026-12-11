@@ -46,10 +46,9 @@ public static class BuildPublisher
             });
 
             var target = Path.Combine(options.OutputDirectory, UpdateSource.ObjectPath(sha));
-            if (!File.Exists(target) || new FileInfo(target).Length != size)
+            if (!await IsIntactAsync(target, size, sha, ct))
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                File.Copy(path, target, overwrite: true);
+                await CopyObjectAsync(path, target, sha, options.OutputDirectory, ct);
                 copied += size;
                 log?.Invoke($"  new      {relative} ({ByteSize.Format(size)})");
             }
@@ -78,6 +77,28 @@ public static class BuildPublisher
         log?.Invoke($"{files.Count} files, {ByteSize.Format(manifest.TotalSize)} in the build; {ByteSize.Format(copied)} new to this output folder.");
         log?.Invoke($"Manifest: {manifestPath}");
         return manifest;
+    }
+
+    /// <summary>
+    /// Compares the contents, not only the size: a copy that was cut off (the PC restarted) can have its full size already.
+    /// </summary>
+    private static async Task<bool> IsIntactAsync(string file, long size, string sha, CancellationToken ct) =>
+        File.Exists(file) && new FileInfo(file).Length == size && await GameUpdater.HashFileAsync(file, ct) == sha;
+
+    /// <summary>
+    /// Copies under another name, outside the objects folder that gets uploaded, and gives the object its name only when
+    /// its contents are right.
+    /// </summary>
+    private static async Task CopyObjectAsync(string source, string target, string sha, string outputDirectory, CancellationToken ct)
+    {
+        var partial = Path.Combine(outputDirectory, "partial", sha);
+        Directory.CreateDirectory(Path.GetDirectoryName(partial)!);
+        File.Copy(source, partial, overwrite: true);
+        if (await GameUpdater.HashFileAsync(partial, ct) != sha)
+            throw new IOException($"The copy of {source} differs from the original. Was the build still being written?");
+
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        File.Move(partial, target, overwrite: true);
     }
 
     /// <summary>Debug symbols, Unreal's staging lists and the launcher's own folder never ship.</summary>
