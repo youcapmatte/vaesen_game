@@ -11,15 +11,6 @@
         WindowStartupLocation="CenterScreen"
         Background="#0D1311">
 
-  <Window.Resources>
-    <FontFamily x:Key="TitleFont">Georgia, Palatino, Times New Roman, DejaVu Serif, serif</FontFamily>
-    <SolidColorBrush x:Key="Ink">#E9E4D8</SolidColorBrush>
-    <SolidColorBrush x:Key="InkMuted">#9AA39C</SolidColorBrush>
-    <SolidColorBrush x:Key="Amber">#D9A441</SolidColorBrush>
-    <SolidColorBrush x:Key="Good">#4ADE80</SolidColorBrush>
-    <SolidColorBrush x:Key="Bad">#F87171</SolidColorBrush>
-  </Window.Resources>
-
   <Window.Styles>
     <Style Selector="TextBlock">
       <Setter Property="Foreground" Value="{StaticResource Ink}" />
@@ -288,11 +279,14 @@
                        IsVisible="{Binding AccountNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <TextBlock x:Name="AccountMessage" Text="{Binding AccountMessage}" Foreground="{StaticResource Bad}" FontSize="12" TextWrapping="Wrap" Margin="8,0"
                        IsVisible="{Binding AccountMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-            <TextBlock Classes="muted" Text="{Binding LauncherVersionText}" FontSize="12" HorizontalAlignment="Center" />
+            <Button x:Name="LauncherNewsButton" Classes="link" HorizontalAlignment="Center" ToolTip.Tip="{vm:T 'What\'s new in the launcher'}"
+                    Command="{Binding LauncherNews.OpenCommand}">
+              <TextBlock Classes="muted" Text="{Binding LauncherVersionText}" FontSize="12" />
+            </Button>
           </StackPanel>
 
           <DockPanel>
-            <TextBlock DockPanel.Dock="Top" Classes="muted" Text="GAMES" FontSize="11" LetterSpacing="2" Margin="8,0,0,8" />
+            <TextBlock DockPanel.Dock="Top" Classes="muted" Text="{vm:T 'GAMES'}" FontSize="11" LetterSpacing="2" Margin="8,0,0,8" />
             <ListBox x:Name="GameList" Classes="games" Classes.away="{Binding Shop.IsOpen}" Tapped="OnGameTapped" ItemsSource="{Binding Games}" SelectedItem="{Binding SelectedGame}"
                      SelectionMode="AlwaysSelected">
               <ListBox.ItemTemplate>
@@ -319,9 +313,9 @@
       </Border>
 
       <!-- Right: the bar, and under it the selected game's page or the shop -->
-      <Grid Grid.Column="1" RowDefinitions="56,*" ClipToBounds="True">
+      <Grid Grid.Column="1" RowDefinitions="56,Auto,*" ClipToBounds="True">
         <!-- Backdrop: dusk over a dark forest floor -->
-        <Border Grid.RowSpan="2">
+        <Border Grid.RowSpan="3">
           <Border.Background>
             <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
               <GradientStop Offset="0" Color="#16231E" />
@@ -330,7 +324,7 @@
             </LinearGradientBrush>
           </Border.Background>
         </Border>
-        <Border Grid.RowSpan="2">
+        <Border Grid.RowSpan="3">
           <Border.Background>
             <RadialGradientBrush Center="78%,18%" GradientOrigin="78%,18%" RadiusX="55%" RadiusY="70%">
               <GradientStop Offset="0" Color="#33D9A441" />
@@ -342,14 +336,14 @@
         <!-- The bar at the top, the same wherever the player is: the shop, their friends and their account -->
         <Border x:Name="TopBar" Grid.Row="0" Background="#660A0E0D" BorderBrush="#1AFFFFFF" BorderThickness="0,0,0,1" Padding="40,0,24,0">
           <Grid ColumnDefinitions="*,Auto">
-            <Button x:Name="ShopButton" Classes="tab" Classes.selected="{Binding Shop.IsOpen}" Content="SHOP" VerticalAlignment="Center"
+            <Button x:Name="ShopButton" Classes="tab" Classes.selected="{Binding Shop.IsOpen}" Content="{vm:T 'SHOP'}" VerticalAlignment="Center"
                     IsVisible="{Binding Shop.IsAvailable}" Command="{Binding Shop.OpenCommand}" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <StackPanel x:Name="AccountArea" Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsAccountAvailable}">
                 <Button x:Name="FriendsButton" Classes="quiet" IsVisible="{Binding Friends.IsAvailable, FallbackValue=False}"
                         Command="{Binding Friends.ToggleCommand}">
                   <Grid ColumnDefinitions="Auto,Auto,Auto">
-                    <TextBlock Text="Friends" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <TextBlock Text="{vm:T 'Friends'}" FontWeight="SemiBold" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Friends.OnlineText}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"
                                IsVisible="{Binding Friends.OnlineText, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
                     <Border Grid.Column="2" Classes="badge" Margin="8,0,0,0" IsVisible="{Binding Friends.HasBadge, FallbackValue=False}">
@@ -358,7 +352,7 @@
                   </Grid>
                 </Button>
                 <Button x:Name="BellButton" Classes="quiet" IsVisible="{Binding Friends.IsAvailable, FallbackValue=False}" Padding="10,0" VerticalAlignment="Stretch" VerticalContentAlignment="Center"
-                        ToolTip.Tip="Notifications" AutomationProperties.Name="Notifications" Command="{Binding Friends.Notifications.ToggleCommand}">
+                        ToolTip.Tip="{vm:T 'Notifications'}" AutomationProperties.Name="{vm:T 'Notifications'}" Command="{Binding Friends.Notifications.ToggleCommand}">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <PathIcon Width="15" Height="17" Foreground="{StaticResource Ink}"
                               Data="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z" />
@@ -368,7 +362,7 @@
                   </StackPanel>
                 </Button>
                 <Button x:Name="AccountButton" Classes="quiet" Padding="8,4,12,4" IsVisible="{Binding IsSignedIn}"
-                        ToolTip.Tip="Your account" AutomationProperties.Name="Your account">
+                        ToolTip.Tip="{vm:T 'Your account'}" AutomationProperties.Name="{vm:T 'Your account'}">
                   <Button.Flyout>
                     <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="menu">
                       <StackPanel Width="220" Spacing="2">
@@ -376,8 +370,10 @@
                         <TextBlock Classes="muted" Text="{Binding AccountEmail}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="8,0"
                                    IsVisible="{Binding AccountEmail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         <Border Height="1" Background="#1FFFFFFF" Margin="0,8,0,4" />
-                        <Button x:Name="SettingsItem" Classes="row" Content="Settings" Command="{Binding ToggleSettingsCommand}" Click="OnAccountMenuClick" />
-                        <Button x:Name="SignOutItem" Classes="row" Content="Sign out" Command="{Binding SignOutCommand}" Click="OnAccountMenuClick" />
+                        <Button x:Name="AccountItem" Classes="row" Content="{vm:T 'Your account'}" IsVisible="{Binding HasAccountPage}" Command="{Binding ShowAccountCommand}" Click="OnAccountMenuClick" />
+                        <Button x:Name="SettingsItem" Classes="row" Content="{vm:T 'Settings'}" Command="{Binding ToggleSettingsCommand}" Click="OnAccountMenuClick" />
+                        <Button x:Name="ReportItem" Classes="row" Content="{vm:T 'Report a problem'}" IsVisible="{Binding CanReport}" Command="{Binding Report.OpenCommand}" Click="OnAccountMenuClick" />
+                        <Button x:Name="SignOutItem" Classes="row" Content="{vm:T 'Sign out'}" Command="{Binding SignOutCommand}" Click="OnAccountMenuClick" />
                       </StackPanel>
                     </Flyout>
                   </Button.Flyout>
@@ -393,17 +389,31 @@
                 </Button>
               </StackPanel>
               <!-- Signed in, the settings are in the account's menu. -->
-              <Button x:Name="SettingsButton" Classes="quiet" Content="Settings" IsVisible="{Binding !IsSignedIn}" Command="{Binding ToggleSettingsCommand}" />
-              <Button x:Name="SignUpButton" Classes="quiet" Content="Create account" IsVisible="{Binding IsSignedOut}" Command="{Binding ShowSignUpCommand}" />
-              <Button x:Name="SignInButton" Classes="quiet" Content="Sign in" IsVisible="{Binding IsSignedOut}"
+              <Button x:Name="SettingsButton" Classes="quiet" Content="{vm:T 'Settings'}" IsVisible="{Binding !IsSignedIn}" Command="{Binding ToggleSettingsCommand}" />
+              <Button x:Name="SignUpButton" Classes="quiet" Content="{vm:T 'Create account'}" IsVisible="{Binding IsSignedOut}" Command="{Binding ShowSignUpCommand}" />
+              <Button x:Name="SignInButton" Classes="quiet" Content="{vm:T 'Sign in'}" IsVisible="{Binding IsSignedOut}"
                       Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold" Command="{Binding ShowSignInCommand}" />
             </StackPanel>
           </Grid>
         </Border>
 
+        <!-- The servers are not well -->
+        <Border x:Name="ServerBanner" Grid.Row="1" Background="#33D9A441" Padding="40,9,24,9" IsVisible="{Binding Servers.IsShown, FallbackValue=False}">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="11">
+            <Panel VerticalAlignment="Center">
+              <Ellipse Width="9" Height="9" Fill="{StaticResource Amber}" />
+              <Ellipse Width="9" Height="9" Fill="{StaticResource Bad}" IsVisible="{Binding Servers.IsDown, FallbackValue=False}" />
+            </Panel>
+            <TextBlock x:Name="ServerText" Grid.Column="1" Text="{Binding Servers.Text}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" />
+          </Grid>
+        </Border>
+
         <!-- The shop: every game, with the mysteries or adventures to add to it -->
-        <DockPanel x:Name="ShopPage" Grid.Row="1" Margin="40,18,26,14" IsVisible="{Binding Shop.IsOpen}">
-          <ItemsControl x:Name="ShopFilters" DockPanel.Dock="Top" Margin="0,0,0,14" ItemsSource="{Binding Shop.Filters}" IsVisible="{Binding Shop.HasFilters}">
+        <DockPanel x:Name="ShopPage" Grid.Row="2" Margin="40,18,26,14" IsVisible="{Binding Shop.IsOpen}">
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,14,14">
+          <Button x:Name="GiftsButton" DockPanel.Dock="Right" Classes="quiet small" Content="{vm:T 'Codes and gifts'}" VerticalAlignment="Center"
+                  IsVisible="{Binding Gifts, Converter={x:Static ObjectConverters.IsNotNull}}" Command="{Binding Gifts.OpenCommand}" />
+          <ItemsControl x:Name="ShopFilters" ItemsSource="{Binding Shop.Filters}" IsVisible="{Binding Shop.HasFilters}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
                 <StackPanel Orientation="Horizontal" Spacing="8" />
@@ -415,8 +425,10 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <TextBox x:Name="ShopSearch" DockPanel.Dock="Top" Margin="0,0,14,14" Text="{Binding Shop.Search}" PlaceholderText="Search the shop" MaxLength="60"
-                   IsVisible="{Binding Shop.CanSearch}" AutomationProperties.Name="Search the shop">
+          <Panel />
+          </DockPanel>
+          <TextBox x:Name="ShopSearch" DockPanel.Dock="Top" Margin="0,0,14,14" Text="{Binding Shop.Search}" PlaceholderText="{vm:T 'Search the shop'}" MaxLength="60"
+                   IsVisible="{Binding Shop.CanSearch}" AutomationProperties.Name="{vm:T 'Search the shop'}">
             <TextBox.KeyBindings>
               <KeyBinding Gesture="Escape" Command="{Binding Shop.ClearSearchCommand}" />
             </TextBox.KeyBindings>
@@ -425,7 +437,7 @@
                         Data="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
             </TextBox.InnerLeftContent>
             <TextBox.InnerRightContent>
-              <Button Classes="icon" Content="✕" FontSize="11" ToolTip.Tip="Clear" IsVisible="{Binding Shop.HasSearch}" Command="{Binding Shop.ClearSearchCommand}" />
+              <Button Classes="icon" Content="✕" FontSize="11" ToolTip.Tip="{vm:T 'Clear'}" IsVisible="{Binding Shop.HasSearch}" Command="{Binding Shop.ClearSearchCommand}" />
             </TextBox.InnerRightContent>
           </TextBox>
           <Border x:Name="ShopDivider" DockPanel.Dock="Top" Height="1" Background="#26FFFFFF" Margin="0,0,14,16" IsVisible="{Binding Shop.CanSearch}" />
@@ -434,21 +446,21 @@
               <Border x:Name="ShopNotice" Classes="card" IsVisible="{Binding Shop.Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                 <StackPanel Spacing="10" HorizontalAlignment="Left">
                   <TextBlock Text="{Binding Shop.Notice}" FontSize="16" FontWeight="SemiBold" />
-                  <TextBlock Classes="muted" Text="Nothing has changed in your library. Try again in a moment." FontSize="13" />
-                  <Button Classes="quiet" Content="Try again" HorizontalAlignment="Left" Command="{Binding Shop.RetryCommand}" />
+                  <TextBlock Classes="muted" Text="{vm:T 'Nothing has changed in your library. Try again in a moment.'}" FontSize="13" />
+                  <Button Classes="quiet" Content="{vm:T 'Try again'}" HorizontalAlignment="Left" Command="{Binding Shop.RetryCommand}" />
                 </StackPanel>
               </Border>
               <Border x:Name="ShopClosed" Classes="card" Padding="18,12" BorderBrush="#33D9A441" IsVisible="{Binding Shop.IsClosed}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                  <TextBlock Text="The shop is closed right now: you can look, but nothing can be bought." VerticalAlignment="Center"
+                  <TextBlock Text="{vm:T 'The shop is closed right now: you can look, but nothing can be bought.'}" VerticalAlignment="Center"
                              FontSize="13" TextWrapping="Wrap" />
-                  <Button Grid.Column="1" Classes="quiet" Content="Try again" Command="{Binding Shop.RetryCommand}" />
+                  <Button Grid.Column="1" Classes="quiet" Content="{vm:T 'Try again'}" Command="{Binding Shop.RetryCommand}" />
                 </Grid>
               </Border>
               <StackPanel x:Name="ShopNoMatches" Spacing="12" Margin="0,40,0,0" HorizontalAlignment="Center"
                           IsVisible="{Binding Shop.NoMatches, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                 <TextBlock Text="{Binding Shop.NoMatches}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                <Button Classes="quiet" Content="Clear the search" HorizontalAlignment="Center" Command="{Binding Shop.ClearSearchCommand}" />
+                <Button Classes="quiet" Content="{vm:T 'Clear the search'}" HorizontalAlignment="Center" Command="{Binding Shop.ClearSearchCommand}" />
               </StackPanel>
               <ItemsControl x:Name="ShopSections" ItemsSource="{Binding Shop.Sections}">
                 <ItemsControl.ItemTemplate>
@@ -486,15 +498,17 @@
                                   <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="8" Width="190">
                                     <TextBlock Text="{Binding PriceText}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding IsBuyVisible}" />
                                     <TextBlock Text="{Binding PriceText}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding IsComingSoon}" />
-                                    <TextBlock Text="Coming soon" Foreground="{StaticResource Amber}" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding IsComingSoon}" />
-                                    <Button Classes="quiet" Content="Buy now" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="14,11"
+                                    <TextBlock Text="{vm:T 'Coming soon'}" Foreground="{StaticResource Amber}" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding IsComingSoon}" />
+                                    <Button Classes="quiet" Content="{vm:T 'Buy now'}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="14,11"
                                             Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
                                             Command="{Binding BuyCommand}" IsVisible="{Binding IsBuyVisible}" />
-                                    <TextBlock Text="✓  In your library" Foreground="{StaticResource Good}" FontWeight="SemiBold" HorizontalAlignment="Right"
+                                    <TextBlock Text="{vm:T '✓  In your library'}" Foreground="{StaticResource Good}" FontWeight="SemiBold" HorizontalAlignment="Right"
                                                IsVisible="{Binding IsOwned}" />
+                                    <Button Classes="link give" Content="{vm:T 'Give as a gift'}" FontSize="12" HorizontalAlignment="Right" Command="{Binding GiveCommand}" IsVisible="{Binding CanGive}" />
+                                    <TextBlock Text="{Binding Notice}" Foreground="{StaticResource Good}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                   <StackPanel Spacing="6" IsVisible="{Binding IsBuying}">
-                                    <TextBlock Classes="muted" Text="Pay in your browser, then come back here." FontSize="12" TextWrapping="Wrap" />
-                                    <Button Classes="quiet" Content="Cancel" HorizontalAlignment="Left" Command="{Binding CancelBuyCommand}" />
+                                    <TextBlock Classes="muted" Text="{vm:T 'Pay in your browser, then come back here.'}" FontSize="12" TextWrapping="Wrap" />
+                                    <Button Classes="quiet" Content="{vm:T 'Cancel'}" HorizontalAlignment="Left" Command="{Binding CancelBuyCommand}" />
                                   </StackPanel>
                                   <TextBlock Text="{Binding Message}" Foreground="{StaticResource Bad}" FontSize="12" TextWrapping="Wrap"
                                              IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -514,27 +528,27 @@
                                     <TextBlock Text="{Binding KindText}" Foreground="{StaticResource Amber}" FontSize="11" LetterSpacing="2" />
                                     <TextBlock Text="{Binding Name}" FontFamily="{StaticResource TitleFont}" FontSize="26" />
                                     <TextBlock Classes="muted" Text="{Binding Description}" FontSize="13" TextWrapping="Wrap" />
-                                    <TextBlock Classes="muted" Text="Renews every year until you cancel. What you got during a year stays yours." FontSize="12" TextWrapping="Wrap"
+                                    <TextBlock Classes="muted" Text="{vm:T 'Renews every year until you cancel. What you got during a year stays yours.'}" FontSize="12" TextWrapping="Wrap"
                                                IsVisible="{Binding !IsOwned}" />
                                   </StackPanel>
                                   <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="8" Width="190">
                                     <TextBlock Text="{Binding PriceText}" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding !IsOwned}" />
                                     <TextBlock Classes="muted" Text="{Binding CatchUpText}" FontSize="12" TextWrapping="Wrap" TextAlignment="Right" HorizontalAlignment="Right"
                                                IsVisible="{Binding CatchUpText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                                    <Button Classes="quiet" Content="Subscribe" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="14,11"
+                                    <Button Classes="quiet" Content="{vm:T 'Subscribe'}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="14,11"
                                             Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
                                             Command="{Binding BuyCommand}" IsVisible="{Binding IsBuyVisible}" />
                                     <TextBlock Classes="muted" Text="{Binding LockText}" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding IsLocked}" />
-                                    <TextBlock Text="✓  Active" Foreground="{StaticResource Good}" FontWeight="SemiBold" HorizontalAlignment="Right"
+                                    <TextBlock Text="{vm:T '✓  Active'}" Foreground="{StaticResource Good}" FontWeight="SemiBold" HorizontalAlignment="Right"
                                                IsVisible="{Binding IsSubscriptionActive}" />
-                                    <TextBlock Text="Payment needed" Foreground="{StaticResource Bad}" FontWeight="SemiBold" HorizontalAlignment="Right"
+                                    <TextBlock Text="{vm:T 'Payment needed'}" Foreground="{StaticResource Bad}" FontWeight="SemiBold" HorizontalAlignment="Right"
                                                IsVisible="{Binding IsPaymentNeeded}" />
                                     <TextBlock Classes="muted" Text="{Binding SubscriptionText}" FontSize="12" TextWrapping="Wrap" HorizontalAlignment="Right" TextAlignment="Right"
                                                IsVisible="{Binding SubscriptionText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                                    <Button Classes="quiet" Content="Manage" HorizontalAlignment="Right" Command="{Binding ManageCommand}" IsVisible="{Binding IsOwned}" />
+                                    <Button Classes="quiet" Content="{vm:T 'Manage'}" HorizontalAlignment="Right" Command="{Binding ManageCommand}" IsVisible="{Binding IsOwned}" />
                                     <StackPanel Spacing="6" IsVisible="{Binding IsBuying}">
-                                      <TextBlock Classes="muted" Text="Pay in your browser, then come back here." FontSize="12" TextWrapping="Wrap" />
-                                      <Button Classes="quiet" Content="Cancel" HorizontalAlignment="Left" Command="{Binding CancelBuyCommand}" />
+                                      <TextBlock Classes="muted" Text="{vm:T 'Pay in your browser, then come back here.'}" FontSize="12" TextWrapping="Wrap" />
+                                      <Button Classes="quiet" Content="{vm:T 'Cancel'}" HorizontalAlignment="Left" Command="{Binding CancelBuyCommand}" />
                                     </StackPanel>
                                     <TextBlock Text="{Binding Message}" Foreground="{StaticResource Bad}" FontSize="12" TextWrapping="Wrap"
                                                IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -579,17 +593,19 @@
                                     <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
                                       <TextBlock Grid.Column="0" Text="{Binding PriceText}" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"
                                                  IsVisible="{Binding !IsOwned}" />
-                                      <TextBlock Grid.Column="0" Text="✓  In your library" Foreground="{StaticResource Good}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                      <TextBlock Grid.Column="0" Text="{vm:T '✓  In your library'}" Foreground="{StaticResource Good}" FontWeight="SemiBold" VerticalAlignment="Center"
                                                  IsVisible="{Binding IsOwned}" />
-                                      <Button Grid.Column="1" Classes="quiet" Content="Buy"
+                                      <Button Grid.Column="1" Classes="quiet" Content="{vm:T 'Buy'}"
                                               Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold" Padding="22,8"
                                               Command="{Binding BuyCommand}" IsVisible="{Binding IsBuyVisible}" />
-                                      <TextBlock Grid.Column="1" Text="Coming soon" Foreground="{StaticResource Amber}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+                                      <TextBlock Grid.Column="1" Text="{vm:T 'Coming soon'}" Foreground="{StaticResource Amber}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
                                                  IsVisible="{Binding IsComingSoon}" />
                                     </Grid>
+                                    <Button Classes="link give" Content="{vm:T 'Give as a gift'}" FontSize="12" HorizontalAlignment="Left" Command="{Binding GiveCommand}" IsVisible="{Binding CanGive}" />
+                                    <TextBlock Text="{Binding Notice}" Foreground="{StaticResource Good}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                     <StackPanel Spacing="6" IsVisible="{Binding IsBuying}">
-                                      <TextBlock Classes="muted" Text="Pay in your browser, then come back here." FontSize="12" TextWrapping="Wrap" />
-                                      <Button Classes="quiet" Content="Cancel" HorizontalAlignment="Left" Command="{Binding CancelBuyCommand}" />
+                                      <TextBlock Classes="muted" Text="{vm:T 'Pay in your browser, then come back here.'}" FontSize="12" TextWrapping="Wrap" />
+                                      <Button Classes="quiet" Content="{vm:T 'Cancel'}" HorizontalAlignment="Left" Command="{Binding CancelBuyCommand}" />
                                     </StackPanel>
                                     <TextBlock Text="{Binding Message}" Foreground="{StaticResource Bad}" FontSize="12" TextWrapping="Wrap"
                                                IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -605,19 +621,19 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
               <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="2,0,0,8" IsVisible="{Binding Shop.HasItemsForSale}"
-                         Text="Payment is made on Stripe's page in your browser. The launcher never sees your card." />
+                         Text="{vm:T 'Payment is made on Stripe\'s page in your browser. The launcher never sees your card.'}" />
             </StackPanel>
           </ScrollViewer>
         </DockPanel>
 
-        <Panel Grid.Row="1" IsVisible="{Binding !Shop.IsOpen}">
+        <Panel Grid.Row="2" IsVisible="{Binding !Shop.IsOpen}">
         <Grid RowDefinitions="Auto,*,Auto" Margin="40,18,40,32" DataContext="{Binding SelectedGame}" x:DataType="vm:GameViewModel">
 
           <!-- Top: the player's subscription to the game -->
           <Border x:Name="SubscriptionPill" Background="#1FFFFFFF" CornerRadius="6" Padding="14,8" HorizontalAlignment="Right"
                   IsVisible="{Binding SubscriptionText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-              <TextBlock Classes="muted" Text="Subscription" VerticalAlignment="Center" />
+              <TextBlock Classes="muted" Text="{vm:T 'Subscription'}" VerticalAlignment="Center" />
               <Ellipse Classes="dot" Classes.active="{Binding IsSubscriptionActive}" Width="8" Height="8" VerticalAlignment="Center" />
               <TextBlock x:Name="SubscriptionStatus" Classes="subscription" Classes.active="{Binding IsSubscriptionActive}"
                          Text="{Binding SubscriptionText}" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -634,17 +650,18 @@
               <TextBlock Classes="muted" Text="{Binding Tagline}" FontSize="18" LetterSpacing="2" Margin="6,0,0,0" />
             </StackPanel>
 
-            <Border x:Name="ShopPrompt" Grid.Column="1" Width="250" VerticalAlignment="Center"
-                    IsVisible="{Binding ShopPrompt, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                    Background="#B30A0E0D" BorderBrush="#33D9A441" BorderThickness="1" CornerRadius="8" Padding="16,14">
-              <StackPanel Spacing="10">
-                <TextBlock Classes="muted" Text="SHOP" FontSize="11" LetterSpacing="2" />
-                <TextBlock Text="{Binding ShopPrompt}" FontSize="14" TextWrapping="Wrap" />
-                <Button Classes="quiet" Content="Open the shop" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                        Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
-                        Command="{Binding ShowShopCommand}" />
-              </StackPanel>
-            </Border>
+            <StackPanel Grid.Column="1" Width="300" VerticalAlignment="Center" Spacing="10">
+              <vm:NewsCard x:Name="News" DataContext="{Binding News}" IsVisible="{Binding HasNews, FallbackValue=False}" />
+              <Border x:Name="ShopPrompt" IsVisible="{Binding ShopPrompt, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                      Background="#B30A0E0D" BorderBrush="#33D9A441" BorderThickness="1" CornerRadius="8" Padding="16,10">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                  <TextBlock Text="{Binding ShopPrompt}" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Classes="quiet small" Content="{vm:T 'Open the shop'}"
+                          Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
+                          Command="{Binding ShowShopCommand}" />
+                </Grid>
+              </Border>
+            </StackPanel>
           </Grid>
 
           <!-- Bottom: status, progress and the one big button -->
@@ -656,11 +673,16 @@
                            Value="{Binding ProgressPercent}"
                            IsIndeterminate="{Binding IsProgressIndeterminate}"
                            IsVisible="{Binding IsProgressVisible}" />
-              <TextBlock Classes="muted" Text="{Binding InstalledVersionText}" FontSize="12" Margin="0,8,0,0" />
+              <TextBlock x:Name="AheadText" Classes="muted" Text="{Binding AheadText}" FontSize="12.5" TextTrimming="CharacterEllipsis"
+                         IsVisible="{Binding AheadText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <StackPanel Orientation="Horizontal" Spacing="14" Margin="0,8,0,0">
+                <TextBlock Classes="muted" Text="{Binding InstalledVersionText}" FontSize="12" IsVisible="{Binding InstalledVersionText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock x:Name="PlayedText" Classes="muted" Text="{Binding PlayedText}" FontSize="12" />
+              </StackPanel>
             </StackPanel>
 
             <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Spacing="8">
-              <Button Classes="quiet" Content="Pause" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+              <Button Classes="quiet" Content="{vm:T 'Pause'}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                       Command="{Binding CancelCommand}" IsVisible="{Binding IsWorking}" />
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button x:Name="OptionsButton" Classes="quiet" Width="64" Height="64" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
@@ -677,35 +699,62 @@
         </Panel>
 
         <!-- The game's options -->
-        <Panel Grid.RowSpan="2" DataContext="{Binding SelectedGame}" x:DataType="vm:GameViewModel">
+        <Panel Grid.RowSpan="3" DataContext="{Binding SelectedGame}" x:DataType="vm:GameViewModel">
         <Border IsVisible="{Binding IsSettingsOpen}" Background="#99000000" />
         <Border IsVisible="{Binding IsSettingsOpen}" HorizontalAlignment="Right" Width="440"
                 Background="#141B18" BorderBrush="#26FFFFFF" BorderThickness="1,0,0,0" Padding="28,24">
           <DockPanel>
             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
-              <Button Classes="quiet" Content="Close" Command="{Binding ToggleSettingsCommand}" />
-              <Button Classes="quiet" Content="Save" Command="{Binding SaveSettingsCommand}" Background="{StaticResource Amber}" Foreground="#17130A" />
+              <Button Classes="quiet" Content="{vm:T 'Close'}" Command="{Binding ToggleSettingsCommand}" />
+              <Button Classes="quiet" Content="{vm:T 'Save'}" Command="{Binding SaveSettingsCommand}" Background="{StaticResource Amber}" Foreground="#17130A" />
             </StackPanel>
 
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled" Margin="0,0,-16,14" Padding="0,0,16,0">
             <StackPanel>
               <TextBlock Text="{Binding SettingsTitle}" FontSize="22" FontWeight="SemiBold" />
 
-              <TextBlock Classes="label" Text="Install folder" />
+              <TextBlock Classes="label" Text="{vm:T 'Install folder'}" />
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <TextBox Grid.Column="0" Text="{Binding InstallDirectory}" />
-                <Button Grid.Column="1" Classes="quiet" Content="Browse…" Click="OnBrowseClick" />
+                <Button Grid.Column="1" Classes="quiet" Content="{vm:T 'Browse…'}" Click="OnBrowseClick" />
               </Grid>
               <TextBlock Classes="muted" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
-                         Text="Changing the folder does not move a game that is already installed." />
+                         Text="{vm:T 'Changing the folder does not move a game that is already installed.'}" />
 
-              <TextBlock Classes="label" Text="Extra launch options" />
+              <TextBlock Classes="label" Text="{vm:T 'Extra launch options'}" />
               <TextBox Text="{Binding LaunchArguments}" />
 
               <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,24,0,0">
-                <Button Classes="quiet" Content="Check for updates" Command="{Binding CheckCommand}" />
-                <Button Classes="quiet" Content="Verify files" Command="{Binding VerifyCommand}" />
+                <Button Classes="quiet" Content="{vm:T 'Check for updates'}" Command="{Binding CheckCommand}" />
+                <Button Classes="quiet" Content="{vm:T 'Verify files'}" Command="{Binding VerifyCommand}" />
               </StackPanel>
+
+              <TextBlock Classes="label" Text="{vm:T 'Updates'}" />
+              <ToggleSwitch x:Name="AheadSwitch" IsChecked="{Binding DownloadAhead}" OnContent="{vm:T 'Download new versions before they come out'}" OffContent="{vm:T 'Download new versions before they come out'}" />
+              <StackPanel x:Name="TestVersionArea" IsVisible="{Binding HasTestVersion}">
+                <ToggleSwitch x:Name="TestVersionSwitch" IsChecked="{Binding TestVersion}" OnContent="{vm:T 'Play the test version'}" OffContent="{vm:T 'Play the test version'}" />
+                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                           Text="{vm:T 'What is being worked on. It can have faults, and changes more often. Switching downloads the files that differ.'}" />
+              </StackPanel>
+
+              <TextBlock Classes="label" Text="{vm:T 'On this computer'}" />
+              <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding !IsUninstallAsked}">
+                <Button x:Name="ShortcutButton" Classes="quiet" Content="{vm:T 'Shortcut on the desktop'}" Command="{Binding CreateShortcutCommand}" IsVisible="{Binding Desktop.CanMakeShortcuts}" />
+                <Button x:Name="UninstallButton" Classes="quiet" Content="{vm:T 'Uninstall…'}" Command="{Binding AskUninstallCommand}" />
+              </StackPanel>
+              <Border x:Name="UninstallQuestion" Background="#26F87171" CornerRadius="6" Padding="14,12" IsVisible="{Binding IsUninstallAsked}">
+                <StackPanel Spacing="10">
+                  <TextBlock FontSize="13" TextWrapping="Wrap" Text="{vm:T 'Take the game off this computer? Your characters and what you have bought are kept on your account.'}" />
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Button x:Name="UninstallYesButton" Classes="quiet small" Content="{vm:T 'Uninstall'}" Background="#B23A3A" Foreground="#FFFFFF" Command="{Binding UninstallCommand}" />
+                    <Button Classes="quiet small" Content="{vm:T 'Keep it'}" Command="{Binding KeepInstalledCommand}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+              <TextBlock x:Name="OptionsMessage" Classes="muted" Text="{Binding OptionsMessage}" FontSize="12.5" TextWrapping="Wrap" Margin="0,10,0,0"
+                         IsVisible="{Binding OptionsMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             </StackPanel>
+            </ScrollViewer>
           </DockPanel>
         </Border>
         </Panel>
@@ -722,15 +771,15 @@
           <StackPanel DockPanel.Dock="Top" Spacing="12" Margin="0,0,0,14">
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="8,0,0,0">
               <StackPanel>
-                <TextBlock Classes="muted" Text="YOUR NORSEID" FontSize="11" LetterSpacing="2" />
+                <TextBlock Classes="muted" Text="{vm:T 'YOUR NORSEID'}" FontSize="11" LetterSpacing="2" />
                 <TextBlock x:Name="OwnNorseId" Text="{Binding NorseId}" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
               </StackPanel>
-              <Button Grid.Column="1" Classes="quiet small" Content="Copy" Click="OnCopyNorseIdClick" />
-              <Button Grid.Column="2" Classes="icon" Content="✕" Command="{Binding ToggleCommand}" ToolTip.Tip="Close" />
+              <Button Grid.Column="1" Classes="quiet small" Content="{vm:T 'Copy'}" Click="OnCopyNorseIdClick" />
+              <Button Grid.Column="2" Classes="icon" Content="✕" Command="{Binding ToggleCommand}" ToolTip.Tip="{vm:T 'Close'}" />
             </Grid>
             <!-- How the player looks to their friends, and the choice of it -->
             <Button x:Name="StatusButton" Classes="quiet" Padding="10,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                    ToolTip.Tip="What your friends see" AutomationProperties.Name="Your status">
+                    ToolTip.Tip="{vm:T 'What your friends see'}" AutomationProperties.Name="{vm:T 'Your status'}">
               <Button.Flyout>
                 <Flyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="menu">
                   <StackPanel Width="270" Spacing="2">
@@ -739,8 +788,8 @@
                       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                         <Ellipse Classes="status online" VerticalAlignment="Center" />
                         <StackPanel Grid.Column="1">
-                          <TextBlock Text="Online" FontSize="14" />
-                          <TextBlock Classes="muted" Text="Away by itself after 10 minutes" FontSize="11" />
+                          <TextBlock Text="{vm:T 'Online'}" FontSize="14" />
+                          <TextBlock Classes="muted" Text="{vm:T 'Away by itself after 10 minutes'}" FontSize="11" />
                         </StackPanel>
                       </Grid>
                     </Button>
@@ -749,8 +798,8 @@
                       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                         <Ellipse Classes="status away" VerticalAlignment="Center" />
                         <StackPanel Grid.Column="1">
-                          <TextBlock Text="Away" FontSize="14" />
-                          <TextBlock Classes="muted" Text="Until you change it" FontSize="11" />
+                          <TextBlock Text="{vm:T 'Away'}" FontSize="14" />
+                          <TextBlock Classes="muted" Text="{vm:T 'Until you change it'}" FontSize="11" />
                         </StackPanel>
                       </Grid>
                     </Button>
@@ -759,8 +808,8 @@
                       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                         <Ellipse Classes="status busy" VerticalAlignment="Center" />
                         <StackPanel Grid.Column="1">
-                          <TextBlock Text="Do not disturb" FontSize="14" />
-                          <TextBlock Classes="muted" Text="No sounds and no pop-ups" FontSize="11" />
+                          <TextBlock Text="{vm:T 'Do not disturb'}" FontSize="14" />
+                          <TextBlock Classes="muted" Text="{vm:T 'No sounds and no pop-ups'}" FontSize="11" />
                         </StackPanel>
                       </Grid>
                     </Button>
@@ -769,8 +818,8 @@
                       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                         <Ellipse Classes="status" VerticalAlignment="Center" />
                         <StackPanel Grid.Column="1">
-                          <TextBlock Text="Appear offline" FontSize="14" />
-                          <TextBlock Classes="muted" Text="You can still read and write" FontSize="11" />
+                          <TextBlock Text="{vm:T 'Appear offline'}" FontSize="14" />
+                          <TextBlock Classes="muted" Text="{vm:T 'You can still read and write'}" FontSize="11" />
                         </StackPanel>
                       </Grid>
                     </Button>
@@ -784,12 +833,12 @@
               </Grid>
             </Button>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-              <TextBox x:Name="AddBox" Text="{Binding AddName}" PlaceholderText="Add a friend by NorseID" MaxLength="64">
+              <TextBox x:Name="AddBox" Text="{Binding AddName}" PlaceholderText="{vm:T 'Add a friend by NorseID'}" MaxLength="64">
                 <TextBox.KeyBindings>
                   <KeyBinding Gesture="Enter" Command="{Binding AddCommand}" />
                 </TextBox.KeyBindings>
               </TextBox>
-              <Button Grid.Column="1" Classes="quiet" Content="Add" Command="{Binding AddCommand}" />
+              <Button Grid.Column="1" Classes="quiet" Content="{vm:T 'Add'}" Command="{Binding AddCommand}" />
             </Grid>
             <TextBlock x:Name="FriendsMessage" Classes="muted" Classes.bad="{Binding IsMessageBad}" Text="{Binding Message}" FontSize="12" TextWrapping="Wrap" Margin="8,0"
                        IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -800,20 +849,20 @@
           <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
               <StackPanel IsVisible="{Binding HasIncoming}" Margin="0,0,0,12">
-                <TextBlock Classes="muted" Text="FRIEND REQUESTS" FontSize="11" LetterSpacing="2" Margin="8,0,0,6" />
+                <TextBlock Classes="muted" Text="{vm:T 'FRIEND REQUESTS'}" FontSize="11" LetterSpacing="2" Margin="8,0,0,6" />
                 <ItemsControl x:Name="IncomingPeople" ItemsSource="{Binding Incoming}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:FriendPersonViewModel">
                       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="8,4,0,4">
                         <TextBlock Text="{Binding NorseId}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                          <Button Classes="quiet small" Content="Accept" Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
+                          <Button Classes="quiet small" Content="{vm:T 'Accept'}" Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
                                   Command="{Binding AcceptCommand}" />
-                          <Button Classes="quiet small" Content="Decline" Command="{Binding RemoveCommand}" />
-                          <Button Classes="icon" Content="⋯" ToolTip.Tip="More">
+                          <Button Classes="quiet small" Content="{vm:T 'Decline'}" Command="{Binding RemoveCommand}" />
+                          <Button Classes="icon" Content="⋯" ToolTip.Tip="{vm:T 'More'}">
                             <Button.Flyout>
                               <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                <MenuItem Header="Block" Command="{Binding BlockCommand}" />
+                                <MenuItem Header="{vm:T 'Block'}" Command="{Binding BlockCommand}" />
                               </MenuFlyout>
                             </Button.Flyout>
                           </Button>
@@ -828,12 +877,21 @@
                 <ItemsControl x:Name="FriendRows" ItemsSource="{Binding Friends}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:FriendViewModel">
-                      <Grid ColumnDefinitions="*,Auto,Auto" Background="Transparent">
+                      <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" Background="Transparent">
+                        <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="55,0,8,8" Spacing="6" IsVisible="{Binding HasInvited}">
+                          <TextBlock Text="{Binding InviteText}" FontSize="12.5" Foreground="{StaticResource Amber}" TextWrapping="Wrap" />
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Button Classes="quiet small join" Content="{vm:T 'Join'}" Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold" Command="{Binding JoinCommand}" />
+                            <Button Classes="quiet small" Content="{vm:T 'No thanks'}" Command="{Binding DeclineInviteCommand}" />
+                          </StackPanel>
+                        </StackPanel>
                         <Grid.ContextFlyout>
                           <MenuFlyout>
-                            <MenuItem Header="Send a message" Command="{Binding OpenChatCommand}" />
-                            <MenuItem Header="Remove friend" Command="{Binding RemoveCommand}" />
-                            <MenuItem Header="Block" Command="{Binding BlockCommand}" />
+                            <MenuItem Header="{vm:T 'Join their game'}" Command="{Binding JoinCommand}" IsVisible="{Binding CanJoin}" />
+                            <MenuItem Header="{vm:T 'Invite to your game'}" Command="{Binding InviteCommand}" IsVisible="{Binding CanInvite}" />
+                            <MenuItem Header="{vm:T 'Send a message'}" Command="{Binding OpenChatCommand}" />
+                            <MenuItem Header="{vm:T 'Remove friend'}" Command="{Binding RemoveCommand}" />
+                            <MenuItem Header="{vm:T 'Block'}" Command="{Binding BlockCommand}" />
                           </MenuFlyout>
                         </Grid.ContextFlyout>
                         <Button Classes="row" Command="{Binding OpenChatCommand}">
@@ -854,15 +912,17 @@
                             </Border>
                           </Grid>
                         </Button>
-                        <Button Grid.Column="1" Classes="icon message" ToolTip.Tip="Send a message" AutomationProperties.Name="Send a message" Command="{Binding OpenChatCommand}">
+                        <Button Grid.Column="1" Classes="icon message" ToolTip.Tip="{vm:T 'Send a message'}" AutomationProperties.Name="{vm:T 'Send a message'}" Command="{Binding OpenChatCommand}">
                           <PathIcon Width="16" Height="15" Data="M4 2h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H7l-5 4V4c0-1.1.9-2 2-2z" />
                         </Button>
-                        <Button Grid.Column="2" Classes="icon" Content="⋯" ToolTip.Tip="More">
+                        <Button Grid.Column="2" Classes="icon" Content="⋯" ToolTip.Tip="{vm:T 'More'}">
                           <Button.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedRight">
-                              <MenuItem Header="Send a message" Command="{Binding OpenChatCommand}" />
-                              <MenuItem Header="Remove friend" Command="{Binding RemoveCommand}" />
-                              <MenuItem Header="Block" Command="{Binding BlockCommand}" />
+                              <MenuItem Header="{vm:T 'Join their game'}" Command="{Binding JoinCommand}" IsVisible="{Binding CanJoin}" />
+                              <MenuItem Header="{vm:T 'Invite to your game'}" Command="{Binding InviteCommand}" IsVisible="{Binding CanInvite}" />
+                              <MenuItem Header="{vm:T 'Send a message'}" Command="{Binding OpenChatCommand}" />
+                              <MenuItem Header="{vm:T 'Remove friend'}" Command="{Binding RemoveCommand}" />
+                              <MenuItem Header="{vm:T 'Block'}" Command="{Binding BlockCommand}" />
                             </MenuFlyout>
                           </Button.Flyout>
                         </Button>
@@ -872,20 +932,20 @@
                 </ItemsControl>
               </StackPanel>
               <StackPanel x:Name="NoFriends" IsVisible="{Binding IsEmpty}" Margin="8,20" Spacing="6">
-                <TextBlock Text="No friends here yet" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                <TextBlock Classes="muted" Text="Ask someone you know for their NorseID and add them above, or give them yours." FontSize="12"
+                <TextBlock Text="{vm:T 'No friends here yet'}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                <TextBlock Classes="muted" Text="{vm:T 'Ask someone you know for their NorseID and add them above, or give them yours.'}" FontSize="12"
                            TextWrapping="Wrap" TextAlignment="Center" />
               </StackPanel>
               <StackPanel IsVisible="{Binding HasOutgoing}" Margin="0,0,0,12">
-                <TextBlock Classes="muted" Text="WAITING FOR AN ANSWER" FontSize="11" LetterSpacing="2" Margin="8,0,0,6" />
-                <TextBlock Classes="muted" Text="You can write to each other once they accept." FontSize="12" TextWrapping="Wrap" Margin="8,0,0,4" />
+                <TextBlock Classes="muted" Text="{vm:T 'WAITING FOR AN ANSWER'}" FontSize="11" LetterSpacing="2" Margin="8,0,0,6" />
+                <TextBlock Classes="muted" Text="{vm:T 'You can write to each other once they accept.'}" FontSize="12" TextWrapping="Wrap" Margin="8,0,0,4" />
                 <ItemsControl x:Name="OutgoingPeople" ItemsSource="{Binding Outgoing}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:FriendPersonViewModel">
                       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="8,4,0,4">
                         <TextBlock Text="{Binding NorseId}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                          <Button Classes="quiet small" Content="Take back" Command="{Binding RemoveCommand}" />
+                          <Button Classes="quiet small" Content="{vm:T 'Take back'}" Command="{Binding RemoveCommand}" />
                         </StackPanel>
                       </Grid>
                     </DataTemplate>
@@ -893,14 +953,14 @@
                 </ItemsControl>
               </StackPanel>
               <StackPanel IsVisible="{Binding HasBlocked}" Margin="0,0,0,12">
-                <TextBlock Classes="muted" Text="BLOCKED" FontSize="11" LetterSpacing="2" Margin="8,0,0,6" />
+                <TextBlock Classes="muted" Text="{vm:T 'BLOCKED'}" FontSize="11" LetterSpacing="2" Margin="8,0,0,6" />
                 <ItemsControl x:Name="BlockedPeople" ItemsSource="{Binding Blocked}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:FriendPersonViewModel">
                       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="8,4,0,4">
                         <TextBlock Text="{Binding NorseId}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                          <Button Classes="quiet small" Content="Unblock" Command="{Binding AcceptCommand}" />
+                          <Button Classes="quiet small" Content="{vm:T 'Unblock'}" Command="{Binding AcceptCommand}" />
                         </StackPanel>
                       </Grid>
                     </DataTemplate>
@@ -915,34 +975,34 @@
         <DockPanel x:Name="ChatPanel" IsVisible="{Binding IsChatOpen}">
           <Border DockPanel.Dock="Top" BorderBrush="#1FFFFFFF" BorderThickness="0,0,0,1" Padding="10,14,16,12">
             <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="10">
-              <Button x:Name="ChatBack" Classes="icon" Content="‹" FontSize="20" Command="{Binding Chat.CloseCommand}" ToolTip.Tip="All friends" />
+              <Button x:Name="ChatBack" Classes="icon" Content="‹" FontSize="20" Command="{Binding Chat.CloseCommand}" ToolTip.Tip="{vm:T 'All friends'}" />
               <Ellipse Grid.Column="1" Classes="status" Classes.online="{Binding Chat.Friend.IsOnline, FallbackValue=False}"
                        Classes.away="{Binding Chat.Friend.IsAway, FallbackValue=False}" Classes.busy="{Binding Chat.Friend.IsBusy, FallbackValue=False}" VerticalAlignment="Center" />
               <StackPanel Grid.Column="2">
                 <TextBlock x:Name="ChatName" Text="{Binding Chat.Friend.NorseId}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                 <TextBlock Classes="muted" Text="{Binding Chat.Friend.StatusText}" FontSize="12" TextTrimming="CharacterEllipsis" />
               </StackPanel>
-              <Button Grid.Column="3" Classes="icon" Content="✕" Command="{Binding ToggleCommand}" ToolTip.Tip="Close" />
+              <Button Grid.Column="3" Classes="icon" Content="✕" Command="{Binding ToggleCommand}" ToolTip.Tip="{vm:T 'Close'}" />
             </Grid>
           </Border>
           <StackPanel DockPanel.Dock="Bottom" Margin="16,8,16,16" Spacing="8" DataContext="{Binding Chat}" x:DataType="vm:ChatViewModel">
             <TextBlock Classes="bad" Text="{Binding Message}" FontSize="12" TextWrapping="Wrap"
                        IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-              <TextBox x:Name="ChatBox" Text="{Binding Text}" PlaceholderText="Write a message" MaxLength="1000" TextWrapping="Wrap" MaxHeight="110">
+              <TextBox x:Name="ChatBox" Text="{Binding Text}" PlaceholderText="{vm:T 'Write a message'}" MaxLength="1000" TextWrapping="Wrap" MaxHeight="110">
                 <TextBox.KeyBindings>
                   <KeyBinding Gesture="Enter" Command="{Binding SendCommand}" />
                 </TextBox.KeyBindings>
               </TextBox>
-              <Button Grid.Column="1" Classes="quiet" Content="Send" VerticalAlignment="Bottom" Command="{Binding SendCommand}" />
+              <Button Grid.Column="1" Classes="quiet" Content="{vm:T 'Send'}" VerticalAlignment="Bottom" Command="{Binding SendCommand}" />
             </Grid>
           </StackPanel>
           <Panel DataContext="{Binding Chat}" x:DataType="vm:ChatViewModel">
-            <TextBlock Classes="muted" Text="Nothing written yet. Say hello." FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"
+            <TextBlock Classes="muted" Text="{vm:T 'Nothing written yet. Say hello.'}" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"
                        IsVisible="{Binding IsEmpty, FallbackValue=False}" />
             <ScrollViewer x:Name="ChatScroll" HorizontalScrollBarVisibility="Disabled" Padding="16,12,16,0">
               <StackPanel VerticalAlignment="Bottom">
-                <Button Classes="link" Content="Earlier messages" HorizontalAlignment="Center" Margin="0,0,0,10"
+                <Button Classes="link" Content="{vm:T 'Earlier messages'}" HorizontalAlignment="Center" Margin="0,0,0,10"
                         IsVisible="{Binding HasEarlier, FallbackValue=False}" Command="{Binding LoadEarlierCommand}" />
                 <ItemsControl x:Name="ChatMessages" ItemsSource="{Binding Messages}">
                   <ItemsControl.ItemTemplate>
@@ -968,12 +1028,12 @@
             Background="#101614" BorderBrush="#26FFFFFF" BorderThickness="1,0,0,0" BoxShadow="-8 0 24 0 #80000000">
       <DockPanel DataContext="{Binding Friends.Notifications}" x:DataType="vm:NotificationsViewModel" Margin="16,18,16,16">
         <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="8,0,0,14">
-          <TextBlock Text="Notifications" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Classes="quiet small" Content="Clear" Command="{Binding ClearCommand}" IsVisible="{Binding !IsEmpty}" />
-          <Button Grid.Column="2" Classes="icon" Content="✕" Command="{Binding ToggleCommand}" ToolTip.Tip="Close" />
+          <TextBlock Text="{vm:T 'Notifications'}" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="quiet small" Content="{vm:T 'Clear'}" Command="{Binding ClearCommand}" IsVisible="{Binding !IsEmpty}" />
+          <Button Grid.Column="2" Classes="icon" Content="✕" Command="{Binding ToggleCommand}" ToolTip.Tip="{vm:T 'Close'}" />
         </Grid>
         <Panel>
-          <TextBlock Classes="muted" Text="Nothing new." FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsEmpty}" />
+          <TextBlock Classes="muted" Text="{vm:T 'Nothing new.'}" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsEmpty}" />
           <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <ItemsControl x:Name="NotificationRows" ItemsSource="{Binding Items}">
               <ItemsControl.ItemTemplate>
@@ -994,9 +1054,9 @@
                       </Grid>
                     </Button>
                     <StackPanel Orientation="Horizontal" Spacing="6" Margin="55,2,0,4" IsVisible="{Binding CanAnswer}">
-                      <Button Classes="quiet small" Content="Accept" Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
+                      <Button Classes="quiet small" Content="{Binding AcceptText}" Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
                               Command="{Binding AcceptCommand}" />
-                      <Button Classes="quiet small" Content="Decline" Command="{Binding DeclineCommand}" />
+                      <Button Classes="quiet small" Content="{Binding DeclineText}" Command="{Binding DeclineCommand}" />
                     </StackPanel>
                   </StackPanel>
                 </DataTemplate>
@@ -1021,38 +1081,55 @@
             Background="#141B18" BorderBrush="#26FFFFFF" BorderThickness="1,0,0,0" Padding="28,24">
       <DockPanel>
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
-          <Button Classes="quiet" Content="Close" Command="{Binding ToggleSettingsCommand}" />
-          <Button Classes="quiet" Content="Save" Command="{Binding SaveSettingsCommand}" Background="{StaticResource Amber}" Foreground="#17130A" />
+          <Button Classes="quiet" Content="{vm:T 'Close'}" Command="{Binding ToggleSettingsCommand}" />
+          <Button Classes="quiet" Content="{vm:T 'Save'}" Command="{Binding SaveSettingsCommand}" Background="{StaticResource Amber}" Foreground="#17130A" />
         </StackPanel>
 
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" Margin="0,0,-16,14" Padding="0,0,16,0">
         <StackPanel>
-          <TextBlock Text="Launcher settings" FontSize="22" FontWeight="SemiBold" />
+          <TextBlock Text="{vm:T 'Launcher settings'}" FontSize="22" FontWeight="SemiBold" />
 
-          <TextBlock Classes="label" Text="Update server (address or folder)" />
-          <TextBox Text="{Binding UpdateUrl}" PlaceholderText="Default" />
-          <TextBlock Classes="muted" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
-                     Text="Where the launcher and every game get their updates. Install folders and launch options are behind the gear on each game's page." />
+          <TextBlock x:Name="SettingsMessage" Classes="bad" Text="{Binding SettingsMessage}" TextWrapping="Wrap" Margin="0,12,0,0"
+                     IsVisible="{Binding SettingsMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
-          <StackPanel x:Name="FriendsSettings" IsVisible="{Binding CanChooseUsersCanAdd}">
-            <TextBlock Classes="label" Text="Friends" />
-            <ToggleSwitch x:Name="UsersCanAddBox" IsChecked="{Binding UsersCanAdd}" OnContent="Others can add me as a friend" OffContent="Others can add me as a friend" />
-            <TextBlock Classes="muted" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
-                       Text="Turn this off to get no new friend requests. You can still add others." />
+          <TextBlock Classes="label" Text="{vm:T 'Language'}" />
+          <ComboBox x:Name="LanguageBox" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" HorizontalAlignment="Stretch" />
+          <TextBlock Classes="muted" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap" Text="{vm:T 'The launcher opens again when you change it.'}" />
+
+          <StackPanel IsVisible="{Binding CanStartWithComputer}">
+            <TextBlock Classes="label" Text="{vm:T 'Starting'}" />
+            <ToggleSwitch x:Name="StartSwitch" IsChecked="{Binding StartsWithComputer}" OnContent="{vm:T 'Start with Windows'}" OffContent="{vm:T 'Start with Windows'}" />
+            <TextBlock Classes="muted" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" Text="{vm:T 'It starts by the clock, without opening its window.'}" />
+          </StackPanel>
+          <StackPanel IsVisible="{Binding CanChooseClock}">
+            <TextBlock Classes="label" Text="{vm:T 'Closing'}" />
+            <ToggleSwitch x:Name="ClockSwitch" IsChecked="{Binding ClosesToTheClock}" OnContent="{vm:T 'Keep running by the clock'}" OffContent="{vm:T 'Keep running by the clock'}" />
+            <TextBlock Classes="muted" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" Text="{vm:T 'So messages from friends still reach you when the window is closed.'}" />
           </StackPanel>
 
-          <TextBlock Classes="label" Text="Notifications" />
-          <ToggleSwitch x:Name="DesktopNotificationsBox" IsChecked="{Binding DesktopNotifications}" OnContent="Show them on the desktop" OffContent="Show them on the desktop" />
-          <TextBlock Classes="muted" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
-                     Text="In the corner of the screen when the launcher is not in front: friend requests, answers and messages." />
+          <StackPanel x:Name="FriendsSettings" IsVisible="{Binding CanChooseUsersCanAdd}">
+            <TextBlock Classes="label" Text="{vm:T 'Friends'}" />
+            <ToggleSwitch x:Name="UsersCanAddBox" IsChecked="{Binding UsersCanAdd}" OnContent="{vm:T 'Others can add me as a friend'}" OffContent="{vm:T 'Others can add me as a friend'}" />
+            <TextBlock Classes="muted" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
+                       Text="{vm:T 'Turn this off to get no new friend requests. You can still add others.'}" />
+          </StackPanel>
 
-          <TextBlock Classes="label" Text="Sound" />
-          <ToggleSwitch x:Name="SoundsSwitch" IsChecked="{Binding Sounds}" OnContent="Play sounds" OffContent="Play sounds" />
+          <TextBlock Classes="label" Text="{vm:T 'Notifications'}" />
+          <ToggleSwitch x:Name="DesktopNotificationsBox" IsChecked="{Binding DesktopNotifications}" OnContent="{vm:T 'Show them on the desktop'}" OffContent="{vm:T 'Show them on the desktop'}" />
           <TextBlock Classes="muted" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
-                     Text="A pop when a friend writes, and a light bell for a notification." />
+                     Text="{vm:T 'In the corner of the screen when the launcher is not in front: friend requests, answers and messages.'}" />
 
-          <TextBlock x:Name="SettingsMessage" Classes="bad" Text="{Binding SettingsMessage}" TextWrapping="Wrap" Margin="0,18,0,0"
-                     IsVisible="{Binding SettingsMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock Classes="label" Text="{vm:T 'Sound'}" />
+          <ToggleSwitch x:Name="SoundsSwitch" IsChecked="{Binding Sounds}" OnContent="{vm:T 'Play sounds'}" OffContent="{vm:T 'Play sounds'}" />
+          <TextBlock Classes="muted" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
+                     Text="{vm:T 'A pop when a friend writes, and a light bell for a notification.'}" />
+
+          <TextBlock Classes="label" Text="{vm:T 'Update server (address or folder)'}" />
+          <TextBox Text="{Binding UpdateUrl}" PlaceholderText="{vm:T 'Default'}" />
+          <TextBlock Classes="muted" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
+                     Text="{vm:T 'Where the launcher and every game get their updates. Install folders and launch options are behind the gear on each game\'s page.'}" />
         </StackPanel>
+        </ScrollViewer>
       </DockPanel>
     </Border>
 
@@ -1064,7 +1141,7 @@
       <StackPanel DataContext="{Binding Order}" x:DataType="vm:OrderViewModel">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
           <StackPanel Grid.Column="0" Spacing="4">
-            <TextBlock Classes="muted" Text="{Binding Item.KindText}" FontSize="11" LetterSpacing="2" />
+            <TextBlock x:Name="OrderKind" Classes="muted" Text="{Binding KindText}" FontSize="11" LetterSpacing="2" />
             <TextBlock Text="{Binding Item.Name}" FontFamily="{StaticResource TitleFont}" FontSize="26" TextWrapping="Wrap" />
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Bottom">
@@ -1077,7 +1154,7 @@
         <StackPanel x:Name="IncludedStep" IsVisible="{Binding IsIncludedStep}">
           <TextBlock Classes="muted" Text="{Binding PriceParts}" FontSize="12.5" TextWrapping="Wrap" Margin="0,10,0,0"
                      IsVisible="{Binding PriceParts, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          <TextBlock Classes="label" Text="What you get of the mysteries released so far" />
+          <TextBlock Classes="label" Text="{vm:T 'What you get of the mysteries released so far'}" />
           <ScrollViewer MaxHeight="244" HorizontalScrollBarVisibility="Disabled">
             <ItemsControl x:Name="OfferedMysteries" ItemsSource="{Binding Mysteries}">
               <ItemsControl.ItemsPanel>
@@ -1119,36 +1196,46 @@
           </ScrollViewer>
           <TextBlock Text="{Binding Hint}" Foreground="{StaticResource Amber}" FontSize="12.5" TextWrapping="Wrap" Margin="0,4,0,0"
                      IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          <TextBlock Text="New mysteries during your year are yours on the day they are released. You keep everything you get, also if you cancel."
+          <TextBlock Text="{vm:T 'New mysteries during your year are yours on the day they are released. You keep everything you get, also if you cancel.'}"
                      FontSize="12.5" TextWrapping="Wrap" Margin="0,6,0,0" />
           <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,16,0,0">
-            <Button Classes="quiet" Content="Cancel" Command="{Binding CancelCommand}" />
-            <Button x:Name="ToTermsButton" Classes="quiet" Content="Continue"
+            <Button Classes="quiet" Content="{vm:T 'Cancel'}" Command="{Binding CancelCommand}" />
+            <Button x:Name="ToTermsButton" Classes="quiet" Content="{vm:T 'Continue'}"
                     Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold" Command="{Binding ShowTermsCommand}" />
           </StackPanel>
         </StackPanel>
 
         <!-- Step 2, or the only one: the terms -->
         <StackPanel IsVisible="{Binding IsTermsStep}">
-        <TextBlock Classes="label" Text="Terms of purchase" />
-        <Border Background="#0A0E0D" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="6" Height="230">
+        <StackPanel x:Name="GiftArea" IsVisible="{Binding IsGift}">
+          <TextBlock Classes="label" Text="{vm:T 'Who is it for?'}" />
+          <ComboBox x:Name="ReceiverBox" ItemsSource="{Binding Receivers}" SelectedItem="{Binding Receiver}" HorizontalAlignment="Stretch" MaxDropDownHeight="240" />
+          <TextBlock Classes="muted" Text="{Binding ReceiverNote}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" />
+        </StackPanel>
+        <TextBlock Classes="label" Text="{vm:T 'Terms of purchase'}" />
+        <Border Background="#0A0E0D" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="6" Height="{Binding TermsHeight}">
           <ScrollViewer x:Name="TermsScroll" Padding="16,12" HorizontalScrollBarVisibility="Disabled">
             <SelectableTextBlock x:Name="TermsText" Text="{Binding Terms}" FontSize="12.5" LineHeight="19" TextWrapping="Wrap" />
           </ScrollViewer>
         </Border>
 
-        <CheckBox x:Name="AcceptBox" IsChecked="{Binding IsAccepted}" Margin="0,14,0,0" Content="I have read and accept the terms of purchase" />
+        <CheckBox x:Name="AcceptBox" IsChecked="{Binding IsAccepted}" Margin="0,14,0,0" Content="{vm:T 'I have read and accept the terms of purchase'}" />
 
         <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10" Margin="0,16,0,0">
-          <TextBlock Grid.Column="0" Classes="muted" Text="You pay on Stripe's page in your browser." FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" />
-          <Button Grid.Column="1" Classes="quiet" Content="Back" Command="{Binding ShowIncludedCommand}" IsVisible="{Binding HasIncludedStep}" />
-          <Button Grid.Column="2" Classes="quiet" Content="Cancel" Command="{Binding CancelCommand}" />
-          <Button x:Name="ContinueButton" Grid.Column="3" Classes="quiet" Content="Continue to payment"
+          <TextBlock Grid.Column="0" Classes="muted" Text="{vm:T 'You pay on Stripe\'s page in your browser.'}" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" />
+          <Button Grid.Column="1" Classes="quiet" Content="{vm:T 'Back'}" Command="{Binding ShowIncludedCommand}" IsVisible="{Binding HasIncludedStep}" />
+          <Button Grid.Column="2" Classes="quiet" Content="{vm:T 'Cancel'}" Command="{Binding CancelCommand}" />
+          <Button x:Name="ContinueButton" Grid.Column="3" Classes="quiet" Content="{vm:T 'Continue to payment'}"
                   Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold" Command="{Binding ContinueCommand}" />
         </Grid>
         </StackPanel>
       </StackPanel>
     </Border>
+
+    <vm:AccountPage x:Name="AccountPanel" DataContext="{Binding AccountPage}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
+    <vm:GiftsDialog x:Name="GiftsPanel" DataContext="{Binding Gifts}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
+    <vm:ReportDialog x:Name="ReportPanel" DataContext="{Binding Report}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
+    <vm:NewsPanel x:Name="NewsOverlay" IsVisible="{Binding IsNewsOpen}" />
 
     <!-- The account forms: sign in, create an account, ask for a new password -->
     <Border IsVisible="{Binding IsAccountFormOpen}" Background="#CC000000" />
@@ -1161,35 +1248,50 @@
         <StackPanel IsEnabled="{Binding IsAccountFormIdle}">
           <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding IsSignUpForm}">
             <StackPanel Grid.Column="0">
-              <TextBlock Classes="label" Text="First name" />
+              <TextBlock Classes="label" Text="{vm:T 'First name'}" />
               <TextBox x:Name="FirstNameBox" Text="{Binding FormFirstName}" MaxLength="100" />
             </StackPanel>
             <StackPanel Grid.Column="1">
-              <TextBlock Classes="label" Text="Last name" />
+              <TextBlock Classes="label" Text="{vm:T 'Last name'}" />
               <TextBox x:Name="LastNameBox" Text="{Binding FormLastName}" MaxLength="100" />
             </StackPanel>
           </Grid>
 
+          <StackPanel x:Name="ConnectArea" IsVisible="{Binding IsConnectApp}" Margin="0,14,0,0" Spacing="8">
+            <Border Background="#FFFFFF" CornerRadius="6" Padding="6" Width="172" Height="172" HorizontalAlignment="Center">
+              <Image Source="{Binding AppPicture}" RenderOptions.BitmapInterpolationMode="None" />
+            </Border>
+            <TextBlock Classes="muted" Text="{vm:T 'No camera? Type this in instead:'}" FontSize="12" HorizontalAlignment="Center" />
+            <SelectableTextBlock x:Name="AppSecretText" Text="{Binding AppSecret}" Foreground="{StaticResource Ink}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
+          </StackPanel>
+          <StackPanel IsVisible="{Binding IsSecondStep}">
+            <TextBlock Classes="label" Text="{vm:T 'Code'}" />
+            <TextBox x:Name="SecondStepBox" Text="{Binding FormCode}" MaxLength="40" FontSize="18" />
+          </StackPanel>
+          <Border x:Name="RecoveryArea" IsVisible="{Binding IsRecoveryCodes}" Background="#0A0E0D" CornerRadius="6" Padding="16,14" Margin="0,16,0,0">
+            <SelectableTextBlock x:Name="RecoveryText" Text="{Binding RecoveryCodes}" Foreground="{StaticResource Amber}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" />
+          </Border>
+
           <StackPanel IsVisible="{Binding IsEmailAsked}">
-            <TextBlock Classes="label" Text="E-mail address" />
+            <TextBlock Classes="label" Text="{vm:T 'E-mail address'}" />
             <TextBox x:Name="EmailBox" Text="{Binding FormEmail}" MaxLength="254" />
           </StackPanel>
 
           <StackPanel IsVisible="{Binding IsSignUpForm}">
-            <TextBlock Classes="label" Text="Country of residence" />
+            <TextBlock Classes="label" Text="{vm:T 'Country of residence'}" />
             <ComboBox x:Name="CountryBox" ItemsSource="{Binding Countries}" SelectedItem="{Binding FormCountry}"
-                      HorizontalAlignment="Stretch" MaxDropDownHeight="260" PlaceholderText="Choose a country" />
+                      HorizontalAlignment="Stretch" MaxDropDownHeight="260" PlaceholderText="{vm:T 'Choose a country'}" />
           </StackPanel>
 
           <StackPanel IsVisible="{Binding IsPasswordAsked}">
-            <TextBlock Classes="label" Text="Password" />
+            <TextBlock Classes="label" Text="{vm:T 'Password'}" />
             <TextBox x:Name="PasswordBox" Text="{Binding FormPassword}" PasswordChar="•" MaxLength="200" />
           </StackPanel>
 
           <StackPanel IsVisible="{Binding IsSignUpForm}">
-            <TextBlock Classes="label" Text="Password again" />
+            <TextBlock Classes="label" Text="{vm:T 'Password again'}" />
             <TextBox x:Name="PasswordAgainBox" Text="{Binding FormPasswordAgain}" PasswordChar="•" MaxLength="200" />
-            <TextBlock Classes="muted" Text="At least 8 characters." FontSize="12" Margin="0,6,0,0" />
+            <TextBlock Classes="muted" Text="{vm:T 'At least 8 characters.'}" FontSize="12" Margin="0,6,0,0" />
           </StackPanel>
         </StackPanel>
 
@@ -1198,20 +1300,40 @@
 
         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="0,20,0,0">
           <ProgressBar Grid.Column="0" IsIndeterminate="True" IsVisible="{Binding IsSigningIn}" VerticalAlignment="Center" Margin="0,0,10,0" />
-          <Button Grid.Column="1" Classes="quiet" Content="Cancel" Command="{Binding CloseAccountFormCommand}" IsCancel="True" />
+          <Button Grid.Column="1" Classes="quiet" Content="{vm:T 'Cancel'}" Command="{Binding CloseAccountFormCommand}" IsCancel="True" IsVisible="{Binding !IsRecoveryCodes}" />
           <Button x:Name="FormSubmitButton" Grid.Column="2" Classes="quiet" Content="{Binding AccountFormSubmitText}" IsDefault="True"
                   Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
                   Command="{Binding SubmitAccountFormCommand}" />
         </Grid>
 
         <StackPanel Orientation="Horizontal" Spacing="18" Margin="0,16,0,0" IsEnabled="{Binding IsAccountFormIdle}">
-          <Button x:Name="ForgotButton" Classes="link" Content="Forgot your password?" IsVisible="{Binding IsSignInForm}" Command="{Binding ShowResetCommand}" />
-          <Button Classes="link" Content="Create an account" IsVisible="{Binding IsSignInForm}" Command="{Binding ShowSignUpCommand}" />
-          <Button Classes="link" Content="I already have an account" IsVisible="{Binding IsSignUpForm}" Command="{Binding ShowSignInCommand}" />
-          <Button Classes="link" Content="Back to sign in" IsVisible="{Binding IsResetForm}" Command="{Binding ShowSignInCommand}" />
+          <Button x:Name="ForgotButton" Classes="link" Content="{vm:T 'Forgot your password?'}" IsVisible="{Binding IsSignInForm}" Command="{Binding ShowResetCommand}" />
+          <Button Classes="link" Content="{vm:T 'Create an account'}" IsVisible="{Binding IsSignInForm}" Command="{Binding ShowSignUpCommand}" />
+          <Button Classes="link" Content="{vm:T 'I already have an account'}" IsVisible="{Binding IsSignUpForm}" Command="{Binding ShowSignInCommand}" />
+          <Button Classes="link" Content="{vm:T 'Back to sign in'}" IsVisible="{Binding IsResetForm}" Command="{Binding ShowSignInCommand}" />
         </StackPanel>
       </StackPanel>
     </Border>
+
+    <!-- The window is closed for the first time -->
+    <Panel x:Name="CloseQuestion" IsVisible="{Binding IsCloseAsked}">
+      <Border Background="#CC000000" />
+      <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="460" Background="#141B18" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="10" Padding="32,26,32,22">
+        <StackPanel Spacing="10">
+          <TextBlock Text="{vm:T 'Keep running by the clock?'}" FontFamily="{StaticResource TitleFont}" FontSize="24" TextWrapping="Wrap" />
+          <TextBlock Classes="muted" FontSize="13" LineHeight="19" TextWrapping="Wrap"
+                     Text="{vm:T 'Then messages and invitations from your friends still reach you, and games stay up to date. You can change it in the settings.'}" />
+          <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button x:Name="CloseForGoodButton" Classes="quiet" Content="{vm:T 'No, close it'}" Command="{Binding AnswerCloseCommand}">
+              <Button.CommandParameter><x:Boolean>False</x:Boolean></Button.CommandParameter>
+            </Button>
+            <Button x:Name="StayButton" Classes="quiet" Content="{vm:T 'Yes, keep it running'}" Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold" Command="{Binding AnswerCloseCommand}">
+              <Button.CommandParameter><x:Boolean>True</x:Boolean></Button.CommandParameter>
+            </Button>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Panel>
 
     <!-- The launcher is replacing itself -->
     <Border IsVisible="{Binding IsUpdatingLauncher}" Background="#F00A0E0D">

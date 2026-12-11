@@ -1,0 +1,34 @@
+<!-- Telling of a problem. -->
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:NorseGames.Launcher"
+             x:Class="NorseGames.Launcher.ReportDialog" x:DataType="vm:ReportViewModel">
+  <Panel>
+    <Border Background="#CC000000" />
+    <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="560" Background="#141B18" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="10" Padding="32,24,32,22">
+      <Panel>
+        <StackPanel IsVisible="{Binding IsWriting}">
+          <TextBlock Text="{vm:T 'Report a problem'}" FontFamily="{StaticResource TitleFont}" FontSize="26" />
+          <StackPanel>
+            <TextBlock Classes="label" Text="{vm:T 'What is it about?'}" />
+            <ComboBox x:Name="ReportSubjectBox" ItemsSource="{Binding Subjects}" SelectedItem="{Binding Subject}" HorizontalAlignment="Stretch" />
+            <TextBlock Classes="label" Text="{vm:T 'What happened, and what did you expect?'}" />
+            <TextBox x:Name="ReportText" Text="{Binding Description}" AcceptsReturn="True" TextWrapping="Wrap" Height="150" MaxLength="{x:Static vm:ReportViewModel.MaxLength}" />
+            <CheckBox x:Name="ReportLogsBox" IsChecked="{Binding WithLogs}" Margin="0,12,0,0" Content="{vm:T 'Send the log files too'}" />
+            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                       Text="{vm:T 'They say what the game and the launcher did, and help us find the cause. Your user name on this computer is taken out of them.'}" />
+          </StackPanel>
+          <TextBlock x:Name="ReportMessage" Classes="bad" Text="{Binding Message}" FontSize="13" TextWrapping="Wrap" Margin="0,12,0,0" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="0,20,0,0">
+            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsSending}" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <Button Grid.Column="1" Classes="quiet" Content="{vm:T Close}" Command="{Binding CloseCommand}" IsCancel="True" />
+            <Button x:Name="SendReportButton" Grid.Column="2" Classes="quiet" Content="{vm:T Send}" Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
+                    Command="{Binding SendCommand}" />
+          </Grid>
+        </StackPanel>
+        <StackPanel IsVisible="{Binding IsSent}" Spacing="18">
+          <TextBlock x:Name="ReportThanks" Text="{Binding Thanks}" FontSize="16" TextWrapping="Wrap" />
+          <Button x:Name="ReportDoneButton" Classes="quiet" Content="{vm:T Close}" HorizontalAlignment="Right" Command="{Binding CloseCommand}" />
+        </StackPanel>
+      </Panel>
+    </Border>
+  </Panel>
+</UserControl>

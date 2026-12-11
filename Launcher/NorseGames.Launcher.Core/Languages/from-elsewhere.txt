@@ -1,0 +1,58 @@
+# Texts that come to the launcher in English from the store, the catalog and the API, to be translated with the launcher's own.
+Game
+Mystery
+Adventure
+Mysteries
+Adventures
+year
+month
+Mysteries of the mythic North
+Earn your place in Odin's hall
+The base game.
+Every new mystery released during your year, yours to keep.
+A guest of the Witch Cat Inn lies buried, and will not lie still.
+A wolf hunt, a silver ball, and a village that keeps quiet.
+The base game. Lead your warband from a burning shore to the gates of Odin's hall.
+A ship with no living crew drifts into the fjord, and it has come for your jarl.
+The chain that holds Fenrir has lost a link. Find it before the next red moon.
+The boats no longer come home. Something is coiled around the islands.
+The world tree is withering. Find what gnaws at its roots.
+The mountains of the south burn. Steal the fire giant's sword before he draws it.
+A NorseID is 3-24 characters: letters, digits, '_' or '-'.
+Username must be 3-24 characters: letters, digits, '_' or '-'.
+Someone else has that NorseID.
+Another account has that e-mail address.
+That is not an e-mail address.
+That is your address already.
+That is your own NorseID.
+There is no player with that NorseID.
+There is no such player.
+Enter the NorseID of the player to add.
+That request has been taken back.
+Too many of your requests are waiting for an answer. Take one back first.
+You are not friends with this player.
+Write something first.
+Tell what happened.
+You have sent many reports. Wait an hour and try again.
+That was a lot at once. Wait a moment and try again.
+That was too many tries. Wait a quarter of an hour and try again.
+That was too many tries. Wait a while and try again.
+There is no such code. Check it and try again.
+That code has been used already.
+That code is no longer valid.
+The code could not be checked. Try again in a moment.
+The code could not be used. Try again.
+The data was changed by someone else at the same time. Try again.
+The page could not be opened. Try again in a moment.
+The payment could not be checked. Try again in a moment.
+The payment page could not be opened. Try again in a moment.
+The sign-in service does not answer. Try again in a moment.
+The store is closed.
+The terms of purchase have changed. Read and accept the new ones.
+There is no such product.
+This account is being deleted.
+This cannot be changed here right now.
+Type your own NorseID to delete the account.
+What you pay for could not be ended, so nothing was deleted. Try again in a moment.
+You have no subscription.
+You lead a guild with other members. Make one of them guild master first.

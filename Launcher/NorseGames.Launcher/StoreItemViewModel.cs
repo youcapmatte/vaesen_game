@@ -1,4 +1,3 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using NorseGames.Launcher.Core;
@@ -8,9 +7,10 @@ namespace NorseGames.Launcher;
 /// <summary>One product of the store on a game's page: its name and price, and the button that buys it.</summary>
 /// <param name="requiredName">What the player must own first and does not ("Vaesen", "The Dance of Dreams and ..."), or null.</param>
 /// <param name="buy">Starts buying this product: shows the terms, then opens the payment page and waits for the payment.</param>
+/// <param name="give">Starts buying it for somebody else.</param>
 /// <param name="manage">For a subscription: opens the page where it is cancelled or its card changed.</param>
 public partial class StoreItemViewModel(StoreProduct product, bool storeOpen, string? requiredName, Func<StoreItemViewModel, Task> buy,
-    Func<StoreItemViewModel, Task>? manage = null) : ObservableObject
+    Func<StoreItemViewModel, Task>? manage = null, Func<StoreItemViewModel, Task>? give = null) : ObservableObject
 {
     private CancellationTokenSource? _waiting;
 
@@ -20,12 +20,12 @@ public partial class StoreItemViewModel(StoreProduct product, bool storeOpen, st
     public bool IsOwned => product.Owned;
 
     /// <summary>Under the name: what it is, or what it needs first.</summary>
-    public string Note { get; } = product.Owned ? "In your library"
-        : product.ComingSoon ? "Coming soon"
-        : requiredName is not null ? "Needs " + requiredName
-        : product.Kind;
+    public string Note { get; } = product.Owned ? Texts.T("In your library")
+        : product.ComingSoon ? Texts.T("Coming soon")
+        : requiredName is not null ? Texts.T("Needs {0}", requiredName)
+        : Texts.T(product.Kind);
 
-    public string Description => product.Description;
+    public string Description => Texts.T(product.Description);
     public string PriceText => product.PriceText;
     public bool IsGame => product.Kind == "Game";
     public bool IsSubscription => product.Kind == "Subscription";
@@ -42,25 +42,25 @@ public partial class StoreItemViewModel(StoreProduct product, bool storeOpen, st
             if (product.Subscription is not { } own)
                 return "";
             if (IsPaymentNeeded)
-                return "The last payment did not go through. Change your card to go on.";
+                return Texts.T("The last payment did not go through. Change your card to go on.");
             if (own.PaidUntil is not { } until)
                 return "";
-            return (own.Renews ? "Renews " : "Ends ") + until.ToLocalTime().ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
+            return Texts.T(own.Renews ? "Renews {0}" : "Ends {0}", Texts.Day(until));
         }
     }
 
     /// <summary>For a subscription: what is paid on top the first time. Empty when nothing is.</summary>
     public string CatchUpText => product.Offer?.CatchUpAmount is { } fee
-        ? $"+ {StoreProduct.Money(fee, product.Currency)} once, to catch up on earlier mysteries"
+        ? Texts.T("+ {0} once, to catch up on earlier mysteries", StoreProduct.Money(fee, product.Currency))
         : "";
 
     /// <summary>For a mystery a subscriber waits for: when they get it, so that nobody buys it without knowing.</summary>
     public string IncludedText => product is { Owned: false, IncludedFrom: { } from }
-        ? "In your subscription from " + from.ToLocalTime().ToString("d MMMM yyyy", CultureInfo.InvariantCulture)
+        ? Texts.T("In your subscription from {0}", Texts.Day(from))
         : "";
 
     /// <summary>Over the name on its card in the shop.</summary>
-    public string KindText => IsGame ? "BASE GAME" : IsSubscription ? "YEARLY SUBSCRIPTION" : product.Kind.ToUpperInvariant();
+    public string KindText => Texts.Capitals(IsGame ? Texts.T("Base game") : IsSubscription ? Texts.T("Yearly subscription") : Texts.T(product.Kind));
 
     public Avalonia.Media.Imaging.Bitmap? Picture => ProductPicture.For(product.Id);
 
@@ -77,15 +77,27 @@ public partial class StoreItemViewModel(StoreProduct product, bool storeOpen, st
     /// a mystery the player does not have.
     /// </summary>
     public bool IsLocked => requiredName is not null && !IsComingSoon;
-    public string LockText => requiredName is null ? "" : product.Owned ? $"Needs {requiredName} to play" : "Needs " + requiredName;
+    public string LockText => requiredName is null ? "" : product.Owned ? Texts.T("Needs {0} to play", requiredName) : Texts.T("Needs {0}", requiredName);
 
-    public string BuyText { get; } = product.PriceText.Length > 0 ? "Buy  " + product.PriceText : "Buy";
+    public string BuyText { get; } = product.PriceText.Length > 0 ? Texts.T("Buy") + "  " + product.PriceText : Texts.T("Buy");
 
     /// <summary>The payment page is open in the browser and the launcher waits for the payment.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsBuyVisible))]
-    [NotifyCanExecuteChangedFor(nameof(BuyCommand))]
+    [NotifyPropertyChangedFor(nameof(IsBuyVisible), nameof(CanGive))]
+    [NotifyCanExecuteChangedFor(nameof(BuyCommand), nameof(GiveCommand))]
     private bool _isBuying;
+
+    /// <summary>What is being paid for is a gift.</summary>
+    public bool IsGiving { get; set; }
+
+    /// <summary>Something good to know after buying ("Elsa has it now"), or empty.</summary>
+    [ObservableProperty] private string _notice = "";
+
+    /// <summary>It can be bought for somebody else, also by those who have it.</summary>
+    public bool CanGive => give is not null && storeOpen && product.IsGiftable && !IsBuying;
+
+    [RelayCommand(CanExecute = nameof(CanGive))]
+    private Task GiveAsync() => give?.Invoke(this) ?? Task.CompletedTask;
 
     /// <summary>Why buying did not work, or empty.</summary>
     [ObservableProperty] private string _message = "";

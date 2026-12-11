@@ -1,0 +1,45 @@
+<!-- Everything that is new, version by version. -->
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:NorseGames.Launcher"
+             x:Class="NorseGames.Launcher.NewsPanel" x:DataType="vm:MainViewModel">
+  <Panel>
+    <Border Background="#CC000000" />
+    <Border HorizontalAlignment="Center" Width="680" Margin="0,36" Background="#141B18" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="10" ClipToBounds="True">
+      <DockPanel>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="32,22,20,14">
+          <TextBlock x:Name="NewsPanelTitle" Text="{Binding OpenNews.Title}" FontFamily="{StaticResource TitleFont}" FontSize="24" TextTrimming="CharacterEllipsis" />
+          <Button x:Name="CloseNewsButton" Grid.Column="1" Classes="icon" Content="✕" ToolTip.Tip="{vm:T Close}" Command="{Binding CloseNewsCommand}" IsCancel="True" />
+        </Grid>
+        <Panel>
+          <TextBlock Classes="muted" Text="{vm:T 'Nothing to read yet.'}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                     IsVisible="{Binding !OpenNews.HasNews, FallbackValue=False}" />
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="32,0,32,24">
+            <ItemsControl x:Name="NewsEntries" ItemsSource="{Binding OpenNews.Entries}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:NewsEntryViewModel">
+                  <StackPanel Spacing="7" Margin="0,0,0,30">
+                    <Border Height="220" CornerRadius="8" ClipToBounds="True" Margin="0,0,0,6" IsVisible="{Binding HasOwnPicture}">
+                      <Image Source="{Binding Picture}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    </Border>
+                    <TextBlock Text="{Binding VersionText}" Foreground="{StaticResource Amber}" FontSize="12" />
+                    <TextBlock Text="{Binding Title}" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Summary}" FontSize="14" LineHeight="21" TextWrapping="Wrap" />
+                    <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding HasItems}" Margin="0,4,0,0">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Grid ColumnDefinitions="18,*" Margin="0,0,0,5">
+                            <Ellipse Width="5" Height="5" Fill="{StaticResource Amber}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="2,8,0,0" />
+                            <TextBlock Grid.Column="1" Classes="muted" Text="{Binding}" FontSize="13.5" LineHeight="20" TextWrapping="Wrap" />
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Panel>
+      </DockPanel>
+    </Border>
+  </Panel>
+</UserControl>

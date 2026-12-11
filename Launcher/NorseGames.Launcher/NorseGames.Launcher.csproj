@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>NorseGamesLauncher</AssemblyName>
     <RootNamespace>NorseGames.Launcher</RootNamespace>
-    <Version>0.9.0</Version>
+    <Version>0.10.0</Version>
     <!-- What Windows shows for the file: in its properties, in Task Manager and in "Open with". -->
     <Product>Norse Launcher</Product>
     <AssemblyTitle>Norse Launcher</AssemblyTitle>
@@ -23,6 +23,8 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <!-- The square code for an authenticator app. -->
+    <PackageReference Include="QRCoder" Version="1.6.0" />
   </ItemGroup>
 
   <ItemGroup>

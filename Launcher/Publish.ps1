@@ -11,6 +11,8 @@
 #
 # on the games' update host (bucket vaesen-game-builds behind CloudFront), which is public. <version> is <Version>
 # in NorseGames.Launcher.csproj: raise it for every release, since launchers only take a version above their own.
+# Afterwards it leaves the release's commits in launcher/news-source/launcher/<version>.json (private), from which the
+# Nexus has Claude write "What's new in the launcher". Commit before releasing, or the news misses what isn't committed.
 # The download site has its own private copy: NexusTable\Infra\publish-launcher.ps1.
 # Needs the AWS CLI and "aws sso login --profile vaesen".
 param(
@@ -55,6 +57,10 @@ if ($existing -ne '0' -and -not $Force) {
     throw "Launcher $version is already on the update host. Raise <Version> in the csproj and publish again, or pass -Force to replace it."
 }
 
+# The version launchers have now, for the news. Read before it is replaced.
+$previousVersion = $null
+try { $previousVersion = (Invoke-Aws "Reading $Prefix/latest.json" @('s3', 'cp', "s3://$Bucket/$Prefix/latest.json", '-', '--only-show-errors') | Out-String | ConvertFrom-Json).version } catch { }
+
 $files = foreach ($runtime in $Runtimes) {
     $found = @(Get-ChildItem (Join-Path $PSScriptRoot "publish\$runtime") -File -ErrorAction SilentlyContinue)
     if ($found.Count -ne 1) { throw "Launcher\publish\$runtime has $($found.Count) files; there should be exactly one." }
@@ -88,3 +94,41 @@ finally {
     Remove-Item $releaseFile -ErrorAction SilentlyContinue
 }
 Write-Host "Installed launchers now update themselves to $version (s3://$Bucket/$Prefix/latest.json)."
+
+# What's new: the commits since the last release. The release is out, so nothing here may stop it.
+try {
+    $newsPrefix = 'launcher/news-source/launcher'
+    $encoding = [Console]::OutputEncoding
+    [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
+    try {
+        $commit = (& git -C $PSScriptRoot rev-parse HEAD).Trim()
+        $previousCommit = $null
+        if ($previousVersion -and $previousVersion -ne $version) {
+            # The commit that release was made from; the first time, the one that gave the project its version.
+            try { $previousCommit = (& aws s3 cp "s3://$Bucket/$newsPrefix/$previousVersion.json" - --only-show-errors --profile $AwsProfile --region $Region 2>$null | Out-String | ConvertFrom-Json).commit } catch { }
+            # One this copy of the repository does not have is no use.
+            if ($previousCommit) { try { & git -C $PSScriptRoot cat-file -e "$previousCommit^{commit}" 2>$null; if ($LASTEXITCODE -ne 0) { $previousCommit = $null } } catch { $previousCommit = $null } }
+            if (-not $previousCommit) { $previousCommit = & git -C $PSScriptRoot log "-S<Version>$previousVersion</Version>" --format=%H -- $project | Select-Object -Last 1 }
+        }
+        [string[]]$range = if ($previousCommit) { @("$previousCommit..HEAD") } else { @('-20', 'HEAD') }
+        $log = (& git -C $PSScriptRoot log @range --no-merges '--format=%H%x1f%s%x1f%b%x1e' -- $PSScriptRoot) -join "`n"
+    }
+    finally { [Console]::OutputEncoding = $encoding }
+    $commits = @($log -split [char]0x1e | ForEach-Object { $_.Trim() } | Where-Object { $_ } | ForEach-Object {
+        $part = $_ -split [char]0x1f
+        [ordered]@{ sha = $part[0]; subject = $part[1]; body = $part[2].Trim() }
+    })
+    if ($commits.Count -eq 0) { throw 'there are no commits since the last release.' }
+    $source = [ordered]@{
+        gameId = 'launcher'; version = $version; published = $release.published; commit = $commit
+        previousCommit = $previousCommit; previousVersion = $previousVersion; commits = $commits
+    }
+    $sourceFile = Join-Path ([IO.Path]::GetTempPath()) "norse-launcher-news-$([guid]::NewGuid()).json"
+    try {
+        [IO.File]::WriteAllText($sourceFile, ($source | ConvertTo-Json -Depth 4), (New-Object Text.UTF8Encoding $false))
+        Invoke-Aws "Uploading $newsPrefix/$version.json" @('s3', 'cp', $sourceFile, "s3://$Bucket/$newsPrefix/$version.json", '--content-type', 'application/json', '--only-show-errors') | Out-Null
+    }
+    finally { Remove-Item $sourceFile -ErrorAction SilentlyContinue }
+    Write-Host "$($commits.Count) commits are ready for `"What's new`"."
+}
+catch { Write-Warning "The launcher is released, but its news was not prepared: $($_.Exception.Message)" }

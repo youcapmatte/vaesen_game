@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using NorseGames.Launcher.Core;
 
 namespace NorseGames.Launcher;
 
@@ -116,7 +117,7 @@ public partial class ShopViewModel(Func<IReadOnlyList<GameViewModel>> games, Fun
         if (sold.All(game => game.Game.Id != _only))
             _only = null;
 
-        List<(string? Id, string Name)> choices = sold.Count > 1 ? [(null, "All"), .. sold.Select(game => ((string?)game.Game.Id, game.Name))] : [];
+        List<(string? Id, string Name)> choices = sold.Count > 1 ? [(null, Texts.T("All")), .. sold.Select(game => ((string?)game.Game.Id, game.Name))] : [];
         if (!Filters.Select(filter => (filter.Id, filter.Name)).SequenceEqual(choices))
         {
             Filters.Clear();
@@ -138,7 +139,9 @@ public partial class ShopViewModel(Func<IReadOnlyList<GameViewModel>> games, Fun
         FriendsViewModel.Update(Sections, shown.Select(game => new ShopSectionViewModel(game, wanted.Count > 1)).ToList());
         HasItemsForSale = shown.Any(game => game.HasStoreItemsForSale);
         NoMatches = words.Length > 0 && shown.Count == 0
-            ? $"Nothing {(_only is null || wanted.Count == 0 ? "in the shop" : "for " + wanted[0].Name)} matches \u201c{Search.Trim()}\u201d."
+            ? _only is null || wanted.Count == 0
+                ? Texts.T("Nothing in the shop matches \u201c{0}\u201d.", Search.Trim())
+                : Texts.T("Nothing for {0} matches \u201c{1}\u201d.", wanted[0].Name, Search.Trim())
             : "";
     }
 

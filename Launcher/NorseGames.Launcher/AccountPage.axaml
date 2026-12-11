@@ -1,0 +1,138 @@
+<!-- The player's account, and changing it: one thing at a time, each with the password. -->
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:NorseGames.Launcher"
+             x:Class="NorseGames.Launcher.AccountPage" x:DataType="vm:AccountPageViewModel">
+  <Panel>
+    <Border Background="#CC000000" />
+    <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="600" MaxHeight="560" Background="#141B18" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="10" Padding="32,24,32,22">
+      <Panel>
+        <!-- What the account is -->
+        <DockPanel x:Name="AccountOverview" IsVisible="{Binding IsOverview}">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+            <TextBlock Text="{vm:T 'Your account'}" FontFamily="{StaticResource TitleFont}" FontSize="26" />
+            <Button x:Name="CloseAccountButton" Grid.Column="1" Classes="icon" Content="✕" ToolTip.Tip="{vm:T Close}" Command="{Binding CloseCommand}" />
+          </Grid>
+          <ProgressBar DockPanel.Dock="Top" IsIndeterminate="True" IsVisible="{Binding IsWorking}" Height="3" MinHeight="3" Margin="0,0,0,8" />
+          <TextBlock x:Name="AccountNoticeText" DockPanel.Dock="Top" Text="{Binding Notice}" Foreground="{StaticResource Good}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,10"
+                     IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <TextBlock Classes="bad" Text="{Binding Message}" FontSize="13" TextWrapping="Wrap" />
+            <Button Classes="quiet" Content="{vm:T 'Try again'}" Command="{Binding LoadCommand}" IsVisible="{Binding !IsLoaded}" />
+          </StackPanel>
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsLoaded}">
+            <StackPanel IsEnabled="{Binding IsIdle}" Spacing="0">
+              <StackPanel.Styles>
+                <Style Selector="Border.line">
+                  <Setter Property="BorderBrush" Value="#1FFFFFFF" />
+                  <Setter Property="BorderThickness" Value="0,1,0,0" />
+                  <Setter Property="Padding" Value="0,11" />
+                </Style>
+              </StackPanel.Styles>
+              <Border Classes="line">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="muted" Text="NorseID" FontSize="12" />
+                    <TextBlock x:Name="AccountNorseId" Text="{Binding Details.NorseId}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="muted" Text="{Binding NorseIdNote}" FontSize="12" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Button x:Name="ChangeNorseIdButton" Grid.Column="1" Classes="quiet small" Content="{vm:T 'Change'}" IsEnabled="{Binding CanChangeNorseId}"
+                          Command="{Binding BeginCommand}" CommandParameter="{x:Static vm:AccountChange.NorseId}" />
+                </Grid>
+              </Border>
+              <Border Classes="line">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="muted" Text="{vm:T 'E-mail address'}" FontSize="12" />
+                    <TextBlock x:Name="AccountEmailText" Text="{Binding Details.Email}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding EmailNote}" Foreground="{StaticResource Amber}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding EmailNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </StackPanel>
+                  <Button x:Name="ChangeEmailButton" Grid.Column="1" Classes="quiet small" Content="{vm:T 'Change'}" IsVisible="{Binding IsManaged}"
+                          Command="{Binding BeginCommand}" CommandParameter="{x:Static vm:AccountChange.Email}" />
+                </Grid>
+              </Border>
+              <Border Classes="line">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="muted" Text="{vm:T Password}" FontSize="12" />
+                    <TextBlock Text="{vm:T 'We send you a mail with a link to choose a new one.'}" FontSize="13" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="quiet small" Content="{vm:T 'Send the mail'}" Command="{Binding ChangePasswordCommand}" />
+                </Grid>
+              </Border>
+              <Border x:Name="TwoStepLine" Classes="line" IsVisible="{Binding HasTwoStep}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="muted" Text="{vm:T 'Two-step sign-in'}" FontSize="12" />
+                    <TextBlock Text="{Binding TwoStepText}" FontSize="13" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Button x:Name="TwoStepOnButton" Grid.Column="1" Classes="quiet small" Content="{vm:T 'Turn on'}" IsVisible="{Binding CanTurnOnTwoStep}"
+                          Command="{Binding BeginCommand}" CommandParameter="{x:Static vm:AccountChange.TwoStepOn}" />
+                  <Button Grid.Column="1" Classes="quiet small" Content="{vm:T 'Turn off'}" IsVisible="{Binding IsTwoStep}"
+                          Command="{Binding BeginCommand}" CommandParameter="{x:Static vm:AccountChange.TwoStepOff}" />
+                </Grid>
+              </Border>
+              <Border Classes="line" IsVisible="{Binding IsManaged}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="muted" Text="{vm:T 'Signed in elsewhere?'}" FontSize="12" />
+                    <TextBlock Text="{vm:T 'Signs you out on every computer, this one too.'}" FontSize="13" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="quiet small" Content="{vm:T 'Sign out everywhere'}"
+                          Command="{Binding BeginCommand}" CommandParameter="{x:Static vm:AccountChange.SignOutEverywhere}" />
+                </Grid>
+              </Border>
+              <Border Classes="line">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="muted" Text="{vm:T 'Your data'}" FontSize="12" />
+                    <TextBlock Text="{vm:T 'Everything we keep about you, as a file.'}" FontSize="13" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="quiet small" Content="{vm:T 'Save a copy…'}" Click="OnSaveDataClick" />
+                </Grid>
+              </Border>
+              <Border Classes="line" IsVisible="{Binding IsManaged}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="muted" Text="{vm:T 'Delete your account'}" FontSize="12" />
+                    <TextBlock Text="{vm:T 'Removes everything, for good.'}" FontSize="13" TextWrapping="Wrap" />
+                    <TextBlock x:Name="GuildsNote" Text="{Binding GuildsNote}" Foreground="{StaticResource Amber}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding GuildsNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </StackPanel>
+                  <Button x:Name="DeleteAccountButton" Grid.Column="1" Classes="quiet small" Content="{vm:T 'Delete…'}" Foreground="{StaticResource Bad}" IsEnabled="{Binding CanDelete}"
+                          Command="{Binding BeginCommand}" CommandParameter="{x:Static vm:AccountChange.Delete}" />
+                </Grid>
+              </Border>
+              <TextBlock Classes="muted" Text="{Binding CreatedText}" FontSize="12" Margin="0,6,0,0" />
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+
+        <!-- Changing one thing -->
+        <StackPanel x:Name="AccountChangeForm" IsVisible="{Binding IsChanging}">
+          <TextBlock x:Name="ChangeTitle" Text="{Binding ChangeTitle}" FontFamily="{StaticResource TitleFont}" FontSize="26" />
+          <TextBlock Classes="muted" Text="{Binding ChangeText}" FontSize="13" LineHeight="19" TextWrapping="Wrap" Margin="0,8,0,0" />
+          <StackPanel IsEnabled="{Binding IsIdle}">
+            <StackPanel IsVisible="{Binding IsValueAsked}">
+              <TextBlock Classes="label" Text="{Binding ValueLabel}" />
+              <TextBox x:Name="ChangeValueBox" Text="{Binding Value}" MaxLength="254" />
+            </StackPanel>
+            <StackPanel IsVisible="{Binding IsPasswordAsked}">
+              <TextBlock Classes="label" Text="{vm:T 'Your password'}" />
+              <TextBox x:Name="ChangePasswordBox" Text="{Binding Password}" PasswordChar="•" MaxLength="200" />
+            </StackPanel>
+          </StackPanel>
+          <TextBlock x:Name="ChangeMessage" Classes="bad" Text="{Binding Message}" FontSize="13" TextWrapping="Wrap" Margin="0,14,0,0" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="0,22,0,0">
+            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsWorking}" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <Button Grid.Column="1" Classes="quiet" Content="{vm:T Cancel}" IsEnabled="{Binding IsIdle}"
+                    Command="{Binding BeginCommand}" CommandParameter="{x:Static vm:AccountChange.None}" />
+            <Panel Grid.Column="2">
+              <Button x:Name="ChangeSubmitButton" Classes="quiet" Content="{Binding ChangeButton}" IsVisible="{Binding !IsDangerous}"
+                      Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold" Command="{Binding SubmitCommand}" />
+              <Button x:Name="DeleteForGoodButton" Classes="quiet" Content="{Binding ChangeButton}" IsVisible="{Binding IsDangerous}"
+                      Background="#B23A3A" Foreground="#FFFFFF" FontWeight="SemiBold" Command="{Binding SubmitCommand}" />
+            </Panel>
+          </Grid>
+        </StackPanel>
+      </Panel>
+    </Border>
+  </Panel>
+</UserControl>

@@ -6,4 +6,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- The launcher's texts in every language but English, which is written where it is used (Texts.cs). -->
+    <EmbeddedResource Include="Languages\*.json" LogicalName="Languages.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Languages\Countries\*.json" LogicalName="Languages.Countries.%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

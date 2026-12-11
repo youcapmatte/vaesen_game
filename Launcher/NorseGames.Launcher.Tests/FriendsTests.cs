@@ -102,6 +102,26 @@ public sealed class FakeFriends
             other.Tell(FriendNotification.FriendRequest, name);
         });
 
+        /// <summary>Who has asked this player to come, and to which game.</summary>
+        private readonly Dictionary<string, FriendInvite> _invited = [];
+        /// <summary>In a world a friend can go to.</summary>
+        public bool InWorld { get; set; }
+
+        public Task<FriendsList> InviteAsync(string accountId, string gameId, CancellationToken ct = default) => Do(() =>
+        {
+            all._people[accountId]._invited[name] = new FriendInvite(gameId, DateTimeOffset.UtcNow);
+            all._people[accountId].Tell(FriendNotification.GameInvite, name);
+        });
+
+        public Task<FriendsList> DeclineInviteAsync(string accountId, CancellationToken ct = default) => Do(() =>
+        {
+            _invited.Remove(accountId);
+            Tell(FriendNotification.GameInvite, accountId, say: false);
+        });
+
+        /// <summary>A friend has paid for something for this player.</summary>
+        public void Give(string from) => Tell(FriendNotification.Gift, from);
+
         public bool UsersCanAdd { get; private set; } = true;
         public Task<FriendsList> SetUsersCanAddAsync(bool usersCanAdd, CancellationToken ct = default) => Do(() => UsersCanAdd = usersCanAdd);
 
@@ -173,7 +193,7 @@ public sealed class FakeFriends
                 return Task.FromResult(new FriendsList(name, _status,
                     _friends.Select(n => all._people[n]).OrderByDescending(p => p._status)
                         .Select(p => new Friend(p.Name, p.Name, p._status, p._status == FriendStatus.Offline ? null : p._playing, p._seen, Unread(p.Name),
-                            p._choice == StatusChoice.Busy)).ToList(),
+                            p._choice == StatusChoice.Busy, p.InWorld, _invited.GetValueOrDefault(p.Name))).ToList(),
                     People(_asked), People(_asking), People(_blocked), _inbox.ToList(), UsersCanAdd, _choice));
             }
         }

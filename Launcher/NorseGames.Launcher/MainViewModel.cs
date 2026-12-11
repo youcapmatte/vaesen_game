@@ -18,6 +18,11 @@ namespace NorseGames.Launcher;
 /// <param name="openBrowser">Opens the payment page in the player's browser.</param>
 /// <param name="friends">The friends list; without one, or signed out, there is no friends panel.</param>
 /// <param name="idle">How long the computer has been untouched, or null when it cannot tell: makes the player away to their friends.</param>
+/// <param name="news">What is new in the games and the launcher.</param>
+/// <param name="servers">How the servers are.</param>
+/// <param name="accountPage">The player's account at the API: without it there is no page to change it on.</param>
+/// <param name="reports">Where problem reports go.</param>
+/// <param name="desktop">Starting with the computer, and shortcuts.</param>
 /// <param name="fetchGames">Reads the catalog from the update host; null from it means the host has none.</param>
 public partial class MainViewModel : ObservableObject
 {
@@ -30,6 +35,8 @@ public partial class MainViewModel : ObservableObject
     private readonly AccountService? _account;
     private readonly IStoreClient? _store;
     private readonly Action<Uri>? _openBrowser;
+    private readonly NewsService? _news;
+    private readonly IDesktop _desktop;
     private CancellationTokenSource? _signIn;
 
     /// <summary>How often the launcher asks whether the payment has been made, and for how long.</summary>
@@ -49,8 +56,16 @@ public partial class MainViewModel : ObservableObject
         Action<Uri>? openBrowser = null,
         IFriendsClient? friends = null,
         Func<TimeSpan?>? idle = null,
-        Action<LauncherSound>? play = null)
+        Action<LauncherSound>? play = null,
+        NewsService? news = null,
+        ServerStatusViewModel? servers = null,
+        IAccountClient? accountPage = null,
+        IReportClient? reports = null,
+        IDesktop? desktop = null)
     {
+        _news = news;
+        _desktop = desktop ?? new NoDesktop();
+        Servers = servers;
         _store = store;
         _openBrowser = openBrowser;
         _account = account is { IsConfigured: true } ? account : null;
@@ -63,6 +78,7 @@ public partial class MainViewModel : ObservableObject
         _updateUrl = settings.UpdateUrl;
         _desktopNotifications = settings.DesktopNotifications;
         _sounds = settings.Sounds;
+        _language = Texts.Current;
 
         Games = [.. (games ?? LegacyVaesenLauncher.Catalog.GamesFor(GamePlatform.Current)).Select(CreateGame)];
         if (Games.Count == 0)
@@ -77,8 +93,9 @@ public partial class MainViewModel : ObservableObject
                 {
                     if (_settings.Sounds)
                         play?.Invoke(sound);
-                });
+                }, JoinFriendAsync);
         if (Friends is not null)
+        {
             Friends.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName != nameof(FriendsViewModel.NorseId))
@@ -86,10 +103,93 @@ public partial class MainViewModel : ObservableObject
                 OnPropertyChanged(nameof(AccountLabel));
                 OnPropertyChanged(nameof(AccountInitial));
             };
+            Friends.GiftArrived += () => _ = LoadStoreAsync();
+        }
+        LauncherNews = new NewsViewModel(NewsService.Launcher, Texts.T("What's new in the launcher"), news, shown => OpenNews = shown);
+        LauncherNews.ShowKept();
+        if (store is not null)
+            Gifts = new GiftsViewModel(store, LoadStoreAsync);
+        if (_account is not null && accountPage is not null)
+            AccountPage = new AccountPageViewModel(accountPage, email => _account.RequestPasswordResetAsync(email), LeaveAccountAsync, details =>
+            {
+                AccountEmail = details.Email;
+                if (Friends is not null)
+                    _ = Friends.SyncAsync();
+            });
+        if (reports is not null)
+            Report = new ReportViewModel(reports, ReportSubjects, folders => ReportLogs.Collect(LauncherLog.Folder, folders));
     }
 
     private GameViewModel CreateGame(GameDefinition game) =>
-        new(game, _settings, _subscriptions, _saveSettings) { OpenShop = id => Shop.OpenAt(id) };
+        Named(new(game, _settings, _subscriptions, _saveSettings)
+        {
+            OpenShop = id => Shop.OpenAt(id),
+            Desktop = _desktop,
+            News = new NewsViewModel(game.Id, Texts.T("What's new in {0}", game.Name), _news, shown => OpenNews = shown),
+        });
+
+    private static GameViewModel Named(GameViewModel game)
+    {
+        game.News!.ShowKept();
+        return game;
+    }
+
+    /// <summary>The launcher's own news: under its version in the corner.</summary>
+    public NewsViewModel LauncherNews { get; }
+
+    /// <summary>The news the player is reading, or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNewsOpen))]
+    private NewsViewModel? _openNews;
+
+    public bool IsNewsOpen => OpenNews is not null;
+
+    [RelayCommand]
+    private void CloseNews() => OpenNews = null;
+
+    /// <summary>How the servers are, or null when the launcher does not know where to ask.</summary>
+    public ServerStatusViewModel? Servers { get; }
+
+    /// <summary>The player's account, or null when the launcher cannot change it.</summary>
+    public AccountPageViewModel? AccountPage { get; }
+
+    public bool HasAccountPage => AccountPage is not null;
+
+    [RelayCommand]
+    private Task ShowAccountAsync() => AccountPage?.OpenAsync() ?? Task.CompletedTask;
+
+    /// <summary>Signed out everywhere, or the account is gone: not signed in here either.</summary>
+    private async Task LeaveAccountAsync(bool gone)
+    {
+        await SignOutAsync();
+        AccountNotice = gone ? Texts.T("Your account has been deleted.") : Texts.T("You are signed out everywhere.");
+    }
+
+    /// <summary>Codes, and what the player has given away.</summary>
+    public GiftsViewModel? Gifts { get; }
+
+    /// <summary>Telling of a problem, or null when there is nowhere to send it.</summary>
+    public ReportViewModel? Report { get; }
+
+    /// <summary>The API takes reports from players it knows.</summary>
+    public bool CanReport => Report is not null && IsSignedIn;
+
+    private IReadOnlyList<ReportSubject> ReportSubjects() =>
+    [
+        .. Games.Where(game => game.IsOut).OrderBy(game => game != SelectedGame)
+            .Select(game => new ReportSubject(game.Game.Id, game.Name, game.InstalledVersion, ReportLogs.FoldersOf(game.Game.SavedAs))),
+        new ReportSubject(NewsService.Launcher, Texts.T("The launcher"), LauncherVersion.ToString(), []),
+    ];
+
+    /// <summary>Starts a friend's game at their side. Gives why that cannot be done, or null.</summary>
+    private async Task<string?> JoinFriendAsync(string accountId, string gameId)
+    {
+        if (Games.FirstOrDefault(game => game.Game.Id == gameId) is not { } game)
+            return Texts.T("Your launcher does not have that game.");
+        SelectedGame = game;
+        ShowGame();
+        return await game.JoinAsync(accountId);
+    }
 
     /// <summary>Everything that is sold, for all games.</summary>
     public ShopViewModel Shop { get; }
@@ -115,7 +215,7 @@ public partial class MainViewModel : ObservableObject
     public bool IsAccountAvailable => _account is not null;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSignedOut))]
+    [NotifyPropertyChangedFor(nameof(IsSignedOut), nameof(CanReport))]
     private bool _isSignedIn;
 
     /// <summary>A form has been sent and the launcher waits for the sign-in service's answer.</summary>
@@ -128,7 +228,7 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Which of the account forms is open over the window.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsAccountFormOpen), nameof(IsSignInForm), nameof(IsSignUpForm), nameof(IsResetForm), nameof(IsResetSent),
-        nameof(IsEmailAsked), nameof(IsPasswordAsked), nameof(AccountFormTitle), nameof(AccountFormIntro), nameof(AccountFormSubmitText))]
+        nameof(IsSecondStep), nameof(IsConnectApp), nameof(IsRecoveryCodes), nameof(IsEmailAsked), nameof(IsPasswordAsked), nameof(AccountFormTitle), nameof(AccountFormIntro), nameof(AccountFormSubmitText))]
     private AccountFormKind _accountForm;
 
     public bool IsAccountFormOpen => AccountForm != AccountFormKind.None;
@@ -137,31 +237,54 @@ public partial class MainViewModel : ObservableObject
     public bool IsSignUpForm => AccountForm == AccountFormKind.SignUp;
     public bool IsResetForm => AccountForm == AccountFormKind.Reset;
     public bool IsResetSent => AccountForm == AccountFormKind.ResetSent;
+    public bool IsSecondStep => AccountForm is AccountFormKind.SecondStep or AccountFormKind.ConnectApp;
+    public bool IsConnectApp => AccountForm == AccountFormKind.ConnectApp;
+    public bool IsRecoveryCodes => AccountForm == AccountFormKind.RecoveryCodes;
+
+    /// <summary>The code from the authenticator app, or a recovery code.</summary>
+    [ObservableProperty] private string _formCode = "";
+    /// <summary>What goes into the authenticator app, as text and as a picture.</summary>
+    [ObservableProperty] private string _appSecret = "";
+    [ObservableProperty] private Avalonia.Media.Imaging.Bitmap? _appPicture;
+    /// <summary>One on each line.</summary>
+    [ObservableProperty] private string _recoveryCodes = "";
+    private bool _isRecoveryCodeReplaced;
+
     public bool IsEmailAsked => AccountForm is AccountFormKind.SignIn or AccountFormKind.SignUp or AccountFormKind.Reset;
     public bool IsPasswordAsked => AccountForm is AccountFormKind.SignIn or AccountFormKind.SignUp;
 
     public string AccountFormTitle => AccountForm switch
     {
-        AccountFormKind.SignUp => "Create your account",
-        AccountFormKind.Reset => "Reset your password",
-        AccountFormKind.ResetSent => "Check your mail",
-        _ => "Sign in",
+        AccountFormKind.SignUp => Texts.T("Create your account"),
+        AccountFormKind.Reset => Texts.T("Reset your password"),
+        AccountFormKind.ResetSent => Texts.T("Check your mail"),
+        AccountFormKind.SecondStep => Texts.T("One more step"),
+        AccountFormKind.ConnectApp => Texts.T("Connect your app"),
+        AccountFormKind.RecoveryCodes => Texts.T("Keep this somewhere safe"),
+        _ => Texts.T("Sign in"),
     };
 
     public string AccountFormIntro => AccountForm switch
     {
-        AccountFormKind.SignUp => "One Norse Games account for the launcher and every game.",
-        AccountFormKind.Reset => "Enter the e-mail address of your account and we send you a link to choose a new password.",
-        AccountFormKind.ResetSent => "If " + FormEmail.Trim() + " has an account, a mail with a link to choose a new password is on its way. It can take a few minutes; look in the junk folder too.",
-        _ => "With your Norse Games account.",
+        AccountFormKind.SignUp => Texts.T("One Norse Games account for the launcher and every game."),
+        AccountFormKind.Reset => Texts.T("Enter the e-mail address of your account and we send you a link to choose a new password."),
+        AccountFormKind.ResetSent => Texts.T("If {0} has an account, a mail with a link to choose a new password is on its way. It can take a few minutes; look in the junk folder too.", FormEmail.Trim()),
+        AccountFormKind.SecondStep => Texts.T("Enter the code your authenticator app shows now. Without your phone, enter a recovery code instead."),
+        AccountFormKind.ConnectApp => Texts.T("Open the authenticator app on your phone, add an account, and point the camera at the square. Then enter the code it shows."),
+        AccountFormKind.RecoveryCodes => _isRecoveryCodeReplaced
+            ? Texts.T("The recovery code you used is spent. This one takes its place.")
+            : Texts.T("If you lose your phone, this recovery code signs you in without it. It works once and is not shown again."),
+        _ => Texts.T("With your Norse Games account."),
     };
 
     public string AccountFormSubmitText => AccountForm switch
     {
-        AccountFormKind.SignUp => "Create account",
-        AccountFormKind.Reset => "Send the link",
-        AccountFormKind.ResetSent => "Back to sign in",
-        _ => "Sign in",
+        AccountFormKind.SignUp => Texts.T("Create account"),
+        AccountFormKind.Reset => Texts.T("Send the link"),
+        AccountFormKind.ResetSent => Texts.T("Back to sign in"),
+        AccountFormKind.SecondStep or AccountFormKind.ConnectApp => Texts.T("Continue"),
+        AccountFormKind.RecoveryCodes => Texts.T("I have kept it"),
+        _ => Texts.T("Sign in"),
     };
 
     [ObservableProperty] private string _formFirstName = "";
@@ -194,6 +317,17 @@ public partial class MainViewModel : ObservableObject
     /// <summary>The switch in the settings; counts when it is saved.</summary>
     [ObservableProperty] private bool _sounds;
 
+    public bool CanStartWithComputer => _desktop.CanStartWithComputer;
+    [ObservableProperty] private bool _startsWithComputer;
+    [ObservableProperty] private bool _closesToTheClock;
+    public bool CanChooseClock => CanStayByTheClock;
+
+    public IReadOnlyList<Language> Languages => Texts.All;
+    [ObservableProperty] private Language _language;
+
+    /// <summary>Opens the launcher anew, which a change of language takes. Null where it cannot.</summary>
+    public Action? Restart { get; set; }
+
     /// <summary>Others may ask the player to be friends. Kept by the API with their account, not on this computer.</summary>
     [ObservableProperty] private bool _usersCanAdd = true;
     /// <summary>Signed in, and what counts now was known when the settings were opened.</summary>
@@ -214,7 +348,7 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    public string LauncherVersionText { get; } = "Launcher " + LauncherVersion;
+    public string LauncherVersionText { get; } = Texts.T("Launcher {0}", LauncherVersion);
 
     partial void OnSelectedGameChanged(GameViewModel? oldValue, GameViewModel newValue)
     {
@@ -244,19 +378,124 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void ShowGame() => Shop.IsOpen = false;
 
+    /// <summary>The computer has somewhere by the clock for the launcher to stay. Set by the app.</summary>
+    public bool CanStayByTheClock { get; set; }
+
+    /// <summary>Closing the window leaves the launcher running.</summary>
+    public bool StaysByTheClock => CanStayByTheClock && _settings.StayByTheClock == true;
+
+    /// <summary>The window is closed for the first time: should the launcher stay by the clock?</summary>
+    [ObservableProperty] private bool _isCloseAsked;
+
+    /// <summary>The player was asked and has answered: the window closes or the launcher ends, as they said.</summary>
+    public event Action? CloseAnswered;
+
+    /// <summary>Asks, when it matters and has not been asked before. False when there is nothing to ask.</summary>
+    public bool AskBeforeClosing()
+    {
+        if (!CanStayByTheClock || _settings.StayByTheClock is not null || !IsSignedIn || IsCloseAsked)
+            return false;
+        IsCloseAsked = true;
+        return true;
+    }
+
+    [RelayCommand]
+    private void AnswerClose(bool stay)
+    {
+        _settings.StayByTheClock = stay;
+        IsCloseAsked = false;
+        TrySaveSettings();
+        CloseAnswered?.Invoke();
+    }
+
+    private void TrySaveSettings()
+    {
+        try
+        {
+            _saveSettings();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            LauncherLog.Write("The settings could not be saved", e);
+        }
+    }
+
+    /// <summary>Nobody sees the window: the launcher may replace itself without being in the way.</summary>
+    public Func<bool> IsOutOfSight { get; set; } = () => false;
+
+    public TimeSpan StatusInterval { get; init; } = TimeSpan.FromMinutes(2);
+    public TimeSpan GamesInterval { get; init; } = TimeSpan.FromMinutes(30);
+    public TimeSpan LauncherInterval { get; init; } = TimeSpan.FromHours(4);
+
+    /// <summary>
+    /// Keeps a launcher that is open for days up to date: the servers' status every other minute, news and updates every
+    /// half hour, and the launcher itself while nobody is looking.
+    /// </summary>
+    public async Task WatchAsync(CancellationToken ct)
+    {
+        var games = System.Diagnostics.Stopwatch.StartNew();
+        var launcher = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            while (true)
+            {
+                if (Servers is not null)
+                    await Servers.RefreshAsync(ct);
+                await Task.Delay(StatusInterval, ct);
+                if (launcher.Elapsed >= LauncherInterval && IsOutOfSight() && Games.All(game => game.IsIdle) && AccountForm == AccountFormKind.None)
+                {
+                    launcher.Restart();
+                    if (await UpdateLauncherAsync())
+                        return;
+                }
+                if (games.Elapsed < GamesInterval)
+                    continue;
+                games.Restart();
+                await UpdateGamesAsync();
+                await Task.WhenAll(Games.Where(game => !game.IsSettingsOpen).Select(game => game.RefreshIfIdleAsync()));
+                await RefreshNewsAsync(ct);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    /// <summary>Reads what is new in every game and in the launcher.</summary>
+    public Task RefreshNewsAsync(CancellationToken ct = default) =>
+        Task.WhenAll([.. Games.Select(game => game.News!.RefreshAsync(ct)), LauncherNews.RefreshAsync(ct)]);
+
+    /// <summary>A shortcut on the desktop was used: shows the game, and starts it when there is nothing to do first.</summary>
+    public async Task PlayAsync(string gameId)
+    {
+        if (Games.FirstOrDefault(game => game.Game.Id == gameId) is not { } game)
+            return;
+        SelectedGame = game;
+        ShowGame();
+        if (game.State == GameState.Checking)
+            await game.RefreshAsync();
+        if (game.State == GameState.Ready && game.PrimaryCommand.CanExecute(null))
+            game.PrimaryCommand.Execute(null);
+    }
+
     /// <summary>What the launcher does when it opens: updates itself if a newer launcher is out, then looks at the games.</summary>
     public async Task StartAsync()
     {
         if (await UpdateLauncherAsync())
             return;
         var restore = RestoreAccountAsync();
+        var news = RefreshNewsAsync();
         // The games it already knows first: the player sees those at once, and a game is only replaced when idle.
         await RefreshAsync();
         var added = await UpdateGamesAsync();
         await Task.WhenAll(added.Select(game => game.RefreshAsync()));
         await restore;
+        await news;
         if (added.Count > 0)
+        {
             await LoadStoreAsync();
+            await Task.WhenAll(added.Select(game => game.News!.RefreshAsync()));
+        }
     }
 
     /// <summary>Signs in again as whoever was signed in when the launcher closed.</summary>
@@ -286,6 +525,10 @@ public partial class MainViewModel : ObservableObject
             Order = null;
             ShowStore(null);
             Friends?.Stop();
+            Gifts?.Forget();
+            AccountPage?.Forget();
+            if (Report is { } report)
+                report.IsOpen = false;
         }
         else
         {
@@ -315,7 +558,7 @@ public partial class MainViewModel : ObservableObject
         {
             // What was shown stays: a store that cannot be read for a moment has not changed what the player owns.
             // A shop with nothing shown yet says so, instead of looking as if there were none.
-            Shop.ShowUnavailable("The shop cannot be reached right now.");
+            Shop.ShowUnavailable(Texts.T("The shop cannot be reached right now."));
         }
     }
 
@@ -326,8 +569,8 @@ public partial class MainViewModel : ObservableObject
             // A purchase the player is in the middle of keeps its row, so the wait is not lost from sight.
             var waiting = game.StoreItems.Where(item => item.IsBuying).ToList();
             game.ShowStore((listing?.Products ?? []).Where(product => product.GameId == game.Game.Id).Select(product =>
-                waiting.FirstOrDefault(item => item.Id == product.Id && !product.Owned)
-                ?? new StoreItemViewModel(product, listing!.Open, RequiredName(listing, product), BuyAsync, ManageAsync)));
+                waiting.FirstOrDefault(item => item.Id == product.Id && (!product.Owned || item.IsGiving))
+                ?? new StoreItemViewModel(product, listing!.Open, RequiredName(listing, product), BuyAsync, ManageAsync, _account is null ? null : GiveAsync)));
         }
         Shop.Show(closed: listing is { Open: false });
     }
@@ -347,7 +590,7 @@ public partial class MainViewModel : ObservableObject
         {
             0 => null,
             1 => names[0],
-            _ => string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1],
+            _ => string.Join(", ", names.Take(names.Count - 1)) + Texts.T(" and {0}", names[^1]),
         };
     }
 
@@ -372,11 +615,11 @@ public partial class MainViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            item.Message = "The store cannot be reached right now.";
+            item.Message = Texts.T("The store cannot be reached right now.");
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
         {
-            item.Message = "The browser could not be opened.";
+            item.Message = Texts.T("The browser could not be opened.");
         }
     }
 
@@ -396,19 +639,28 @@ public partial class MainViewModel : ObservableObject
 
     public bool IsOrderOpen => Order is not null;
 
+    private Task BuyAsync(StoreItemViewModel item) => OrderAsync(item, []);
+
+    /// <summary>Buying for somebody else: the same, after choosing who.</summary>
+    private Task GiveAsync(StoreItemViewModel item) => OrderAsync(item,
+    [
+        new GiftReceiver(null, Texts.T("Somebody else: give me a code")),
+        .. (Friends?.Friends ?? []).OrderBy(friend => friend.NorseId, StringComparer.CurrentCultureIgnoreCase).Select(friend => new GiftReceiver(friend.AccountId, friend.NorseId)),
+    ]);
+
     /// <summary>Shows what is to be bought and the terms of purchase. Accepting them goes on to <see cref="PayAsync"/>.</summary>
-    private async Task BuyAsync(StoreItemViewModel item)
+    private async Task OrderAsync(StoreItemViewModel item, IReadOnlyList<GiftReceiver> receivers)
     {
         if (_store is null || _openBrowser is null || item.IsBuying)
             return;
-        item.Message = "";
+        item.Message = item.Notice = "";
         try
         {
             using var work = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var token = work.Token;
             var terms = await Task.Run(() => _store.GetTermsAsync(token), token);
             if (IsSignedIn)
-                Order = new OrderViewModel(item, terms, OfferedMysteries(item), () => Order = null, PayAsync);
+                Order = new OrderViewModel(item, terms, receivers.Count > 0 ? [] : OfferedMysteries(item), receivers, () => Order = null, PayAsync);
         }
         catch (StoreException e)
         {
@@ -416,7 +668,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            item.Message = "The store cannot be reached right now.";
+            item.Message = Texts.T("The store cannot be reached right now.");
         }
     }
 
@@ -436,16 +688,20 @@ public partial class MainViewModel : ObservableObject
     }
 
     /// <summary>Opens the payment page for a product and waits until the store has seen the payment.</summary>
-    private async Task PayAsync(StoreItemViewModel item, string acceptedTerms)
+    private async Task PayAsync(StoreItemViewModel item, string acceptedTerms, GiftReceiver? receiver)
     {
         if (_store is null || _openBrowser is null || item.IsBuying)
             return;
         item.Message = "";
+        item.IsGiving = receiver is not null;
         item.IsBuying = true;
+        var isGiven = false;
         var token = item.BeginWaiting();
         try
         {
-            var checkout = await Task.Run(() => _store.StartCheckoutAsync(item.Id, acceptedTerms, token), token);
+            var checkout = await Task.Run(() => receiver is null
+                ? _store.StartCheckoutAsync(item.Id, acceptedTerms, token)
+                : _store.StartGiftCheckoutAsync(item.Id, acceptedTerms, receiver.AccountId, token), token);
             _openBrowser(checkout.Url);
             var until = DateTime.UtcNow + PaymentTimeout;
             while (true)
@@ -462,15 +718,18 @@ public partial class MainViewModel : ObservableObject
                     state = PurchaseState.Pending;
                 }
                 if (state == PurchaseState.Paid)
+                {
+                    isGiven = receiver is not null;
                     break;
+                }
                 if (state != PurchaseState.Pending)
                 {
-                    item.Message = "The payment page closed without a payment.";
+                    item.Message = Texts.T("The payment page closed without a payment.");
                     break;
                 }
                 if (DateTime.UtcNow > until)
                 {
-                    item.Message = "No payment was seen. If you did pay, it shows here the next time the launcher opens.";
+                    item.Message = Texts.T("No payment was seen. If you did pay, it shows here the next time the launcher opens.");
                     break;
                 }
             }
@@ -484,13 +743,24 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
         {
-            item.Message = "The browser could not be opened.";
+            item.Message = Texts.T("The browser could not be opened.");
         }
         finally
         {
             item.IsBuying = false;
         }
         await LoadStoreAsync();
+        // The shop may have made the row anew.
+        if (isGiven && receiver is { AccountId: not null } && Games.SelectMany(game => game.StoreItems).FirstOrDefault(shown => shown.Id == item.Id) is { } row)
+            row.Notice = Texts.T("{0} has it now.", receiver.Name);
+        // The code is in the list, ready to copy. So is a gift for a friend who turned out to have it already.
+        if (isGiven && Gifts is not null)
+        {
+            if (receiver!.AccountId is null)
+                await Gifts.OpenAsync();
+            else
+                await Gifts.LoadAsync();
+        }
     }
 
     [RelayCommand]
@@ -522,10 +792,33 @@ public partial class MainViewModel : ObservableObject
     private void CloseAccountForm()
     {
         _signIn?.Cancel();
+        ForgetSecondStep();
         FormPassword = "";
         FormPasswordAgain = "";
         FormMessage = "";
         AccountForm = AccountFormKind.None;
+    }
+
+    private void ForgetSecondStep()
+    {
+        _account?.DropSecondStep();
+        FormCode = AppSecret = RecoveryCodes = "";
+        AppPicture = null;
+        _isRecoveryCodeReplaced = false;
+    }
+
+    /// <summary>The password was right: goes on to the code, by way of connecting an app when there is none yet.</summary>
+    private async Task AskSecondStepAsync(CancellationToken token)
+    {
+        var setup = await Task.Run(() => _account!.PrepareSecondStepAsync(token), token);
+        FormPassword = FormCode = "";
+        if (setup is not null)
+        {
+            AppSecret = string.Join(" ", setup.Secret.Chunk(4).Select(part => new string(part)));
+            AppPicture = SquareCode.Draw(setup.Address);
+            RecoveryCodes = string.Join(Environment.NewLine, setup.RecoveryCodes);
+        }
+        AccountForm = setup is null ? AccountFormKind.SecondStep : AccountFormKind.ConnectApp;
     }
 
     /// <summary>The form's button: signs in, makes the account, or asks for the mail with the link.</summary>
@@ -535,6 +828,11 @@ public partial class MainViewModel : ObservableObject
         if (_account is null || IsSigningIn || AccountForm is AccountFormKind.None)
             return;
         var form = AccountForm;
+        if (form == AccountFormKind.RecoveryCodes)
+        {
+            CloseAccountForm();
+            return;
+        }
         if (form == AccountFormKind.ResetSent)
         {
             OpenAccountForm(AccountFormKind.SignIn);
@@ -542,7 +840,7 @@ public partial class MainViewModel : ObservableObject
         }
         if (form == AccountFormKind.SignUp && FormPassword != FormPasswordAgain)
         {
-            FormMessage = "The two passwords are not the same.";
+            FormMessage = Texts.T("The two passwords are not the same.");
             return;
         }
 
@@ -560,9 +858,18 @@ public partial class MainViewModel : ObservableObject
                 case AccountFormKind.SignIn:
                     Show(await Task.Run(() => _account.SignInWithPasswordAsync(email, password, token), token));
                     break;
+                case AccountFormKind.SecondStep or AccountFormKind.ConnectApp:
+                    var code = FormCode;
+                    Show(await Task.Run(() => _account.FinishSecondStepAsync(code, token), token));
+                    if (_account.NewRecoveryCode is { Length: > 0 } next)
+                    {
+                        RecoveryCodes = next;
+                        _isRecoveryCodeReplaced = true;
+                    }
+                    break;
                 case AccountFormKind.SignUp:
                     Show(await Task.Run(() => _account.SignUpAsync(details, token), token));
-                    AccountNotice = "We sent a mail to " + email + ". Open it to confirm your address.";
+                    AccountNotice = Texts.T("We sent a mail to {0}. Open it to confirm the address.", email);
                     break;
                 case AccountFormKind.Reset:
                     await Task.Run(() => _account.RequestPasswordResetAsync(email, token), token);
@@ -573,11 +880,32 @@ public partial class MainViewModel : ObservableObject
         catch (OperationCanceledException)
         {
         }
+        catch (SignInException e) when (e.Code == SignInException.SecondStep && AccountForm == form)
+        {
+            try
+            {
+                await AskSecondStepAsync(token);
+            }
+            catch (SignInException problem)
+            {
+                FormMessage = problem.Message;
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
         catch (SignInException e)
         {
             // Still on the form it was sent from: the player may have closed it meanwhile.
             if (AccountForm == form)
+            {
+                if (e.Code == SignInException.StartAgain)
+                {
+                    ForgetSecondStep();
+                    AccountForm = AccountFormKind.SignIn;
+                }
                 FormMessage = e.Message;
+            }
         }
         finally
         {
@@ -591,7 +919,10 @@ public partial class MainViewModel : ObservableObject
         FormPasswordAgain = "";
         FormFirstName = "";
         FormLastName = "";
-        AccountForm = AccountFormKind.None;
+        FormCode = AppSecret = "";
+        AppPicture = null;
+        // Shown once, and only here.
+        AccountForm = RecoveryCodes.Length > 0 ? AccountFormKind.RecoveryCodes : AccountFormKind.None;
         await LoadStoreAsync();
     }
 
@@ -700,7 +1031,7 @@ public partial class MainViewModel : ObservableObject
             if (update is null)
                 return false;
 
-            LauncherStatusText = $"Updating the launcher to {update.Version}…";
+            LauncherStatusText = Texts.T("Updating the launcher to {0}…", update.Version);
             LauncherDetailText = "";
             LauncherProgressPercent = 0;
             IsLauncherProgressIndeterminate = false;
@@ -708,11 +1039,11 @@ public partial class MainViewModel : ObservableObject
             var progress = new Progress<UpdateProgress>(p =>
             {
                 LauncherProgressPercent = p.BytesTotal == 0 ? 0 : 100.0 * p.BytesDone / p.BytesTotal;
-                LauncherDetailText = $"{ByteSize.Format(p.BytesDone)} of {ByteSize.Format(p.BytesTotal)}";
+                LauncherDetailText = Texts.T("{0} of {1}", ByteSize.Format(p.BytesDone), ByteSize.Format(p.BytesTotal));
             });
             await Task.Run(() => updater.DownloadAsync(update, progress, token), token);
 
-            LauncherStatusText = "Restarting the launcher…";
+            LauncherStatusText = Texts.T("Restarting the launcher…");
             LauncherDetailText = "";
             IsLauncherProgressIndeterminate = true;
             _installAndRestart(updater);
@@ -734,6 +1065,10 @@ public partial class MainViewModel : ObservableObject
         UpdateUrl = _settings.UpdateUrl;
         DesktopNotifications = _settings.DesktopNotifications;
         Sounds = _settings.Sounds;
+        Language = Texts.Current;
+        ClosesToTheClock = _settings.StayByTheClock == true;
+        StartsWithComputer = _desktop.StartsWithComputer;
+        OnPropertyChanged(nameof(CanChooseClock));
         CanChooseUsersCanAdd = Friends is { IsLoaded: true };
         UsersCanAdd = Friends?.UsersCanAdd ?? true;
         SettingsMessage = "";
@@ -747,13 +1082,41 @@ public partial class MainViewModel : ObservableObject
         _settings.UpdateUrl = UpdateUrl.Trim();
         _settings.DesktopNotifications = DesktopNotifications;
         _settings.Sounds = Sounds;
+        if (CanChooseClock && (ClosesToTheClock || _settings.StayByTheClock is not null))
+            _settings.StayByTheClock = ClosesToTheClock;
+        var isOtherLanguage = Language.Code != Texts.Current.Code;
+        if (isOtherLanguage)
+            _settings.Language = Language.Code;
         _saveSettings();
         SettingsMessage = "";
+        if (CanStartWithComputer && _desktop.StartsWithComputer != StartsWithComputer)
+        {
+            try
+            {
+                _desktop.StartsWithComputer = StartsWithComputer;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                LauncherLog.Write("Starting with the computer could not be changed", e);
+                SettingsMessage = Texts.T("Starting with the computer could not be changed.");
+                return;
+            }
+        }
         if (CanChooseUsersCanAdd && Friends is { IsLoaded: true } friends && friends.UsersCanAdd != UsersCanAdd
             && !await friends.SaveUsersCanAddAsync(UsersCanAdd))
         {
             // The rest is saved. The panel stays open, so the player sees this is not and can try again.
             SettingsMessage = friends.Message;
+            return;
+        }
+        if (isOtherLanguage)
+        {
+            if (Restart is not null && Games.All(game => game.State is not (GameState.Working or GameState.Running)))
+            {
+                Restart();
+                return;
+            }
+            SettingsMessage = Texts.T("The launcher speaks {0} the next time it opens.", Language.Name);
             return;
         }
         IsSettingsOpen = false;
@@ -771,4 +1134,10 @@ public enum AccountFormKind
     Reset,
     /// <summary>The mail has been asked for.</summary>
     ResetSent,
+    /// <summary>The password was right, and a code from the authenticator app is missing.</summary>
+    SecondStep,
+    /// <summary>The same, with an app that is not connected yet.</summary>
+    ConnectApp,
+    /// <summary>Signed in, and shown what signs in without the phone.</summary>
+    RecoveryCodes,
 }

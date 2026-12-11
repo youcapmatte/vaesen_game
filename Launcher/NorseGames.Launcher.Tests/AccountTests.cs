@@ -52,6 +52,13 @@ public sealed class FakeSignInService : IDisposable
     public List<string> ResetRequests { get; } = [];
     /// <summary>The error code the token endpoint answers a password with instead of tokens ("too_many_attempts").</summary>
     public string? PasswordGrantError { get; set; }
+    /// <summary>Elsa's account asks for a code as well: "none" until an app is connected, then "app". Null is off.</summary>
+    public string? SecondStep { get; set; }
+    public const string AppCode = "246810";
+    public const string RecoveryCode = "RECOVER2WITHTHIS24CHARSX";
+    /// <summary>The password was given too long ago.</summary>
+    public bool TicketExpired { get; set; }
+
     public HashSet<string> ValidRefreshTokens { get; } = [];
     public List<string> Revoked { get; } = [];
 
@@ -160,8 +167,24 @@ public sealed class FakeSignInService : IDisposable
                 else if (form.GetValueOrDefault("client_id") != ClientId || form.GetValueOrDefault("realm") != "Username-Password-Authentication"
                     || user is null || user.Password != form.GetValueOrDefault("password"))
                     await WriteAsync(context, 403, """{"error":"invalid_grant","error_description":"Wrong email or password."}""");
+                else if (SecondStep is not null)
+                    await WriteAsync(context, 403, """{"error":"mfa_required","error_description":"Multifactor authentication required","mfa_token":"ticket-1"}""");
                 else
                     await WriteAsync(context, 200, Tokens(nonce: null, user));
+            }
+            else if (form.GetValueOrDefault("grant_type") is "http://auth0.com/oauth/grant-type/mfa-otp" or "http://auth0.com/oauth/grant-type/mfa-recovery-code")
+            {
+                if (TicketExpired || form.GetValueOrDefault("mfa_token") != "ticket-1")
+                    await WriteAsync(context, 401, """{"error":"expired_token","error_description":"mfa_token is expired"}""");
+                else if (form.GetValueOrDefault("recovery_code") == RecoveryCode)
+                    await WriteAsync(context, 200, Tokens(nonce: null)[..^1] + ""","recovery_code":"THENEXT24CHARACTERSTOKEEP"}""");
+                else if (form.GetValueOrDefault("otp") == AppCode)
+                {
+                    SecondStep = "app";
+                    await WriteAsync(context, 200, Tokens(nonce: null));
+                }
+                else
+                    await WriteAsync(context, 403, """{"error":"invalid_grant","error_description":"Invalid otp_code."}""");
             }
             else if (form.GetValueOrDefault("grant_type") == "refresh_token" && ValidRefreshTokens.Remove(form.GetValueOrDefault("refresh_token") ?? ""))
             {
@@ -171,6 +194,20 @@ public sealed class FakeSignInService : IDisposable
             {
                 await WriteAsync(context, 403, """{"error":"invalid_grant","error_description":"Unknown or invalid refresh token."}""");
             }
+        }
+        else if (path is "/mfa/authenticators" or "/mfa/associate" && (TicketExpired || context.Request.Headers["Authorization"] != "Bearer ticket-1"))
+        {
+            await WriteAsync(context, 401, """{"error":"expired_token"}""");
+        }
+        else if (path == "/mfa/authenticators")
+        {
+            await WriteAsync(context, 200, SecondStep == "app"
+                ? """[{"id":"recovery-code|1","authenticator_type":"recovery-code","active":true},{"id":"totp|1","authenticator_type":"otp","active":true}]"""
+                : "[]");
+        }
+        else if (path == "/mfa/associate")
+        {
+            await WriteAsync(context, 200, $$"""{"authenticator_type":"otp","secret":"EN2XKIKPKNBGQYLKJZ2WY4TG","barcode_uri":"otpauth://totp/Norse%20Games:elsa?secret=EN2XKIKPKNBGQYLKJZ2WY4TG&issuer=Norse%20Games","recovery_codes":["{{RecoveryCode}}"]}""");
         }
         else if (path == "/dbconnections/signup")
         {

@@ -1,0 +1,20 @@
+<!-- What is new in the selected game, in short. -->
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:NorseGames.Launcher"
+             x:Class="NorseGames.Launcher.NewsCard" x:DataType="vm:NewsViewModel">
+  <Border Background="#B30A0E0D" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+    <StackPanel>
+      <Border Height="124" CornerRadius="7,7,0,0" ClipToBounds="True">
+        <Image Source="{Binding Latest.Picture}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" />
+      </Border>
+      <StackPanel Margin="16,11,16,12" Spacing="4">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="{vm:T 'WHAT\'S NEW'}" Foreground="{StaticResource Amber}" FontSize="11" LetterSpacing="2" />
+          <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Latest.VersionOnly}" FontSize="11" />
+        </Grid>
+        <TextBlock x:Name="NewsTitle" Text="{Binding Latest.Title}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+        <TextBlock x:Name="NewsSummary" Classes="muted" Text="{Binding Latest.Summary}" FontSize="12.5" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" />
+        <Button x:Name="ReadMoreButton" Classes="link" Content="{vm:T 'Read more'}" Margin="0,3,0,0" Command="{Binding OpenCommand}" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

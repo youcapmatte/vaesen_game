@@ -22,6 +22,9 @@ public sealed record GameDefinition
         init;
     }
 
+    /// <summary>The name of the folder the game keeps its logs and crashes under, for problem reports. Empty: it has none.</summary>
+    public string SavedAs { get; init; } = "";
+
     /// <summary>Unreal platform names (Win64, Mac, Linux) the game exists for. Empty means all.</summary>
     public List<string> Platforms { get; init; } = [];
     /// <summary>Lower comes first in the launcher's list.</summary>
@@ -33,7 +36,7 @@ public sealed record GameDefinition
 
     public bool Equals(GameDefinition? other) =>
         other is not null && Id == other.Id && Name == other.Name && Tagline == other.Tagline && HostPath == other.HostPath
-        && SortOrder == other.SortOrder && Visible == other.Visible && ComingSoon == other.ComingSoon && Platforms.SequenceEqual(other.Platforms);
+        && SortOrder == other.SortOrder && Visible == other.Visible && ComingSoon == other.ComingSoon && SavedAs == other.SavedAs && Platforms.SequenceEqual(other.Platforms);
 
     public override int GetHashCode() => HashCode.Combine(Id, Name, HostPath);
 }
@@ -91,6 +94,8 @@ public sealed record GameCatalog
             // Ids become folder names and setting keys; host paths become part of an address.
             if (game.Id.Any(c => !(char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-')))
                 throw new InvalidDataException($"The game id '{game.Id}' may only have lowercase letters, digits and '-'.");
+            if (game.SavedAs is null || game.SavedAs.Any(c => !char.IsAsciiLetterOrDigit(c)))
+                throw new InvalidDataException($"The folder '{game.Id}' saves under may only have letters and digits.");
             if (game.HostPath.Contains("..") || game.HostPath.Contains('\\') || game.HostPath.StartsWith('/') || game.HostPath.EndsWith('/'))
                 throw new InvalidDataException($"The host path of '{game.Id}' is not a plain folder path.");
         }

@@ -9,6 +9,14 @@ public sealed class GameSettings
     public string InstallDirectory { get; set; } = "";
     /// <summary>Extra command line for the game.</summary>
     public string LaunchArguments { get; set; } = "";
+    /// <summary>How long the player has played, in seconds, counted by the launcher on this computer.</summary>
+    public long PlayedSeconds { get; set; }
+    /// <summary>When the player last stopped playing.</summary>
+    public DateTimeOffset? LastPlayed { get; set; }
+    /// <summary>Play the test version where there is one, instead of what everyone has.</summary>
+    public bool TestVersion { get; set; }
+    /// <summary>Download a coming update before it is out.</summary>
+    public bool DownloadAhead { get; set; } = true;
 }
 
 /// <summary>What the player can change, kept in the user's application-data folder.</summary>
@@ -36,6 +44,13 @@ public sealed class LauncherSettings
     public bool DesktopNotifications { get; set; } = true;
     /// <summary>A pop for a message and a bell for a notification.</summary>
     public bool Sounds { get; set; } = true;
+    /// <summary>A <see cref="Core.Language.Code"/>, or empty for the computer's language.</summary>
+    public string Language { get; set; } = "";
+    /// <summary>
+    /// Closing the window leaves the launcher by the clock, so that messages still arrive. Null until the player has
+    /// been asked.
+    /// </summary>
+    public bool? StayByTheClock { get; set; }
     /// <summary>By <see cref="GameDefinition.Id"/>.</summary>
     public Dictionary<string, GameSettings> Games { get; set; } = [];
 
@@ -52,6 +67,12 @@ public sealed class LauncherSettings
             Games[game.Id] = settings = new GameSettings();
         return settings;
     }
+
+    /// <summary>The channel of the test versions, beside the one everyone plays.</summary>
+    public const string TestChannel = "test";
+
+    /// <summary>The channel the game's builds come from.</summary>
+    public string ChannelFor(GameDefinition game) => For(game).TestVersion ? TestChannel : Channel;
 
     /// <summary>Where the game is or will be installed.</summary>
     public string InstallDirectoryFor(GameDefinition game)

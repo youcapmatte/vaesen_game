@@ -9,7 +9,7 @@ public static class GameProcess
     {
         var executable = install.Resolve(manifest.Executable);
         if (!File.Exists(executable))
-            throw new FileNotFoundException("The game executable is missing. Use Verify files to repair the installation.", executable);
+            throw new FileNotFoundException(Texts.T("The game executable is missing. Use Verify files to repair the installation."), executable);
 
         var start = new ProcessStartInfo
         {
@@ -18,6 +18,6 @@ public static class GameProcess
             Arguments = $"{manifest.Arguments} {extraArguments}".Trim(),
             UseShellExecute = false,
         };
-        return Process.Start(start) ?? throw new InvalidOperationException("The game did not start.");
+        return Process.Start(start) ?? throw new InvalidOperationException(Texts.T("The game did not start."));
     }
 }

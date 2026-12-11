@@ -7,6 +7,7 @@
       "name": "Vaesen",
       "tagline": "Mysteries of the mythic North",
       "hostPath": "",
+      "savedAs": "VaesenGame",
       "platforms": [ "Win64", "Linux", "Mac" ],
       "sortOrder": 1,
       "visible": true

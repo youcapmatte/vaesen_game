@@ -37,10 +37,11 @@ public partial class GameViewModel(
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PrimaryText), nameof(IsWorking), nameof(ListStatusText))]
-    [NotifyCanExecuteChangedFor(nameof(PrimaryCommand), nameof(VerifyCommand), nameof(CheckCommand), nameof(SaveSettingsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PrimaryCommand), nameof(VerifyCommand), nameof(CheckCommand), nameof(SaveSettingsCommand), nameof(AskUninstallCommand),
+        nameof(UninstallCommand), nameof(CreateShortcutCommand))]
     private GameState _state = GameState.Checking;
 
-    [ObservableProperty] private string _statusText = "Checking for updates…";
+    [ObservableProperty] private string _statusText = Texts.T("Checking for updates…");
     [ObservableProperty] private string _detailText = "";
     [ObservableProperty] private double _progressPercent;
     [ObservableProperty] private bool _isProgressVisible;
@@ -51,7 +52,7 @@ public partial class GameViewModel(
     [NotifyCanExecuteChangedFor(nameof(PrimaryCommand))]
     private bool _mayPlay;
 
-    /// <summary>The player's yearly subscription, at the top of the page: "Active" or "Payment needed". Empty without one.</summary>
+    /// <summary>The player's yearly subscription, at the top of the page: Texts.T("Active") or Texts.T("Payment needed"). Empty without one.</summary>
     [ObservableProperty] private string _subscriptionText = "";
     [ObservableProperty] private bool _isSubscriptionActive;
 
@@ -61,8 +62,30 @@ public partial class GameViewModel(
     [ObservableProperty] private bool _isSettingsOpen;
     [ObservableProperty] private string _installDirectory = settings.InstallDirectoryFor(game);
     [ObservableProperty] private string _launchArguments = settings.For(game).LaunchArguments;
+    [ObservableProperty] private bool _testVersion = settings.For(game).TestVersion;
+    [ObservableProperty] private bool _downloadAhead = settings.For(game).DownloadAhead;
+    /// <summary>There is a test version to choose.</summary>
+    [ObservableProperty] private bool _hasTestVersion = settings.For(game).TestVersion;
+
+    /// <summary>"Played for 12 hours, last yesterday", or empty.</summary>
+    [ObservableProperty] private string _playedText = DescribePlayed(settings.For(game));
+    /// <summary>About the version that is coming, or empty.</summary>
+    [ObservableProperty] private string _aheadText = "";
+    /// <summary>What came of something in the options.</summary>
+    [ObservableProperty] private string _optionsMessage = "";
+    /// <summary>The player is asked whether they mean it.</summary>
+    [ObservableProperty] private bool _isUninstallAsked;
+
+    /// <summary>How often the time played is kept while the game runs, for a launcher that does not live to see it end.</summary>
+    public TimeSpan PlayedSaveInterval { get; init; } = TimeSpan.FromMinutes(5);
 
     public GameDefinition Game => game;
+
+    /// <summary>What is new in the game. Set by the launcher.</summary>
+    public NewsViewModel? News { get; init; }
+
+    /// <summary>Where shortcuts go. Set by the launcher.</summary>
+    public IDesktop Desktop { get; init; } = new NoDesktop();
 
     /// <summary>What the store sells for this game, as it stands for the signed-in player. Empty when nobody is signed in.</summary>
     public System.Collections.ObjectModel.ObservableCollection<StoreItemViewModel> StoreItems { get; } = [];
@@ -101,17 +124,17 @@ public partial class GameViewModel(
         ArrangeShelves(_ => true);
         var subscription = ShopSubscriptions.FirstOrDefault();
         IsSubscriptionActive = subscription is { IsSubscriptionActive: true };
-        SubscriptionText = IsSubscriptionActive ? "Active" : subscription is { IsPaymentNeeded: true } ? "Payment needed" : "";
+        SubscriptionText = IsSubscriptionActive ? Texts.T("Active") : subscription is { IsPaymentNeeded: true } ? Texts.T("Payment needed") : "";
         HasStoreItems = StoreItems.Count > 0;
         ShopAddOnsTitle = ShopAddOns.FirstOrDefault()?.Product.Kind is not { Length: > 0 } kind ? ""
-            : (kind.EndsWith('y') ? kind[..^1] + "ies" : kind + "s").ToUpperInvariant();
+            : Texts.Capitals(Texts.T(Plural(kind)));
         HasStoreItemsForSale = StoreItems.Any(item => !item.IsComingSoon);
 
         var toAdd = ShopAddOns.Count(item => !item.IsOwned);
-        ShopPrompt = HasStoreItems && !HasStoreItemsForSale ? "See what is coming to " + game.Name + "."
-            : ShopGames.FirstOrDefault(item => !item.IsOwned) is { } unowned ? unowned.Name + " is not in your library yet."
-            : toAdd == 1 ? "1 more mystery to play."
-            : toAdd > 1 ? toAdd + " more mysteries to play."
+        ShopPrompt = HasStoreItems && !HasStoreItemsForSale ? Texts.T("See what is coming to {0}.", game.Name)
+            : ShopGames.FirstOrDefault(item => !item.IsOwned) is { } unowned ? Texts.T("{0} is not in your library yet.", unowned.Name)
+            : toAdd == 1 ? Texts.T("1 more mystery to play.")
+            : toAdd > 1 ? Texts.T("{0} more mysteries to play.", toAdd)
             : "";
     }
 
@@ -128,8 +151,11 @@ public partial class GameViewModel(
     public string Name => game.Name;
     /// <summary>The name as the page's headline sets it.</summary>
     public string Title { get; } = game.Name.ToUpperInvariant();
-    public string Tagline => game.Tagline;
-    public string SettingsTitle { get; } = game.Name + " options";
+    public string Tagline => Texts.T(game.Tagline);
+    public string SettingsTitle { get; } = Texts.T("{0} options", game.Name);
+
+    /// <summary>"0.9.0", or empty when the game is not installed.</summary>
+    public string InstalledVersion => _installed?.Version ?? "";
 
     /// <summary>The first letter of the name, for a game without a picture.</summary>
     public string Monogram { get; } = game.Name.Length == 0 ? "" : game.Name[..1].ToUpperInvariant();
@@ -141,24 +167,24 @@ public partial class GameViewModel(
 
     public string PrimaryText => State switch
     {
-        GameState.NotInstalled => "Install",
-        GameState.UpdateAvailable => "Update",
-        GameState.Running => "Playing",
-        GameState.Failed => "Retry",
-        GameState.ComingSoon => "Coming soon",
-        _ => "Play",
+        GameState.NotInstalled => Texts.T("Install"),
+        GameState.UpdateAvailable => Texts.T("Update"),
+        GameState.Running => Texts.T("Playing"),
+        GameState.Failed => Texts.T("Retry"),
+        GameState.ComingSoon => Texts.T("Coming soon"),
+        _ => Texts.T("Play"),
     };
 
     /// <summary>The line under the game's name in the list of games.</summary>
     public string ListStatusText => State switch
     {
-        GameState.Checking => "Checking…",
-        GameState.NotInstalled or GameState.NotConfigured => "Not installed",
-        GameState.UpdateAvailable => "Update available",
-        GameState.Working => "Updating…",
-        GameState.Running => "Playing",
-        GameState.ComingSoon => "Coming soon",
-        _ => _installed is null ? "Not installed" : InstalledVersionText,
+        GameState.Checking => Texts.T("Checking…"),
+        GameState.NotInstalled or GameState.NotConfigured => Texts.T("Not installed"),
+        GameState.UpdateAvailable => Texts.T("Update available"),
+        GameState.Working => Texts.T("Updating…"),
+        GameState.Running => Texts.T("Playing"),
+        GameState.ComingSoon => Texts.T("Coming soon"),
+        _ => _installed is null ? Texts.T("Not installed") : InstalledVersionText,
     };
 
     public bool IsIdle => State is not (GameState.Checking or GameState.Working or GameState.Running);
@@ -166,7 +192,7 @@ public partial class GameViewModel(
     private GameInstallation Installation => new(settings.InstallDirectoryFor(game));
 
     private GameUpdater CreateUpdater() =>
-        new(UpdateSource.Create(settings.EffectiveUpdateUrl), game, Installation, settings.Channel, GamePlatform.Current);
+        new(UpdateSource.Create(settings.EffectiveUpdateUrl), game, Installation, settings.ChannelFor(game), GamePlatform.Current);
 
     private static Bitmap? LoadIcon(GameDefinition game)
     {
@@ -189,28 +215,29 @@ public partial class GameViewModel(
     {
         if (game.ComingSoon)
         {
-            Show(GameState.ComingSoon, "Coming soon", $"{game.Name} is not out yet. You will be able to install it here.");
+            Show(GameState.ComingSoon, Texts.T("Coming soon"), Texts.T("{0} is not out yet. You will be able to install it here.", game.Name));
             return;
         }
 
         State = GameState.Checking;
-        StatusText = "Checking for updates…";
+        StatusText = Texts.T("Checking for updates…");
         DetailText = "";
         IsProgressVisible = false;
+        RefreshPlayed();
 
         await RefreshMayPlayAsync();
 
         _check = null;
         _installed = Installation.LoadManifest();
-        InstalledVersionText = _installed is null ? "Not installed" : "Version " + _installed.Version;
+        InstalledVersionText = _installed is null ? Texts.T("Not installed") : Texts.T("Version {0}", _installed.Version);
 
         var url = settings.EffectiveUpdateUrl;
         if (url.Length == 0)
         {
             if (_installed is null)
-                Show(GameState.NotConfigured, "No update server is set", "Enter the update address under Settings.");
+                Show(GameState.NotConfigured, Texts.T("No update server is set"), Texts.T("Enter the update address under Settings."));
             else
-                Show(GameState.Ready, "Ready to play", "No update server is set, so updates are not checked.");
+                Show(GameState.Ready, Texts.T("Ready to play"), Texts.T("No update server is set, so updates are not checked."));
             return;
         }
 
@@ -221,28 +248,36 @@ public partial class GameViewModel(
             switch (_check.State)
             {
                 case InstallState.NotInstalled:
-                    Show(GameState.NotInstalled, $"Version {_check.Remote.Version} is ready to install",
-                        $"{ByteSize.Format(_check.DownloadSize)} download");
+                    Show(GameState.NotInstalled, Texts.T("Version {0} is ready to install", _check.Remote.Version),
+                        Texts.T("{0} download", ByteSize.Format(_check.DownloadSize)));
                     break;
                 case InstallState.UpdateAvailable:
-                    Show(GameState.UpdateAvailable, $"Update to version {_check.Remote.Version} available",
-                        $"{ByteSize.Format(_check.DownloadSize)} download");
+                    Show(GameState.UpdateAvailable, Texts.T("Update to version {0} available", _check.Remote.Version),
+                        Texts.T("{0} download", ByteSize.Format(_check.DownloadSize)));
                     break;
                 default:
-                    Show(GameState.Ready, "Ready to play", "The game is up to date.");
+                    Show(GameState.Ready, Texts.T("Ready to play"), Texts.T("The game is up to date."));
+                    _ = FetchAheadAsync();
                     break;
             }
+        }
+        catch (BuildNotPublishedException) when (settings.For(game).TestVersion)
+        {
+            // There is no test version any more: back to what everyone plays.
+            settings.For(game).TestVersion = TestVersion = HasTestVersion = false;
+            TrySaveSettings();
+            await RefreshAsync();
         }
         catch (Exception e) when (e is HttpRequestException or IOException or InvalidDataException
                                       or BuildNotPublishedException or UriFormatException or System.Text.Json.JsonException)
         {
             var reason = e is BuildNotPublishedException or InvalidDataException
                 ? e.Message
-                : "The update server could not be reached.";
+                : Texts.T("The update server could not be reached.");
             if (_installed is null)
-                Show(GameState.Failed, "Could not check for updates", reason);
+                Show(GameState.Failed, Texts.T("Could not check for updates"), reason);
             else
-                Show(GameState.Ready, "Ready to play", reason + " You can play the installed version.");
+                Show(GameState.Ready, Texts.T("Ready to play"), Texts.T("{0} You can play the installed version.", reason));
         }
     }
 
@@ -301,7 +336,183 @@ public partial class GameViewModel(
     private void Cancel() => _work?.Cancel();
 
     [RelayCommand]
-    private void ToggleSettings() => IsSettingsOpen = !IsSettingsOpen;
+    private void ToggleSettings()
+    {
+        IsSettingsOpen = !IsSettingsOpen;
+        IsUninstallAsked = false;
+        OptionsMessage = "";
+        if (!IsSettingsOpen)
+            return;
+        InstallDirectory = settings.InstallDirectoryFor(game);
+        LaunchArguments = settings.For(game).LaunchArguments;
+        TestVersion = settings.For(game).TestVersion;
+        DownloadAhead = settings.For(game).DownloadAhead;
+        _ = LookForTestVersionAsync();
+    }
+
+    /// <summary>The choice of a test version is only there while there is one.</summary>
+    private async Task LookForTestVersionAsync()
+    {
+        if (settings.For(game).TestVersion || game.ComingSoon)
+            return;
+        try
+        {
+            var source = UpdateSource.Create(settings.EffectiveUpdateUrl);
+            await Task.Run(() => source.GetManifestAsync(game, LauncherSettings.TestChannel, GamePlatform.Current, CancellationToken.None));
+            HasTestVersion = true;
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException or InvalidDataException or BuildNotPublishedException
+                                      or UriFormatException or System.Text.Json.JsonException)
+        {
+            HasTestVersion = false;
+        }
+    }
+
+    private bool CanUninstall() => IsIdle && _installed is not null;
+
+    [RelayCommand(CanExecute = nameof(CanUninstall))]
+    private void AskUninstall() => IsUninstallAsked = true;
+
+    [RelayCommand]
+    private void KeepInstalled() => IsUninstallAsked = false;
+
+    /// <summary>Takes the game off this computer. The account, its characters and what is bought are not touched by that.</summary>
+    [RelayCommand(CanExecute = nameof(CanUninstall))]
+    private async Task UninstallAsync()
+    {
+        IsUninstallAsked = false;
+        await StopFetchingAheadAsync();
+        State = GameState.Working;
+        StatusText = Texts.T("Uninstalling…");
+        DetailText = "";
+        IsSettingsOpen = false;
+        IsProgressIndeterminate = IsProgressVisible = true;
+        string? problem = null;
+        try
+        {
+            var installation = Installation;
+            await Task.Run(installation.Uninstall);
+            Desktop.RemoveShortcut(game);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException
+                                      or System.Runtime.InteropServices.COMException)
+        {
+            LauncherLog.Write($"Uninstalling {game.Id} failed", e);
+            problem = e.Message;
+        }
+        await RefreshAsync();
+        if (problem is not null)
+            DetailText = Texts.T("Not everything could be removed: {0}", problem);
+    }
+
+    private bool CanCreateShortcut() => Desktop.CanMakeShortcuts && _installed is not null;
+
+    [RelayCommand(CanExecute = nameof(CanCreateShortcut))]
+    private void CreateShortcut()
+    {
+        if (_installed is null)
+            return;
+        try
+        {
+            Desktop.CreateShortcut(game, Installation.Resolve(_installed.Executable));
+            OptionsMessage = Texts.T("{0} is on your desktop now.", game.Name);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or System.Runtime.InteropServices.COMException)
+        {
+            LauncherLog.Write("A shortcut could not be made", e);
+            OptionsMessage = Texts.T("The shortcut could not be made.");
+        }
+    }
+
+    private CancellationTokenSource? _ahead;
+    private Task _fetchingAhead = Task.CompletedTask;
+
+    /// <summary>Downloads a version that comes out later, while the game can still be played as it is.</summary>
+    private Task FetchAheadAsync()
+    {
+        if (!_fetchingAhead.IsCompleted)
+            return _fetchingAhead;
+        return _fetchingAhead = FetchAsync();
+
+        async Task FetchAsync()
+        {
+            AheadText = "";
+            using var work = _ahead = new CancellationTokenSource();
+            var token = work.Token;
+            try
+            {
+                var updater = CreateUpdater();
+                if (await Task.Run(() => updater.FindUpcomingAsync(token), token) is not { } upcoming)
+                    return;
+                var comesOut = upcoming.ReleaseAt.ToLocalTime().ToString("d MMMM HH:mm", Texts.Culture);
+                if (!settings.For(game).DownloadAhead)
+                {
+                    AheadText = Texts.T("Version {0} comes out {1}.", upcoming.Version, comesOut);
+                    return;
+                }
+                var progress = new Progress<UpdateProgress>(p =>
+                {
+                    if (!token.IsCancellationRequested && p.BytesTotal > 0 && p.BytesDone < p.BytesTotal)
+                        AheadText = Texts.T("Version {0} comes out {1}. Downloading it already: {2} of {3}", upcoming.Version, comesOut,
+                            ByteSize.Format(p.BytesDone), ByteSize.Format(p.BytesTotal));
+                });
+                await Task.Run(() => updater.FetchAheadAsync(upcoming, progress, token), token);
+                // After the last report of the progress.
+                await Task.Delay(50, token);
+                AheadText = Texts.T("Version {0} comes out {1} and is downloaded already.", upcoming.Version, comesOut);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception e) when (e is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException
+                                          or System.Text.Json.JsonException or UriFormatException)
+            {
+                // It comes with the update instead, or at the next look.
+                LauncherLog.Write($"Downloading the next {game.Id} ahead stopped", e);
+                AheadText = "";
+            }
+            finally
+            {
+                _ahead = null;
+            }
+        }
+    }
+
+    private async Task StopFetchingAheadAsync()
+    {
+        _ahead?.Cancel();
+        await _fetchingAhead;
+        AheadText = "";
+    }
+
+    private void TrySaveSettings()
+    {
+        try
+        {
+            saveSettings();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            LauncherLog.Write("The settings could not be saved", e);
+        }
+    }
+
+    private static string DescribePlayed(GameSettings own)
+    {
+        if (own.LastPlayed is not { } last)
+            return "";
+        var time = TimeSpan.FromSeconds(own.PlayedSeconds);
+        var played = time < TimeSpan.FromMinutes(1) ? Texts.T("less than a minute")
+            : time < TimeSpan.FromHours(1) ? (time.Minutes == 1 ? Texts.T("1 minute") : Texts.T("{0} minutes", time.Minutes))
+            : time < TimeSpan.FromHours(2) ? Texts.T("1 hour")
+            : Texts.T("{0} hours", (int)time.TotalHours);
+        return Texts.T("Played for {0}, last {1}", played, FriendViewModel.Ago(DateTimeOffset.UtcNow - last));
+    }
+
+    private static string Plural(string kind) => kind.EndsWith('y') ? kind[..^1] + "ies" : kind + "s";
+
+    /// <summary>The words about when it was last played are about now.</summary>
+    internal void RefreshPlayed() => PlayedText = DescribePlayed(settings.For(game));
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private async Task SaveSettingsAsync()
@@ -311,9 +522,12 @@ public partial class GameViewModel(
         var chosen = InstallDirectory.Trim();
         own.InstallDirectory = chosen.Length == 0 || PathsEqual(chosen, LauncherSettings.DefaultInstallDirectory(game)) ? "" : chosen;
         own.LaunchArguments = LaunchArguments.Trim();
+        own.TestVersion = TestVersion;
+        own.DownloadAhead = DownloadAhead;
         InstallDirectory = settings.InstallDirectoryFor(game);
         saveSettings();
         IsSettingsOpen = false;
+        await StopFetchingAheadAsync();
         await RefreshAsync();
     }
 
@@ -335,6 +549,7 @@ public partial class GameViewModel(
         if (_check is null)
             return;
         var remote = _check.Remote;
+        await StopFetchingAheadAsync();
         var updater = CreateUpdater();
 
         _work = new CancellationTokenSource();
@@ -343,7 +558,7 @@ public partial class GameViewModel(
         var progress = new Progress<UpdateProgress>(p => ShowProgress(p, speed));
 
         State = GameState.Working;
-        StatusText = verifyAll ? "Verifying files…" : "Preparing…";
+        StatusText = verifyAll ? Texts.T("Verifying files…") : Texts.T("Preparing…");
         DetailText = "";
         ProgressPercent = 0;
         IsProgressIndeterminate = true;
@@ -356,13 +571,13 @@ public partial class GameViewModel(
         catch (OperationCanceledException)
         {
             await RefreshAsync();
-            DetailText = "Paused. What was downloaded is kept.";
+            DetailText = Texts.T("Paused. What was downloaded is kept.");
         }
         catch (Exception e) when (e is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException)
         {
             IsProgressVisible = false;
-            Show(GameState.Failed, verifyAll ? "Verifying failed" : "The update failed",
-                e is HttpRequestException ? "The update server could not be reached. What was downloaded is kept." : e.Message);
+            Show(GameState.Failed, verifyAll ? Texts.T("Verifying failed") : Texts.T("The update failed"),
+                e is HttpRequestException ? Texts.T("The update server could not be reached. What was downloaded is kept.") : e.Message);
         }
         finally
         {
@@ -380,42 +595,95 @@ public partial class GameViewModel(
         switch (p.Phase)
         {
             case UpdatePhase.Checking:
-                StatusText = "Checking files…";
-                DetailText = p.BytesTotal == 0 ? "" : $"{ByteSize.Format(p.BytesDone)} of {ByteSize.Format(p.BytesTotal)}";
+                StatusText = Texts.T("Checking files…");
+                DetailText = p.BytesTotal == 0 ? "" : Texts.T("{0} of {1}", ByteSize.Format(p.BytesDone), ByteSize.Format(p.BytesTotal));
                 break;
             case UpdatePhase.Downloading:
-                StatusText = "Downloading…";
+                StatusText = Texts.T("Downloading…");
                 var rate = speed.Sample(p.BytesDone);
                 DetailText = p.BytesTotal == 0
                     ? ""
-                    : $"{ByteSize.Format(p.BytesDone)} of {ByteSize.Format(p.BytesTotal)}" + (rate > 0 ? $"  ·  {ByteSize.Format(rate)}/s" : "");
+                    : Texts.T("{0} of {1}", ByteSize.Format(p.BytesDone), ByteSize.Format(p.BytesTotal)) + (rate > 0 ? $"  ·  {ByteSize.Format(rate)}/s" : "");
                 break;
             default:
-                StatusText = "Finishing…";
+                StatusText = Texts.T("Finishing…");
                 DetailText = "";
                 break;
         }
     }
 
-    private async Task PlayAsync()
+    /// <summary>Starts the game at a friend's side. Gives why that cannot be done, or null.</summary>
+    public async Task<string?> JoinAsync(string friendAccountId)
+    {
+        // It becomes part of a command line.
+        if (friendAccountId.Length is 0 or > 100 || friendAccountId.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_')))
+            return Texts.T("That could not be done right now.");
+        if (State == GameState.Checking)
+            await RefreshAsync();
+        switch (State)
+        {
+            case GameState.Ready when MayPlay:
+                _ = PlayAsync(friendAccountId);
+                return State == GameState.Failed ? DetailText : null;
+            case GameState.Running:
+                return Texts.T("Close {0} first. It then starts where your friend is.", game.Name);
+            case GameState.Working or GameState.UpdateAvailable:
+                return Texts.T("Update {0} first, then join your friend.", game.Name);
+            default:
+                return Texts.T("Install {0} first, then join your friend.", game.Name);
+        }
+    }
+
+    private async Task PlayAsync(string? joinFriend = null)
     {
         if (_installed is null)
             return;
+        // The game gets the whole line to itself.
+        await StopFetchingAheadAsync();
         Process process;
         try
         {
-            process = GameProcess.Start(Installation, _installed, settings.For(game).LaunchArguments);
+            process = GameProcess.Start(Installation, _installed, (settings.For(game).LaunchArguments + (joinFriend is null ? "" : " -JoinFriend=" + joinFriend)).Trim());
         }
         catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException or InvalidDataException)
         {
-            Show(GameState.Failed, "The game could not be started", e.Message);
+            LauncherLog.Write($"{game.Id} {_installed.Version} could not be started", e);
+            Show(GameState.Failed, Texts.T("The game could not be started"), e.Message);
             return;
         }
 
-        Show(GameState.Running, "The game is running", "");
+        Show(GameState.Running, Texts.T("The game is running"), "");
+        LauncherLog.Write($"{game.Id} {_installed.Version} started");
         using (process)
-            await process.WaitForExitAsync();
+        {
+            var ended = process.WaitForExitAsync();
+            var clock = Stopwatch.StartNew();
+            while (!ended.IsCompleted)
+            {
+                await Task.WhenAny(ended, Task.Delay(PlayedSaveInterval));
+                var own = settings.For(game);
+                // A computer that slept through it did not play: no more than the interval and a bit is counted at once.
+                own.PlayedSeconds += (long)Math.Round(Math.Min(clock.Elapsed.TotalSeconds, PlayedSaveInterval.TotalSeconds * 1.2));
+                own.LastPlayed = DateTimeOffset.UtcNow;
+                clock.Restart();
+                TrySaveSettings();
+            }
+            LauncherLog.Write($"{game.Id} ended with code {ExitCode(process)}");
+        }
+        RefreshPlayed();
         await RefreshAsync();
+    }
+
+    private static string ExitCode(Process process)
+    {
+        try
+        {
+            return process.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        catch (InvalidOperationException)
+        {
+            return "unknown";
+        }
     }
 
     /// <summary>Download speed, smoothed over the last few seconds.</summary>

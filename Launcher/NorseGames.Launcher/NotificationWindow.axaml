@@ -15,7 +15,7 @@
         <StackPanel Spacing="5">
           <TextBlock Text="NORSE GAMES" FontSize="10" LetterSpacing="3" Foreground="#D9A441" />
           <TextBlock x:Name="NoticeText" Text="{Binding Notice}" FontSize="14" FontWeight="SemiBold" Foreground="#E9E4D8" TextWrapping="Wrap" />
-          <TextBlock Text="Click to open" FontSize="12" Foreground="#9AA39C" />
+          <TextBlock Text="{vm:T 'Click to open'}" FontSize="12" Foreground="#9AA39C" />
         </StackPanel>
       </Button>
       <Button Grid.Column="1" Background="Transparent" Foreground="#9AA39C" Content="✕" Padding="10,8" VerticalAlignment="Top"

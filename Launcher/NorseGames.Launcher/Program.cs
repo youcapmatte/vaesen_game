@@ -16,7 +16,58 @@ internal static class Program
             return 0;
         if (StartInstalledLauncher(args))
             return 0;
-        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+
+        Settings = LauncherSettings.Load();
+        Texts.Use(Settings.Language);
+        var folder = Path.GetDirectoryName(LauncherSettings.DefaultPath)!;
+        LauncherLog.Open(Path.Combine(folder, "Logs"));
+        if (!TakePlace(folder, args))
+            return 0;
+        LauncherLog.Write($"Launcher {MainViewModel.LauncherVersion} opened on {ReportLogs.Computer}");
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            if (e.ExceptionObject is Exception error)
+                LauncherLog.Write("The launcher stopped: " + error);
+        };
+        try
+        {
+            return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        }
+        finally
+        {
+            GiveUpPlace();
+        }
+    }
+
+    public static LauncherSettings Settings { get; private set; } = new();
+
+    /// <summary>This launcher's place as the only one, or null when it runs without (a development build).</summary>
+    public static SingleInstance? Place { get; private set; }
+
+    public static void GiveUpPlace()
+    {
+        Place?.Dispose();
+        Place = null;
+    }
+
+    /// <summary>False when a launcher was open already: it has come to the front, and this one is not needed.</summary>
+    private static bool TakePlace(string folder, string[] args)
+    {
+        // A development build may run beside the installed launcher.
+        if (Environment.ProcessPath is not { } path || !LauncherUpdater.IsPublishedLauncher(path))
+            return true;
+        try
+        {
+            // A launcher for other servers is another launcher.
+            Place = SingleInstance.Claim(folder, Settings.EffectiveUpdateUrl + "|" + StoreSettings.FromEnvironment().ApiUrl, args, TimeSpan.FromSeconds(10));
+            return Place is not null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Two launchers are better than none.
+            LauncherLog.Write("The launcher could not see whether another is open", e);
+            return true;
+        }
     }
 
     /// <summary>

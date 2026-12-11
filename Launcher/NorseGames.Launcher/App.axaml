@@ -3,6 +3,14 @@
              x:Class="NorseGames.Launcher.App"
              Name="Norse Launcher"
              RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <FontFamily x:Key="TitleFont">Georgia, Palatino, Times New Roman, DejaVu Serif, serif</FontFamily>
+    <SolidColorBrush x:Key="Ink">#E9E4D8</SolidColorBrush>
+    <SolidColorBrush x:Key="InkMuted">#9AA39C</SolidColorBrush>
+    <SolidColorBrush x:Key="Amber">#D9A441</SolidColorBrush>
+    <SolidColorBrush x:Key="Good">#4ADE80</SolidColorBrush>
+    <SolidColorBrush x:Key="Bad">#F87171</SolidColorBrush>
+  </Application.Resources>
   <Application.Styles>
     <!-- The launcher's own accent colour. Without it the theme takes the system's, which may be red. -->
     <FluentTheme>

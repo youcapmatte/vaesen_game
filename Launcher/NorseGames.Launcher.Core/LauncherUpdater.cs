@@ -187,7 +187,8 @@ public sealed class LauncherUpdater(IUpdateSource source, Version current, strin
     /// Swaps the downloaded launcher in, starts it and ends this process. Throws, with the running launcher back in
     /// place, when the new one does not start.
     /// </summary>
-    public void InstallAndRestart()
+    /// <param name="beforeStart">Makes room for the new one, right before it starts.</param>
+    public void InstallAndRestart(IReadOnlyList<string>? arguments = null, Action? beforeStart = null)
     {
         if (!File.Exists(NewPath))
             throw new InvalidOperationException("No launcher update has been downloaded.");
@@ -212,7 +213,8 @@ public sealed class LauncherUpdater(IUpdateSource source, Version current, strin
         Apply();
         try
         {
-            using var started = Process.Start(new ProcessStartInfo(executablePath) { UseShellExecute = false });
+            beforeStart?.Invoke();
+            using var started = Process.Start(new ProcessStartInfo(executablePath, arguments ?? []) { UseShellExecute = false });
         }
         catch
         {

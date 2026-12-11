@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using NorseGames.Launcher.Core;
 
 namespace NorseGames.Launcher;
 
@@ -20,6 +21,8 @@ public partial class MainWindow : Window
             if (DataContext is MainViewModel launcher)
             {
                 launcher.PropertyChanged += OnLauncherChanged;
+                launcher.IsOutOfSight = () => !IsVisible;
+                launcher.CloseAnswered += Close;
                 launcher.Shop.Turned += () => ShopScroll.ScrollToHome();
                 if (launcher.Friends is { } friends)
                 {
@@ -62,11 +65,52 @@ public partial class MainWindow : Window
     }
 
     private bool _saidGoodbye;
+    private bool _isQuitting;
+
+    /// <summary>The window went away while the launcher stays by the clock.</summary>
+    public event Action? WentAway;
+
+    /// <summary>Closes the launcher altogether, also when its window would only go away.</summary>
+    public void Quit()
+    {
+        _isQuitting = true;
+        Close();
+    }
+
+    /// <summary>In front of everything, wherever it was.</summary>
+    public void ShowAgain()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    /// <summary>True when the window stays: gone from sight, or with a question to answer first.</summary>
+    private bool StaysOpen(WindowCloseReason reason)
+    {
+        if (_isQuitting || _saidGoodbye || reason is WindowCloseReason.OSShutdown or WindowCloseReason.ApplicationShutdown || DataContext is not MainViewModel launcher)
+            return false;
+        if (launcher.StaysByTheClock)
+        {
+            if (launcher.Friends is { } friends)
+                friends.IsWindowActive = false;
+            Hide();
+            WentAway?.Invoke();
+            return true;
+        }
+        return launcher.AskBeforeClosing();
+    }
 
     /// <summary>The window is gone at once; the launcher itself only when it has told the player's friends, which takes a moment.</summary>
     protected override async void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
+        if (!e.Cancel && StaysOpen(e.CloseReason))
+        {
+            e.Cancel = true;
+            return;
+        }
         if (e.Cancel || _saidGoodbye || e.CloseReason == WindowCloseReason.OSShutdown || DataContext is not MainViewModel { Friends.IsAvailable: true } launcher)
             return;
         e.Cancel = true;
@@ -103,7 +147,7 @@ public partial class MainWindow : Window
             return;
         await Clipboard.SetTextAsync(friends.NorseId);
         friends.IsMessageBad = false;
-        friends.Message = "Copied. Give it to a friend so they can add you.";
+        friends.Message = Texts.T("Copied. Give it to a friend so they can add you.");
     }
 
     /// <summary>A game in the list leads to its page, also the one that is selected already while the shop is open.</summary>
@@ -143,9 +187,7 @@ public partial class MainWindow : Window
             return;
         _popup = new NotificationWindow(() =>
         {
-            if (WindowState == WindowState.Minimized)
-                WindowState = WindowState.Normal;
-            Activate();
+            ShowAgain();
             friends.Notifications.OpenNoticeCommand.Execute(null);
         }) { DataContext = friends.Notifications };
         _popup.Show();
@@ -185,6 +227,7 @@ public partial class MainWindow : Window
             AccountFormKind.SignUp => FirstNameBox,
             AccountFormKind.SignIn when launcher.FormEmail.Length > 0 => PasswordBox,
             AccountFormKind.SignIn or AccountFormKind.Reset => EmailBox,
+            AccountFormKind.SecondStep or AccountFormKind.ConnectApp => SecondStepBox,
             _ => null,
         };
         if (box is not null)
@@ -197,7 +240,7 @@ public partial class MainWindow : Window
             return;
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "Choose where to install " + game.Name,
+            Title = Texts.T("Choose where to install {0}", game.Name),
             AllowMultiple = false,
         });
         var path = folders.Count > 0 ? folders[0].TryGetLocalPath() : null;

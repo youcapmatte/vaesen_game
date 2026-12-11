@@ -123,15 +123,23 @@ public sealed class LauncherInstaller(
 
     /// <summary>Writes a .lnk file. Its name is what the Start menu and Windows search show; the icon is the target's.</summary>
     [SupportedOSPlatform("windows")]
-    public static void CreateShortcut(string shortcutPath, string targetPath)
+    public static void CreateShortcut(string shortcutPath, string targetPath) =>
+        CreateShortcut(shortcutPath, targetPath, "", targetPath, "Install, update and play the games of Norse Games");
+
+    /// <param name="arguments">What the target is started with.</param>
+    /// <param name="iconPath">The file whose icon it has.</param>
+    [SupportedOSPlatform("windows")]
+    public static void CreateShortcut(string shortcutPath, string targetPath, string arguments, string iconPath, string description)
     {
         var link = (IShellLinkW)new ShellLink();
         try
         {
             link.SetPath(targetPath);
             link.SetWorkingDirectory(Path.GetDirectoryName(targetPath)!);
-            link.SetDescription("Install, update and play the games of Norse Games");
-            link.SetIconLocation(targetPath, 0);
+            link.SetDescription(description);
+            if (arguments.Length > 0)
+                link.SetArguments(arguments);
+            link.SetIconLocation(iconPath, 0);
             ((IPersistFile)link).Save(shortcutPath, true);
         }
         finally
@@ -140,6 +148,28 @@ public sealed class LauncherInstaller(
         }
         // Windows remembers icons by file name: without this, an icon pinned to the taskbar keeps the previous version's.
         SHChangeNotify(AssociationsChanged, 0, IntPtr.Zero, IntPtr.Zero);
+    }
+
+    /// <summary>The program a shortcut starts, or null when it cannot be read.</summary>
+    [SupportedOSPlatform("windows")]
+    public static string? ShortcutTarget(string shortcutPath)
+    {
+        var link = (IShellLinkW)new ShellLink();
+        try
+        {
+            ((IPersistFile)link).Load(shortcutPath, 0);
+            var path = new System.Text.StringBuilder(1024);
+            link.GetPath(path, path.Capacity, IntPtr.Zero, 0);
+            return path.Length > 0 ? path.ToString() : null;
+        }
+        catch (Exception e) when (e is COMException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+        finally
+        {
+            Marshal.FinalReleaseComObject(link);
+        }
     }
 
     private const int AssociationsChanged = 0x08000000;
@@ -154,7 +184,7 @@ public sealed class LauncherInstaller(
     [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("000214F9-0000-0000-C000-000000000046")]
     private interface IShellLinkW
     {
-        void GetPath(IntPtr file, int max, IntPtr findData, uint flags);
+        void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder file, int max, IntPtr findData, uint flags);
         void GetIDList(out IntPtr idList);
         void SetIDList(IntPtr idList);
         void GetDescription(IntPtr name, int max);

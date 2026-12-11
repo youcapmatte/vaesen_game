@@ -14,6 +14,6 @@ public static class ByteSize
             value /= 1024;
             unit++;
         }
-        return value.ToString(unit < 2 || value >= 100 ? "0" : "0.0", CultureInfo.InvariantCulture) + " " + units[unit];
+        return value.ToString(unit < 2 || value >= 100 ? "0" : "0.0", Texts.Culture) + " " + units[unit];
     }
 }

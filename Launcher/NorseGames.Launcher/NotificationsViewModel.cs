@@ -140,7 +140,7 @@ public partial class NotificationsViewModel(Func<Task> read, Func<Task> clear) :
 
 /// <summary>A row in the list. Equal to another that shows the same.</summary>
 /// <param name="isNew">Marked as new, also while the list is open and the API knows that it has been seen.</param>
-/// <param name="canAnswer">A friend request that waits for an answer.</param>
+/// <param name="canAnswer">A friend request or an invitation that waits for an answer.</param>
 /// <param name="open">Goes to what it is about.</param>
 public sealed partial class NotificationViewModel(
     FriendNotification notification, string text, bool isNew, bool canAnswer, Func<Task> open, Func<string, Task> accept, Func<string, Task> decline)
@@ -152,13 +152,19 @@ public sealed partial class NotificationViewModel(
     public bool CanAnswer => canAnswer;
     public string Initial => notification.NorseId.Length > 0 ? notification.NorseId[..1].ToUpperInvariant() : "?";
     public string Text => text;
+    public string Kind => notification.Kind;
+    private bool IsInvite => Kind == FriendNotification.GameInvite;
+    public string AcceptText => IsInvite ? Texts.T("Join") : Texts.T("Accept");
+    public string DeclineText => IsInvite ? Texts.T("No thanks") : Texts.T("Decline");
     public string TimeText { get; } = FriendViewModel.Ago(DateTimeOffset.UtcNow - notification.CreatedAt);
 
     /// <summary>What the launcher says for a notification, or null for a kind it does not know.</summary>
     internal static string? Describe(FriendNotification notification) => notification.Kind switch
     {
-        FriendNotification.FriendRequest => notification.NorseId + " wants to be your friend",
-        FriendNotification.FriendAccepted => notification.NorseId + " accepted your friend request",
+        FriendNotification.FriendRequest => Texts.T("{0} wants to be your friend", notification.NorseId),
+        FriendNotification.FriendAccepted => Texts.T("{0} accepted your friend request", notification.NorseId),
+        FriendNotification.GameInvite => Texts.T("{0} asks you to join their game", notification.NorseId),
+        FriendNotification.Gift => Texts.T("{0} has given you something. It is in your library.", notification.NorseId),
         _ => null,
     };
 

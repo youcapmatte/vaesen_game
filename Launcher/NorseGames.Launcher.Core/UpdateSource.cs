@@ -40,6 +40,10 @@ public static class UpdateSource
             : $"{folder}{channel}/{platform}/versions/{version}/manifest.json";
     }
 
+    /// <summary>Says which version comes next, while one is uploaded and not out.</summary>
+    public static string UpcomingPath(GameDefinition game, string channel, string platform) =>
+        $"{(game.HostPath.Length == 0 ? "" : game.HostPath + "/")}{channel}/{platform}/upcoming.json";
+
     /// <summary>An http(s) URL gives a web source; anything else is read as a folder (also file:// URLs).</summary>
     public static IUpdateSource Create(string location, HttpClient? http = null)
     {
@@ -88,7 +92,7 @@ public sealed class HttpUpdateSource(Uri root, HttpClient http) : IUpdateSource
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new HttpRequestException("The update server did not answer in time.");
+            throw new HttpRequestException(Texts.T("The update server did not answer in time."));
         }
     }
 
@@ -191,4 +195,8 @@ public sealed class FolderUpdateSource(string root) : IUpdateSource
 
 /// <summary>The update host is reachable but has no build for this channel and platform.</summary>
 public sealed class BuildNotPublishedException(GameDefinition game, string channel, string platform)
-    : Exception($"No {platform} build of {game.Name} has been published on the '{channel}' channel yet.");
+    : Exception(Texts.T("{0} is not out for this computer yet.", game.Name))
+{
+    /// <summary>Which build is missing, for the log.</summary>
+    public string Build { get; } = $"{game.Id} {channel} {platform}";
+}

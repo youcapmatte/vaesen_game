@@ -46,6 +46,18 @@ the one game it had before there was a catalog. To add a game, with no new launc
 A picture for the list is still built in (`NorseGames.Launcher\Assets\Games\<id>.png`, 256×256); a game without
 one shows the first letter of its name.
 
+## What's new, and how the servers are
+
+A game's page shows a card with the newest entry of `{root}/news/{game}.json`; **Read more** opens them all. The launcher's
+own are under the version number at the bottom left. Nobody has to write them: the release scripts (`Scripts\ReleaseClient.ps1`,
+`Publish.ps1 -Upload`) leave the release's commits in `launcher/news-source/` (private), and the Nexus has Claude turn them into
+an entry in every language the launcher speaks. On the Nexus, under **Video game**, the host can change the words, hide an
+entry, give it another picture, or write one. An entry without a picture shows `Assets/News/default.jpg`.
+
+`{root}/status.json` says how the servers are (also set on that page, and by `DeployServer.ps1` while it replaces them). The launcher reads it
+every minute and asks the API's `/health`: a line under the top bar tells of maintenance or trouble. A missing file means all is
+well. The documents, and the API calls the launcher makes, are described in `Docs\Contract.md`.
+
 Every game page looks the same for now (the name as headline, the tagline, one backdrop); art per game is not there yet.
 
 ## How updates work
@@ -213,6 +225,22 @@ none of it. The API is at `StoreSettings.DefaultApiUrl`, or `NORSEGAMES_API_URL`
 The label at the top of a game's page shows the player's own subscription ("Active", "Payment needed") and is hidden without
 one.
 
+**Give as a gift** buys something for a friend (they have it as soon as it is paid, and are told who it is from) or gives a code to
+send to anyone. **Codes and gifts**, at the top of the shop, is where a code is used and where the codes one has bought are.
+
+## The player's account
+
+**Your account**, in the menu under the name (`AccountPageViewModel`, `AccountClient.cs`): change the NorseID (every 30 days) or the
+address, have a mail sent to choose a new password, turn two-step sign-in on or off, sign out everywhere, save everything we keep
+as a file, and delete the account. Changing the address, two-step, signing out everywhere and deleting need the password and go through the API, which
+asks Auth0's Management API; an API without access to it answers `managed: false`, and those rows are not shown.
+
+With two-step sign-in on, the password is followed by a code from an authenticator app (Auth0's MFA grant). The first time the
+launcher shows the square to point the phone at, and a recovery code to keep. The game's own login screen asks for the code too.
+
+**Report a problem**, in the same menu, sends a description with the launcher's log and the game's (with the computer's user name taken out);
+the reports are on the Nexus.
+
 ## Friends
 
 Signed in, **Friends** in the bar at the top opens a panel over the right side of the window (`Friends.cs`, `FriendsViewModel`):
@@ -226,10 +254,15 @@ to one's own. The API keeps the latest 30, so what came while the launcher was c
 computer. New ones, and new messages, show for seven seconds as a line at the top of the window; when the launcher is
 not in front they show in the corner of the screen instead (`NotificationWindow`, the launcher's own small window on
 every platform; it does not take the keyboard) and on Windows the taskbar button lights up. The player can turn the
-desktop ones off under Settings. Nothing is told while the launcher is closed. A message pops and a notification rings a
+desktop ones off under Settings. Nothing is told while the launcher is closed,
+which is why it can stay by the clock when its window is closed (it asks the first time) and start with Windows without
+opening one, both under Settings (`Desktop.cs`, `SingleInstance.cs`, the tray icon in `App.axaml.cs`). A message pops and a notification rings a
 light bell (`LauncherSound.cs`, sounds made by `Art/sounds.py`), also in a conversation that is open; **Play sounds** under
 Settings turns that off, and it is on until then. For a new kind, say what it reads in
 `NotificationViewModel.Describe`.
+
+A friend who is in a game's world can be joined (**Join their game**), and one can be asked to come (**Invite to your game**). The launcher
+starts the game with `-JoinFriend=<account>`, and the game goes where they are. An invitation lasts an hour.
 
 While the player is signed in the launcher asks the API every 10 seconds (3 with a conversation open). That is also what
 shows them as **online**: Auth0 knows who signed in but not who is still there. Each time it says how long the keyboard
@@ -245,6 +278,23 @@ once; after a crash or a lost connection it takes 45 seconds.
 - A friend is written to with the button on their row, a click on the row, or a right click. Only friends can write to each
   other: a request has to be accepted first.
 - A game controller is not keyboard or mouse: someone who only uses one shows as away after ten minutes.
+
+## Languages
+
+English, Swedish, Norwegian, Danish and German: the computer's, or what is chosen under Settings (`Texts.cs`). English is written where it is
+used and is the key: `Texts.T("Friends")` in code, `{vm:T 'Friends'}` in markup. The translations are in
+`NorseGames.Launcher.Core\Languages\<code>.json`. A text that comes from the API or the catalog is translated too if it is listed in
+`Languages\from-elsewhere.txt`. `LanguageTests` fails when a text has no translation, names the missing ones, and takes a picture of
+the main screens in every language. The terms of purchase are in the language the API has them in.
+
+## Before a release, and beside it
+
+- **Coming versions**: `{root}/{game}/live/{platform}/upcoming.json` names a version that is on the host but not out. The launcher
+  fetches its files ahead (the player can turn that off), so the update is quick on the day.
+- **A test version**: a build published to the channel `test` can be chosen under a game's options. When the test is over and the
+  manifest is gone, the launcher goes back to `live` by itself.
+- **Time played** is counted on the computer and kept in the launcher's settings.
+- **Uninstall** removes the files the manifest lists and leaves anything else in the folder alone.
 
 ## May the account play
 
@@ -306,7 +356,7 @@ To release a launcher: raise `<Version>` in `NorseGames.Launcher\NorseGames.Laun
 .\Publish.ps1 -Upload
 ```
 
-That builds all four runtimes and uploads them under `launcher-updates/<version>/`, then rewrites `latest.json`.
+Commit first: the news is written from the commits. That builds all four runtimes and uploads them under `launcher-updates/<version>/`, then rewrites `latest.json`.
 These files are public, like the game builds. The download site (`NexusTable\Infra\publish-launcher.ps1`) keeps its
 own private copy under `launcher/` for first installs; run that too so new players get the same version.
 Launcher 0.1.0 has no self-update: it has to be downloaded again once.

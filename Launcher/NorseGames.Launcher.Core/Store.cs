@@ -35,8 +35,11 @@ public sealed record StoreSettings
 public sealed record StoreProduct(string Id, string Name, string Description, string Kind, string GameId, IReadOnlyList<string> Requires, long? Amount, string? Currency, bool Owned,
     string? Interval = null, StoreSubscription? Subscription = null, StoreOffer? Offer = null, DateTimeOffset? IncludedFrom = null, bool ComingSoon = false)
 {
+    /// <summary>It can be bought for somebody else: anything with a price that is paid once.</summary>
+    public bool IsGiftable => Amount is not null && Interval is null && !ComingSoon && Kind != "Subscription";
+
     /// <summary>The price as the player reads it, e.g. "€29.99" or "€59.00 / year". Empty without a price.</summary>
-    public string PriceText => MoneyText.Length > 0 && Interval is { Length: > 0 } ? $"{MoneyText} / {Interval}" : MoneyText;
+    public string PriceText => MoneyText.Length > 0 && Interval is { Length: > 0 } ? $"{MoneyText} / {Texts.T(Interval)}" : MoneyText;
 
     private string MoneyText => Money(Amount, Currency);
 
@@ -94,6 +97,26 @@ public sealed record StoreListing(bool Open, IReadOnlyList<StoreProduct> Product
 /// <summary>The terms of purchase. The version goes back with the purchase as what the player accepted.</summary>
 public sealed record StoreTerms(string Version, string Text);
 
+public enum StoreGiftState
+{
+    /// <summary>Bought, and its code has not been used.</summary>
+    Unused,
+    /// <summary>Somebody used the code.</summary>
+    Used,
+    /// <summary>It went straight to a friend.</summary>
+    Given,
+    Refunded,
+}
+
+/// <summary>Something the player has bought for somebody else.</summary>
+/// <param name="Code">What the receiver types in, or null when it went straight to a friend.</param>
+/// <param name="To">The friend's NorseID.</param>
+/// <param name="UsedBy">The NorseID of whoever used the code.</param>
+public sealed record StoreGift(string Id, string ProductId, string ProductName, string? Code, string? To, StoreGiftState State, DateTimeOffset Bought, string? UsedBy);
+
+/// <summary>What a code gave.</summary>
+public sealed record StoreRedeemed(string ProductId, string ProductName);
+
 /// <summary>A payment page opened for a purchase.</summary>
 public sealed record StoreCheckout(string PurchaseId, Uri Url);
 
@@ -124,6 +147,16 @@ public interface IStoreClient
     /// <summary>Opens a payment page for a product.</summary>
     /// <param name="acceptedTerms">The version of the terms the player accepted.</param>
     Task<StoreCheckout> StartCheckoutAsync(string productId, string acceptedTerms, CancellationToken ct = default);
+
+    /// <summary>Opens a payment page for a gift, confirmed like any purchase.</summary>
+    /// <param name="friendAccountId">Who gets it, or null for a code to give away.</param>
+    Task<StoreCheckout> StartGiftCheckoutAsync(string productId, string acceptedTerms, string? friendAccountId, CancellationToken ct = default);
+
+    /// <summary>What the player has bought for others, the latest first.</summary>
+    Task<IReadOnlyList<StoreGift>> GetGiftsAsync(CancellationToken ct = default);
+
+    /// <summary>Uses a code: what it is for is the player's from now on.</summary>
+    Task<StoreRedeemed> RedeemAsync(string code, CancellationToken ct = default);
 
     /// <summary>How a purchase stands now.</summary>
     Task<PurchaseState> ConfirmAsync(string purchaseId, CancellationToken ct = default);
@@ -177,6 +210,32 @@ public sealed class StoreClient(StoreSettings settings, HttpClient http, Func<Ca
         return Text(result, "purchaseId") is { } purchaseId ? new StoreCheckout(purchaseId, Page(result)) : throw Unreadable();
     }
 
+    public async Task<StoreCheckout> StartGiftCheckoutAsync(string productId, string acceptedTerms, string? friendAccountId, CancellationToken ct = default)
+    {
+        var result = await SendAsync(HttpMethod.Post, "api/store/gifts/checkout", new { productId, termsVersion = acceptedTerms, friendAccountId }, ct);
+        return Text(result, "purchaseId") is { } purchaseId ? new StoreCheckout(purchaseId, Page(result)) : throw Unreadable();
+    }
+
+    public async Task<IReadOnlyList<StoreGift>> GetGiftsAsync(CancellationToken ct = default)
+    {
+        var result = await SendAsync(HttpMethod.Get, "api/store/gifts", null, ct, JsonValueKind.Array);
+        return [.. result.EnumerateArray().Select(gift => new StoreGift(
+            Text(gift, "id") ?? throw Unreadable(),
+            Text(gift, "productId") ?? "",
+            Text(gift, "productName") ?? "",
+            Text(gift, "code"),
+            Text(gift, "to"),
+            Enum.TryParse<StoreGiftState>(Text(gift, "state"), ignoreCase: true, out var state) ? state : throw Unreadable(),
+            Date(gift, "bought") ?? DateTimeOffset.UnixEpoch,
+            Text(gift, "usedBy")))];
+    }
+
+    public async Task<StoreRedeemed> RedeemAsync(string code, CancellationToken ct = default)
+    {
+        var result = await SendAsync(HttpMethod.Post, "api/store/codes/redeem", new { code }, ct);
+        return new StoreRedeemed(Text(result, "productId") ?? throw Unreadable(), Text(result, "productName") ?? "");
+    }
+
     public async Task<Uri> OpenSubscriptionPageAsync(CancellationToken ct = default) =>
         Page(await SendAsync(HttpMethod.Post, "api/store/subscription/portal", null, ct));
 
@@ -214,9 +273,9 @@ public sealed class StoreClient(StoreSettings settings, HttpClient http, Func<Ca
     }
 
     /// <summary>Every answer of the API is { success, result, errorMessage, errorCode }: gives the result, or throws what it says.</summary>
-    private async Task<JsonElement> SendAsync(HttpMethod method, string path, object? body, CancellationToken ct)
+    private async Task<JsonElement> SendAsync(HttpMethod method, string path, object? body, CancellationToken ct, JsonValueKind expected = JsonValueKind.Object)
     {
-        var token = await accessToken(ct) ?? throw new StoreException("Sign in to use the store.", StoreException.SignedOut);
+        var token = await accessToken(ct) ?? throw new StoreException(Texts.T("Sign in to use the store."), StoreException.SignedOut);
         using var request = new HttpRequestMessage(method, new Uri(settings.ApiUrl, path));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         if (body is not null)
@@ -225,23 +284,23 @@ public sealed class StoreClient(StoreSettings settings, HttpClient http, Func<Ca
         {
             using var response = await http.SendAsync(request, ct);
             if (response.StatusCode == HttpStatusCode.Unauthorized)
-                throw new StoreException("The store does not know this sign-in. Sign out and sign in again.", StoreException.SignedOut);
+                throw new StoreException(Texts.T("The store does not know this sign-in. Sign out and sign in again."), StoreException.SignedOut);
             using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
                 throw Unreadable();
             if (!response.IsSuccessStatusCode || !root.TryGetProperty("success", out var success) || success.ValueKind != JsonValueKind.True)
-                throw new StoreException(Text(root, "errorMessage") is { Length: > 0 } message ? message : "The store could not do that right now.", Text(root, "errorCode"));
-            return root.TryGetProperty("result", out var result) && result.ValueKind == JsonValueKind.Object ? result.Clone() : throw Unreadable();
+                throw new StoreException(Text(root, "errorMessage") is { Length: > 0 } message ? Texts.T(message) : Texts.T("The store could not do that right now."), Text(root, "errorCode"));
+            return root.TryGetProperty("result", out var result) && result.ValueKind == expected ? result.Clone() : throw Unreadable();
         }
         catch (Exception e) when (e is HttpRequestException or IOException or JsonException || (e is OperationCanceledException && !ct.IsCancellationRequested))
         {
-            throw new StoreException("The store cannot be reached right now.", null, e);
+            throw new StoreException(Texts.T("The store cannot be reached right now."), null, e);
         }
     }
 
     private static string? Text(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
-    private static StoreException Unreadable() => new("The store gave an answer the launcher does not understand.");
+    private static StoreException Unreadable() => new(Texts.T("The store gave an answer the launcher does not understand."));
 }

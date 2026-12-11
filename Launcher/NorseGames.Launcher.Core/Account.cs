@@ -71,7 +71,7 @@ public sealed record AccountSettings
 public sealed record Account(string Id, string Name, string Email)
 {
     /// <summary>What to call the player: the name, or the e-mail address where the name is missing or only repeats it.</summary>
-    public string DisplayName => Name.Length > 0 ? Name : Email.Length > 0 ? Email : "Signed in";
+    public string DisplayName => Name.Length > 0 ? Name : Email.Length > 0 ? Email : Texts.T("Signed in");
 }
 
 /// <summary>Signing in did not work, with a sentence the player can read.</summary>
@@ -79,7 +79,21 @@ public sealed class SignInException(string message, Exception? inner = null) : E
 {
     /// <summary>The sign-in service's own word for what went wrong ("invalid_grant"), or empty.</summary>
     public string Code { get; init; } = "";
+
+    /// <summary>The password was right, and the account wants a code from an authenticator app too.</summary>
+    public const string SecondStep = "mfa_required";
+    /// <summary>The second step took too long: the password has to be given again.</summary>
+    public const string StartAgain = "start_again";
+
+    /// <summary>With <see cref="SecondStep"/>: what the sign-in goes on with.</summary>
+    internal string Ticket { get; init; } = "";
 }
+
+/// <summary>What an authenticator app needs to make codes for this account, shown once.</summary>
+/// <param name="Secret">For typing in by hand.</param>
+/// <param name="Address">The same as an address for the app ("otpauth://…"): what the square picture holds.</param>
+/// <param name="RecoveryCodes">Each signs in once without the app, when the phone is gone.</param>
+public sealed record AuthenticatorSetup(string Secret, string Address, IReadOnlyList<string> RecoveryCodes);
 
 /// <summary>What a player fills in to make an account.</summary>
 /// <param name="Country">Where the player lives, as an ISO 3166 two-letter code ("SE").</param>
@@ -167,7 +181,7 @@ public sealed class AccountService(AccountSettings settings, ICredentialStore st
     public async Task<Account> SignInAsync(bool signUp, CancellationToken ct = default)
     {
         if (!IsConfigured)
-            throw new SignInException("This launcher has not been set up for accounts yet.");
+            throw new SignInException(Texts.T("This launcher has not been set up for accounts yet."));
 
         var (listener, port) = Listen();
         using var _ = listener;
@@ -201,7 +215,7 @@ public sealed class AccountService(AccountSettings settings, ICredentialStore st
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            throw new SignInException("The browser could not be opened.", e);
+            throw new SignInException(Texts.T("The browser could not be opened."), e);
         }
 
         using var waiting = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -213,17 +227,17 @@ public sealed class AccountService(AccountSettings settings, ICredentialStore st
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new SignInException("Nothing came back from the browser in time. Try again.");
+            throw new SignInException(Texts.T("Nothing came back from the browser in time. Try again."));
         }
 
         if (answer.TryGetValue("error", out var error))
         {
             throw new SignInException(error == "access_denied"
-                ? "Signing in was cancelled in the browser."
-                : "Signing in did not work: " + (answer.GetValueOrDefault("error_description") is { Length: > 0 } why ? why : error));
+                ? Texts.T("Signing in was cancelled in the browser.")
+                : Texts.T("Signing in did not work: {0}", answer.GetValueOrDefault("error_description") is { Length: > 0 } why ? why : error));
         }
         if (!answer.TryGetValue("code", out var code) || code.Length == 0)
-            throw new SignInException("The browser came back without an answer. Try again.");
+            throw new SignInException(Texts.T("The browser came back without an answer. Try again."));
 
         JsonElement tokens;
         try
@@ -239,11 +253,11 @@ public sealed class AccountService(AccountSettings settings, ICredentialStore st
         }
         catch (Exception e) when (e is HttpRequestException or IOException)
         {
-            throw new SignInException("The sign-in service could not be reached. Try again.", e);
+            throw new SignInException(Texts.T("The sign-in service could not be reached. Try again."), e);
         }
 
         if (!tokens.TryGetProperty("id_token", out var idToken) || idToken.ValueKind != JsonValueKind.String)
-            throw new SignInException("The sign-in service did not say who signed in.");
+            throw new SignInException(Texts.T("The sign-in service did not say who signed in."));
         Account = ReadIdToken(idToken.GetString()!, nonce);
         Keep(tokens);
         return Account;
@@ -259,10 +273,10 @@ public sealed class AccountService(AccountSettings settings, ICredentialStore st
     public async Task<Account> SignInWithPasswordAsync(string email, string password, CancellationToken ct = default)
     {
         if (!IsConfigured)
-            throw new SignInException("This launcher has not been set up for accounts yet.");
+            throw new SignInException(Texts.T("This launcher has not been set up for accounts yet."));
         email = email.Trim();
         if (email.Length == 0 || password.Length == 0)
-            throw new SignInException("Enter your e-mail address and password.");
+            throw new SignInException(Texts.T("Enter your e-mail address and password."));
 
         var form = new Dictionary<string, string>
         {
@@ -284,24 +298,125 @@ public sealed class AccountService(AccountSettings settings, ICredentialStore st
         }
         catch (SignInException e)
         {
+            _ticket = e.Code == SignInException.SecondStep ? e.Ticket : "";
             throw new SignInException(e.Code switch
             {
-                "invalid_grant" => "Wrong e-mail address or password.",
-                "too_many_attempts" => "Too many attempts. Wait a while, then try again, or reset your password.",
-                "mfa_required" => "This account asks for a second step when signing in, which the launcher cannot do yet.",
+                "invalid_grant" => Texts.T("Wrong e-mail address or password."),
+                "too_many_attempts" => Texts.T("Too many attempts. Wait a while, then try again, or reset your password."),
+                SignInException.SecondStep => Texts.T("Enter the code from your authenticator app."),
                 _ => e.Message,
             }, e) { Code = e.Code };
         }
         catch (Exception e) when (e is HttpRequestException or IOException)
         {
-            throw new SignInException("The sign-in service could not be reached. Try again.", e);
+            throw new SignInException(Texts.T("The sign-in service could not be reached. Try again."), e);
         }
 
         if (!tokens.TryGetProperty("id_token", out var idToken) || idToken.ValueKind != JsonValueKind.String)
-            throw new SignInException("The sign-in service did not say who signed in.");
+            throw new SignInException(Texts.T("The sign-in service did not say who signed in."));
         Account = ReadIdToken(idToken.GetString()!, nonce: null);
         Keep(tokens);
         return Account;
+    }
+
+    /// <summary>What the second step goes on with, from the password until the code.</summary>
+    private string _ticket = "";
+
+    /// <summary>A code that signs in once without the app, given in place of the one that was just used. Empty otherwise.</summary>
+    public string NewRecoveryCode { get; private set; } = "";
+
+    /// <summary>
+    /// After the password, when the account wants a second step: what to put into an authenticator app, or null when the
+    /// player has done that before and only the code is missing.
+    /// </summary>
+    public async Task<AuthenticatorSetup?> PrepareSecondStepAsync(CancellationToken ct = default)
+    {
+        var known = await SendWithTicketAsync(HttpMethod.Get, "mfa/authenticators", null, ct);
+        if (known.ValueKind == JsonValueKind.Array && known.EnumerateArray().Any(a =>
+                a.TryGetProperty("active", out var active) && active.ValueKind == JsonValueKind.True
+                && a.TryGetProperty("authenticator_type", out var type) && type.ValueEquals("otp")))
+            return null;
+
+        var made = await SendWithTicketAsync(HttpMethod.Post, "mfa/associate", new { authenticator_types = new[] { "otp" } }, ct);
+        string Text(string name) => made.ValueKind == JsonValueKind.Object && made.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()! : "";
+        if (Text("secret").Length == 0 || Text("barcode_uri").Length == 0)
+            throw new SignInException(Texts.T("The sign-in service gave an answer that cannot be read."));
+        return new AuthenticatorSetup(Text("secret"), Text("barcode_uri"),
+            made.TryGetProperty("recovery_codes", out var codes) && codes.ValueKind == JsonValueKind.Array
+                ? [.. codes.EnumerateArray().Where(code => code.ValueKind == JsonValueKind.String).Select(code => code.GetString()!)]
+                : []);
+    }
+
+    /// <summary>Finishes signing in with the code the app shows, or with a recovery code.</summary>
+    public async Task<Account> FinishSecondStepAsync(string code, CancellationToken ct = default)
+    {
+        code = string.Concat(code.Where(c => !char.IsWhiteSpace(c) && c != '-'));
+        if (code.Length == 0)
+            throw new SignInException(Texts.T("Enter the code from your authenticator app."));
+        var isFromApp = code.Length == 6 && code.All(char.IsAsciiDigit);
+        var form = new Dictionary<string, string>
+        {
+            ["grant_type"] = isFromApp ? "http://auth0.com/oauth/grant-type/mfa-otp" : "http://auth0.com/oauth/grant-type/mfa-recovery-code",
+            ["client_id"] = settings.ClientId,
+            ["mfa_token"] = _ticket,
+            [isFromApp ? "otp" : "recovery_code"] = isFromApp ? code : code.ToUpperInvariant(),
+        };
+        JsonElement tokens;
+        try
+        {
+            tokens = await TokenAsync(form, ct);
+        }
+        catch (SignInException e)
+        {
+            throw e.Code switch
+            {
+                "expired_token" or "invalid_token" or "access_denied" => new SignInException(Texts.T("That took too long. Sign in again."), e) { Code = SignInException.StartAgain },
+                "too_many_attempts" => new SignInException(Texts.T("Too many attempts. Wait a while, then try again."), e) { Code = e.Code },
+                "invalid_grant" => new SignInException(Texts.T("That code is not right. Enter the one the app shows now."), e) { Code = e.Code },
+                _ => e,
+            };
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException)
+        {
+            throw new SignInException(Texts.T("The sign-in service could not be reached. Try again."), e);
+        }
+        if (!tokens.TryGetProperty("id_token", out var idToken) || idToken.ValueKind != JsonValueKind.String)
+            throw new SignInException(Texts.T("The sign-in service did not say who signed in."));
+        _ticket = "";
+        NewRecoveryCode = tokens.TryGetProperty("recovery_code", out var next) && next.ValueKind == JsonValueKind.String ? next.GetString()! : "";
+        Account = ReadIdToken(idToken.GetString()!, nonce: null);
+        Keep(tokens);
+        return Account;
+    }
+
+    /// <summary>Forgets a sign-in that stopped at its second step.</summary>
+    public void DropSecondStep() => _ticket = "";
+
+    private async Task<JsonElement> SendWithTicketAsync(HttpMethod method, string path, object? body, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        try
+        {
+            using var request = new HttpRequestMessage(method, new Uri(settings.Authority, path));
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _ticket);
+            if (body is not null)
+                request.Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
+            using var response = await http.SendAsync(request, timeout.Token);
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                throw new SignInException(Texts.T("That took too long. Sign in again.")) { Code = SignInException.StartAgain };
+            if (!response.IsSuccessStatusCode)
+                throw new SignInException(Texts.T("The sign-in service is not answering properly. Try again in a while."));
+            return JsonDocument.Parse(await response.Content.ReadAsStringAsync(timeout.Token)).RootElement.Clone();
+        }
+        catch (JsonException e)
+        {
+            throw new SignInException(Texts.T("The sign-in service gave an answer that cannot be read."), e);
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException || (e is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            throw new SignInException(Texts.T("The sign-in service could not be reached. Try again."), e);
+        }
     }
 
     /// <summary>
@@ -311,21 +426,21 @@ public sealed class AccountService(AccountSettings settings, ICredentialStore st
     public async Task<Account> SignUpAsync(NewAccount details, CancellationToken ct = default)
     {
         if (!IsConfigured)
-            throw new SignInException("This launcher has not been set up for accounts yet.");
+            throw new SignInException(Texts.T("This launcher has not been set up for accounts yet."));
         var first = details.FirstName.Trim();
         var last = details.LastName.Trim();
         var email = details.Email.Trim();
         var country = details.Country.Trim().ToUpperInvariant();
         if (first.Length == 0 || last.Length == 0)
-            throw new SignInException("Enter your first and last name.");
+            throw new SignInException(Texts.T("Enter your first and last name."));
         if (first.Length > 100 || last.Length > 100)
-            throw new SignInException("That name is too long.");
+            throw new SignInException(Texts.T("That name is too long."));
         if (!LooksLikeEmail(email))
-            throw new SignInException("Enter your e-mail address.");
+            throw new SignInException(Texts.T("Enter your e-mail address."));
         if (country.Length != 2)
-            throw new SignInException("Choose the country you live in.");
+            throw new SignInException(Texts.T("Choose the country you live in."));
         if (details.Password.Length < MinimumPasswordLength)
-            throw new SignInException($"Choose a password of at least {MinimumPasswordLength} characters.");
+            throw new SignInException(Texts.T("Choose a password of at least {0} characters.", MinimumPasswordLength));
 
         var (status, answer) = await PostJsonAsync("dbconnections/signup", new Dictionary<string, object>
         {
@@ -344,14 +459,14 @@ public sealed class AccountService(AccountSettings settings, ICredentialStore st
             var code = Text("code");
             throw new SignInException(code switch
             {
-                "invalid_password" or "password_strength_error" => "That password is too weak. Choose a longer one.",
-                "password_dictionary_error" => "That password is too common. Choose another.",
-                "password_no_user_info_error" => "The password must not contain your name or e-mail address.",
+                "invalid_password" or "password_strength_error" => Texts.T("That password is too weak. Choose a longer one."),
+                "password_dictionary_error" => Texts.T("That password is too common. Choose another."),
+                "password_no_user_info_error" => Texts.T("The password must not contain your name or e-mail address."),
                 // The service does not say that an address is taken, so nobody can ask it who has an account.
                 "invalid_signup" or "user_exists" or "username_exists" =>
-                    "No account could be made with this e-mail address. If you already have one, sign in or reset your password.",
-                _ when (int)status == 429 => "Too many attempts. Wait a while, then try again.",
-                _ => Text("description") is { Length: > 0 } why ? "The account could not be made: " + why : "The account could not be made. Try again.",
+                    Texts.T("No account could be made with this e-mail address. If you already have one, sign in or reset your password."),
+                _ when (int)status == 429 => Texts.T("Too many attempts. Wait a while, then try again."),
+                _ => Text("description") is { Length: > 0 } why ? Texts.T("The account could not be made: {0}", why) : Texts.T("The account could not be made. Try again."),
             }) { Code = code };
         }
 
@@ -365,10 +480,10 @@ public sealed class AccountService(AccountSettings settings, ICredentialStore st
     public async Task RequestPasswordResetAsync(string email, CancellationToken ct = default)
     {
         if (!IsConfigured)
-            throw new SignInException("This launcher has not been set up for accounts yet.");
+            throw new SignInException(Texts.T("This launcher has not been set up for accounts yet."));
         email = email.Trim();
         if (!LooksLikeEmail(email))
-            throw new SignInException("Enter your e-mail address.");
+            throw new SignInException(Texts.T("Enter your e-mail address."));
         var (status, _) = await PostJsonAsync("dbconnections/change_password", new Dictionary<string, object>
         {
             ["client_id"] = settings.ClientId,
@@ -376,7 +491,7 @@ public sealed class AccountService(AccountSettings settings, ICredentialStore st
             ["email"] = email,
         }, ct);
         if (status != HttpStatusCode.OK)
-            throw new SignInException((int)status == 429 ? "Too many attempts. Wait a while, then try again." : "The mail could not be sent. Try again.");
+            throw new SignInException((int)status == 429 ? Texts.T("Too many attempts. Wait a while, then try again.") : Texts.T("The mail could not be sent. Try again."));
     }
 
     private static bool LooksLikeEmail(string email)
@@ -396,7 +511,7 @@ public sealed class AccountService(AccountSettings settings, ICredentialStore st
             using var response = await http.PostAsync(new Uri(settings.Authority, path), content, timeout.Token);
             var text = await response.Content.ReadAsStringAsync(timeout.Token);
             if ((int)response.StatusCode >= 500)
-                throw new SignInException("The sign-in service is not answering properly. Try again in a while.");
+                throw new SignInException(Texts.T("The sign-in service is not answering properly. Try again in a while."));
             try
             {
                 return (response.StatusCode, JsonDocument.Parse(text).RootElement.Clone());
@@ -408,11 +523,11 @@ public sealed class AccountService(AccountSettings settings, ICredentialStore st
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new SignInException("The sign-in service did not answer in time. Try again.");
+            throw new SignInException(Texts.T("The sign-in service did not answer in time. Try again."));
         }
         catch (Exception e) when (e is HttpRequestException or IOException)
         {
-            throw new SignInException("The sign-in service could not be reached. Try again.", e);
+            throw new SignInException(Texts.T("The sign-in service could not be reached. Try again."), e);
         }
     }
 
@@ -479,7 +594,7 @@ public sealed class AccountService(AccountSettings settings, ICredentialStore st
     private async Task RefreshAsync(CancellationToken ct)
     {
         if (_refreshToken is null)
-            throw new SignInException("Not signed in.");
+            throw new SignInException(Texts.T("Not signed in."));
         var tokens = await TokenAsync(new()
         {
             ["grant_type"] = "refresh_token",
@@ -546,7 +661,7 @@ public sealed class AccountService(AccountSettings settings, ICredentialStore st
         {
             var why = json.ValueKind == JsonValueKind.Object && json.TryGetProperty("error_description", out var description) ? description.GetString() : null;
             var code = json.ValueKind == JsonValueKind.Object && json.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.String ? error.GetString()! : "";
-            throw new SignInException("The sign-in service refused: " + (why ?? $"{(int)status}")) { Code = code };
+            throw new SignInException(Texts.T("The sign-in service refused: {0}", why ?? $"{(int)status}")) { Code = code, Ticket = json.ValueKind == JsonValueKind.Object && json.TryGetProperty("mfa_token", out var ticket) && ticket.ValueKind == JsonValueKind.String ? ticket.GetString()! : "" };
         }
         return json;
     }
@@ -565,7 +680,7 @@ public sealed class AccountService(AccountSettings settings, ICredentialStore st
         }
         catch (Exception e) when (e is JsonException or FormatException or IndexOutOfRangeException)
         {
-            throw new SignInException("The sign-in service gave an answer that cannot be read.", e);
+            throw new SignInException(Texts.T("The sign-in service gave an answer that cannot be read."), e);
         }
 
         string Text(string name) => claims.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()! : "";
@@ -578,7 +693,7 @@ public sealed class AccountService(AccountSettings settings, ICredentialStore st
             || expires < DateTimeOffset.UtcNow.AddMinutes(-5)
             || (nonce is not null && Text("nonce") != nonce)
             || Text("sub").Length == 0)
-            throw new SignInException("The sign-in service's answer was not meant for this launcher.");
+            throw new SignInException(Texts.T("The sign-in service's answer was not meant for this launcher."));
 
         var email = Text("email");
         var name = Text("name");
@@ -603,7 +718,7 @@ public sealed class AccountService(AccountSettings settings, ICredentialStore st
                 listener.Dispose();
             }
         }
-        throw new SignInException("Signing in needs one of the ports " + string.Join(", ", settings.CallbackPorts) + " on this computer, and all are in use. Close other launchers and try again.");
+        throw new SignInException(Texts.T("Signing in needs one of the ports {0} on this computer, and all are in use. Close other launchers and try again.", string.Join(", ", settings.CallbackPorts)));
     }
 
     /// <summary>Answers the browser until it comes to /callback with our state, and gives what it brought.</summary>

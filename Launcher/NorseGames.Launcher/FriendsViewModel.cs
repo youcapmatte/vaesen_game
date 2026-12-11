@@ -15,6 +15,7 @@ namespace NorseGames.Launcher;
 /// <param name="playing">The id of the game that is running, or null.</param>
 /// <param name="gameName">A game's name by its id, or null when the launcher does not know it.</param>
 /// <param name="play">Plays a sound, if the player wants them.</param>
+/// <param name="join">Starts a game at a friend's side: the friend's account, the game's id. Gives why not, or null.</param>
 public partial class FriendsViewModel : ObservableObject
 {
     private readonly IFriendsClient client;
@@ -22,9 +23,12 @@ public partial class FriendsViewModel : ObservableObject
     private readonly Func<string?> playing;
     private readonly Func<string, string?> gameName;
     private readonly Action<LauncherSound> play;
+    private readonly Func<string, string, Task<string?>> join;
 
-    public FriendsViewModel(IFriendsClient client, Func<TimeSpan?> idle, Func<string?> playing, Func<string, string?> gameName, Action<LauncherSound> play)
+    public FriendsViewModel(IFriendsClient client, Func<TimeSpan?> idle, Func<string?> playing, Func<string, string?> gameName, Action<LauncherSound> play,
+        Func<string, string, Task<string?>>? join = null)
     {
+        this.join = join ?? ((_, _) => Task.FromResult<string?>(null));
         this.client = client;
         this.idle = idle;
         this.playing = playing;
@@ -49,6 +53,9 @@ public partial class FriendsViewModel : ObservableObject
         if (value)
             Notifications.IsOpen = false;
     }
+
+    /// <summary>A friend has bought the player something.</summary>
+    public event Action? GiftArrived;
 
     private readonly SemaphoreSlim _syncing = new(1, 1);
     private CancellationTokenSource? _running;
@@ -94,7 +101,7 @@ public partial class FriendsViewModel : ObservableObject
     private StatusChoice _choice;
 
     /// <summary>What friends read under the player's name: the launcher writes it ("Hanging around", "Playing Vaesen").</summary>
-    [ObservableProperty] private string _statusText = "Offline";
+    [ObservableProperty] private string _statusText = Texts.T("Offline");
 
     public bool IsOnline => Status == FriendStatus.Online && !IsBusy;
     public bool IsAway => Status == FriendStatus.Away;
@@ -116,7 +123,7 @@ public partial class FriendsViewModel : ObservableObject
     /// <summary>Read, and nobody is in it.</summary>
     [ObservableProperty] private bool _isEmpty;
 
-    [ObservableProperty] private string _friendsTitle = "FRIENDS";
+    [ObservableProperty] private string _friendsTitle = Texts.Capitals(Texts.T("Friends"));
     /// <summary>Under the Friends button: "2 online".</summary>
     [ObservableProperty] private string _onlineText = "";
 
@@ -175,10 +182,10 @@ public partial class FriendsViewModel : ObservableObject
         Notifications.Forget();
         IsOpen = IsAvailable = IsLoaded = false;
         AddName = Message = ConnectionText = OnlineText = NorseId = "";
-        FriendsTitle = "FRIENDS";
+        FriendsTitle = Texts.Capitals(Texts.T("Friends"));
         Status = FriendStatus.Offline;
         Choice = StatusChoice.Online;
-        StatusText = "Offline";
+        StatusText = Texts.T("Offline");
         UsersCanAdd = true;
         Badge = 0;
         Friends.Clear();
@@ -262,10 +269,11 @@ public partial class FriendsViewModel : ObservableObject
         UsersCanAdd = list.UsersCanAdd;
         Status = list.Status;
         Choice = list.Choice;
-        StatusText = Choice == StatusChoice.Invisible ? "Appearing offline" : FriendViewModel.Describe(Status, IsBusy, playing(), null, gameName);
+        StatusText = Choice == StatusChoice.Invisible ? Texts.T("Appearing offline") : FriendViewModel.Describe(Status, IsBusy, playing(), null, gameName);
 
         // Rows are only made anew when they say something else, so a menu that is open on one stays open.
-        Update(Friends, list.Friends.Select(friend => new FriendViewModel(friend, gameName, OpenChatAsync, RemoveAsync, BlockAsync)).ToList());
+        Update(Friends, list.Friends.Select(friend => new FriendViewModel(friend, gameName, OpenChatAsync, RemoveAsync, BlockAsync,
+            playing() is not null, InviteAsync, JoinAsync, DeclineInviteAsync)).ToList());
         Update(Incoming, list.Incoming.Select(person => new FriendPersonViewModel(person, AcceptAsync, RemoveAsync, BlockAsync)).ToList());
         Update(Outgoing, list.Outgoing.Select(person => new FriendPersonViewModel(person, AcceptAsync, RemoveAsync, BlockAsync)).ToList());
         Update(Blocked, list.Blocked.Select(person => new FriendPersonViewModel(person, UnblockAsync, RemoveAsync, BlockAsync)).ToList());
@@ -277,8 +285,8 @@ public partial class FriendsViewModel : ObservableObject
         IsEmpty = !HasFriends && !HasIncoming && !HasOutgoing;
         IsLoaded = true;
         var here = list.Friends.Count(friend => friend.Status != FriendStatus.Offline);
-        FriendsTitle = HasFriends ? $"FRIENDS  {here}/{list.Friends.Count}" : "FRIENDS";
-        OnlineText = here > 0 ? here + " online" : "";
+        FriendsTitle = Texts.Capitals(Texts.T("Friends")) + (HasFriends ? $"  {here}/{list.Friends.Count}" : "");
+        OnlineText = here > 0 ? Texts.T("{0} online", here) : "";
         Badge = list.Incoming.Count + list.Friends.Sum(friend => friend.Unread);
 
         if (Chat is { } chat)
@@ -315,10 +323,15 @@ public partial class FriendsViewModel : ObservableObject
     {
         if (NotificationViewModel.Describe(notification) is not { } text)
             return null;
-        var request = notification.Kind == FriendNotification.FriendRequest;
-        return new NotificationViewModel(notification, text, isNew,
-            request && _list!.Incoming.Any(person => person.AccountId == notification.AccountId),
-            () => request ? OpenListAsync() : OpenPanelChatAsync(notification.AccountId), AcceptAsync, RemoveAsync);
+        var id = notification.AccountId;
+        return notification.Kind switch
+        {
+            FriendNotification.GameInvite => new NotificationViewModel(notification, text, isNew, InviteFrom(id) is not null, OpenListAsync, JoinAsync, DeclineInviteAsync),
+            FriendNotification.Gift => new NotificationViewModel(notification, text, isNew, false, () => OpenPanelChatAsync(id), AcceptAsync, RemoveAsync),
+            FriendNotification.FriendRequest => new NotificationViewModel(notification, text, isNew, _list!.Incoming.Any(person => person.AccountId == id),
+                OpenListAsync, AcceptAsync, RemoveAsync),
+            _ => new NotificationViewModel(notification, text, isNew, false, () => OpenPanelChatAsync(id), AcceptAsync, RemoveAsync),
+        };
     }
 
     /// <summary>Those that came while the launcher was closed are told when it opens.</summary>
@@ -326,6 +339,8 @@ public partial class FriendsViewModel : ObservableObject
     {
         if (news.Count == 0)
             return;
+        if (news.Any(row => row.Kind == FriendNotification.Gift))
+            GiftArrived?.Invoke();
         // The bell still counts them.
         if (IsBusy)
             return;
@@ -339,7 +354,7 @@ public partial class FriendsViewModel : ObservableObject
                 await news[0].OpenAsync();
             });
         else
-            Notifications.Tell($"You have {news.Count} new notifications", Notifications.OpenAsync);
+            Notifications.Tell(Texts.T("You have {0} new notifications", news.Count), Notifications.OpenAsync);
     }
 
     private void TellOfMessages(FriendsList before, FriendsList now)
@@ -349,7 +364,7 @@ public partial class FriendsViewModel : ObservableObject
         // Also in the conversation the player has open: they may be looking elsewhere.
         play(LauncherSound.Message);
         if (!IsReading(writer.AccountId))
-            Notifications.Tell("New message from " + writer.NorseId, () => OpenPanelChatAsync(writer.AccountId));
+            Notifications.Tell(Texts.T("New message from {0}", writer.NorseId), () => OpenPanelChatAsync(writer.AccountId));
     }
 
     private bool IsReading(string accountId) => IsWindowActive && IsOpen && Chat?.AccountId == accountId;
@@ -400,14 +415,46 @@ public partial class FriendsViewModel : ObservableObject
             return;
         AddName = "";
         Message = _list?.Friends.FirstOrDefault(friend => string.Equals(friend.NorseId, name, StringComparison.OrdinalIgnoreCase)) is { } friend
-            ? $"You and {friend.NorseId} are now friends."
-            : "Friend request sent.";
+            ? Texts.T("You and {0} are now friends.", friend.NorseId)
+            : Texts.T("Friend request sent.");
     }
 
     private Task AcceptAsync(string accountId) => ChangeAsync(ct => client.AcceptAsync(accountId, ct));
     private Task RemoveAsync(string accountId) => ChangeAsync(ct => client.RemoveAsync(accountId, ct));
     private Task BlockAsync(string accountId) => ChangeAsync(ct => client.BlockAsync(accountId, ct));
     private Task UnblockAsync(string accountId) => ChangeAsync(ct => client.UnblockAsync(accountId, ct));
+
+    private FriendInvite? InviteFrom(string accountId) => _list?.Friends.FirstOrDefault(friend => friend.AccountId == accountId)?.InvitedYou;
+
+    /// <summary>Asks a friend to come to the game the player is in.</summary>
+    private async Task InviteAsync(string accountId)
+    {
+        if (playing() is not { } game || !await ChangeAsync(ct => client.InviteAsync(accountId, game, ct)))
+            return;
+        if (_list?.Friends.FirstOrDefault(friend => friend.AccountId == accountId) is { } friend)
+            Message = Texts.T("{0} has been asked to come. The invitation lasts an hour.", friend.NorseId);
+    }
+
+    /// <summary>Goes to where a friend is: because they asked, or because they are in their game's world.</summary>
+    private async Task JoinAsync(string accountId)
+    {
+        Message = "";
+        IsMessageBad = false;
+        if (_list?.Friends.FirstOrDefault(friend => friend.AccountId == accountId) is not { } friend || (friend.InvitedYou?.GameId ?? friend.Playing) is not { } game)
+            return;
+        if (await join(accountId, game) is { } problem)
+        {
+            IsOpen = true;
+            IsMessageBad = true;
+            Message = problem;
+            return;
+        }
+        // The invitation has done its work.
+        if (friend.InvitedYou is not null)
+            await ChangeAsync(ct => client.DeclineInviteAsync(accountId, ct), quiet: true);
+    }
+
+    private Task DeclineInviteAsync(string accountId) => ChangeAsync(ct => client.DeclineInviteAsync(accountId, ct));
 
     /// <param name="quiet">Not something the player did: what the panel says about that stays.</param>
     private async Task<bool> ChangeAsync(Func<CancellationToken, Task<FriendsList>> change, bool quiet = false)
@@ -466,9 +513,26 @@ public partial class FriendsViewModel : ObservableObject
 
 /// <summary>A row in the friends list. Equal to another that shows the same.</summary>
 public sealed partial class FriendViewModel(
-    Friend friend, Func<string, string?> gameName, Func<string, Task> openChat, Func<string, Task> remove, Func<string, Task> block)
+    Friend friend, Func<string, string?> gameName, Func<string, Task> openChat, Func<string, Task> remove, Func<string, Task> block,
+    bool isPlaying, Func<string, Task> invite, Func<string, Task> join, Func<string, Task> declineInvite)
     : IEquatable<FriendViewModel>
 {
+    /// <summary>The player is in a game and the friend is at their computer, not in the same one's reach already.</summary>
+    public bool CanInvite => isPlaying && IsHere;
+    public bool HasInvited => friend.InvitedYou is not null;
+    /// <summary>The friend is in a world the player can go to. An invitation has its own buttons.</summary>
+    public bool CanJoin => friend.CanJoin && !HasInvited;
+    public string InviteText { get; } = friend.InvitedYou is { } asked ? Texts.T("Come to {0} with me!", gameName(asked.GameId) ?? Texts.T("the game")) : "";
+
+    [RelayCommand]
+    private Task InviteAsync() => invite(AccountId);
+
+    [RelayCommand]
+    private Task JoinAsync() => join(AccountId);
+
+    [RelayCommand]
+    private Task DeclineInviteAsync() => declineInvite(AccountId);
+
     public string AccountId => friend.AccountId;
     public string NorseId => friend.NorseId;
     public string Initial => friend.NorseId.Length > 0 ? friend.NorseId[..1].ToUpperInvariant() : "?";
@@ -486,23 +550,23 @@ public sealed partial class FriendViewModel(
 
     internal static string Describe(FriendStatus status, bool busy, string? playing, DateTimeOffset? seenAt, Func<string, string?> gameName)
     {
-        var game = playing is { } id ? gameName(id) ?? "a game" : null;
+        var game = playing is { } id ? gameName(id) ?? Texts.T("a game") : null;
         return status switch
         {
-            not FriendStatus.Offline when busy => game is null ? "Do not disturb" : "Do not disturb, in " + game,
-            FriendStatus.Online => game is null ? "Hanging around" : "Playing " + game,
-            FriendStatus.Away => game is null ? "Away" : "Away, in " + game,
-            _ => seenAt is { } seen ? "Last online " + Ago(DateTimeOffset.UtcNow - seen) : "Offline",
+            not FriendStatus.Offline when busy => game is null ? Texts.T("Do not disturb") : Texts.T("Do not disturb, in {0}", game),
+            FriendStatus.Online => game is null ? Texts.T("Hanging around") : Texts.T("Playing {0}", game),
+            FriendStatus.Away => game is null ? Texts.T("Away") : Texts.T("Away, in {0}", game),
+            _ => seenAt is { } seen ? Texts.T("Last online {0}", Ago(DateTimeOffset.UtcNow - seen)) : Texts.T("Offline"),
         };
     }
 
     internal static string Ago(TimeSpan time) =>
-        time < TimeSpan.FromMinutes(2) ? "a moment ago"
-        : time < TimeSpan.FromHours(1) ? (int)time.TotalMinutes + " minutes ago"
-        : time < TimeSpan.FromHours(2) ? "an hour ago"
-        : time < TimeSpan.FromDays(1) ? (int)time.TotalHours + " hours ago"
-        : time < TimeSpan.FromDays(2) ? "yesterday"
-        : (int)time.TotalDays + " days ago";
+        time < TimeSpan.FromMinutes(2) ? Texts.T("a moment ago")
+        : time < TimeSpan.FromHours(1) ? Texts.T("{0} minutes ago", (int)time.TotalMinutes)
+        : time < TimeSpan.FromHours(2) ? Texts.T("an hour ago")
+        : time < TimeSpan.FromDays(1) ? Texts.T("{0} hours ago", (int)time.TotalHours)
+        : time < TimeSpan.FromDays(2) ? Texts.T("yesterday")
+        : Texts.T("{0} days ago", (int)time.TotalDays);
 
     [RelayCommand]
     private Task OpenChatAsync() => openChat(AccountId);
@@ -513,7 +577,7 @@ public sealed partial class FriendViewModel(
     [RelayCommand]
     private Task BlockAsync() => block(AccountId);
 
-    private (string, string, FriendStatus, bool, string, int) Shown => (AccountId, NorseId, Status, IsBusy, StatusText, Unread);
+    private (string, string, FriendStatus, bool, string, int, bool, bool, string) Shown => (AccountId, NorseId, Status, IsBusy, StatusText, Unread, CanInvite, CanJoin, InviteText);
 
     public bool Equals(FriendViewModel? other) => other is not null && Shown == other.Shown;
     public override bool Equals(object? obj) => Equals(obj as FriendViewModel);
@@ -682,7 +746,7 @@ public sealed class ChatMessageViewModel(FriendMessage message)
         get
         {
             var at = message.SentAt.ToLocalTime();
-            return at.ToString(at.Date == DateTimeOffset.Now.Date ? "HH:mm" : "d MMM HH:mm", CultureInfo.InvariantCulture);
+            return at.ToString(at.Date == DateTimeOffset.Now.Date ? "HH:mm" : "d MMM HH:mm", Texts.Culture);
         }
     }
 }

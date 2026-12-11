@@ -29,8 +29,10 @@ public sealed record Country(string Code, string Name)
 
     public override string ToString() => Name;
 
-    private static List<Country> Load()
+    /// <summary>Afresh, named in the language the launcher speaks now. The system only names countries in its own language, so the names come along.</summary>
+    public static List<Country> Load()
     {
+        var names = Texts.CountryNames();
         var found = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var culture in CultureInfo.GetCultures(CultureTypes.SpecificCultures))
         {
@@ -39,12 +41,12 @@ public sealed record Country(string Code, string Name)
                 var region = new RegionInfo(culture.Name);
                 // Two letters only: the rest are areas ("World", "Latin America"), not countries.
                 if (region.TwoLetterISORegionName is { Length: 2 } code && code.All(char.IsAsciiLetterUpper))
-                    found.TryAdd(code, region.EnglishName);
+                    found.TryAdd(code, names.GetValueOrDefault(code) ?? region.EnglishName);
             }
             catch (ArgumentException)
             {
             }
         }
-        return [.. found.Select(pair => new Country(pair.Key, pair.Value)).OrderBy(country => country.Name, StringComparer.OrdinalIgnoreCase)];
+        return [.. found.Select(pair => new Country(pair.Key, pair.Value)).OrderBy(country => country.Name, Texts.Current.Code == "en" ? StringComparer.OrdinalIgnoreCase : StringComparer.Create(Texts.Culture, ignoreCase: true))];
     }
 }

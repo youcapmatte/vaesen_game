@@ -33,7 +33,13 @@ public sealed record FriendPerson(string AccountId, string NorseId);
 /// <param name="SeenAt">When they were last online, or null when never.</param>
 /// <param name="Unread">Messages from them the player has not read.</param>
 /// <param name="Busy">Online, but does not want to be disturbed.</param>
-public sealed record Friend(string AccountId, string NorseId, FriendStatus Status, string? Playing, DateTimeOffset? SeenAt, int Unread, bool Busy = false);
+/// <param name="CanJoin">They are in their game's world, and the player could go there.</param>
+/// <param name="InvitedYou">They have asked the player to come, or null.</param>
+public sealed record Friend(string AccountId, string NorseId, FriendStatus Status, string? Playing, DateTimeOffset? SeenAt, int Unread, bool Busy = false,
+    bool CanJoin = false, FriendInvite? InvitedYou = null);
+
+/// <summary>A friend asks the player to come to where they are in a game.</summary>
+public sealed record FriendInvite(string GameId, DateTimeOffset At);
 
 /// <summary>Something that happened to the player. Kept by the API until they clear it.</summary>
 /// <param name="Kind">One of the names here; an API newer than the launcher may have others.</param>
@@ -42,6 +48,10 @@ public sealed record FriendNotification(string Id, string Kind, string AccountId
 {
     public const string FriendRequest = "FriendRequest";
     public const string FriendAccepted = "FriendAccepted";
+    /// <summary>A friend asks the player to come to their game.</summary>
+    public const string GameInvite = "GameInvite";
+    /// <summary>A friend has bought the player something.</summary>
+    public const string Gift = "Gift";
 }
 
 /// <summary>The friends list as the API tells it.</summary>
@@ -98,6 +108,11 @@ public interface IFriendsClient
     Task<FriendMessage> SendAsync(string accountId, string text, CancellationToken ct = default);
     Task<FriendsList> MarkReadAsync(string accountId, CancellationToken ct = default);
 
+    /// <summary>Asks a friend to come to where the player is in a game.</summary>
+    Task<FriendsList> InviteAsync(string accountId, string gameId, CancellationToken ct = default);
+    /// <summary>No thanks to a friend's invitation.</summary>
+    Task<FriendsList> DeclineInviteAsync(string accountId, CancellationToken ct = default);
+
     /// <summary>The player has looked at their notifications.</summary>
     Task<FriendsList> ReadNotificationsAsync(CancellationToken ct = default);
     Task<FriendsList> ClearNotificationsAsync(CancellationToken ct = default);
@@ -145,6 +160,12 @@ public sealed class FriendsClient(StoreSettings settings, HttpClient http, Func<
     public Task<FriendsList> MarkReadAsync(string accountId, CancellationToken ct = default) =>
         SendAsync<FriendsList>(HttpMethod.Post, Of(accountId) + "/messages/read", null, ct);
 
+    public Task<FriendsList> InviteAsync(string accountId, string gameId, CancellationToken ct = default) =>
+        SendAsync<FriendsList>(HttpMethod.Post, Of(accountId) + "/invite", new { gameId }, ct);
+
+    public Task<FriendsList> DeclineInviteAsync(string accountId, CancellationToken ct = default) =>
+        SendAsync<FriendsList>(HttpMethod.Delete, Of(accountId) + "/invite", null, ct);
+
     public Task<FriendsList> ReadNotificationsAsync(CancellationToken ct = default) =>
         SendAsync<FriendsList>(HttpMethod.Post, "notifications/read", null, ct);
 
@@ -157,7 +178,7 @@ public sealed class FriendsClient(StoreSettings settings, HttpClient http, Func<
 
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, CancellationToken ct)
     {
-        var token = await accessToken(ct) ?? throw new FriendsException("Sign in to see your friends.", FriendsException.SignedOut);
+        var token = await accessToken(ct) ?? throw new FriendsException(Texts.T("Sign in to see your friends."), FriendsException.SignedOut);
         using var request = new HttpRequestMessage(method, new Uri(settings.ApiUrl, "api/friends/" + path));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         if (body is not null)
@@ -166,15 +187,15 @@ public sealed class FriendsClient(StoreSettings settings, HttpClient http, Func<
         {
             using var response = await http.SendAsync(request, ct);
             if (response.StatusCode == HttpStatusCode.Unauthorized)
-                throw new FriendsException("This sign-in is no longer valid. Sign out and sign in again.", FriendsException.SignedOut);
+                throw new FriendsException(Texts.T("This sign-in is no longer valid. Sign out and sign in again."), FriendsException.SignedOut);
             var answer = JsonSerializer.Deserialize<Envelope<T>>(await response.Content.ReadAsStringAsync(ct), JsonOptions);
             if (!response.IsSuccessStatusCode || answer is not { Success: true, Result: not null })
-                throw new FriendsException(answer?.ErrorMessage is { Length: > 0 } message ? message : "That could not be done right now.", answer?.ErrorCode);
+                throw new FriendsException(answer?.ErrorMessage is { Length: > 0 } message ? Texts.T(message) : Texts.T("That could not be done right now."), answer?.ErrorCode);
             return answer.Result;
         }
         catch (Exception e) when (e is HttpRequestException or IOException or JsonException || (e is OperationCanceledException && !ct.IsCancellationRequested))
         {
-            throw new FriendsException("Your friends cannot be reached right now.", null, e);
+            throw new FriendsException(Texts.T("Your friends cannot be reached right now."), null, e);
         }
     }
 }

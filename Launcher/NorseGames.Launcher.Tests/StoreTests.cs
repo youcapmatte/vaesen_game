@@ -64,6 +64,28 @@ public sealed class FakeStore : IStoreClient
         return Task.FromResult(new StoreCheckout(id, new Uri("https://pay.test/" + id)));
     }
 
+    public List<StoreGift> Gifts { get; } = [];
+    /// <summary>Codes that work, and the product each is for.</summary>
+    public Dictionary<string, string> Codes { get; } = [];
+    private readonly Dictionary<string, string?> _receivers = [];
+
+    public async Task<StoreCheckout> StartGiftCheckoutAsync(string productId, string acceptedTerms, string? friendAccountId, CancellationToken ct = default)
+    {
+        var checkout = await StartCheckoutAsync(productId, acceptedTerms, ct);
+        _receivers[checkout.PurchaseId] = friendAccountId;
+        return checkout;
+    }
+
+    public Task<IReadOnlyList<StoreGift>> GetGiftsAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<StoreGift>>([.. Gifts]);
+
+    public Task<StoreRedeemed> RedeemAsync(string code, CancellationToken ct = default)
+    {
+        if (!Codes.Remove(code, out var product))
+            throw new StoreException("That code is not right.", "code_unknown");
+        _owned.Add(product);
+        return Task.FromResult(new StoreRedeemed(product, "Vaesen"));
+    }
+
     public Task<PurchaseState> ConfirmAsync(string purchaseId, CancellationToken ct = default) =>
         Task.FromResult(_purchases[purchaseId].State);
 
@@ -75,6 +97,12 @@ public sealed class FakeStore : IStoreClient
     {
         var id = "purchase-" + Checkouts.Count;
         _purchases[id] = (_purchases[id].ProductId, PurchaseState.Paid);
+        if (_receivers.TryGetValue(id, out var friend))
+        {
+            Gifts.Insert(0, new StoreGift("gift-" + Gifts.Count, _purchases[id].ProductId, "Vaesen", friend is null ? "ABCD-EFGH-JKLM-NPQR" : null, friend,
+                friend is null ? StoreGiftState.Unused : StoreGiftState.Given, new DateTimeOffset(2026, 12, 11, 12, 0, 0, TimeSpan.Zero), null));
+            return;
+        }
         _owned.Add(_purchases[id].ProductId);
         if (_purchases[id].ProductId == "vaesen-yearly")
             Subscription = new StoreSubscription(StoreSubscriptionState.Active, Renews: true, new DateTimeOffset(2027, 12, 10, 12, 0, 0, TimeSpan.Zero));

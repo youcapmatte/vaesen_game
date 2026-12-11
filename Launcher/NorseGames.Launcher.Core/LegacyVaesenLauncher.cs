@@ -29,6 +29,7 @@ public static class LegacyVaesenLauncher
         Name = "Vaesen",
         Tagline = "Mysteries of the mythic North",
         HostPath = "",
+        SavedAs = "VaesenGame",
         SortOrder = 1,
     };
 
