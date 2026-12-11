@@ -87,6 +87,21 @@ public enum OnlineStatus
     Online,
 }
 
+/// <summary>How a player wants to look to their friends while their launcher is open. Kept until they choose something else.</summary>
+public enum StatusChoice
+{
+    /// <summary>Online, and away by itself when the computer is untouched.</summary>
+    Online,
+
+    Away,
+
+    /// <summary>Here, but does not want to be disturbed.</summary>
+    Busy,
+
+    /// <summary>Offline to everyone else. Nothing friends see gives away that it was chosen.</summary>
+    Invisible,
+}
+
 /// <summary>
 /// When an account's launcher was last heard from, when its player last did something, and the game they were playing.
 /// One per account: someone with the launcher open on two computers is as present as on the one they use.
@@ -112,8 +127,23 @@ public sealed class Presence : BaseCore
     [JsonProperty("playing")]
     public string? Playing { get; set; }
 
+    [JsonProperty("choice")]
+    [JsonConverter(typeof(StringEnumConverter))]
+    public StatusChoice Choice { get; set; }
+
+    /// <summary>For <see cref="StatusChoice.Invisible"/>: when friends last saw the player online.</summary>
+    [JsonProperty("visibleAt")]
+    public DateTime? VisibleAt { get; set; }
+
+    /// <summary>When the player was last online, as far as friends may know.</summary>
+    [JsonIgnore]
+    public DateTime? ShownSeenAt => Choice == StatusChoice.Invisible ? VisibleAt : SeenAt == default ? null : SeenAt;
+
+    /// <summary>What friends see. Someone busy is online here: launchers from before the choice know no other word.</summary>
     public OnlineStatus StatusAt(DateTime now) =>
-        Left || now - SeenAt >= OfflineAfter ? OnlineStatus.Offline
+        Left || now - SeenAt >= OfflineAfter || Choice == StatusChoice.Invisible ? OnlineStatus.Offline
+        : Choice == StatusChoice.Away ? OnlineStatus.Away
+        : Choice == StatusChoice.Busy ? OnlineStatus.Online
         : now - ActiveAt >= AwayAfter ? OnlineStatus.Away
         : OnlineStatus.Online;
 
@@ -192,6 +222,11 @@ public sealed class FriendsView
     [JsonConverter(typeof(StringEnumConverter))]
     public OnlineStatus Status { get; set; }
 
+    /// <summary>What the caller has chosen to look like.</summary>
+    [JsonProperty("choice")]
+    [JsonConverter(typeof(StringEnumConverter))]
+    public StatusChoice Choice { get; set; }
+
     /// <summary>Others may ask the caller to be friends: <see cref="Account.UsersCanAdd"/>.</summary>
     [JsonProperty("usersCanAdd")]
     public bool UsersCanAdd { get; set; } = true;
@@ -231,6 +266,10 @@ public sealed class FriendView : PersonView
     [JsonConverter(typeof(StringEnumConverter))]
     public OnlineStatus Status { get; set; }
 
+    /// <summary>They do not want to be disturbed.</summary>
+    [JsonProperty("busy")]
+    public bool Busy { get; set; }
+
     /// <summary>The game they are playing (its id in the launcher's catalog), or null.</summary>
     [JsonProperty("playing")]
     public string? Playing { get; set; }
@@ -268,6 +307,13 @@ public sealed class FriendsSyncRequest
     /// <summary>How long ago the caller last touched their keyboard or mouse.</summary>
     [JsonProperty("idleSeconds")]
     public double IdleSeconds { get; set; }
+}
+
+public sealed class StatusRequest
+{
+    /// <summary>The name of a <see cref="StatusChoice"/>.</summary>
+    [JsonProperty("status")]
+    public string? Status { get; set; }
 }
 
 public sealed class FriendSettingsRequest

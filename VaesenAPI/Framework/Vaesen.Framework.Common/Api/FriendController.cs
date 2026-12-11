@@ -42,6 +42,13 @@ public sealed class FriendController(IFriendService friends, IAccountService acc
             ? friends.SetUsersCanAddAsync(caller, usersCanAdd, cancellationToken)
             : Task.FromResult(new ResultBase<FriendsView>().Fail("Expected usersCanAdd: true or false.", ErrorCodes.Invalid)), cancellationToken);
 
+    /// <summary>The caller chooses how they look to their friends: Online, Away, Busy or Invisible.</summary>
+    [HttpPut("status")]
+    public Task<ActionResult<ResultBase<FriendsView>>> Status([FromBody] StatusRequest? request, CancellationToken cancellationToken) =>
+        AsCallerAsync(caller => Enum.GetValues<StatusChoice>().Where(choice => string.Equals(choice.ToString(), request?.Status, StringComparison.OrdinalIgnoreCase))
+            .Select(choice => friends.SetStatusAsync(caller, choice, cancellationToken))
+            .FirstOrDefault(Task.FromResult(new ResultBase<FriendsView>().Fail("Expected status: Online, Away, Busy or Invisible.", ErrorCodes.Invalid))), cancellationToken);
+
     [HttpPost("{accountId}/accept")]
     public Task<ActionResult<ResultBase<FriendsView>>> Accept([FromRoute] string accountId, CancellationToken cancellationToken) =>
         AsCallerAsync(caller => friends.AcceptAsync(caller, accountId, cancellationToken), cancellationToken);

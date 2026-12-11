@@ -26,6 +26,9 @@ public interface IFriendService
     /// <summary>Whether others may ask the caller to be friends. Those who have asked already still wait for an answer.</summary>
     Task<ResultBase<FriendsView>> SetUsersCanAddAsync(Account caller, bool usersCanAdd, CancellationToken cancellationToken = default);
 
+    /// <summary>How the caller looks to their friends, until they choose something else.</summary>
+    Task<ResultBase<FriendsView>> SetStatusAsync(Account caller, StatusChoice choice, CancellationToken cancellationToken = default);
+
     Task<ResultBase<FriendsView>> AcceptAsync(Account caller, string otherId, CancellationToken cancellationToken = default);
 
     /// <summary>Ends a friendship, declines a request or takes the caller's own back. Nothing between them: nothing happens.</summary>
@@ -200,6 +203,34 @@ public sealed class FriendService(IFriendStore friends, IAccountStore accounts, 
             }
 
             account = current;
+        }
+
+        return new ResultBase<FriendsView>().Fail("The data was changed by someone else at the same time. Try again.", ErrorCodes.Conflict);
+    }
+
+    public async Task<ResultBase<FriendsView>> SetStatusAsync(Account caller, StatusChoice choice, CancellationToken cancellationToken = default)
+    {
+        var id = Presence.IdFor(caller.Id);
+        for (var attempt = 0; attempt < Attempts; attempt++)
+        {
+            var presence = (await friends.GetPresencesAsync([id], cancellationToken).ConfigureAwait(false)).FirstOrDefault();
+            if (choice == (presence?.Choice ?? StatusChoice.Online))
+            {
+                return await ViewAsync(caller, null, cancellationToken, presence).ConfigureAwait(false);
+            }
+
+            // Never heard from: gone, until the launcher asks for the list.
+            presence ??= new Presence { Id = id, Left = true };
+            if (choice == StatusChoice.Invisible)
+            {
+                presence.VisibleAt = presence.StatusAt(Now) != OnlineStatus.Offline ? Now : presence.ShownSeenAt;
+            }
+
+            presence.Choice = choice;
+            if (await friends.SavePresenceAsync(presence, cancellationToken).ConfigureAwait(false))
+            {
+                return await ViewAsync(caller, null, cancellationToken, presence).ConfigureAwait(false);
+            }
         }
 
         return new ResultBase<FriendsView>().Fail("The data was changed by someone else at the same time. Try again.", ErrorCodes.Conflict);
@@ -503,11 +534,13 @@ public sealed class FriendService(IFriendStore friends, IAccountStore accounts, 
         List<PersonView> People(FriendState state) =>
             links.Where(link => link.State == state).Select(link => new PersonView { AccountId = link.OtherId, NorseId = link.OtherName }).ToList();
 
+        own ??= presenceById.GetValueOrDefault(ownId);
         return new ResultBase<FriendsView>().Ok(new FriendsView
         {
             NorseId = caller.Username,
             UsersCanAdd = caller.UsersCanAdd,
-            Status = (own ?? presenceById.GetValueOrDefault(ownId))?.StatusAt(now) ?? OnlineStatus.Offline,
+            Status = own?.StatusAt(now) ?? OnlineStatus.Offline,
+            Choice = own?.Choice ?? StatusChoice.Online,
             Friends = mates.Select(link =>
             {
                 var presence = presenceById.GetValueOrDefault(Presence.IdFor(link.OtherId));
@@ -517,8 +550,9 @@ public sealed class FriendService(IFriendStore friends, IAccountStore accounts, 
                     AccountId = link.OtherId,
                     NorseId = link.OtherName,
                     Status = status,
+                    Busy = status != OnlineStatus.Offline && presence!.Choice == StatusChoice.Busy,
                     Playing = status == OnlineStatus.Offline ? null : presence!.Playing,
-                    SeenAt = presence?.SeenAt,
+                    SeenAt = presence?.ShownSeenAt,
                     Unread = link.Unread,
                 };
             }).OrderByDescending(friend => friend.Status).ToList(),

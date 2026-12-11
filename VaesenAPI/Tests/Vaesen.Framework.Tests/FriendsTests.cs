@@ -259,6 +259,73 @@ public class FriendsTests
         Assert.Equal(OnlineStatus.Online, await NilsAsync());
     }
 
+    private static async Task<FriendsView> ChooseAsync(HttpClient client, string status) =>
+        (await (await client.PutAsJsonAsync($"{Friends}/status", new { status })).ReadResultAsync<FriendsView>()).Result!;
+
+    [Fact]
+    public async Task AStatus_CanBeChosen_AndHoldsUntilAnotherIs()
+    {
+        await using var factory = new VaesenApiFactory();
+        var (elsa, elsaId) = await PersonAsync(factory, "elsa");
+        var (nils, _) = await PersonAsync(factory, "nils");
+        await MakeFriendsAsync(elsa, nils, "nils", elsaId);
+        async Task<(OnlineStatus, bool, string?)> NilsAsync()
+        {
+            var friend = (await SyncAsync(elsa)).Friends.Single();
+            return (friend.Status, friend.Busy, friend.Playing);
+        }
+
+        Assert.Equal(StatusChoice.Online, (await SyncAsync(nils, "vaesen")).Choice);
+        Assert.Equal(StatusChoice.Away, (await ChooseAsync(nils, "away")).Choice);
+        Assert.Equal((OnlineStatus.Away, false, "vaesen"), await NilsAsync());
+        Assert.Equal(OnlineStatus.Away, (await SyncAsync(nils, "vaesen")).Status);
+
+        // Busy stays busy also when the computer is left alone, and ends with the launcher.
+        await ChooseAsync(nils, "Busy");
+        await SyncAsync(nils, "vaesen", idleSeconds: 5000);
+        Assert.Equal((OnlineStatus.Online, true, "vaesen"), await NilsAsync());
+        await nils.PostAsync($"{Friends}/leave", null);
+        Assert.Equal((OnlineStatus.Offline, false, null), await NilsAsync());
+        Assert.Equal(StatusChoice.Busy, (await SyncAsync(nils)).Choice);
+
+        await ChooseAsync(nils, "Online");
+        Assert.Equal((OnlineStatus.Online, false, null), await NilsAsync());
+        foreach (var wrong in new object[] { new { }, new { status = "Asleep" }, new { status = "2" } })
+            Assert.Equal(HttpStatusCode.BadRequest, (await nils.PutAsJsonAsync($"{Friends}/status", wrong)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().PutAsJsonAsync($"{Friends}/status", new { status = "Away" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task SomeoneInvisible_LooksLikeTheyLeft_AndCanStillWrite()
+    {
+        await using var factory = new VaesenApiFactory();
+        var (elsa, elsaId) = await PersonAsync(factory, "elsa");
+        var (nils, nilsId) = await PersonAsync(factory, "nils");
+        await MakeFriendsAsync(elsa, nils, "nils", elsaId);
+
+        // Chosen before the launcher was ever heard from: friends know of no time.
+        await ChooseAsync(nils, "Invisible");
+        await SyncAsync(nils, "vaesen");
+        Assert.Null((await SyncAsync(elsa)).Friends.Single().SeenAt);
+
+        await ChooseAsync(nils, "Online");
+        await SyncAsync(nils, "vaesen");
+        var chosenAt = factory.Clock.GetUtcNow().UtcDateTime;
+        var own = await ChooseAsync(nils, "Invisible");
+        Assert.Equal((OnlineStatus.Offline, StatusChoice.Invisible), (own.Status, own.Choice));
+
+        factory.Clock.Advance(TimeSpan.FromMinutes(30));
+        await SyncAsync(nils, "vaesen");
+        await SendAsync(nils, elsaId, "Psst");
+        var seen = (await SyncAsync(elsa)).Friends.Single();
+        Assert.Equal((OnlineStatus.Offline, false, null, 1), (seen.Status, seen.Busy, seen.Playing, seen.Unread));
+        Assert.Equal(chosenAt, seen.SeenAt!.Value, TimeSpan.FromSeconds(1));
+
+        // Closing the launcher says nothing new either.
+        await nils.PostAsync($"{Friends}/leave", null);
+        Assert.Equal(chosenAt, (await SyncAsync(elsa)).Friends.Single(f => f.AccountId == nilsId).SeenAt!.Value, TimeSpan.FromSeconds(1));
+    }
+
     [Fact]
     public async Task SomeoneBlocked_IsNotTold_AndReachesNobody()
     {

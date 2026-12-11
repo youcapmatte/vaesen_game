@@ -31,8 +31,8 @@ public interface IFriendStore
 
     Task<IReadOnlyList<Presence>> GetPresencesAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default);
 
-    /// <summary>Saves a new or changed presence. One lost to another save at the same moment is no loss.</summary>
-    Task SavePresenceAsync(Presence presence, CancellationToken cancellationToken = default);
+    /// <summary>Saves a new or changed presence. False when another save came first: for a sign of life that is no loss.</summary>
+    Task<bool> SavePresenceAsync(Presence presence, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -89,10 +89,10 @@ public sealed class FriendRepository : BaseRepository<FriendLink>, IFriendStore
     public Task<IReadOnlyList<Presence>> GetPresencesAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default) =>
         _presences.GetItemsAsync(ids, cancellationToken);
 
-    public Task SavePresenceAsync(Presence presence, CancellationToken cancellationToken = default) =>
-        presence.Version == 0
-            ? _presences.CreateItemAsync(presence, cancellationToken)
-            : _presences.UpdateItemAsync(presence, cancellationToken);
+    public async Task<bool> SavePresenceAsync(Presence presence, CancellationToken cancellationToken = default) =>
+        (presence.Version == 0
+            ? await _presences.CreateItemAsync(presence, cancellationToken).ConfigureAwait(false)
+            : await _presences.UpdateItemAsync(presence, cancellationToken).ConfigureAwait(false)).Success;
 
     protected override (string PartitionKey, string SortKey)? GetIndexKeys(FriendLink item) =>
         (PurchaseRepository.AccountIndexKey(item.OwnerId), IndexSortPrefix + item.OtherId);

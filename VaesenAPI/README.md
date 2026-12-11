@@ -114,10 +114,11 @@ Friends across every Norse Games game: requests, blocking, messages and who is o
 
 | | Who | What |
 |---|---|---|
-| `POST api/friends/sync` `{ playing, idleSeconds }` | player | the list: `{ norseId, status, usersCanAdd, friends, incoming, outgoing, blocked, notifications }`. Also what shows the caller as online |
+| `POST api/friends/sync` `{ playing, idleSeconds }` | player | the list: `{ norseId, status, choice, usersCanAdd, friends, incoming, outgoing, blocked, notifications }`. Also what shows the caller as online |
 | `POST api/friends/leave` | player | the launcher closes or signs out: offline at once |
 | `POST api/friends/requests` `{ norseId }` | player | asks someone; when they have asked the caller already, the two are friends at once |
 | `PUT api/friends/settings` `{ usersCanAdd }` | player | whether others may ask the caller |
+| `PUT api/friends/status` `{ status }` | player | how the caller looks to friends: `Online`, `Away`, `Busy` or `Invisible` |
 | `POST api/friends/{accountId}/accept` | player | says yes to a request |
 | `DELETE api/friends/{accountId}` | player | ends a friendship, declines a request or takes one back |
 | `PUT`, `DELETE api/friends/{accountId}/block` | player | blocks, unblocks |
@@ -128,6 +129,7 @@ Friends across every Norse Games game: requests, blocking, messages and who is o
 
 - **Notifications** (`Inbox`, the latest 30 per account) are written in the same transaction as what they are about: a friend request, and a yes to one's own. A request that is answered or taken back leaves the list. To add a kind: `NotificationKind`, and what the launcher says for it (`NotificationViewModel`); launchers that do not know a kind leave it out.
 - **Online** does not come from Auth0: that only knows when someone signed in, not whether they are still there. The sign-in says who is asking, and the launcher asking every ten seconds says that they are here. `Presence.StatusAt` decides: nothing heard for 45 seconds, or a goodbye, is **Offline**; the computer untouched for 10 minutes is **Away**; the rest is **Online**. With the launcher open on several computers the one touched last counts.
+- **A status can be chosen** (`StatusChoice`, kept on the presence until the player chooses again): `Online` is the automatic one above, `Away` and `Busy` hold whatever the player does, and `Invisible` looks offline in every way: no game, and last online when they chose it. Someone busy has `status` `Online` and `busy` true, because launchers before 0.9.0 fail on a status they do not know.
 - **`usersCanAdd`** on the account, true unless the player turns it off (for someone many would ask): new requests to them fail with `cannot_be_added`. They can still add others, and requests from before still wait for their answer. Guild invitations are not affected.
 - **Blocking** is not told: to the one who is blocked the friendship is over, and their new requests look like any that has not been answered.
 - **Limits**: 200 friends, 50 unanswered requests, and per person 20 messages in ten seconds and 20 requests a minute (`FriendLimits`, 429 `too_fast`; counted in the API's memory, so per task).

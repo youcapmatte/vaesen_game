@@ -58,11 +58,15 @@ public abstract class StoreContract
         Assert.Equal("Message 4", (await Friends.ListMessagesAsync(one.Id, other.Id, 1, null)).Single().Text);
 
         var presence = new Presence { Id = Presence.IdFor(one.Id), SeenAt = start, ActiveAt = start };
-        await Friends.SavePresenceAsync(presence);
+        Assert.True(await Friends.SavePresenceAsync(presence));
+        var late = (await Friends.GetPresencesAsync([presence.Id])).Single();
         presence.Playing = "vaesen";
-        await Friends.SavePresenceAsync(presence);
+        presence.Choice = StatusChoice.Busy;
+        Assert.True(await Friends.SavePresenceAsync(presence));
+        // A sign of life read before the status was chosen does not undo the choice.
+        Assert.False(await Friends.SavePresenceAsync(late));
         var stored = Assert.Single(await Friends.GetPresencesAsync([presence.Id, Presence.IdFor(other.Id)]));
-        Assert.Equal(("vaesen", start), (stored.Playing, stored.ActiveAt));
+        Assert.Equal(("vaesen", start, StatusChoice.Busy), (stored.Playing, stored.ActiveAt, stored.Choice));
 
         // Notifications are saved with the link they are about, or not at all.
         var inbox = new Inbox { Id = Inbox.IdFor(one.Id) };

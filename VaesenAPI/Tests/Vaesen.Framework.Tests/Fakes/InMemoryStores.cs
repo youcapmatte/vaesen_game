@@ -259,8 +259,8 @@ public sealed class InMemoryDatabase : IAccountStore, ICharacterStore, IGuildSto
     public Task<IReadOnlyList<Presence>> GetPresencesAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default) =>
         Task.FromResult(ListItems<Presence>(p => ids.Contains(p.Id), p => (p.Id, 0)));
 
-    public Task SavePresenceAsync(Presence presence, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Commit([presence.Version == 0 ? Create(presence) : Update(presence)], []));
+    public Task<bool> SavePresenceAsync(Presence presence, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Commit([presence.Version == 0 ? Create(presence) : Update(presence)], []).Success);
 
     private IReadOnlyList<T> ListItems<T>(Func<T, bool> where, Func<T, (string, int)> order) where T : BaseCore
     {
