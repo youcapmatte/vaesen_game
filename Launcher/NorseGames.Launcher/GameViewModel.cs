@@ -161,7 +161,15 @@ public partial class GameViewModel(
     public string Monogram { get; } = game.Name.Length == 0 ? "" : game.Name[..1].ToUpperInvariant();
 
     /// <summary>The game's picture in the list: Assets/Games/{id}.png, or none.</summary>
-    public Bitmap? Icon { get; } = LoadIcon(game);
+    public Bitmap? Icon { get; } = LoadIcon(game, ".png");
+
+    /// <summary>The game's logo on its page, in place of the name: Assets/Games/{id}-logo.png, or none.</summary>
+    public Bitmap? Logo { get; } = LoadIcon(game, "-logo.png");
+
+    public bool HasLogo => Logo is not null;
+
+    /// <summary>The picture behind the game's page: Assets/Games/{id}-background.jpg, or none.</summary>
+    public Bitmap? Background { get; } = LoadIcon(game, "-background.jpg");
 
     public bool IsWorking => State == GameState.Working;
 
@@ -194,11 +202,11 @@ public partial class GameViewModel(
     private GameUpdater CreateUpdater() =>
         new(UpdateSource.Create(settings.EffectiveUpdateUrl), game, Installation, settings.ChannelFor(game), GamePlatform.Current);
 
-    private static Bitmap? LoadIcon(GameDefinition game)
+    private static Bitmap? LoadIcon(GameDefinition game, string suffix)
     {
         try
         {
-            var uri = new Uri($"avares://{typeof(GameViewModel).Assembly.GetName().Name}/Assets/Games/{game.Id}.png");
+            var uri = new Uri($"avares://{typeof(GameViewModel).Assembly.GetName().Name}/Assets/Games/{game.Id}{suffix}");
             return AssetLoader.Exists(uri) ? new Bitmap(AssetLoader.Open(uri)) : null;
         }
         catch (Exception e) when (e is IOException or InvalidOperationException or ArgumentException)

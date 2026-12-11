@@ -126,7 +126,7 @@
                     Command="{Binding BeginCommand}" CommandParameter="{x:Static vm:AccountChange.None}" />
             <Panel Grid.Column="2">
               <Button x:Name="ChangeSubmitButton" Classes="quiet" Content="{Binding ChangeButton}" IsVisible="{Binding !IsDangerous}"
-                      Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold" Command="{Binding SubmitCommand}" />
+                      Background="{StaticResource GoldButton}" BorderBrush="{StaticResource Brass}" BorderThickness="1" Foreground="#17130A" FontWeight="SemiBold" Command="{Binding SubmitCommand}" />
               <Button x:Name="DeleteForGoodButton" Classes="quiet" Content="{Binding ChangeButton}" IsVisible="{Binding IsDangerous}"
                       Background="#B23A3A" Foreground="#FFFFFF" FontWeight="SemiBold" Command="{Binding SubmitCommand}" />
             </Panel>

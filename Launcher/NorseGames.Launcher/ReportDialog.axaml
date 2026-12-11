@@ -20,7 +20,7 @@
           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="0,20,0,0">
             <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsSending}" VerticalAlignment="Center" Margin="0,0,10,0" />
             <Button Grid.Column="1" Classes="quiet" Content="{vm:T Close}" Command="{Binding CloseCommand}" IsCancel="True" />
-            <Button x:Name="SendReportButton" Grid.Column="2" Classes="quiet" Content="{vm:T Send}" Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
+            <Button x:Name="SendReportButton" Grid.Column="2" Classes="quiet" Content="{vm:T Send}" Background="{StaticResource GoldButton}" BorderBrush="{StaticResource Brass}" BorderThickness="1" Foreground="#17130A" FontWeight="SemiBold"
                     Command="{Binding SendCommand}" />
           </Grid>
         </StackPanel>

@@ -4,19 +4,52 @@
              Name="Norse Launcher"
              RequestedThemeVariant="Dark">
   <Application.Resources>
-    <FontFamily x:Key="TitleFont">Georgia, Palatino, Times New Roman, DejaVu Serif, serif</FontFamily>
-    <SolidColorBrush x:Key="Ink">#E9E4D8</SolidColorBrush>
-    <SolidColorBrush x:Key="InkMuted">#9AA39C</SolidColorBrush>
-    <SolidColorBrush x:Key="Amber">#D9A441</SolidColorBrush>
+    <!-- Cinzel for titles, Cormorant Garamond for the rest (both SIL Open Font License, in Assets/Fonts). -->
+    <FontFamily x:Key="TitleFont">avares://NorseGamesLauncher/Assets/Fonts#Cinzel, Georgia, serif</FontFamily>
+    <FontFamily x:Key="TextFont">avares://NorseGamesLauncher/Assets/Fonts#Cormorant Garamond, Georgia, serif</FontFamily>
+    <!-- Antique gold and aged brass -->
+    <SolidColorBrush x:Key="Ink">#E6DDC5</SolidColorBrush>
+    <SolidColorBrush x:Key="InkMuted">#9BA69E</SolidColorBrush>
+    <SolidColorBrush x:Key="Amber">#B69A65</SolidColorBrush>
+    <SolidColorBrush x:Key="AmberLight">#CBB17D</SolidColorBrush>
+    <SolidColorBrush x:Key="Brass">#D4BB87</SolidColorBrush>
     <SolidColorBrush x:Key="Good">#4ADE80</SolidColorBrush>
     <SolidColorBrush x:Key="Bad">#F87171</SolidColorBrush>
+    <LinearGradientBrush x:Key="GoldButton" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Offset="0" Color="#C7AC76" />
+      <GradientStop Offset="0.5" Color="#B69A65" />
+      <GradientStop Offset="1" Color="#9C8352" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="GoldButtonHover" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Offset="0" Color="#D8C08E" />
+      <GradientStop Offset="0.5" Color="#CBB17D" />
+      <GradientStop Offset="1" Color="#AE945F" />
+    </LinearGradientBrush>
+    <!-- A game's name where it has no logo: gold that darkens towards its foot -->
+    <LinearGradientBrush x:Key="GoldTitle" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Offset="0" Color="#F0DDAE" />
+      <GradientStop Offset="0.55" Color="#CBB17D" />
+      <GradientStop Offset="1" Color="#8C7346" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="GoldSelection" StartPoint="0%,0%" EndPoint="100%,100%">
+      <GradientStop Offset="0" Color="#40B69A65" />
+      <GradientStop Offset="1" Color="#1AB69A65" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="GoldButtonPressed" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Offset="0" Color="#86703F" />
+      <GradientStop Offset="1" Color="#92794D" />
+    </LinearGradientBrush>
   </Application.Resources>
   <Application.Styles>
     <!-- The launcher's own accent colour. Without it the theme takes the system's, which may be red. -->
     <FluentTheme>
       <FluentTheme.Palettes>
-        <ColorPaletteResources x:Key="Dark" Accent="#D9A441" />
+        <ColorPaletteResources x:Key="Dark" Accent="#B69A65" />
       </FluentTheme.Palettes>
     </FluentTheme>
+    <!-- Every window and pop-up writes in Cormorant Garamond. -->
+    <Style Selector=":is(TopLevel)">
+      <Setter Property="FontFamily" Value="{StaticResource TextFont}" />
+    </Style>
   </Application.Styles>
 </Application>

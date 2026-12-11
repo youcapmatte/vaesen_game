@@ -17,7 +17,7 @@
                 <KeyBinding Gesture="Enter" Command="{Binding RedeemCommand}" />
               </TextBox.KeyBindings>
             </TextBox>
-            <Button x:Name="RedeemButton" Grid.Column="1" Classes="quiet" Content="{vm:T 'Use the code'}" Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
+            <Button x:Name="RedeemButton" Grid.Column="1" Classes="quiet" Content="{vm:T 'Use the code'}" Background="{StaticResource GoldButton}" BorderBrush="{StaticResource Brass}" BorderThickness="1" Foreground="#17130A" FontWeight="SemiBold"
                     Command="{Binding RedeemCommand}" />
           </Grid>
           <TextBlock x:Name="RedeemMessage" Classes.bad="{Binding IsMessageBad}" Text="{Binding Message}" FontSize="13" TextWrapping="Wrap" Margin="0,10,0,0"

@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>NorseGamesLauncher</AssemblyName>
     <RootNamespace>NorseGames.Launcher</RootNamespace>
-    <Version>0.10.0</Version>
+    <Version>0.10.1</Version>
     <!-- What Windows shows for the file: in its properties, in Task Manager and in "Open with". -->
     <Product>Norse Launcher</Product>
     <AssemblyTitle>Norse Launcher</AssemblyTitle>

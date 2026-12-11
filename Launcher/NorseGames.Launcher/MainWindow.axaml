@@ -9,11 +9,15 @@
         Width="1180" Height="600"
         CanResize="False"
         WindowStartupLocation="CenterScreen"
-        Background="#0D1311">
+        Background="#101816"
+        FontFamily="{StaticResource TextFont}">
 
   <Window.Styles>
     <Style Selector="TextBlock">
       <Setter Property="Foreground" Value="{StaticResource Ink}" />
+    </Style>
+    <Style Selector="TextBlock.title">
+      <Setter Property="FontFamily" Value="{StaticResource TitleFont}" />
     </Style>
     <Style Selector="TextBlock.muted">
       <Setter Property="Foreground" Value="{StaticResource InkMuted}" />
@@ -24,35 +28,46 @@
       <Setter Property="Margin" Value="0,14,0,6" />
     </Style>
 
+    <!-- Antique gold with a faint metal sheen and a fine brass edge; nothing more ornamental. -->
     <Style Selector="Button.primary">
-      <Setter Property="Background" Value="{StaticResource Amber}" />
-      <Setter Property="Foreground" Value="#17130A" />
-      <Setter Property="FontSize" Value="20" />
-      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Background" Value="{StaticResource GoldButton}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Brass}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="#1A140A" />
+      <Setter Property="FontSize" Value="24" />
+      <Setter Property="FontWeight" Value="Bold" />
       <Setter Property="MinWidth" Value="220" />
       <Setter Property="Height" Value="64" />
-      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="CornerRadius" Value="4" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#E8B75A" />
-      <Setter Property="Foreground" Value="#17130A" />
+      <Setter Property="Background" Value="{StaticResource GoldButtonHover}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Brass}" />
+      <Setter Property="Foreground" Value="#1A140A" />
     </Style>
     <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#C08F35" />
-      <Setter Property="Foreground" Value="#17130A" />
+      <Setter Property="Background" Value="{StaticResource GoldButtonPressed}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Brass}" />
+      <Setter Property="Foreground" Value="#1A140A" />
     </Style>
     <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#3A3F3B" />
-      <Setter Property="Foreground" Value="#8A908B" />
+      <Setter Property="Background" Value="#D91A1F1B" />
+      <Setter Property="BorderBrush" Value="#80B69A65" />
+      <Setter Property="Foreground" Value="#8C7F63" />
     </Style>
 
     <Style Selector="Button.quiet">
-      <Setter Property="Background" Value="#1FFFFFFF" />
+      <Setter Property="Background" Value="#D9222925" />
+      <Setter Property="BorderBrush" Value="#4DD4BB87" />
+      <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Foreground" Value="{StaticResource Ink}" />
       <Setter Property="Padding" Value="14,8" />
-      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <Style Selector="Button.quiet:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{StaticResource Brass}" />
     </Style>
 
     <!-- The field being typed in is marked in the launcher's own colour, not the system's accent (which may be red). -->
@@ -64,6 +79,7 @@
     </Style>
 
     <Style Selector="Button.tab">
+      <Setter Property="FontFamily" Value="{StaticResource TitleFont}" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Foreground" Value="{StaticResource InkMuted}" />
       <Setter Property="Padding" Value="2,8" />
@@ -142,7 +158,7 @@
     </Style>
     <Style Selector="Button.link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="#F0C36A" />
+      <Setter Property="Foreground" Value="#CBB17D" />
     </Style>
 
     <Style Selector="Ellipse.dot">
@@ -233,7 +249,7 @@
       <Setter Property="Margin" Value="0,0,0,6" />
     </Style>
     <Style Selector="Border.bubble.mine">
-      <Setter Property="Background" Value="#4DD9A441" />
+      <Setter Property="Background" Value="#4DB69A65" />
       <Setter Property="CornerRadius" Value="10,10,2,10" />
       <Setter Property="HorizontalAlignment" Value="Right" />
     </Style>
@@ -251,12 +267,22 @@
     <Style Selector="ListBox.games ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="#14FFFFFF" />
     </Style>
+    <Style Selector="ListBox.games ListBoxItem">
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
     <Style Selector="ListBox.games ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#24FFFFFF" />
+      <Setter Property="Background" Value="{StaticResource GoldSelection}" />
+      <Setter Property="BorderBrush" Value="#B3B69A65" />
+    </Style>
+    <Style Selector="ListBox.games ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource GoldSelection}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Brass}" />
     </Style>
     <!-- The shop is open: no game is what the player is looking at. -->
     <Style Selector="ListBox.games.away ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
     <Style Selector="ListBox.games.away ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="#14FFFFFF" />
@@ -271,7 +297,27 @@
         <DockPanel>
           <StackPanel DockPanel.Dock="Top" Margin="8,0,0,26" Spacing="2">
             <TextBlock Text="NORSE" FontFamily="{StaticResource TitleFont}" FontSize="26" LetterSpacing="6" />
-            <TextBlock Text="LAUNCHER" FontSize="11" LetterSpacing="5" Foreground="{StaticResource Amber}" Margin="2,0,0,0" />
+            <TextBlock Text="LAUNCHER" FontFamily="{StaticResource TitleFont}" FontSize="11" LetterSpacing="5" Foreground="{StaticResource Amber}" Margin="2,0,0,0" />
+            <!-- A fine brass rule with a small diamond -->
+            <Grid ColumnDefinitions="*,Auto,*" Width="150" HorizontalAlignment="Left" Margin="0,12,0,0">
+              <Border Grid.Column="0" Height="1" VerticalAlignment="Center">
+                <Border.Background>
+                  <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                    <GradientStop Offset="0" Color="#00B69A65" />
+                    <GradientStop Offset="1" Color="#B3B69A65" />
+                  </LinearGradientBrush>
+                </Border.Background>
+              </Border>
+              <Border Grid.Column="1" Width="7" Height="7" Margin="4,0" BorderBrush="{StaticResource Amber}" BorderThickness="1" RenderTransform="rotate(45deg)" />
+              <Border Grid.Column="2" Height="1" VerticalAlignment="Center">
+                <Border.Background>
+                  <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                    <GradientStop Offset="0" Color="#B3B69A65" />
+                    <GradientStop Offset="1" Color="#00B69A65" />
+                  </LinearGradientBrush>
+                </Border.Background>
+              </Border>
+            </Grid>
           </StackPanel>
 
           <StackPanel DockPanel.Dock="Bottom" Spacing="10">
@@ -286,7 +332,7 @@
           </StackPanel>
 
           <DockPanel>
-            <TextBlock DockPanel.Dock="Top" Classes="muted" Text="{vm:T 'GAMES'}" FontSize="11" LetterSpacing="2" Margin="8,0,0,8" />
+            <TextBlock DockPanel.Dock="Top" Classes="muted" Text="{vm:T 'GAMES'}" FontFamily="{StaticResource TitleFont}" FontSize="11" LetterSpacing="2" Margin="8,0,0,8" />
             <ListBox x:Name="GameList" Classes="games" Classes.away="{Binding Shop.IsOpen}" Tapped="OnGameTapped" ItemsSource="{Binding Games}" SelectedItem="{Binding SelectedGame}"
                      SelectionMode="AlwaysSelected">
               <ListBox.ItemTemplate>
@@ -327,11 +373,34 @@
         <Border Grid.RowSpan="3">
           <Border.Background>
             <RadialGradientBrush Center="78%,18%" GradientOrigin="78%,18%" RadiusX="55%" RadiusY="70%">
-              <GradientStop Offset="0" Color="#33D9A441" />
-              <GradientStop Offset="1" Color="#00D9A441" />
+              <GradientStop Offset="0" Color="#33B69A65" />
+              <GradientStop Offset="1" Color="#00B69A65" />
             </RadialGradientBrush>
           </Border.Background>
         </Border>
+        <!-- The selected game's own picture (Assets/Games/{id}-background.jpg), darkened where the text is -->
+        <Image x:Name="GameBackground" Grid.RowSpan="3" Source="{Binding SelectedGame.Background, FallbackValue={x:Null}}" Stretch="UniformToFill"
+               HorizontalAlignment="Right" VerticalAlignment="Top" />
+        <Border Grid.RowSpan="3" IsVisible="{Binding SelectedGame.Background, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+          <Border.Background>
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+              <GradientStop Offset="0" Color="#00101816" />
+              <GradientStop Offset="0.55" Color="#26101816" />
+              <GradientStop Offset="1" Color="#E6101816" />
+            </LinearGradientBrush>
+          </Border.Background>
+        </Border>
+        <!-- A soft shade behind the name, so it reads on a bright sky too -->
+        <Border Grid.RowSpan="3" IsVisible="{Binding SelectedGame.Background, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+          <Border.Background>
+            <RadialGradientBrush Center="34%,52%" GradientOrigin="34%,52%" RadiusX="42%" RadiusY="38%">
+              <GradientStop Offset="0" Color="#8C0B100E" />
+              <GradientStop Offset="1" Color="#000B100E" />
+            </RadialGradientBrush>
+          </Border.Background>
+        </Border>
+        <!-- The shop's many words need a quieter picture. -->
+        <Border Grid.RowSpan="3" Background="#D9101816" IsVisible="{Binding Shop.IsOpen}" />
 
         <!-- The bar at the top, the same wherever the player is: the shop, their friends and their account -->
         <Border x:Name="TopBar" Grid.Row="0" Background="#660A0E0D" BorderBrush="#1AFFFFFF" BorderThickness="0,0,0,1" Padding="40,0,24,0">
@@ -379,7 +448,7 @@
                   </Button.Flyout>
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <Panel Width="26" Height="26">
-                      <Ellipse Fill="#33D9A441" />
+                      <Ellipse Fill="#33B69A65" />
                       <TextBlock Text="{Binding AccountInitial}" FontFamily="{StaticResource TitleFont}" FontSize="14" Foreground="{StaticResource Amber}"
                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Panel>
@@ -392,13 +461,13 @@
               <Button x:Name="SettingsButton" Classes="quiet" Content="{vm:T 'Settings'}" IsVisible="{Binding !IsSignedIn}" Command="{Binding ToggleSettingsCommand}" />
               <Button x:Name="SignUpButton" Classes="quiet" Content="{vm:T 'Create account'}" IsVisible="{Binding IsSignedOut}" Command="{Binding ShowSignUpCommand}" />
               <Button x:Name="SignInButton" Classes="quiet" Content="{vm:T 'Sign in'}" IsVisible="{Binding IsSignedOut}"
-                      Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold" Command="{Binding ShowSignInCommand}" />
+                      Background="{StaticResource GoldButton}" BorderBrush="{StaticResource Brass}" BorderThickness="1" Foreground="#17130A" FontWeight="SemiBold" Command="{Binding ShowSignInCommand}" />
             </StackPanel>
           </Grid>
         </Border>
 
         <!-- The servers are not well -->
-        <Border x:Name="ServerBanner" Grid.Row="1" Background="#33D9A441" Padding="40,9,24,9" IsVisible="{Binding Servers.IsShown, FallbackValue=False}">
+        <Border x:Name="ServerBanner" Grid.Row="1" Background="#33B69A65" Padding="40,9,24,9" IsVisible="{Binding Servers.IsShown, FallbackValue=False}">
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="11">
             <Panel VerticalAlignment="Center">
               <Ellipse Width="9" Height="9" Fill="{StaticResource Amber}" />
@@ -450,7 +519,7 @@
                   <Button Classes="quiet" Content="{vm:T 'Try again'}" HorizontalAlignment="Left" Command="{Binding Shop.RetryCommand}" />
                 </StackPanel>
               </Border>
-              <Border x:Name="ShopClosed" Classes="card" Padding="18,12" BorderBrush="#33D9A441" IsVisible="{Binding Shop.IsClosed}">
+              <Border x:Name="ShopClosed" Classes="card" Padding="18,12" BorderBrush="#33B69A65" IsVisible="{Binding Shop.IsClosed}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                   <TextBlock Text="{vm:T 'The shop is closed right now: you can look, but nothing can be bought.'}" VerticalAlignment="Center"
                              FontSize="13" TextWrapping="Wrap" />
@@ -500,7 +569,7 @@
                                     <TextBlock Text="{Binding PriceText}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding IsComingSoon}" />
                                     <TextBlock Text="{vm:T 'Coming soon'}" Foreground="{StaticResource Amber}" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding IsComingSoon}" />
                                     <Button Classes="quiet" Content="{vm:T 'Buy now'}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="14,11"
-                                            Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
+                                            Background="{StaticResource GoldButton}" BorderBrush="{StaticResource Brass}" BorderThickness="1" Foreground="#17130A" FontWeight="SemiBold"
                                             Command="{Binding BuyCommand}" IsVisible="{Binding IsBuyVisible}" />
                                     <TextBlock Text="{vm:T '✓  In your library'}" Foreground="{StaticResource Good}" FontWeight="SemiBold" HorizontalAlignment="Right"
                                                IsVisible="{Binding IsOwned}" />
@@ -522,7 +591,7 @@
                         <ItemsControl Classes="shopSubscriptions" ItemsSource="{Binding ShopSubscriptions}" IsVisible="{Binding ShopSubscriptions.Count}">
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:StoreItemViewModel">
-                              <Border Classes="card" BorderBrush="#66D9A441" Margin="0,0,0,2">
+                              <Border Classes="card" BorderBrush="#66B69A65" Margin="0,0,0,2">
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="22">
                                   <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="6">
                                     <TextBlock Text="{Binding KindText}" Foreground="{StaticResource Amber}" FontSize="11" LetterSpacing="2" />
@@ -536,7 +605,7 @@
                                     <TextBlock Classes="muted" Text="{Binding CatchUpText}" FontSize="12" TextWrapping="Wrap" TextAlignment="Right" HorizontalAlignment="Right"
                                                IsVisible="{Binding CatchUpText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                     <Button Classes="quiet" Content="{vm:T 'Subscribe'}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="14,11"
-                                            Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
+                                            Background="{StaticResource GoldButton}" BorderBrush="{StaticResource Brass}" BorderThickness="1" Foreground="#17130A" FontWeight="SemiBold"
                                             Command="{Binding BuyCommand}" IsVisible="{Binding IsBuyVisible}" />
                                     <TextBlock Classes="muted" Text="{Binding LockText}" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding IsLocked}" />
                                     <TextBlock Text="{vm:T '✓  Active'}" Foreground="{StaticResource Good}" FontWeight="SemiBold" HorizontalAlignment="Right"
@@ -596,7 +665,7 @@
                                       <TextBlock Grid.Column="0" Text="{vm:T '✓  In your library'}" Foreground="{StaticResource Good}" FontWeight="SemiBold" VerticalAlignment="Center"
                                                  IsVisible="{Binding IsOwned}" />
                                       <Button Grid.Column="1" Classes="quiet" Content="{vm:T 'Buy'}"
-                                              Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold" Padding="22,8"
+                                              Background="{StaticResource GoldButton}" BorderBrush="{StaticResource Brass}" BorderThickness="1" Foreground="#17130A" FontWeight="SemiBold" Padding="22,8"
                                               Command="{Binding BuyCommand}" IsVisible="{Binding IsBuyVisible}" />
                                       <TextBlock Grid.Column="1" Text="{vm:T 'Coming soon'}" Foreground="{StaticResource Amber}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
                                                  IsVisible="{Binding IsComingSoon}" />
@@ -642,22 +711,47 @@
 
           <!-- Middle: title, and what the shop has for this player -->
           <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="24">
-            <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="10">
+            <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="6">
+              <!-- A game with a logo (Assets/Games/{id}-logo.png) shows it, centred, in place of its name. -->
+              <Image x:Name="GameLogo" Source="{Binding Logo}" IsVisible="{Binding HasLogo}" MaxHeight="210" MaxWidth="560"
+                     Stretch="Uniform" HorizontalAlignment="Center" RenderOptions.BitmapInterpolationMode="HighQuality" />
               <!-- A long name gets smaller rather than cut off. -->
-              <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
-                <TextBlock x:Name="GameTitle" Text="{Binding Title}" FontFamily="{StaticResource TitleFont}" FontSize="92" LetterSpacing="14" />
+              <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center" IsVisible="{Binding !HasLogo}" MaxWidth="560">
+                <TextBlock x:Name="GameTitle" Text="{Binding Title}" FontFamily="{StaticResource TitleFont}" FontWeight="Bold" FontSize="88" LetterSpacing="8"
+                           Foreground="{StaticResource GoldTitle}" Effect="drop-shadow(0 3 10 #E6000000)" />
               </Viewbox>
-              <TextBlock Classes="muted" Text="{Binding Tagline}" FontSize="18" LetterSpacing="2" Margin="6,0,0,0" />
+              <!-- The line under the name sits between two fine brass rules. -->
+              <Grid ColumnDefinitions="60,Auto,60" ColumnSpacing="14" HorizontalAlignment="Center"
+                    IsVisible="{Binding Tagline, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <Border Grid.Column="0" Height="1" VerticalAlignment="Center">
+                  <Border.Background>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                      <GradientStop Offset="0" Color="#00D4BB87" />
+                      <GradientStop Offset="1" Color="#99D4BB87" />
+                    </LinearGradientBrush>
+                  </Border.Background>
+                </Border>
+                <TextBlock Grid.Column="1" Text="{Binding Tagline}" FontSize="24" FontStyle="Italic" Foreground="#D8CDB0" LetterSpacing="1"
+                           Effect="drop-shadow(0 2 6 #F2000000)" />
+                <Border Grid.Column="2" Height="1" VerticalAlignment="Center">
+                  <Border.Background>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                      <GradientStop Offset="0" Color="#99D4BB87" />
+                      <GradientStop Offset="1" Color="#00D4BB87" />
+                    </LinearGradientBrush>
+                  </Border.Background>
+                </Border>
+              </Grid>
             </StackPanel>
 
             <StackPanel Grid.Column="1" Width="300" VerticalAlignment="Center" Spacing="10">
               <vm:NewsCard x:Name="News" DataContext="{Binding News}" IsVisible="{Binding HasNews, FallbackValue=False}" />
               <Border x:Name="ShopPrompt" IsVisible="{Binding ShopPrompt, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                      Background="#B30A0E0D" BorderBrush="#33D9A441" BorderThickness="1" CornerRadius="8" Padding="16,10">
+                      Background="#B30A0E0D" BorderBrush="#33B69A65" BorderThickness="1" CornerRadius="8" Padding="16,10">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                   <TextBlock Text="{Binding ShopPrompt}" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center" />
                   <Button Grid.Column="1" Classes="quiet small" Content="{vm:T 'Open the shop'}"
-                          Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
+                          Background="{StaticResource GoldButton}" BorderBrush="{StaticResource Brass}" BorderThickness="1" Foreground="#17130A" FontWeight="SemiBold"
                           Command="{Binding ShowShopCommand}" />
                 </Grid>
               </Border>
@@ -706,7 +800,7 @@
           <DockPanel>
             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
               <Button Classes="quiet" Content="{vm:T 'Close'}" Command="{Binding ToggleSettingsCommand}" />
-              <Button Classes="quiet" Content="{vm:T 'Save'}" Command="{Binding SaveSettingsCommand}" Background="{StaticResource Amber}" Foreground="#17130A" />
+              <Button Classes="quiet" Content="{vm:T 'Save'}" Command="{Binding SaveSettingsCommand}" Background="{StaticResource GoldButton}" BorderBrush="{StaticResource Brass}" BorderThickness="1" Foreground="#17130A" />
             </StackPanel>
 
             <ScrollViewer HorizontalScrollBarVisibility="Disabled" Margin="0,0,-16,14" Padding="0,0,16,0">
@@ -856,7 +950,7 @@
                       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="8,4,0,4">
                         <TextBlock Text="{Binding NorseId}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                          <Button Classes="quiet small" Content="{vm:T 'Accept'}" Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
+                          <Button Classes="quiet small" Content="{vm:T 'Accept'}" Background="{StaticResource GoldButton}" BorderBrush="{StaticResource Brass}" BorderThickness="1" Foreground="#17130A" FontWeight="SemiBold"
                                   Command="{Binding AcceptCommand}" />
                           <Button Classes="quiet small" Content="{vm:T 'Decline'}" Command="{Binding RemoveCommand}" />
                           <Button Classes="icon" Content="⋯" ToolTip.Tip="{vm:T 'More'}">
@@ -881,7 +975,7 @@
                         <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="55,0,8,8" Spacing="6" IsVisible="{Binding HasInvited}">
                           <TextBlock Text="{Binding InviteText}" FontSize="12.5" Foreground="{StaticResource Amber}" TextWrapping="Wrap" />
                           <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Button Classes="quiet small join" Content="{vm:T 'Join'}" Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold" Command="{Binding JoinCommand}" />
+                            <Button Classes="quiet small join" Content="{vm:T 'Join'}" Background="{StaticResource GoldButton}" BorderBrush="{StaticResource Brass}" BorderThickness="1" Foreground="#17130A" FontWeight="SemiBold" Command="{Binding JoinCommand}" />
                             <Button Classes="quiet small" Content="{vm:T 'No thanks'}" Command="{Binding DeclineInviteCommand}" />
                           </StackPanel>
                         </StackPanel>
@@ -1054,7 +1148,7 @@
                       </Grid>
                     </Button>
                     <StackPanel Orientation="Horizontal" Spacing="6" Margin="55,2,0,4" IsVisible="{Binding CanAnswer}">
-                      <Button Classes="quiet small" Content="{Binding AcceptText}" Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
+                      <Button Classes="quiet small" Content="{Binding AcceptText}" Background="{StaticResource GoldButton}" BorderBrush="{StaticResource Brass}" BorderThickness="1" Foreground="#17130A" FontWeight="SemiBold"
                               Command="{Binding AcceptCommand}" />
                       <Button Classes="quiet small" Content="{Binding DeclineText}" Command="{Binding DeclineCommand}" />
                     </StackPanel>
@@ -1082,7 +1176,7 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
           <Button Classes="quiet" Content="{vm:T 'Close'}" Command="{Binding ToggleSettingsCommand}" />
-          <Button Classes="quiet" Content="{vm:T 'Save'}" Command="{Binding SaveSettingsCommand}" Background="{StaticResource Amber}" Foreground="#17130A" />
+          <Button Classes="quiet" Content="{vm:T 'Save'}" Command="{Binding SaveSettingsCommand}" Background="{StaticResource GoldButton}" BorderBrush="{StaticResource Brass}" BorderThickness="1" Foreground="#17130A" />
         </StackPanel>
 
         <ScrollViewer HorizontalScrollBarVisibility="Disabled" Margin="0,0,-16,14" Padding="0,0,16,0">
@@ -1201,7 +1295,7 @@
           <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button Classes="quiet" Content="{vm:T 'Cancel'}" Command="{Binding CancelCommand}" />
             <Button x:Name="ToTermsButton" Classes="quiet" Content="{vm:T 'Continue'}"
-                    Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold" Command="{Binding ShowTermsCommand}" />
+                    Background="{StaticResource GoldButton}" BorderBrush="{StaticResource Brass}" BorderThickness="1" Foreground="#17130A" FontWeight="SemiBold" Command="{Binding ShowTermsCommand}" />
           </StackPanel>
         </StackPanel>
 
@@ -1226,7 +1320,7 @@
           <Button Grid.Column="1" Classes="quiet" Content="{vm:T 'Back'}" Command="{Binding ShowIncludedCommand}" IsVisible="{Binding HasIncludedStep}" />
           <Button Grid.Column="2" Classes="quiet" Content="{vm:T 'Cancel'}" Command="{Binding CancelCommand}" />
           <Button x:Name="ContinueButton" Grid.Column="3" Classes="quiet" Content="{vm:T 'Continue to payment'}"
-                  Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold" Command="{Binding ContinueCommand}" />
+                  Background="{StaticResource GoldButton}" BorderBrush="{StaticResource Brass}" BorderThickness="1" Foreground="#17130A" FontWeight="SemiBold" Command="{Binding ContinueCommand}" />
         </Grid>
         </StackPanel>
       </StackPanel>
@@ -1302,7 +1396,7 @@
           <ProgressBar Grid.Column="0" IsIndeterminate="True" IsVisible="{Binding IsSigningIn}" VerticalAlignment="Center" Margin="0,0,10,0" />
           <Button Grid.Column="1" Classes="quiet" Content="{vm:T 'Cancel'}" Command="{Binding CloseAccountFormCommand}" IsCancel="True" IsVisible="{Binding !IsRecoveryCodes}" />
           <Button x:Name="FormSubmitButton" Grid.Column="2" Classes="quiet" Content="{Binding AccountFormSubmitText}" IsDefault="True"
-                  Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
+                  Background="{StaticResource GoldButton}" BorderBrush="{StaticResource Brass}" BorderThickness="1" Foreground="#17130A" FontWeight="SemiBold"
                   Command="{Binding SubmitAccountFormCommand}" />
         </Grid>
 
@@ -1327,7 +1421,7 @@
             <Button x:Name="CloseForGoodButton" Classes="quiet" Content="{vm:T 'No, close it'}" Command="{Binding AnswerCloseCommand}">
               <Button.CommandParameter><x:Boolean>False</x:Boolean></Button.CommandParameter>
             </Button>
-            <Button x:Name="StayButton" Classes="quiet" Content="{vm:T 'Yes, keep it running'}" Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold" Command="{Binding AnswerCloseCommand}">
+            <Button x:Name="StayButton" Classes="quiet" Content="{vm:T 'Yes, keep it running'}" Background="{StaticResource GoldButton}" BorderBrush="{StaticResource Brass}" BorderThickness="1" Foreground="#17130A" FontWeight="SemiBold" Command="{Binding AnswerCloseCommand}">
               <Button.CommandParameter><x:Boolean>True</x:Boolean></Button.CommandParameter>
             </Button>
           </StackPanel>
