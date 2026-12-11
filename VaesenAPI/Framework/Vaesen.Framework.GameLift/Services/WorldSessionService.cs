@@ -19,6 +19,9 @@ public sealed class WorldSessionService(
     IGuildStore guilds,
     IGuildService guildService,
     IAccountStore accounts,
+    IFriendStore friendStore,
+    IFriendService friendService,
+    FriendWorldService whereabouts,
     TimeProvider timeProvider,
     IOptions<SessionsOptions> options)
 {
@@ -155,6 +158,105 @@ public sealed class WorldSessionService(
     }
 
     /// <summary>
+    /// Takes a character its player is playing to where a friend is: that very instance, which must be running. The
+    /// same is asked as for travelling there. For a guild's own world the character must be of that guild; someone who
+    /// is not in it, and whom the friend has asked to come, is invited to the guild when the friend may do that.
+    /// </summary>
+    public async Task<JoinWorldResult> JoinFriendAsync(Account caller, string friendId, string characterId, CancellationToken cancellationToken)
+    {
+        var link = Account.IsValidId<Account>(friendId)
+            ? (await friendStore.GetLinksAsync([FriendLink.IdFor(caller.Id, friendId)], cancellationToken).ConfigureAwait(false)).FirstOrDefault()
+            : null;
+        if (link is not { State: FriendState.Friends }
+            || await accounts.GetAsync(friendId, cancellationToken).ConfigureAwait(false) is not { } friend)
+        {
+            return JoinWorldResult.Refused(FriendService.NotFriends, "You are not friends with this player.");
+        }
+
+        // Who looks offline is not to be found by trying to join them, unless they asked the caller to come.
+        var invited = link.InviteAt(Now) is not null;
+        var presence = (await friendStore.GetPresencesAsync([Presence.IdFor(friendId)], cancellationToken).ConfigureAwait(false)).FirstOrDefault();
+        var where = !invited && presence?.Choice == StatusChoice.Invisible
+            ? null
+            : await whereabouts.FindAsync(friendId, cancellationToken).ConfigureAwait(false);
+        if (where is null
+            || !where.World.OwnsSession(where.SessionName)
+            || await gameLift.FindWorldSessionAsync(where.SessionName, cancellationToken).ConfigureAwait(false) is null)
+        {
+            return JoinWorldResult.Refused("friend_not_in_world", $"{friend.Username} is not in the world right now.");
+        }
+
+        if (where.World.IsPerGuild && !where.Guild.IsMember(caller.Id))
+        {
+            return await AskIntoGuildAsync(caller, friend, where.Guild, invited, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (!string.IsNullOrWhiteSpace(where.World.MysteryId) && !caller.OwnsMystery(where.World.MysteryId))
+        {
+            return JoinWorldResult.MysteryNotOwned(where.World);
+        }
+
+        // Asked before a character is chosen: that is all that is missing.
+        if (string.IsNullOrEmpty(characterId) && !where.World.IsPerGuild)
+        {
+            return JoinWorldResult.Refused("character_needed", $"Choose a character to join {friend.Username}.");
+        }
+
+        var character = Character.IsValidId<Character>(characterId)
+            ? await characters.GetAsync(characterId, cancellationToken).ConfigureAwait(false)
+            : null;
+        if (character is null && !string.IsNullOrEmpty(characterId))
+        {
+            return JoinWorldResult.CharacterNotFound();
+        }
+
+        if (character is null || (where.World.IsPerGuild && character.GuildId != where.Guild.Id))
+        {
+            return JoinWorldResult.Refused("other_character_needed",
+                $"{friend.Username} is playing with the guild {where.Guild.Name}. Choose a character in that guild to join them.");
+        }
+
+        var guild = await guilds.GetAsync(character.GuildId, cancellationToken).ConfigureAwait(false);
+        if (guild is null || !string.Equals(guild.GetPlayerOf(character.Id), caller.Id, StringComparison.Ordinal))
+        {
+            return JoinWorldResult.NotYourCharacter();
+        }
+
+        if (!await subscriptions.HasActiveSubscriptionAsync(caller.Id, cancellationToken))
+        {
+            return JoinWorldResult.NoSubscription();
+        }
+
+        await guildService.AssignPlayerAsync(guild.Id, character.Id, new AssignPlayerRequest { AccountId = caller.Id }, cancellationToken).ConfigureAwait(false);
+        var result = await JoinInstanceAsync(where.World, where.SessionName, guild.Id, character.Id, cancellationToken).ConfigureAwait(false);
+        if (result.Status == JoinWorldStatus.Ready)
+        {
+            await SetLocationAsync(character, new CharacterLocation { WorldId = where.World.Id, SessionName = where.SessionName, EnteredAt = Now }, cancellationToken)
+                .ConfigureAwait(false);
+            if (link.InvitedAt is not null)
+            {
+                await friendService.AnswerInviteAsync(caller, friendId, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        return result with { SessionName = where.SessionName };
+    }
+
+    /// <summary>What someone outside the guild is told, after the guild master's invitation to come was made one to the guild.</summary>
+    private async Task<JoinWorldResult> AskIntoGuildAsync(Account caller, Account friend, Guild guild, bool invited, CancellationToken cancellationToken)
+    {
+        var asked = guild.IsInvited(caller.Id)
+            || (invited && guild.IsGuildMaster(friend.Id)
+                && (await guildService.InviteAsync(guild.Id, new InviteMemberRequest { InvitedByAccountId = friend.Id, Username = caller.Username }, cancellationToken)
+                    .ConfigureAwait(false)).Success);
+        return asked
+            ? JoinWorldResult.Refused("guild_invitation_sent",
+                $"{friend.Username} is playing with the guild {guild.Name}, which has invited you. Accept the invitation and make a character there to join them.")
+            : JoinWorldResult.Refused("guild_required",
+                $"{friend.Username} is playing with the guild {guild.Name}. Ask its guild master to invite you to join them.");
+    }
+
+    /// <summary>
     /// A game server reports that a character left it. <paramref name="sessionName"/> is the instance the server runs,
     /// where it knows it: a character that travelled between worlds enters the new one before the old one's server
     /// reports it gone, and that late report must not close its new location or free it for another player.
@@ -266,12 +368,20 @@ public enum JoinWorldStatus
     NotYourCharacter,
     NoHub,
     MysteryNotOwned,
+
+    /// <summary>For a reason that is said with a code of its own (<see cref="JoinWorldResult.Reason"/>).</summary>
+    Refused,
 }
 
 public sealed record JoinWorldResult(JoinWorldStatus Status, WorldDefinition? World, PlayerSessionInfo? PlayerSession)
 {
     /// <summary>The instance (game session name) entered, for EnterWorld.</summary>
     public string? SessionName { get; init; }
+
+    /// <summary>For <see cref="JoinWorldStatus.Refused"/>: the error code, and what to tell the player.</summary>
+    public (string Code, string Message)? Reason { get; init; }
+
+    public static JoinWorldResult Refused(string code, string message) => new(JoinWorldStatus.Refused, null, null) { Reason = (code, message) };
 
     public static JoinWorldResult Ready(WorldDefinition world, PlayerSessionInfo session) => new(JoinWorldStatus.Ready, world, session);
     public static JoinWorldResult Starting(WorldDefinition world) => new(JoinWorldStatus.Starting, world, null);

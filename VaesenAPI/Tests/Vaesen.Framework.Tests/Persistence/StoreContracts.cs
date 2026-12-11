@@ -21,8 +21,140 @@ public abstract class StoreContract
 
     protected abstract IFriendStore Friends { get; }
 
+    protected abstract IGiftStore Gifts { get; }
+
+    protected abstract IPurchaseStore Purchases { get; }
+
+    protected abstract IProblemReportStore Reports { get; }
+
     protected virtual void SkipIfUnavailable()
     {
+    }
+
+    [SkippableFact]
+    public async Task Account_Rename_MovesTheName_AndATakenOneChangesNothing()
+    {
+        SkipIfUnavailable();
+        var (one, other) = (NewAccount(), NewAccount());
+        Assert.True((await Accounts.CreateAsync(one)).Success);
+        Assert.True((await Accounts.CreateAsync(other)).Success);
+        var loaded = (await Accounts.GetAsync(one.Id))!;
+        var previous = loaded.Username;
+
+        loaded.Username = other.Username.ToUpperInvariant();
+        Assert.Equal(AccountRepository.UsernameTaken, (await Accounts.RenameAsync(loaded, previous)).ErrorCode);
+        Assert.Equal(previous, (await Accounts.GetAsync(one.Id))!.Username);
+
+        loaded = (await Accounts.GetAsync(one.Id))!;
+        loaded.Username = Unique("renamed");
+        Assert.True((await Accounts.RenameAsync(loaded, previous)).Success);
+        Assert.Equal(one.Id, (await Accounts.GetByUsernameAsync(loaded.Username.ToUpperInvariant()))!.Id);
+        Assert.Null(await Accounts.GetByUsernameAsync(previous));
+
+        // Only the capitals: the name stays reserved as it is.
+        var same = loaded.Username;
+        loaded.Username = same.ToUpperInvariant();
+        Assert.True((await Accounts.RenameAsync(loaded, same)).Success);
+        Assert.Equal(loaded.Username, (await Accounts.GetByUsernameAsync(same))!.Username);
+    }
+
+    [SkippableFact]
+    public async Task Account_Erase_FreesNameAndAddress_AndKeepsTheSignInFromMakingANewOne()
+    {
+        SkipIfUnavailable();
+        var account = NewAccount();
+        account.Auth0UserId = "auth0|" + Guid.NewGuid().ToString("N");
+        Assert.True((await Accounts.CreateAsync(account)).Success);
+        var loaded = (await Accounts.GetAsync(account.Id))!;
+        var previous = loaded.Email;
+        loaded.Email = Unique("mail") + "@example.test";
+        Assert.True((await Accounts.SetEmailAsync(loaded, previous)).Success);
+
+        var stale = (await Accounts.GetAsync(account.Id))!;
+        stale.Version--;
+        Assert.Equal(ErrorCodes.Conflict, (await Accounts.EraseAsync(stale)).ErrorCode);
+        Assert.True((await Accounts.EraseAsync((await Accounts.GetAsync(account.Id))!)).Success);
+
+        Assert.Null(await Accounts.GetAsync(account.Id));
+        Assert.Null(await Accounts.GetByUsernameAsync(account.Username));
+        Assert.Null(await Accounts.GetByEmailAsync(loaded.Email));
+        Assert.Null(await Accounts.GetByAuth0UserIdAsync(account.Auth0UserId));
+        var again = NewAccount();
+        again.Auth0UserId = account.Auth0UserId;
+        Assert.Equal(AccountRepository.Auth0UserTaken, (await Accounts.CreateAsync(again)).ErrorCode);
+        again.Auth0UserId = null;
+        again.Username = account.Username;
+        Assert.True((await Accounts.CreateAsync(again)).Success);
+    }
+
+    [SkippableFact]
+    public async Task Friends_Erase_LeavesNothing_AndCanBeRunAgain()
+    {
+        SkipIfUnavailable();
+        var (one, other) = (NewAccount(), NewAccount());
+        var link = FriendLink.Between(one, other);
+        await Friends.SaveAsync([link]);
+        for (var i = 0; i < 30; i++)
+        {
+            Assert.True((await Friends.SaveAsync([], new ChatMessage { FromId = one.Id, ToId = other.Id, Text = "Message " + i, SentAt = DateTime.UtcNow.AddSeconds(i) })).Success);
+        }
+
+        var ids = (await Friends.ListMessagesAsync(one.Id, other.Id, 100, null)).Select(m => m.Id).Append(link.Id).ToList();
+        Assert.Equal(31, ids.Count);
+        await Friends.EraseAsync(ids);
+        await Friends.EraseAsync(ids);
+        await Friends.EraseAsync([]);
+
+        Assert.Empty(await Friends.ListMessagesAsync(one.Id, other.Id, 100, null));
+        Assert.Empty(await Friends.ListLinksAsync(one.Id));
+        Assert.Empty(await Friends.GetLinksAsync([link.Id]));
+    }
+
+    [SkippableFact]
+    public async Task Gift_IsFoundByItsCode_AndGivenOnce()
+    {
+        SkipIfUnavailable();
+        var (buyer, receiver) = (NewAccount(), NewAccount());
+        var gift = new Gift { ProductId = "vaesen", ProductName = "Vaesen", Code = GiftCodes.Create(), BoughtBy = buyer.Id };
+        Assert.True((await Gifts.CreateAsync(gift)).Success);
+        Assert.Equal(ErrorCodes.Conflict, (await Gifts.CreateAsync(new Gift { ProductId = "vaesen", Code = gift.Code, BoughtBy = buyer.Id })).ErrorCode);
+        Assert.Null(await Gifts.GetByCodeAsync(GiftCodes.Create()));
+
+        Purchase Received() => new() { AccountId = receiver.Id, ProductId = "vaesen", Provider = "gift", Status = PurchaseStatus.Paid };
+        var (first, second) = ((await Gifts.GetByCodeAsync(gift.Code))!, (await Gifts.GetByCodeAsync(gift.Code))!);
+        first.State = second.State = GiftState.Used;
+        Assert.True((await Gifts.GiveAsync(first, Received())).Success);
+        Assert.Equal(ErrorCodes.Conflict, (await Gifts.GiveAsync(second, Received())).ErrorCode);
+
+        Assert.Single(await Purchases.ListByAccountAsync(receiver.Id));
+        Assert.Equal(GiftState.Used, Assert.Single(await Gifts.ListByBuyerAsync(buyer.Id)).State);
+
+        // One that goes straight to a friend is new when it is given; a purchase that is there already stops both.
+        var taken = (await Purchases.ListByAccountAsync(receiver.Id))[0];
+        Gift Direct() => new() { ProductId = "vaesen", State = GiftState.Given, BoughtBy = buyer.Id, ReceivedBy = receiver.Id };
+        var direct = Direct();
+        var clash = Received();
+        clash.Id = taken.Id;
+        Assert.Equal(ErrorCodes.Conflict, (await Gifts.GiveAsync(direct, clash)).ErrorCode);
+        Assert.Null(await Gifts.GetAsync(direct.Id));
+        Assert.True((await Gifts.GiveAsync(Direct(), Received())).Success);
+        Assert.Equal(2, (await Gifts.ListByBuyerAsync(buyer.Id)).Count);
+    }
+
+    [SkippableFact]
+    public async Task Gifts_OfACampaign_AndProblemReports_AreListed()
+    {
+        SkipIfUnavailable();
+        var campaign = Unique("campaign");
+        Assert.True((await Gifts.CreateAsync(new Gift { ProductId = "vaesen", Code = GiftCodes.Create(), Campaign = campaign })).Success);
+        Assert.Equal(campaign, Assert.Single(await Gifts.ListByCampaignAsync(campaign)).Campaign);
+
+        var account = NewAccount();
+        var report = new ProblemReport { AccountId = account.Id, Description = "It broke" };
+        Assert.True((await Reports.CreateAsync(report)).Success);
+        Assert.Equal("It broke", Assert.Single(await Reports.ListReportsAsync(account.Id)).Description);
+        await Reports.EraseReportsAsync([report.Id]);
+        Assert.Empty(await Reports.ListReportsAsync(account.Id));
     }
 
     [SkippableFact]

@@ -220,7 +220,7 @@ public sealed class Purchase : BaseCore
     [JsonConverter(typeof(StringEnumConverter))]
     public PurchaseStatus Status { get; set; } = PurchaseStatus.Pending;
 
-    /// <summary>"stripe", "subscription" for a mystery a subscription gave, or "grant" for a purchase recorded by hand.</summary>
+    /// <summary>"stripe", "subscription" for a mystery a subscription gave, "gift" for something received, or "grant" for a purchase recorded by hand.</summary>
     [JsonProperty("provider")]
     public string Provider { get; set; } = "";
 
@@ -264,6 +264,17 @@ public sealed class Purchase : BaseCore
     /// <summary>For a paid subscription: how it stands. Null for everything else.</summary>
     [JsonProperty("subscription")]
     public PurchaseSubscription? Subscription { get; set; }
+
+    /// <summary>
+    /// Bought for someone else: it does not make the product this account's. What became of it is in the
+    /// <see cref="Gift"/> made from it.
+    /// </summary>
+    [JsonProperty("isGift")]
+    public bool IsGift { get; set; }
+
+    /// <summary>For a gift: the friend it is for. Null: the buyer gets a code.</summary>
+    [JsonProperty("giftTo")]
+    public string? GiftTo { get; set; }
 }
 
 /// <summary>What the launcher shows: every product with its price, and whether the caller owns it.</summary>
@@ -476,6 +487,10 @@ public sealed class PurchaseView
     [JsonProperty("catchUp")]
     public bool CatchUp { get; set; }
 
+    /// <summary>Bought for someone else.</summary>
+    [JsonProperty("isGift")]
+    public bool IsGift { get; set; }
+
     public static PurchaseView From(Purchase purchase) => new()
     {
         Id = purchase.Id,
@@ -492,5 +507,6 @@ public sealed class PurchaseView
         TermsVersion = purchase.TermsVersion,
         TermsAcceptedAt = purchase.TermsAcceptedAt,
         CatchUp = purchase.CatchUp,
+        IsGift = purchase.IsGift,
     };
 }

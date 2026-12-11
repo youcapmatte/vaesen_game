@@ -23,6 +23,7 @@ public class BaseRepository<T> : IBaseRepository<T> where T : BaseCore
     public const string ItemSortKey = "ITEM";
 
     private const int BatchGetLimit = 100;
+    private const int BatchWriteLimit = 25;
 
     private static readonly JsonSerializerSettings SerializerSettings = new()
     {
@@ -125,6 +126,49 @@ public class BaseRepository<T> : IBaseRepository<T> where T : BaseCore
 
         item.IsDeleted = true;
         return await UpdateItemAsync(item, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Removes the items themselves: nothing of them is left in the table, unlike <see cref="DeleteItemAsync"/>. For
+    /// what a person has the right to have erased. Ids without an item are fine, so it can be run again.
+    /// </summary>
+    public async Task EraseItemsAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default)
+    {
+        foreach (var chunk in ids.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).Chunk(BatchWriteLimit))
+        {
+            var requests = chunk.Select(id => new WriteRequest { DeleteRequest = new DeleteRequest { Key = ItemKey(id) } }).ToList();
+            while (requests.Count > 0)
+            {
+                var response = await DynamoDb.BatchWriteItemAsync(new BatchWriteItemRequest
+                {
+                    RequestItems = new Dictionary<string, List<WriteRequest>> { [TableName] = requests },
+                }, cancellationToken).ConfigureAwait(false);
+                requests = response.UnprocessedItems?.TryGetValue(TableName, out var unprocessed) == true ? unprocessed : [];
+            }
+        }
+    }
+
+    /// <summary>A write that removes the item itself, failing when it was changed since it was read.</summary>
+    public TransactWrite PrepareErase(T item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+
+        return new TransactWrite(
+            new TransactWriteItem
+            {
+                Delete = new Delete
+                {
+                    TableName = TableName,
+                    Key = ItemKey(item.Id),
+                    ConditionExpression = "version = :expected",
+                    ExpressionAttributeValues = new Dictionary<string, AttributeValue>
+                    {
+                        [":expected"] = new() { N = item.Version.ToString(CultureInfo.InvariantCulture) },
+                    },
+                },
+            },
+            $"The {TypeName} was changed or removed by someone else. Reload and try again.",
+            ErrorCodes.Conflict);
     }
 
     /// <summary>

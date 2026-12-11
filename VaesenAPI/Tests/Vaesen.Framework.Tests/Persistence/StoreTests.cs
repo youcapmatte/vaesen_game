@@ -22,6 +22,12 @@ public class InMemoryStoreTests : StoreContract
     protected override IConfigStore<GameVersion> GameVersions => _database;
 
     protected override IFriendStore Friends => _database;
+
+    protected override IGiftStore Gifts => _database;
+
+    protected override IPurchaseStore Purchases => _database;
+
+    protected override IProblemReportStore Reports => _database;
 }
 
 /// <summary>The real repositories against DynamoDB Local. Skipped when Docker isn't available.</summary>
@@ -36,6 +42,12 @@ public class DynamoDbStoreTests(DynamoDbFixture fixture) : StoreContract, IClass
     protected override IConfigStore<GameVersion> GameVersions => fixture.GameVersions;
 
     protected override IFriendStore Friends => fixture.Friends;
+
+    protected override IGiftStore Gifts => fixture.Gifts;
+
+    protected override IPurchaseStore Purchases => fixture.Purchases;
+
+    protected override IProblemReportStore Reports => fixture.Reports;
 
     protected override void SkipIfUnavailable() => DynamoDbFixture.SkipIfDockerUnavailable();
 }
@@ -62,6 +74,12 @@ public sealed class DynamoDbFixture : IAsyncLifetime
 
     public FriendRepository Friends { get; private set; } = null!;
 
+    public PurchaseRepository Purchases { get; private set; } = null!;
+
+    public GiftRepository Gifts { get; private set; } = null!;
+
+    public ProblemReportRepository Reports { get; private set; } = null!;
+
     public static void SkipIfDockerUnavailable() =>
         Skip.IfNot(IsDockerAvailable, "Docker is not available; install Docker Desktop to run DynamoDB tests.");
 
@@ -86,6 +104,9 @@ public sealed class DynamoDbFixture : IAsyncLifetime
         Guilds = new GuildRepository(_client, options, TimeProvider.System, Accounts, Characters);
         GameVersions = new ConfigRepository<GameVersion>(_client, options, TimeProvider.System);
         Friends = new FriendRepository(_client, options, TimeProvider.System);
+        Purchases = new PurchaseRepository(_client, options, TimeProvider.System);
+        Gifts = new GiftRepository(_client, options, TimeProvider.System, Purchases);
+        Reports = new ProblemReportRepository(_client, options, TimeProvider.System);
     }
 
     public async Task DisposeAsync()

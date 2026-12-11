@@ -42,6 +42,9 @@ public sealed partial class AccountService : IAccountService
 
     private const string DevSubjectPrefix = "dev|";
 
+    /// <summary>The account is being deleted by its owner.</summary>
+    public const string AccountDeleted = "account_deleted";
+
     private readonly IAccountStore _accounts;
     private readonly IPlayerProfileSource _profiles;
 
@@ -61,7 +64,10 @@ public sealed partial class AccountService : IAccountService
 
         if (await _accounts.GetByAuth0UserIdAsync(subject, cancellationToken).ConfigureAwait(false) is { } existing)
         {
-            return ret.Ok(existing);
+            // Nothing may be added to an account that is on its way out. Its owner can only finish that.
+            return existing.DeletionStartedAt is null
+                ? ret.Ok(existing)
+                : ret.Fail("This account is being deleted.", AccountDeleted);
         }
 
         var profile = await _profiles.GetAsync(subject, cancellationToken).ConfigureAwait(false);
@@ -123,12 +129,12 @@ public sealed partial class AccountService : IAccountService
         return saved.Success ? ret.Ok(account) : ret.Fail(saved.ErrorMessage, saved.ErrorCode);
     }
 
-    private static bool IsEmail(string? email) =>
+    internal static bool IsEmail(string? email) =>
         !string.IsNullOrWhiteSpace(email) && email.Length <= MaxEmailLength && email.Contains('@', StringComparison.Ordinal);
 
     /// <summary>
     /// Usernames to try for a new account: the part of the address before the @, then that with digits after it,
-    /// then a name nobody chose. Nothing lets the player change it yet.
+    /// then a name nobody chose. The player can choose another afterwards.
     /// </summary>
     private static IEnumerable<string> UsernamesFor(string? email)
     {
@@ -156,7 +162,7 @@ public sealed partial class AccountService : IAccountService
         var email = string.IsNullOrWhiteSpace(request?.Email) ? null : request.Email.Trim();
         var auth0UserId = string.IsNullOrWhiteSpace(request?.Auth0UserId) ? null : request.Auth0UserId.Trim();
 
-        if (!UsernamePattern().IsMatch(username))
+        if (!IsUsername(username))
         {
             return ret.Fail("Username must be 3-24 characters: letters, digits, '_' or '-'.", ErrorCodes.Invalid);
         }
@@ -222,6 +228,8 @@ public sealed partial class AccountService : IAccountService
             ? new ResultBase<Account>().Fail("Account not found.", ErrorCodes.NotFound)
             : new ResultBase<Account>().Ok(account);
 
-    [GeneratedRegex("^[A-Za-z0-9_-]{3,24}$")]
+    internal static bool IsUsername(string username) => UsernamePattern().IsMatch(username);
+
+    [GeneratedRegex("^[A-Za-z0-9_-]{3,24}\\z")]
     private static partial Regex UsernamePattern();
 }

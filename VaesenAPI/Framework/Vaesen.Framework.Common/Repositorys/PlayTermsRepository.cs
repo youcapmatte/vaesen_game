@@ -23,6 +23,9 @@ public interface IPlayTermsStore
 
     /// <summary>Fails with <see cref="ErrorCodes.Conflict"/> when the account already accepted this version.</summary>
     Task<ResultBase> AcceptAsync(PlayTermsAcceptance acceptance, CancellationToken cancellationToken = default);
+
+    /// <summary>Removes the acceptances of an account that is deleted.</summary>
+    Task EraseAcceptancesAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -66,6 +69,9 @@ public sealed class PlayTermsRepository : BaseRepository<PlayTerms>, IPlayTermsS
         var saved = await _acceptances.CreateItemAsync(acceptance, cancellationToken).ConfigureAwait(false);
         return saved.Success ? new ResultBase().Ok() : new ResultBase().Fail(saved.ErrorMessage, saved.ErrorCode);
     }
+
+    public Task EraseAcceptancesAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default) =>
+        _acceptances.EraseItemsAsync(ids, cancellationToken);
 
     protected override (string PartitionKey, string SortKey)? GetIndexKeys(PlayTerms item) => (Kind, $"{item.Key}#{item.Number:D6}");
 

@@ -57,6 +57,30 @@ public class AccessKeyTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
+    /// <summary>The launcher's own routes ask for a sign-in instead; the back office's, however alike, ask for the key.</summary>
+    [Theory]
+    [InlineData("/api/account", false)]
+    [InlineData("/api/account/data", false)]
+    [InlineData("/api/support/reports", false)]
+    [InlineData("/api/store/gifts", false)]
+    [InlineData("/api/accounts", true)]
+    [InlineData("/api/accounts/by-username/elsa", true)]
+    [InlineData("/api/accountant", true)]
+    [InlineData("/api/supporters", true)]
+    [InlineData("/api/gift-codes/testers", true)]
+    [InlineData("/api/sessions/friends/someone/join", true)]
+    public async Task WithAKeySet_OnlyThePlayersOwnRoutes_DoWithoutIt(string path, bool asksForTheKey)
+    {
+        await using var factory = new VaesenApiFactory();
+
+        var response = await CreateClient(factory, sentKey: null).GetAsync(path);
+
+        var refused = response.StatusCode == HttpStatusCode.Unauthorized
+            && (await response.Content.ReadAsStringAsync()).Contains(AccessKeyMiddleware.ErrorCode, StringComparison.Ordinal);
+        Assert.Equal(asksForTheKey, refused);
+        Assert.NotEqual(HttpStatusCode.OK, response.StatusCode);
+    }
+
     [Fact]
     public async Task WithoutAKeySet_NothingIsAsked()
     {

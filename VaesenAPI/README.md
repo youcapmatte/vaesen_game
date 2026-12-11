@@ -95,6 +95,11 @@ What the launcher sells: the game, its mysteries and a yearly subscription, paid
 | `POST api/store/checkout` `{ productId, acceptedTerms }` | player | opens a payment page: `{ purchaseId, url }` |
 | `POST api/store/purchases/{id}/confirm` | player | how the caller's purchase stands |
 | `GET api/store/purchases` | player | the caller's paid purchases |
+| `POST api/store/gifts/checkout` `{ productId, termsVersion, friendAccountId? }` | player | opens a payment page for a gift: to a friend, or without one a code |
+| `GET api/store/gifts` | player | what the caller gave, with the codes and who used them |
+| `POST api/store/codes/redeem` `{ code }` | player | gives the caller the code's product: `{ productId, productName }` |
+| `POST api/gift-codes` `{ productId, count, campaign }` | admin | makes codes without payment (at most 200 at a time) |
+| `GET api/gift-codes/{campaign}` | admin | a campaign's codes and who used them |
 | `POST api/store/subscription/portal` | player | opens Stripe's page for cancelling, changing card and receipts: `{ url }` |
 | `GET api/accounts/{accountId}/purchases` | admin | every purchase of an account |
 | `POST api/store/stripe/webhook` | Stripe | `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`; checked by signature |
@@ -106,11 +111,19 @@ Settings: `Store:Stripe:SecretKey` and `Store:Stripe:WebhookSecret` (in AWS from
 
 The subscription's price, its webhook events and the customer portal are set up in Stripe by `Scripts/Aws/SetupStripeSubscription.ps1`, which also changes the price (`-Amount`, in cents) and the catch-up fee (`-CatchUpAmount`). `Store:Stripe:PortalConfiguration` names the portal.
 
-Not there yet: refunds (a refund in Stripe does not take the product back), and paying for a follow-up and what it needs in one go. A subscription can give a follow-up to a mystery the player does not own; the launcher says what is missing, but travel to the case does not check it (Docs/Todo-Ownership-Check.md).
+**Gifts** (`StoreService.Gifts.cs`, `GiftRepository`). Games and mysteries can be given, subscriptions and adventures cannot (`not_giftable`).
+
+- **To a friend** it is theirs as soon as it is paid, and they are told (`NotificationKind.Gift`). If they got it some other way while the buyer paid, the buyer gets a code instead.
+- **Otherwise a code**: 16 characters drawn from 80 random bits, read back without regard for case, spaces or dashes, and O, I and L as 0 and 1. A person may try 10 in 15 minutes (429 `too_many_tries`).
+- **Given once**: the gift and the receiver's purchase (provider `gift`, amount 0) are written in one transaction, so of two who use a code at the same moment one gets `code_used`. Their ids follow from the payment and the receiver, so a payment reported twice, or an API that went down half-way, gives nothing twice and loses nothing. A code whose product the person owns is not spent (`already_owned`).
+- **A refund** of the whole payment in Stripe, or a dispute, ends a gift nobody has used. It is asked of Stripe when the code is used and when the buyer looks at their gifts. A used one stays with the receiver.
+- **Codes for testers and campaigns**: `Scripts\MakeGiftCodes.bat -Campaign testers-2027 -Count 20 -Live`; with `-List` who has used them.
+
+Not there yet: refunds of what someone bought for themselves (a refund in Stripe does not take the product back), and paying for a follow-up and what it needs in one go. A subscription can give a follow-up to a mystery the player does not own; the launcher says what is missing, but travel to the case does not check it (Docs/Todo-Ownership-Check.md).
 
 ## Friends
 
-Friends across every Norse Games game: requests, blocking, messages and who is online. What the launcher's friends list calls. Code: `FriendController`, `FriendService`, `FriendRepository`. A person is found by their **NorseID**, which is the account's `username` (made from the first part of the e-mail address; it cannot be changed yet).
+Friends across every Norse Games game: requests, blocking, messages and who is online. What the launcher's friends list calls. Code: `FriendController`, `FriendService`, `FriendRepository`. A person is found by their **NorseID**, which is the account's `username` (made from the first part of the e-mail address; changed on the launcher's account page).
 
 | | Who | What |
 |---|---|---|
@@ -119,6 +132,8 @@ Friends across every Norse Games game: requests, blocking, messages and who is o
 | `POST api/friends/requests` `{ norseId }` | player | asks someone; when they have asked the caller already, the two are friends at once |
 | `PUT api/friends/settings` `{ usersCanAdd }` | player | whether others may ask the caller |
 | `PUT api/friends/status` `{ status }` | player | how the caller looks to friends: `Online`, `Away`, `Busy` or `Invisible` |
+| `POST api/friends/{accountId}/invite` `{ gameId }` | player | asks a friend to come and play |
+| `DELETE api/friends/{accountId}/invite` | player | declines the friend's invitation |
 | `POST api/friends/{accountId}/accept` | player | says yes to a request |
 | `DELETE api/friends/{accountId}` | player | ends a friendship, declines a request or takes one back |
 | `PUT`, `DELETE api/friends/{accountId}/block` | player | blocks, unblocks |
@@ -128,6 +143,9 @@ Friends across every Norse Games game: requests, blocking, messages and who is o
 | `POST api/friends/notifications/read`, `DELETE api/friends/notifications` | player | the caller has looked at their notifications; empties the list |
 
 - **Notifications** (`Inbox`, the latest 30 per account) are written in the same transaction as what they are about: a friend request, and a yes to one's own. A request that is answered or taken back leaves the list. To add a kind: `NotificationKind`, and what the launcher says for it (`NotificationViewModel`); launchers that do not know a kind leave it out.
+- **Two kinds only go to launchers that know them**: `GameInvite` and `Gift` are left out unless the caller sends `X-Norse-Launcher`, because launchers before 0.10.0 cannot read a kind they do not know. They stay in the list for a newer one.
+- **Inviting a friend to the game**: the invitation is on the friendship and lasts an hour (`invitedYou`), or until the one who was asked joins or declines. `canJoin` says that the friend is in a world right now that the caller could enter: visible, with a character in it, in a guild the caller belongs to if the world is the guild's, and a mystery the caller owns. It is looked up at most every 15 seconds per friend.
+- **Going there** is the game's part: the launcher starts it with `-JoinFriend={accountId}`, and after choosing a character the game calls `POST api/sessions/friends/{accountId}/join` `{ characterId }`, which answers as `enter` does. Besides what `enter` refuses: `not_friends`, `friend_not_in_world`, `other_character_needed` (theirs is of another guild than the world), `character_needed` (none was sent: the game asks once before one is chosen, so that the player hears at once what is in the way), `guild_required`, and `guild_invitation_sent` when the friend asked them to come and may invite to the guild: the invitation then waits in the game. `mystery_required` and the rest are as when travelling.
 - **Online** does not come from Auth0: that only knows when someone signed in, not whether they are still there. The sign-in says who is asking, and the launcher asking every ten seconds says that they are here. `Presence.StatusAt` decides: nothing heard for 45 seconds, or a goodbye, is **Offline**; the computer untouched for 10 minutes is **Away**; the rest is **Online**. With the launcher open on several computers the one touched last counts.
 - **A status can be chosen** (`StatusChoice`, kept on the presence until the player chooses again): `Online` is the automatic one above, `Away` and `Busy` hold whatever the player does, and `Invisible` looks offline in every way: no game, and last online when they chose it. Someone busy has `status` `Online` and `busy` true, because launchers before 0.9.0 fail on a status they do not know.
 - **`usersCanAdd`** on the account, true unless the player turns it off (for someone many would ask): new requests to them fail with `cannot_be_added`. They can still add others, and requests from before still wait for their answer. Guild invitations are not affected.
@@ -167,6 +185,27 @@ Players sign in with Auth0, with an e-mail address and a password and nothing el
 To hand an account from before sign-in to its player, set its address: `PUT /api/accounts/{accountId}/email` with `{"email": "..."}` (back office), or `Scripts\LinkAccount.ps1 -Username <name> -Email <address>`. Do it before that person signs in for the first time: afterwards they already have a new account, and nothing moves a sign-in from one account to another.
 
 Still open in the test environment, which runs as Development: the character token comes from the dev login (`POST /api/dev/login`), and the guild and character endpoints are back-office endpoints that Development leaves open. So the password is checked when logging in, but the API does not yet tie every later call to the person who logged in.
+
+## The player's own account
+
+What the launcher's account page calls. Code: `AccountSettingsController`, `AccountSettingsService`, `IdentityProvider` (Auth0). `api/account` is the caller's own; `api/accounts`, next to it, is the back office's. Both `api/account` and `api/support` are outside the access key and ask for a sign-in.
+
+| Endpoint | What |
+|---|---|
+| `GET api/account` | NorseID, e-mail address and whether it is confirmed, two-step sign-in, `managed`, when the NorseID can be changed, and the guilds the caller leads with others in them |
+| `PUT api/account/norse-id` `{ norseId }` | changes it, once in 30 days (`too_soon`, `username_taken`). Friends, requests, notifications, guilds and invitations follow |
+| `PUT api/account/email` `{ email, password }` | changes the address they sign in with; Auth0 mails a link to confirm it (`email_taken`) |
+| `PUT api/account/two-step` `{ enabled, password }` | a code from an authenticator app at every sign-in. Off also forgets the app |
+| `POST api/account/sign-out-everywhere` `{ password }` | takes back every refresh token. An access token that is out works until it runs out |
+| `POST api/account/delete` `{ password, norseId }` | deletes the account |
+| `GET api/account/data` | everything kept about the caller, as JSON |
+
+- **The password is asked of Auth0** with the password grant, from the player's own IP address. It is never stored or logged. Ten tries in 15 minutes over all of these (429 `too_many_tries`); a wrong one is `wrong_password`.
+- **Rights in Auth0** come from an application of the API's own: `Auth0:Management:ClientId` and `ClientSecret`, made by `Scripts\Aws\SetupAuth0Accounts.ps1`, which lists what it changes and does nothing without `-Apply`. Without them `managed` is false and all but the NorseID and the data answer `not_configured`.
+- **Two-step sign-in** is a flag in the user's `app_metadata` and an Auth0 Action (`Scripts/Aws/Auth0/TwoStepSignIn.js`) that asks for the code when it is set. Auth0's free plan has no authenticator apps. `Auth0:Management:TwoStep` says that it is set up; until then `twoStepAvailable` is false and it cannot be turned on.
+- **Deleting** goes in this order, and goes on from where it stopped when it is asked for again: nothing happens while they lead a guild with others in it (`leads_guilds`); open payment pages are closed and the subscription is ended at Stripe; guilds with only them go, with their characters; in other guilds they leave, and the characters they made go unless another member is playing one; friendships, messages, notifications, accepted terms and problem reports go; then the person in Auth0; last the account. From the second step on the account can do nothing else (`account_deleted`). **Purchases stay** for the bookkeeping, with the account's id and no name or address. Stripe keeps its own record of the customer.
+
+**Problem reports**: `POST api/support/reports` `{ gameId, gameVersion, launcherVersion, platform, description, hasLogs }` gives `{ id, uploadUrl }`, ten an hour. The report lies as `report.json` in `Support:ReportsBucket` under `launcher/reports/{id}/`, and the launcher puts `logs.zip` next to it with the address it was given (15 minutes). Without a bucket the report is kept in the table only.
 
 ## Deployed test environment
 

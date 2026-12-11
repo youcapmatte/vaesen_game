@@ -56,6 +56,12 @@ public interface IPaymentProvider
     /// <summary>Null when the provider has no such subscription.</summary>
     Task<ProviderSubscription?> GetSubscriptionAsync(string subscriptionId, CancellationToken cancellationToken = default);
 
+    /// <summary>Ends a subscription at once. One that has ended, or is not there, is fine.</summary>
+    Task CancelSubscriptionAsync(string subscriptionId, CancellationToken cancellationToken = default);
+
+    /// <summary>The whole payment was paid back, or the buyer's bank has taken it back.</summary>
+    Task<bool> IsRefundedAsync(string paymentId, CancellationToken cancellationToken = default);
+
     /// <summary>Opens a page where the subscriber cancels, changes card or sees receipts. Gives its address.</summary>
     Task<string> CreatePortalAsync(string customerId, string returnUrl, CancellationToken cancellationToken = default);
 
@@ -202,6 +208,22 @@ public sealed class StripePaymentProvider(HttpClient http, IOptions<StoreOptions
             Renews: running && subscription.Value<bool?>("cancel_at_period_end") != true && subscription.Value<long?>("cancel_at") is null,
             // The catch-up fee is a line of its own over the same year.
             periods.DistinctBy(p => (p.Start, p.End)).OrderBy(p => p.Start).ToList());
+    }
+
+    public async Task CancelSubscriptionAsync(string subscriptionId, CancellationToken cancellationToken = default)
+    {
+        var known = await GetSubscriptionAsync(subscriptionId, cancellationToken).ConfigureAwait(false);
+        if (known is { Running: true })
+        {
+            await SendAsync(HttpMethod.Delete, "v1/subscriptions/" + Uri.EscapeDataString(subscriptionId), null, null, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    public async Task<bool> IsRefundedAsync(string paymentId, CancellationToken cancellationToken = default)
+    {
+        var payment = await SendAsync(HttpMethod.Get, $"v1/payment_intents/{Uri.EscapeDataString(paymentId)}?expand[]=latest_charge", null, null, cancellationToken).ConfigureAwait(false);
+        return payment["latest_charge"] is JObject charge
+            && (charge.Value<bool?>("refunded") == true || charge.Value<bool?>("disputed") == true);
     }
 
     public async Task<string> CreatePortalAsync(string customerId, string returnUrl, CancellationToken cancellationToken = default)

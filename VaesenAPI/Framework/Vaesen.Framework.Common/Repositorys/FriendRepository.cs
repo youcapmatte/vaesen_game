@@ -33,6 +33,9 @@ public interface IFriendStore
 
     /// <summary>Saves a new or changed presence. False when another save came first: for a sign of life that is no loss.</summary>
     Task<bool> SavePresenceAsync(Presence presence, CancellationToken cancellationToken = default);
+
+    /// <summary>Removes links, messages, presences and inboxes by their ids, for an account that is deleted.</summary>
+    Task EraseAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -93,6 +96,9 @@ public sealed class FriendRepository : BaseRepository<FriendLink>, IFriendStore
         (presence.Version == 0
             ? await _presences.CreateItemAsync(presence, cancellationToken).ConfigureAwait(false)
             : await _presences.UpdateItemAsync(presence, cancellationToken).ConfigureAwait(false)).Success;
+
+    public Task EraseAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default) =>
+        EraseItemsAsync(ids, cancellationToken);
 
     protected override (string PartitionKey, string SortKey)? GetIndexKeys(FriendLink item) =>
         (PurchaseRepository.AccountIndexKey(item.OwnerId), IndexSortPrefix + item.OtherId);

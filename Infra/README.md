@@ -43,6 +43,21 @@ aws secretsmanager describe-secret --secret-id vaesen-test/npc-director-keys --q
 Game servers learn the director's address and key when their fleet is made (`DeployServer.bat`), or, for a fleet
 that is already up, with `Scripts\DeployServer.bat -Restart`.
 
+## The players' accounts in Auth0
+
+The launcher's account page needs rights in Auth0 for the API. Once, and again to change something:
+
+```powershell
+Scripts\Aws\SetupAuth0Accounts.ps1
+```
+
+That only shows what it would change (the list is at the top of the script); `-Apply` does it, saves the secret
+`vaesen-test/auth0-management` and puts its ARN in `cdk.json` as `auth0ManagementSecretArn`. Without that the stack
+deploys as before and the account page changes only the NorseID. Two-step sign-in needs a paid Auth0 plan.
+
+Problem reports are written to the bucket `vaesen-game-builds` under `launcher/reports/`. The API may write and delete
+there and nowhere else in it. CloudFront must keep refusing that folder.
+
 ## Deploying
 
 ```powershell

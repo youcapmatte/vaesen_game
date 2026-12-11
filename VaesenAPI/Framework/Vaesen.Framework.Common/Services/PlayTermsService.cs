@@ -164,7 +164,7 @@ public sealed class PlayTermsService(
         var now = timeProvider.GetUtcNow().UtcDateTime;
         foreach (var bought in await purchases.ListByAccountAsync(account.Id, cancellationToken).ConfigureAwait(false))
         {
-            if (bought.Status != PurchaseStatus.Paid || bought.Subscription?.StateAt(now) == SubscriptionState.Ended)
+            if (bought.Status != PurchaseStatus.Paid || bought.IsGift || bought.Subscription?.StateAt(now) == SubscriptionState.Ended)
             {
                 continue;
             }

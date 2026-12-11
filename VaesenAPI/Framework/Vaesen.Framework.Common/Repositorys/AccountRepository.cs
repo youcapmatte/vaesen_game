@@ -40,6 +40,18 @@ public interface IAccountStore
     /// Fails with <see cref="AccountRepository.Auth0UserTaken"/> when the Auth0 user has an account already.
     /// </summary>
     Task<ResultBase> LinkAuth0UserAsync(Account account, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Saves the account with its new <see cref="Account.Username"/>, reserves that name and frees the one it had.
+    /// Fails with <see cref="AccountRepository.UsernameTaken"/>.
+    /// </summary>
+    Task<ResultBase> RenameAsync(Account account, string previousUsername, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Removes the account, and frees its username and e-mail address. Its Auth0 user stays reserved: a token from
+    /// before the account went would otherwise make a new, empty one.
+    /// </summary>
+    Task<ResultBase> EraseAsync(Account account, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -100,7 +112,7 @@ public sealed class AccountRepository : BaseRepository<Account>, IAccountStore
     {
         var reservations = new List<Reservation>
         {
-            new(UsernameKey(account.Username), UsernameKind, "Username is taken.", UsernameTaken),
+            UsernameReservation(account.Username),
         };
         if (!string.IsNullOrWhiteSpace(account.Auth0UserId))
         {
@@ -162,6 +174,37 @@ public sealed class AccountRepository : BaseRepository<Account>, IAccountStore
                     account.Id),
             ],
             cancellationToken);
+
+    public Task<ResultBase> RenameAsync(Account account, string previousUsername, CancellationToken cancellationToken = default)
+    {
+        var writes = new List<TransactWrite> { PrepareUpdate(account) };
+        if (!string.Equals(UsernameKey(account.Username), UsernameKey(previousUsername), StringComparison.Ordinal))
+        {
+            writes.Add(PrepareReservation(UsernameReservation(account.Username), account.Id));
+            writes.Add(PrepareReservationRelease(UsernameReservation(previousUsername), account.Id));
+        }
+
+        return DataTransaction.ExecuteAsync(DynamoDb, writes, cancellationToken);
+    }
+
+    public async Task<ResultBase> EraseAsync(Account account, CancellationToken cancellationToken = default)
+    {
+        var writes = new List<TransactWrite>
+        {
+            PrepareErase(account),
+            PrepareReservationRelease(UsernameReservation(account.Username), account.Id),
+        };
+        if (!string.IsNullOrWhiteSpace(account.Email)
+            && string.Equals(await GetReservationOwnerAsync(EmailKey(account.Email), EmailKind, cancellationToken).ConfigureAwait(false), account.Id, StringComparison.Ordinal))
+        {
+            writes.Add(PrepareReservationRelease(EmailReservation(EmailKey(account.Email)), account.Id));
+        }
+
+        return await DataTransaction.ExecuteAsync(DynamoDb, writes, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static Reservation UsernameReservation(string username) =>
+        new(UsernameKey(username), UsernameKind, "Username is taken.", UsernameTaken);
 
     private static Reservation EmailReservation(string key) =>
         new(key, EmailKind, "Another account has this e-mail address.", EmailTaken);

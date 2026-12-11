@@ -16,6 +16,26 @@ public sealed class Auth0Options
 
     /// <summary>Identifier of the API registered in Auth0, e.g. "https://api.vaesen.game".</summary>
     public string Audience { get; set; } = "";
+
+    public Auth0ManagementOptions Management { get; set; } = new();
+}
+
+/// <summary>
+/// The "Auth0:Management" section: an application of the API's own in Auth0, for what a player changes about their
+/// sign-in (e-mail address, two-step sign-in, signing out everywhere, deleting it). Made by
+/// Scripts/Aws/SetupAuth0Accounts.ps1. Empty: those are off, and the rest of the API works as before.
+/// </summary>
+public sealed class Auth0ManagementOptions
+{
+    public string? ClientId { get; set; }
+
+    public string? ClientSecret { get; set; }
+
+    /// <summary>Two-step sign-in is set up in the tenant (the Action, and an Auth0 plan that has authenticator apps). False: it cannot be turned on.</summary>
+    public bool TwoStep { get; set; }
+
+    /// <summary>The connection players have their password in.</summary>
+    public string Connection { get; set; } = "Username-Password-Authentication";
 }
 
 /// <summary>Authorization policy names, used as <c>[Authorize(Policy = Policies.Player)]</c>.</summary>

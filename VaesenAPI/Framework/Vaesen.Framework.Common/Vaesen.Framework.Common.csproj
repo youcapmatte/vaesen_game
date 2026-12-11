@@ -15,6 +15,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="AWSSDK.S3" Version="4.0.*" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Vaesen.Framework.Core\Vaesen.Framework.Core.csproj" />
   </ItemGroup>
 

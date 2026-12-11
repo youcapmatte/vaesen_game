@@ -1,3 +1,4 @@
+using Amazon.S3;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
@@ -13,7 +14,7 @@ namespace Vaesen.Framework.Common.Services;
 
 public static class CommonServiceExtensions
 {
-    /// <summary>Accounts, guilds, characters and the store. Controllers: AccountController, StoreController, GuildController, CharacterController, GameVersionController, PlayTermsController, FriendController, IdentityController, DevController.</summary>
+    /// <summary>Accounts, guilds, characters and the store. Controllers: AccountController, StoreController, GuildController, CharacterController, GameVersionController, PlayTermsController, FriendController, AccountSettingsController, SupportController, IdentityController, DevController.</summary>
     public static IServiceCollection AddCommonServices(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<AccountRepository>();
@@ -42,6 +43,8 @@ public static class CommonServiceExtensions
         services.AddSingleton<PurchaseRepository>();
         services.AddSingleton<IPurchaseStore>(sp => sp.GetRequiredService<PurchaseRepository>());
         services.AddHttpClient<IPaymentProvider, StripePaymentProvider>(client => client.Timeout = TimeSpan.FromSeconds(20));
+        services.AddSingleton<GiftRepository>();
+        services.AddSingleton<IGiftStore>(sp => sp.GetRequiredService<GiftRepository>());
         services.AddSingleton<IStoreService, StoreService>();
 
         // The terms for playing, and who accepted them.
@@ -53,7 +56,21 @@ public static class CommonServiceExtensions
         services.AddSingleton<FriendRepository>();
         services.AddSingleton<IFriendStore>(sp => sp.GetRequiredService<FriendRepository>());
         services.AddSingleton<IFriendService, FriendService>();
+        services.AddSingleton<IFriendWorlds, NoFriendWorlds>();
         services.AddFriendLimits();
+
+        // A player's own account. Without Auth0:Management what concerns the sign-in is off.
+        services.AddHttpClient<IIdentityProvider, Auth0IdentityProvider>(client => client.Timeout = TimeSpan.FromSeconds(15));
+        services.AddSingleton<IAccountSettingsService, AccountSettingsService>();
+        services.AddAccountLimits();
+
+        // Problems that players report, in the table and in a bucket.
+        services.Configure<SupportOptions>(configuration.GetSection(SupportOptions.SectionName));
+        services.AddAWSService<IAmazonS3>();
+        services.AddSingleton<IReportStorage, S3ReportStorage>();
+        services.AddSingleton<ProblemReportRepository>();
+        services.AddSingleton<IProblemReportStore>(sp => sp.GetRequiredService<ProblemReportRepository>());
+        services.AddSingleton<ISupportService, SupportService>();
 
         // Subscriptions are not sold: every player counts as subscribed.
         services.AddSingleton<ISubscriptionService, UnrestrictedSubscriptionService>();

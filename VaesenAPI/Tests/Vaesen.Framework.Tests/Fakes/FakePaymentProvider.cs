@@ -77,6 +77,26 @@ public sealed class FakePaymentProvider : IPaymentProvider
         return Task.FromResult(Subscriptions.GetValueOrDefault(subscriptionId));
     }
 
+    public Task CancelSubscriptionAsync(string subscriptionId, CancellationToken cancellationToken = default)
+    {
+        ThrowIfFailing();
+        if (Subscriptions.TryGetValue(subscriptionId, out var subscription))
+        {
+            Subscriptions[subscriptionId] = subscription with { Running = false, Renews = false };
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Payments ("pi_...") the buyer got back.</summary>
+    public HashSet<string> Refunded { get; } = [];
+
+    public Task<bool> IsRefundedAsync(string paymentId, CancellationToken cancellationToken = default)
+    {
+        ThrowIfFailing();
+        return Task.FromResult(Refunded.Contains(paymentId));
+    }
+
     public Task<string> CreatePortalAsync(string customerId, string returnUrl, CancellationToken cancellationToken = default)
     {
         ThrowIfFailing();

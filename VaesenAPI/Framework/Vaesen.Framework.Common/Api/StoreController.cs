@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using Vaesen.Framework.Common.Models;
 using Vaesen.Framework.Common.Services;
@@ -60,6 +61,40 @@ public sealed class StoreController(IStoreService store, IOptions<StoreOptions> 
             ? this.ToActionResult(result)
             : StatusCode(StatusCodes.Status409Conflict, result);
     }
+
+    /// <summary>
+    /// As checkout, for someone else: a friend, or without one a code. Error codes: those of checkout, and
+    /// not_friends, friend_owns_it, not_giftable.
+    /// </summary>
+    [Authorize(Policy = Policies.Player)]
+    [HttpPost("api/store/gifts/checkout")]
+    public async Task<ActionResult<ResultBase<CheckoutView>>> GiftCheckout([FromBody] GiftCheckoutRequest? request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await store.StartGiftCheckoutAsync(User.GetSubject(), request, PublicUrl, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>What the caller has bought for others, with the codes.</summary>
+    [Authorize(Policy = Policies.Player)]
+    [HttpGet("api/store/gifts")]
+    public async Task<ActionResult<ResultBase<List<GiftView>>>> Gifts(CancellationToken cancellationToken) =>
+        this.ToActionResult(await store.ListGiftsAsync(User.GetSubject(), cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Uses a code. Error codes: code_unknown, code_used, already_owned, too_many_tries.</summary>
+    [Authorize(Policy = Policies.Player)]
+    [EnableRateLimiting(AccountLimits.Codes)]
+    [HttpPost("api/store/codes/redeem")]
+    public async Task<ActionResult<ResultBase<RedeemedView>>> Redeem([FromBody] RedeemCodeRequest? request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await store.RedeemAsync(User.GetSubject(), request?.Code, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Back office: makes codes for testers or a campaign (Scripts/MakeGiftCodes.ps1). Not under api/store, so inside the access key.</summary>
+    [Authorize(Policy = Policies.Admin)]
+    [HttpPost("api/gift-codes")]
+    public async Task<ActionResult<ResultBase<GiftCampaignView>>> MakeCodes([FromBody] MakeGiftCodesRequest? request, CancellationToken cancellationToken) =>
+        this.ToActionResult(await store.MakeGiftCodesAsync(request, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Back office: a campaign's codes, and which are used.</summary>
+    [Authorize(Policy = Policies.Admin)]
+    [HttpGet("api/gift-codes/{campaign}")]
+    public async Task<ActionResult<ResultBase<GiftCampaignView>>> Codes([FromRoute] string campaign, CancellationToken cancellationToken) =>
+        this.ToActionResult(await store.ListGiftCodesAsync(campaign, cancellationToken).ConfigureAwait(false));
 
     /// <summary>How a purchase stands. The launcher asks this while the buyer is on the payment page.</summary>
     [Authorize(Policy = Policies.Player)]

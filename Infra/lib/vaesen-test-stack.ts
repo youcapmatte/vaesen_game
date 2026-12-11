@@ -14,6 +14,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as route53 from 'aws-cdk-lib/aws-route53';
 import * as route53Targets from 'aws-cdk-lib/aws-route53-targets';
+import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 
 export interface VaesenTestStackProps extends cdk.StackProps {
@@ -107,6 +108,24 @@ export class VaesenTestStack extends cdk.Stack {
         }
       : {};
 
+    // The API's access to the Auth0 tenant's users, for the launcher's account page (e-mail address, two-step sign-in,
+    // deleting the account). Optional as well: without it the page shows the account and changes nothing at Auth0.
+    // Scripts\Aws\SetupAuth0Accounts.ps1 makes the secret {"clientId": "...", "clientSecret": "...", "twoStep": "true"} and puts its ARN
+    // in cdk.json as "auth0ManagementSecretArn".
+    const auth0ManagementArn = this.node.tryGetContext('auth0ManagementSecretArn') as string | undefined;
+    const auth0Management = auth0ManagementArn ? secretsmanager.Secret.fromSecretCompleteArn(this, 'Auth0Management', auth0ManagementArn) : undefined;
+    const auth0Secrets: Record<string, ecs.Secret> = auth0Management
+      ? {
+          Auth0__Management__ClientId: ecs.Secret.fromSecretsManager(auth0Management, 'clientId'),
+          Auth0__Management__ClientSecret: ecs.Secret.fromSecretsManager(auth0Management, 'clientSecret'),
+          Auth0__Management__TwoStep: ecs.Secret.fromSecretsManager(auth0Management, 'twoStep'),
+        }
+      : {};
+
+    // The bucket the launcher downloads from; problem reports lie in it under launcher/reports/, which is not public.
+    const builds = s3.Bucket.fromBucketName(this, 'GameBuilds', 'vaesen-game-builds');
+    const reportsPrefix = 'launcher/reports/';
+
     const api = new ecsPatterns.ApplicationLoadBalancedFargateService(this, 'Api', {
       cluster,
       cpu: 256,
@@ -143,11 +162,14 @@ export class VaesenTestStack extends cdk.Stack {
           // page sends the buyer back to a page under the API's public address.
           Auth0__Domain: auth0Domain ?? '',
           Store__PublicUrl: `https://${props.apiDomainName}`,
+          Support__ReportsBucket: builds.bucketName,
+          Support__ReportsPrefix: reportsPrefix,
         },
         secrets: {
           Dev__SigningKey: ecs.Secret.fromSecretsManager(signingKey),
           Voice__ApiSecret: ecs.Secret.fromSecretsManager(voiceSecret),
           ...stripeSecrets,
+          ...auth0Secrets,
         },
       },
     });
@@ -155,6 +177,11 @@ export class VaesenTestStack extends cdk.Stack {
     api.targetGroup.setAttribute('deregistration_delay.timeout_seconds', '15');
 
     table.grantReadWriteData(api.taskDefinition.taskRole);
+    // Writing reports, also through the addresses it signs for the launcher, and removing a deleted account's.
+    api.taskDefinition.taskRole.addToPrincipalPolicy(new iam.PolicyStatement({
+      actions: ['s3:PutObject', 's3:DeleteObject'],
+      resources: [builds.arnForObjects(`${reportsPrefix}*`)],
+    }));
     api.taskDefinition.taskRole.addToPrincipalPolicy(new iam.PolicyStatement({
       actions: [
         'gamelift:DescribeGameSessions',

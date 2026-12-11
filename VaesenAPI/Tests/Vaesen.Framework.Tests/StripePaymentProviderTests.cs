@@ -74,6 +74,36 @@ public class StripePaymentProviderTests
         Assert.Equal(2, prices.Count);
     }
 
+    [Theory]
+    [InlineData("""{"id":"pi_1","latest_charge":{"refunded":true,"disputed":false}}""", true)]
+    [InlineData("""{"id":"pi_1","latest_charge":{"refunded":false,"disputed":true}}""", true)]
+    [InlineData("""{"id":"pi_1","latest_charge":{"refunded":false,"disputed":false,"amount_refunded":100}}""", false)]
+    [InlineData("""{"id":"pi_1","latest_charge":null}""", false)]
+    public async Task APayment_IsRefunded_WhenAllOfItWas(string answer, bool expected)
+    {
+        var (provider, stripe, _) = Create();
+        stripe.Answer = answer;
+
+        Assert.Equal(expected, await provider.IsRefundedAsync("pi_1"));
+
+        Assert.Equal("https://api.stripe.com/v1/payment_intents/pi_1?expand[]=latest_charge", Assert.Single(stripe.Requests).Url);
+    }
+
+    [Fact]
+    public async Task ASubscription_IsEndedAtOnce_AndOneThatHasEndedIsLeft()
+    {
+        var (provider, stripe, _) = Create();
+        stripe.Answer = """{"id":"sub_1","status":"active","customer":"cus_1","items":{"data":[]}}""";
+        stripe.Answers["invoices"] = """{"data":[]}""";
+        await provider.CancelSubscriptionAsync("sub_1");
+        Assert.Equal((HttpMethod.Delete, "https://api.stripe.com/v1/subscriptions/sub_1"), (stripe.Requests[^1].Method, stripe.Requests[^1].Url));
+
+        stripe.Requests.Clear();
+        stripe.Answer = """{"id":"sub_1","status":"canceled","customer":"cus_1","items":{"data":[]}}""";
+        await provider.CancelSubscriptionAsync("sub_1");
+        Assert.DoesNotContain(stripe.Requests, r => r.Method == HttpMethod.Delete);
+    }
+
     [Fact]
     public async Task ACheckout_IsAOneTimePaymentForOneProduct_ThatNamesThePurchase()
     {

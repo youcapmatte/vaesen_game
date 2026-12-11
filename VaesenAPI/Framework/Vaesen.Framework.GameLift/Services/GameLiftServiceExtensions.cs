@@ -1,6 +1,7 @@
 using Amazon.GameLift;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Vaesen.Framework.Common.Services;
 using Vaesen.Framework.GameLift.Models;
 
 namespace Vaesen.Framework.GameLift.Services;
@@ -29,6 +30,10 @@ public static class GameLiftServiceExtensions
         }
 
         services.AddSingleton<WorldSessionService>();
+
+        // In place of Common's, which knows no worlds: friends' lists show who can be joined.
+        services.AddSingleton<FriendWorldService>();
+        services.AddSingleton<IFriendWorlds>(sp => sp.GetRequiredService<FriendWorldService>());
         return services;
     }
 }

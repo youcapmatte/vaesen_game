@@ -35,6 +35,13 @@ public sealed class VaesenApiFactory(bool useTestAuth = true) : WebApplicationFa
     /// <summary>What the sign-in service says about each subject; a subject not in it has no profile.</summary>
     public FakePlayerProfiles Profiles { get; } = new();
 
+    /// <summary>The sign-in service as the API may use it. A test that changes a sign-in puts its people in.</summary>
+    public FakeIdentityProvider Identity { get; } = new();
+
+    public FakeReportStorage Reports { get; } = new();
+
+    public InMemoryDatabase Database { get; } = new();
+
     public HttpClient CreatePlayerClient(string subject = "auth0|player-1")
     {
         var client = CreateClient();
@@ -59,13 +66,17 @@ public sealed class VaesenApiFactory(bool useTestAuth = true) : WebApplicationFa
             services.AddSingleton<TimeProvider>(Clock);
 
             // No DynamoDB in endpoint tests: in-memory stores, and don't try to create the table.
-            var database = new InMemoryDatabase();
+            var database = Database;
             services.AddSingleton<IAccountStore>(database);
             services.AddSingleton<ICharacterStore>(database);
             services.AddSingleton<IGuildStore>(database);
             services.AddSingleton<IPurchaseStore>(database);
             services.AddSingleton<IPlayTermsStore>(database);
             services.AddSingleton<IFriendStore>(database);
+            services.AddSingleton<IGiftStore>(database);
+            services.AddSingleton<IProblemReportStore>(database);
+            services.AddSingleton<Vaesen.Framework.Common.Services.IIdentityProvider>(Identity);
+            services.AddSingleton<Vaesen.Framework.Common.Services.IReportStorage>(Reports);
             services.AddSingleton<Vaesen.Framework.Common.Services.IPaymentProvider>(Payments);
             services.AddSingleton<Vaesen.Framework.Common.Services.IPlayerProfileSource>(Profiles);
             services.AddSingleton<Vaesen.Framework.Mystery.Data.ICaseRunStore>(new InMemoryCaseRunStore());

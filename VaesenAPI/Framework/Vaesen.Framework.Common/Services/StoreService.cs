@@ -46,6 +46,30 @@ public interface IStoreService
     /// </summary>
     Task DeliverSubscriptionsAsync(string accountId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// As <see cref="StartCheckoutAsync"/>, for someone else: a friend, whose it is once paid, or a code to hand on.
+    /// Only games and mysteries.
+    /// </summary>
+    Task<ResultBase<CheckoutView>> StartGiftCheckoutAsync(string subject, GiftCheckoutRequest? request, string publicUrl, CancellationToken cancellationToken = default);
+
+    /// <summary>What the caller has bought for others, the latest first, with the codes.</summary>
+    Task<ResultBase<List<GiftView>>> ListGiftsAsync(string subject, CancellationToken cancellationToken = default);
+
+    /// <summary>Makes a code's product the caller's. A code gives once, however many use it at the same moment.</summary>
+    Task<ResultBase<RedeemedView>> RedeemAsync(string subject, string? typed, CancellationToken cancellationToken = default);
+
+    /// <summary>Back office: makes codes to hand out, for testers or a campaign.</summary>
+    Task<ResultBase<GiftCampaignView>> MakeGiftCodesAsync(MakeGiftCodesRequest? request, CancellationToken cancellationToken = default);
+
+    /// <summary>Back office: the codes of a campaign, and which are used.</summary>
+    Task<ResultBase<GiftCampaignView>> ListGiftCodesAsync(string campaign, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Before an account is deleted: closes its open payment pages and ends its subscriptions at once. Its purchases
+    /// stay, for the books. Fails with <see cref="StoreService.PaymentFailed"/>; may be run again.
+    /// </summary>
+    Task<ResultBase> CloseAccountAsync(string accountId, CancellationToken cancellationToken = default);
+
     /// <summary>The payment provider's webhook. Fails with <see cref="ErrorCodes.Invalid"/> when the call is not the provider's.</summary>
     Task<ResultBase> HandleEventAsync(string payload, string? signature, CancellationToken cancellationToken = default);
 }
@@ -55,12 +79,15 @@ public interface IStoreService
 /// payment. A payment reaches the store two ways, the provider's webhook and the launcher asking after the buyer
 /// comes back; both end in <see cref="RecordAsync"/>, which may run any number of times for one purchase.
 /// </summary>
-public sealed class StoreService(
+public sealed partial class StoreService(
     IOptions<StoreOptions> options,
     IPaymentProvider payments,
     IPurchaseStore purchases,
     IAccountStore accounts,
     IAccountService accountService,
+    IGiftStore giftStore,
+    IFriendStore friends,
+    IFriendService friendService,
     TimeProvider timeProvider,
     ILogger<StoreService> logger) : IStoreService
 {
@@ -151,33 +178,10 @@ public sealed class StoreService(
     public async Task<ResultBase<CheckoutView>> StartCheckoutAsync(string subject, string? productId, string? acceptedTerms, string publicUrl, CancellationToken cancellationToken = default)
     {
         var ret = new ResultBase<CheckoutView>();
-        var product = Products.FirstOrDefault(p => string.Equals(p.Id, productId, StringComparison.Ordinal));
-        if (product is null || !IsReleased(product))
+        var ready = ReadyToSell(productId, acceptedTerms);
+        if (ready is not { Success: true, Result: { } product })
         {
-            return ret.Fail("There is no such product.", ErrorCodes.NotFound);
-        }
-
-        if (product.ComingSoon)
-        {
-            return ret.Fail($"{product.Name} is not out yet.", NotOutYet);
-        }
-
-        if (!payments.IsConfigured)
-        {
-            return ret.Fail("The store is closed.", StoreClosed);
-        }
-
-        var terms = GetTerms();
-        if (!terms.Success)
-        {
-            return ret.Fail(terms.ErrorMessage, terms.ErrorCode);
-        }
-
-        if (!string.Equals(acceptedTerms, terms.Result!.Version, StringComparison.Ordinal))
-        {
-            return ret.Fail(
-                string.IsNullOrEmpty(acceptedTerms) ? "Accept the terms of purchase first." : "The terms of purchase have changed. Read and accept the new ones.",
-                TermsRequired);
+            return ret.Fail(ready.ErrorMessage, ready.ErrorCode);
         }
 
         var account = await EnsureAccountAsync(subject, cancellationToken).ConfigureAwait(false);
@@ -191,7 +195,7 @@ public sealed class StoreService(
         {
             // A payment page opened earlier may have been paid since, or still be open: settle that before opening another.
             var earlier = (await purchases.ListByAccountAsync(accountId, cancellationToken).ConfigureAwait(false))
-                .Where(p => p.ProductId == product.Id && p.Status == PurchaseStatus.Pending)
+                .Where(p => p.ProductId == product.Id && p.Status == PurchaseStatus.Pending && !p.IsGift)
                 .ToList();
             Purchase? open = null;
             foreach (var pending in earlier)
@@ -231,61 +235,10 @@ public sealed class StoreService(
 
             if (open is not null)
             {
-                // The same page, accepted anew: the latest acceptance is the one this purchase was made under.
-                open.TermsVersion = terms.Result.Version;
-                open.TermsAcceptedAt = Now;
-                var accepted = await purchases.UpdateAsync(open, cancellationToken).ConfigureAwait(false);
-                if (!accepted.Success)
-                {
-                    return ret.Fail(accepted.ErrorMessage, accepted.ErrorCode);
-                }
-
-                return ret.Ok(new CheckoutView { PurchaseId = open.Id, Url = open.CheckoutUrl! });
+                return await AcceptAgainAsync(open, cancellationToken).ConfigureAwait(false);
             }
 
-            var prices = await payments.GetPricesAsync(LookupKeys(product).ToList(), cancellationToken).ConfigureAwait(false);
-            if (!prices.TryGetValue(product.PriceLookupKey, out var price))
-            {
-                logger.LogError("The payment provider has no price with lookup key {LookupKey} for product {ProductId}.", product.PriceLookupKey, product.Id);
-                return ret.Fail($"{product.Name} cannot be bought right now.", StoreClosed);
-            }
-
-            ProductPrice? fee = null;
-            if (catchUp && !prices.TryGetValue(product.CatchUpLookupKey!, out fee))
-            {
-                logger.LogError("The payment provider has no price with lookup key {LookupKey} for catching up with {ProductId}.", product.CatchUpLookupKey, product.Id);
-                return ret.Fail($"{product.Name} cannot be bought right now.", StoreClosed);
-            }
-
-            var purchase = new Purchase
-            {
-                AccountId = accountId,
-                ProductId = product.Id,
-                ProductName = product.Name,
-                Provider = payments.Name,
-                Amount = price.Amount + (fee?.Amount ?? 0),
-                Currency = price.Currency,
-                CatchUp = catchUp,
-                TermsVersion = terms.Result.Version,
-                TermsAcceptedAt = Now,
-            };
-
-            var returnUrl = publicUrl.TrimEnd('/') + "/api/store/checkout/return";
-            var checkout = await payments.CreateCheckoutAsync(
-                new CheckoutOrder(purchase.Id, accountId, product.Id, price.PriceId, returnUrl + "?result=paid", returnUrl + "?result=cancelled", isSubscription,
-                    $"{publicUrl.TrimEnd('/')}/api/store/terms/{Uri.EscapeDataString(terms.Result.Version)}", fee?.PriceId),
-                cancellationToken).ConfigureAwait(false);
-            if (string.IsNullOrEmpty(checkout.Url))
-            {
-                return ret.Fail("The payment page could not be opened.", PaymentFailed);
-            }
-
-            purchase.CheckoutId = checkout.Id;
-            purchase.CheckoutUrl = checkout.Url;
-            var created = await purchases.CreateAsync(purchase, cancellationToken).ConfigureAwait(false);
-            return created.Success
-                ? ret.Ok(new CheckoutView { PurchaseId = purchase.Id, Url = checkout.Url })
-                : ret.Fail(created.ErrorMessage, created.ErrorCode);
+            return await OpenCheckoutAsync(accountId, product, catchUp, publicUrl, null, cancellationToken).ConfigureAwait(false);
         }
         catch (PaymentException e)
         {
@@ -310,7 +263,14 @@ public sealed class StoreService(
 
         try
         {
-            return ret.Ok(PurchaseView.From(await SettleAsync(purchase, cancellationToken).ConfigureAwait(false)));
+            var settled = await SettleAsync(purchase, cancellationToken).ConfigureAwait(false);
+            if (settled is { IsGift: true, Status: PurchaseStatus.Paid })
+            {
+                // Recorded earlier, perhaps without its gift being made.
+                await CompleteGiftAsync(settled, cancellationToken).ConfigureAwait(false);
+            }
+
+            return ret.Ok(PurchaseView.From(settled));
         }
         catch (PaymentException e)
         {
@@ -417,6 +377,107 @@ public sealed class StoreService(
         return ret.Ok();
     }
 
+    /// <summary>The product, if it can be sold now to someone who accepted these terms.</summary>
+    private ResultBase<StoreProduct> ReadyToSell(string? productId, string? acceptedTerms)
+    {
+        var ret = new ResultBase<StoreProduct>();
+        var product = Products.FirstOrDefault(p => string.Equals(p.Id, productId, StringComparison.Ordinal));
+        if (product is null || !IsReleased(product))
+        {
+            return ret.Fail("There is no such product.", ErrorCodes.NotFound);
+        }
+
+        if (product.ComingSoon)
+        {
+            return ret.Fail($"{product.Name} is not out yet.", NotOutYet);
+        }
+
+        if (!payments.IsConfigured)
+        {
+            return ret.Fail("The store is closed.", StoreClosed);
+        }
+
+        var terms = GetTerms();
+        if (!terms.Success)
+        {
+            return ret.Fail(terms.ErrorMessage, terms.ErrorCode);
+        }
+
+        if (!string.Equals(acceptedTerms, terms.Result!.Version, StringComparison.Ordinal))
+        {
+            return ret.Fail(
+                string.IsNullOrEmpty(acceptedTerms) ? "Accept the terms of purchase first." : "The terms of purchase have changed. Read and accept the new ones.",
+                TermsRequired);
+        }
+
+        return ret.Ok(product);
+    }
+
+    /// <summary>The same page, accepted anew: the latest acceptance is the one the purchase was made under.</summary>
+    private async Task<ResultBase<CheckoutView>> AcceptAgainAsync(Purchase open, CancellationToken cancellationToken)
+    {
+        var ret = new ResultBase<CheckoutView>();
+        open.TermsVersion = options.Value.TermsVersion;
+        open.TermsAcceptedAt = Now;
+        var accepted = await purchases.UpdateAsync(open, cancellationToken).ConfigureAwait(false);
+        return accepted.Success
+            ? ret.Ok(new CheckoutView { PurchaseId = open.Id, Url = open.CheckoutUrl! })
+            : ret.Fail(accepted.ErrorMessage, accepted.ErrorCode);
+    }
+
+    /// <summary>Opens a new payment page, and stores the purchase that waits for it.</summary>
+    private async Task<ResultBase<CheckoutView>> OpenCheckoutAsync(
+        string accountId, StoreProduct product, bool catchUp, string publicUrl, Action<Purchase>? change, CancellationToken cancellationToken)
+    {
+        var ret = new ResultBase<CheckoutView>();
+        var isSubscription = product.Kind == StoreProductKind.Subscription;
+        var termsVersion = options.Value.TermsVersion;
+        var prices = await payments.GetPricesAsync(LookupKeys(product).ToList(), cancellationToken).ConfigureAwait(false);
+        if (!prices.TryGetValue(product.PriceLookupKey, out var price))
+        {
+            logger.LogError("The payment provider has no price with lookup key {LookupKey} for product {ProductId}.", product.PriceLookupKey, product.Id);
+            return ret.Fail($"{product.Name} cannot be bought right now.", StoreClosed);
+        }
+
+        ProductPrice? fee = null;
+        if (catchUp && !prices.TryGetValue(product.CatchUpLookupKey!, out fee))
+        {
+            logger.LogError("The payment provider has no price with lookup key {LookupKey} for catching up with {ProductId}.", product.CatchUpLookupKey, product.Id);
+            return ret.Fail($"{product.Name} cannot be bought right now.", StoreClosed);
+        }
+
+        var purchase = new Purchase
+        {
+            AccountId = accountId,
+            ProductId = product.Id,
+            ProductName = product.Name,
+            Provider = payments.Name,
+            Amount = price.Amount + (fee?.Amount ?? 0),
+            Currency = price.Currency,
+            CatchUp = catchUp,
+            TermsVersion = termsVersion,
+            TermsAcceptedAt = Now,
+        };
+        change?.Invoke(purchase);
+
+        var returnUrl = publicUrl.TrimEnd('/') + "/api/store/checkout/return";
+        var checkout = await payments.CreateCheckoutAsync(
+            new CheckoutOrder(purchase.Id, accountId, product.Id, price.PriceId, returnUrl + "?result=paid", returnUrl + "?result=cancelled", isSubscription,
+                $"{publicUrl.TrimEnd('/')}/api/store/terms/{Uri.EscapeDataString(termsVersion)}", fee?.PriceId),
+            cancellationToken).ConfigureAwait(false);
+        if (string.IsNullOrEmpty(checkout.Url))
+        {
+            return ret.Fail("The payment page could not be opened.", PaymentFailed);
+        }
+
+        purchase.CheckoutId = checkout.Id;
+        purchase.CheckoutUrl = checkout.Url;
+        var created = await purchases.CreateAsync(purchase, cancellationToken).ConfigureAwait(false);
+        return created.Success
+            ? ret.Ok(new CheckoutView { PurchaseId = purchase.Id, Url = checkout.Url })
+            : ret.Fail(created.ErrorMessage, created.ErrorCode);
+    }
+
     /// <summary>Brings a pending purchase up to date with its payment page. A purchase that is not pending is left as it is.</summary>
     private async Task<Purchase> SettleAsync(Purchase purchase, CancellationToken cancellationToken)
     {
@@ -473,6 +534,12 @@ public sealed class StoreService(
         if (purchase.Status == PurchaseStatus.Paid)
         {
             logger.LogInformation("Account {AccountId} bought {ProductId} (purchase {PurchaseId}).", purchase.AccountId, purchase.ProductId, purchase.Id);
+            if (purchase.IsGift)
+            {
+                await CompleteGiftAsync(purchase, cancellationToken).ConfigureAwait(false);
+                return purchase;
+            }
+
             await DeliverAsync(purchase, cancellationToken).ConfigureAwait(false);
             if (purchase.Subscription is not null)
             {
@@ -507,6 +574,12 @@ public sealed class StoreService(
                 // What is known still holds. It is asked again the next time.
                 logger.LogWarning(e, "Could not ask the payment provider about subscription {SubscriptionId}.", known.Id);
             }
+        }
+
+        // A mystery that was received is put on the account right after; here for the time that did not come about.
+        foreach (var received in list.Where(p => p is { Provider: GiftProvider, Status: PurchaseStatus.Paid }))
+        {
+            await DeliverAsync(received, cancellationToken).ConfigureAwait(false);
         }
 
         var owned = Owned(list);
@@ -712,7 +785,7 @@ public sealed class StoreService(
 
     /// <summary>The products these purchases give: what was paid for, and a subscription for as long as it is not over.</summary>
     private HashSet<string> Owned(IEnumerable<Purchase> bought) => bought
-        .Where(p => p.Status == PurchaseStatus.Paid && p.Subscription?.StateAt(Now) != SubscriptionState.Ended)
+        .Where(p => p.Status == PurchaseStatus.Paid && !p.IsGift && p.Subscription?.StateAt(Now) != SubscriptionState.Ended)
         .Select(p => p.ProductId)
         .ToHashSet(StringComparer.Ordinal);
 

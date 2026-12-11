@@ -100,10 +100,9 @@ public sealed class SessionController : ControllerBase
 
         // Only on the way in: terms published while someone plays wait for the next time (travel does not ask).
         if (await _accounts.GetAsync(accountId, cancellationToken).ConfigureAwait(false) is { } account
-            && (await _terms.GetPendingAsync(account, cancellationToken).ConfigureAwait(false)).Count > 0)
+            && await RequireTermsAsync(account, cancellationToken).ConfigureAwait(false) is { } termsRequired)
         {
-            return StatusCode(StatusCodes.Status403Forbidden,
-                new ResultBase<JoinWorldResponse>().Fail(PlayTermsService.TermsRequiredMessage, PlayTermsService.TermsRequired));
+            return termsRequired;
         }
 
         // The dev login token for a character carries it; an explicit one in the body wins.
@@ -111,6 +110,45 @@ public sealed class SessionController : ControllerBase
         var result = await _sessions.EnterWorldAsync(accountId, characterId, cancellationToken).ConfigureAwait(false);
         return ToResponse(result, "Character not found.");
     }
+
+    /// <summary>
+    /// Takes the character the player just claimed (Play) to where a friend is, instead of entering: what the launcher's
+    /// "Join" leads to (the game's -JoinFriend). Same answers as enter and travel, and these codes, after which the
+    /// player enters the world as usual: "not_friends"; "friend_not_in_world"; "other_character_needed" (409) when the
+    /// friend is in the world of another guild of the caller's; "character_needed" when no character was sent (the game
+    /// asks so before one is chosen, to say at once what is in the way); "guild_required" when the caller is not in that guild,
+    /// or "guild_invitation_sent" when there is an invitation to it now.
+    /// </summary>
+    [HttpPost("friends/{friendAccountId}/join")]
+    public async Task<ActionResult<ResultBase<JoinWorldResponse>>> JoinFriend(
+        [FromRoute] string friendAccountId, [FromBody] EnterWorldRequest? request, CancellationToken cancellationToken)
+    {
+        if (await RequireUpdateAsync(cancellationToken).ConfigureAwait(false) is { } updateRequired)
+        {
+            return updateRequired;
+        }
+
+        var accountId = await GetAccountIdAsync(cancellationToken).ConfigureAwait(false);
+        if (accountId is null || await _accounts.GetAsync(accountId, cancellationToken).ConfigureAwait(false) is not { } account)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new ResultBase<JoinWorldResponse>().Fail("No account for this sign-in.", ErrorCodes.Forbidden));
+        }
+
+        if (await RequireTermsAsync(account, cancellationToken).ConfigureAwait(false) is { } termsRequired)
+        {
+            return termsRequired;
+        }
+
+        var characterId = request?.CharacterId ?? User.FindFirst("character")?.Value ?? "";
+        var result = await _sessions.JoinFriendAsync(account, friendAccountId, characterId, cancellationToken).ConfigureAwait(false);
+        return ToResponse(result, "Character not found.");
+    }
+
+    /// <summary>403 "play_terms_required" when the account has terms for playing left to accept; null when it may go on.</summary>
+    private async Task<ObjectResult?> RequireTermsAsync(Account account, CancellationToken cancellationToken) =>
+        (await _terms.GetPendingAsync(account, cancellationToken).ConfigureAwait(false)).Count == 0
+            ? null
+            : StatusCode(StatusCodes.Status403Forbidden, new ResultBase<JoinWorldResponse>().Fail(PlayTermsService.TermsRequiredMessage, PlayTermsService.TermsRequired));
 
     /// <summary>
     /// 426 "update_required" when the client (its X-Vaesen-Platform and X-Vaesen-Version headers) is older than the
@@ -182,6 +220,10 @@ public sealed class SessionController : ControllerBase
 
             case JoinWorldStatus.MysteryNotOwned:
                 return StatusCode(StatusCodes.Status403Forbidden, ret.Fail($"You have not bought the mystery of {result.World!.DisplayName}.", "mystery_required"));
+
+            case JoinWorldStatus.Refused:
+                var (code, message) = result.Reason!.Value;
+                return Conflict(ret.Fail(message, code));
 
             case JoinWorldStatus.NotYourCharacter:
                 return StatusCode(StatusCodes.Status403Forbidden, ret.Fail("You aren't playing this character. Press Play on it first.", ErrorCodes.Forbidden));

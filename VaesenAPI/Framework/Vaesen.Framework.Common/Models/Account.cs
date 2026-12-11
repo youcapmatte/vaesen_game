@@ -10,7 +10,7 @@ namespace Vaesen.Framework.Common.Models;
 /// </summary>
 public sealed class Account : BaseCore
 {
-    /// <summary>Unique, case-insensitive. Shown in game and used to log in until Auth0 is in place.</summary>
+    /// <summary>Unique, case-insensitive. Shown in game and the name friends know the player by (their NorseID).</summary>
     [JsonProperty("username")]
     public string Username { get; set; } = "";
 
@@ -51,6 +51,24 @@ public sealed class Account : BaseCore
     /// </summary>
     [JsonProperty("usersCanAdd")]
     public bool UsersCanAdd { get; set; } = true;
+
+    /// <summary>
+    /// When the player last chose a NorseID (<see cref="Username"/>) themself. Null: never, so it is still the one made
+    /// from their e-mail address.
+    /// </summary>
+    [JsonProperty("norseIdChangedAt")]
+    public DateTime? NorseIdChangedAt { get; set; }
+
+    /// <summary>
+    /// The player signs in with their password and a code. Auth0 has the say (the flag on its user that the sign-in
+    /// looks at); this is the API's copy, for when Auth0 cannot be asked.
+    /// </summary>
+    [JsonProperty("twoStep")]
+    public bool TwoStep { get; set; }
+
+    /// <summary>The player has asked for the account to be deleted, and it has been begun. Null for every other account.</summary>
+    [JsonProperty("deletionStartedAt")]
+    public DateTime? DeletionStartedAt { get; set; }
 
     public bool OwnsMystery(string mysteryId) => OwnedMysteryIds.Contains(mysteryId, StringComparer.Ordinal);
 }

@@ -28,14 +28,16 @@ public static class FriendLimits
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
         options.OnRejected = async (context, cancellationToken) =>
         {
+            var policy = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
+            var (message, code) = AccountLimits.Refusal(policy);
             context.HttpContext.Response.ContentType = "application/json";
             await context.HttpContext.Response.WriteAsync(
-                JsonConvert.SerializeObject(new ResultBase().Fail("That was a lot at once. Wait a moment and try again.", "too_fast")),
+                JsonConvert.SerializeObject(new ResultBase().Fail(message, code)),
                 cancellationToken).ConfigureAwait(false);
         };
     });
 
-    private static RateLimitPartition<string> PerPerson(HttpContext context, int permits, TimeSpan window) =>
+    internal static RateLimitPartition<string> PerPerson(HttpContext context, int permits, TimeSpan window) =>
         RateLimitPartition.GetFixedWindowLimiter(
             context.User.GetSubject(),
             _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = window });

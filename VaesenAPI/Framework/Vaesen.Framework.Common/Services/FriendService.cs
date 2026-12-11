@@ -52,9 +52,47 @@ public interface IFriendService
 
     /// <summary>Empties the caller's list of notifications. Requests stay to be answered.</summary>
     Task<ResultBase<FriendsView>> ClearNotificationsAsync(Account caller, CancellationToken cancellationToken = default);
+
+    /// <summary>Asks a friend to come and play. Holds for <see cref="FriendLink.InviteLasts"/>; asking again starts it anew.</summary>
+    Task<ResultBase<FriendsView>> InviteAsync(Account caller, string otherId, string? gameId, CancellationToken cancellationToken = default);
+
+    /// <summary>The caller says no thanks to a friend's invitation, or has followed it. The friend is not told.</summary>
+    Task<ResultBase<FriendsView>> AnswerInviteAsync(Account caller, string otherId, CancellationToken cancellationToken = default);
+
+    /// <summary>Tells an account that someone gave it something.</summary>
+    Task NotifyGiftAsync(string accountId, Account from, string productName, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Writes an account's NorseID, as it is now, wherever it was copied: its friends' lists and their notifications.
+    /// May be run again: what is right already is left alone.
+    /// </summary>
+    Task FollowNameAsync(Account account, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Removes everything about an account: what is between it and others, on both sides, the messages, its inbox,
+    /// its presence, and what others' inboxes say about it. May be run again after stopping half-way.
+    /// </summary>
+    Task EraseAccountAsync(string accountId, CancellationToken cancellationToken = default);
+
+    /// <summary>Everyone the account has something with and every message, its notifications and its presence, for its owner to have.</summary>
+    Task<(List<FriendData> Friends, List<Notification> Notifications, Presence? Presence)> CollectAsync(Account account, CancellationToken cancellationToken = default);
 }
 
-public sealed class FriendService(IFriendStore friends, IAccountStore accounts, TimeProvider timeProvider) : IFriendService
+/// <summary>Where friends are in a game's world: what the game's own part of the API knows.</summary>
+public interface IFriendWorlds
+{
+    /// <summary>Those of the friends who are in a world that the caller could go to now.</summary>
+    Task<IReadOnlySet<string>> WhomCanJoinAsync(Account caller, IReadOnlyCollection<string> friendIds, CancellationToken cancellationToken = default);
+}
+
+/// <summary>For an API without a game's worlds: nobody is anywhere.</summary>
+public sealed class NoFriendWorlds : IFriendWorlds
+{
+    public Task<IReadOnlySet<string>> WhomCanJoinAsync(Account caller, IReadOnlyCollection<string> friendIds, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
+}
+
+public sealed class FriendService(IFriendStore friends, IAccountStore accounts, IFriendWorlds worlds, TimeProvider timeProvider) : IFriendService
 {
     public const string NotFriends = "not_friends";
     public const string AlreadyFriends = "already_friends";
@@ -388,6 +426,173 @@ public sealed class FriendService(IFriendStore friends, IAccountStore accounts, 
             return any;
         }, cancellationToken);
 
+    public async Task<ResultBase<FriendsView>> InviteAsync(Account caller, string otherId, string? gameId, CancellationToken cancellationToken = default)
+    {
+        var ret = new ResultBase<FriendsView>();
+        gameId = (gameId ?? "").Trim();
+        if (gameId.Length is 0 or > 64)
+        {
+            return ret.Fail("Expected gameId: the game to come to.", ErrorCodes.Invalid);
+        }
+
+        var saved = new ResultBase();
+        for (var attempt = 0; attempt < Attempts; attempt++)
+        {
+            var theirs = (await friends.GetLinksAsync([FriendLink.IdFor(otherId, caller.Id)], cancellationToken).ConfigureAwait(false)).FirstOrDefault();
+            if (theirs is not { State: FriendState.Friends })
+            {
+                return ret.Fail("You are not friends with this player.", NotFriends);
+            }
+
+            theirs.InvitedToGame = gameId;
+            theirs.InvitedAt = Now;
+            var inbox = (await InboxesAsync([otherId], cancellationToken).ConfigureAwait(false))[0];
+            inbox.Add(NotificationKind.GameInvite, caller, Now).GameId = gameId;
+            saved = await friends.SaveAsync([theirs], null, [inbox], cancellationToken).ConfigureAwait(false);
+            if (saved.Success)
+            {
+                return await ViewAsync(caller, null, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (saved.ErrorCode != ErrorCodes.Conflict)
+            {
+                break;
+            }
+        }
+
+        return ret.Fail(saved.ErrorMessage, saved.ErrorCode);
+    }
+
+    public async Task<ResultBase<FriendsView>> AnswerInviteAsync(Account caller, string otherId, CancellationToken cancellationToken = default)
+    {
+        for (var attempt = 0; attempt < Attempts; attempt++)
+        {
+            var mine = await FriendAsync(caller, otherId, cancellationToken).ConfigureAwait(false);
+            var inbox = (await InboxesAsync([caller.Id], cancellationToken).ConfigureAwait(false))[0];
+            var told = inbox.Remove(NotificationKind.GameInvite, otherId) > 0;
+            if (mine?.InvitedAt is null && !told)
+            {
+                return await ViewAsync(caller, mine, cancellationToken, inbox: inbox).ConfigureAwait(false);
+            }
+
+            if (mine is not null)
+            {
+                mine.InvitedToGame = null;
+                mine.InvitedAt = null;
+            }
+
+            if ((await friends.SaveAsync(mine is null ? [] : [mine], null, told ? [inbox] : [], cancellationToken).ConfigureAwait(false)).Success)
+            {
+                return await ViewAsync(caller, mine, cancellationToken, inbox: inbox).ConfigureAwait(false);
+            }
+        }
+
+        return new ResultBase<FriendsView>().Fail("The data was changed by someone else at the same time. Try again.", ErrorCodes.Conflict);
+    }
+
+    public Task NotifyGiftAsync(string accountId, Account from, string productName, CancellationToken cancellationToken = default) =>
+        EditInboxAsync(accountId, inbox =>
+        {
+            inbox.Add(NotificationKind.Gift, from, Now).ProductName = productName;
+            return true;
+        }, cancellationToken);
+
+    public async Task FollowNameAsync(Account account, CancellationToken cancellationToken = default)
+    {
+        foreach (var otherId in (await friends.ListLinksAsync(account.Id, cancellationToken).ConfigureAwait(false)).Select(link => link.OtherId))
+        {
+            for (var attempt = 0; attempt < Attempts; attempt++)
+            {
+                var theirs = (await friends.GetLinksAsync([FriendLink.IdFor(otherId, account.Id)], cancellationToken).ConfigureAwait(false)).FirstOrDefault();
+                if (theirs is null || theirs.OtherName == account.Username)
+                {
+                    break;
+                }
+
+                theirs.OtherName = account.Username;
+                if ((await friends.SaveAsync([theirs], null, null, cancellationToken).ConfigureAwait(false)).Success)
+                {
+                    break;
+                }
+            }
+
+            await EditInboxAsync(otherId, inbox =>
+            {
+                var old = inbox.Notifications.Where(n => n.AccountId == account.Id && n.NorseId != account.Username).ToList();
+                old.ForEach(n => n.NorseId = account.Username);
+                return old.Count > 0;
+            }, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    public async Task EraseAccountAsync(string accountId, CancellationToken cancellationToken = default)
+    {
+        foreach (var otherId in (await friends.ListLinksAsync(accountId, cancellationToken).ConfigureAwait(false)).Select(link => link.OtherId))
+        {
+            var messages = await AllMessagesAsync(accountId, otherId, cancellationToken).ConfigureAwait(false);
+            await friends.EraseAsync(messages.Select(m => m.Id).ToList(), cancellationToken).ConfigureAwait(false);
+            await EditInboxAsync(otherId, inbox => inbox.Notifications.RemoveAll(n => n.AccountId == accountId) > 0, cancellationToken).ConfigureAwait(false);
+
+            // The account's own side last: it is what leads here again if this stops half-way.
+            await friends.EraseAsync([FriendLink.IdFor(otherId, accountId)], cancellationToken).ConfigureAwait(false);
+            await friends.EraseAsync([FriendLink.IdFor(accountId, otherId)], cancellationToken).ConfigureAwait(false);
+        }
+
+        await friends.EraseAsync([Presence.IdFor(accountId), Inbox.IdFor(accountId)], cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<(List<FriendData> Friends, List<Notification> Notifications, Presence? Presence)> CollectAsync(Account account, CancellationToken cancellationToken = default)
+    {
+        var people = new List<FriendData>();
+        foreach (var link in (await friends.ListLinksAsync(account.Id, cancellationToken).ConfigureAwait(false)).OrderBy(l => l.OtherName, StringComparer.OrdinalIgnoreCase))
+        {
+            people.Add(new FriendData
+            {
+                NorseId = link.OtherName,
+                State = link.State.ToString(),
+                Messages = (await AllMessagesAsync(account.Id, link.OtherId, cancellationToken).ConfigureAwait(false)).Select(m => Show(m, account)).ToList(),
+            });
+        }
+
+        return (
+            people,
+            (await InboxesAsync([account.Id], cancellationToken).ConfigureAwait(false))[0].Notifications,
+            (await friends.GetPresencesAsync([Presence.IdFor(account.Id)], cancellationToken).ConfigureAwait(false)).FirstOrDefault());
+    }
+
+    /// <summary>Every message between two accounts, oldest first.</summary>
+    private async Task<List<ChatMessage>> AllMessagesAsync(string accountId, string otherId, CancellationToken cancellationToken)
+    {
+        const int page = 200;
+        var all = new Dictionary<string, ChatMessage>(StringComparer.Ordinal);
+        DateTime? before = null;
+        while (true)
+        {
+            var found = await friends.ListMessagesAsync(accountId, otherId, page, before, cancellationToken).ConfigureAwait(false);
+            var added = found.Count(m => all.TryAdd(m.Id, m));
+            if (found.Count < page || added == 0)
+            {
+                return all.Values.OrderBy(m => m.SentAt).ToList();
+            }
+
+            // A tick later than the oldest, so that others sent in that very moment are not skipped.
+            before = found[0].SentAt.AddTicks(1);
+        }
+    }
+
+    /// <param name="change">False from it means that there is nothing to save.</param>
+    private async Task EditInboxAsync(string accountId, Func<Inbox, bool> change, CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < Attempts; attempt++)
+        {
+            var inbox = (await InboxesAsync([accountId], cancellationToken).ConfigureAwait(false))[0];
+            if (!change(inbox) || (await friends.SaveAsync([], null, [inbox], cancellationToken).ConfigureAwait(false)).Success)
+            {
+                return;
+            }
+        }
+    }
+
     /// <param name="change">False from it means that nothing had to change.</param>
     private async Task<ResultBase<FriendsView>> ChangeInboxAsync(Account caller, Func<Inbox, bool> change, CancellationToken cancellationToken)
     {
@@ -440,6 +645,8 @@ public sealed class FriendService(IFriendStore friends, IAccountStore accounts, 
     {
         link.State = FriendState.None;
         link.Unread = 0;
+        link.InvitedToGame = null;
+        link.InvitedAt = null;
     }
 
     private async Task<FriendLink?> FriendAsync(Account caller, string otherId, CancellationToken cancellationToken) =>
@@ -535,6 +742,10 @@ public sealed class FriendService(IFriendStore friends, IAccountStore accounts, 
             links.Where(link => link.State == state).Select(link => new PersonView { AccountId = link.OtherId, NorseId = link.OtherName }).ToList();
 
         own ??= presenceById.GetValueOrDefault(ownId);
+        var playing = mates.Select(link => link.OtherId)
+            .Where(id => presenceById.GetValueOrDefault(Presence.IdFor(id)) is { Playing: not null } presence && presence.StatusAt(now) != OnlineStatus.Offline)
+            .ToList();
+        var reachable = playing.Count == 0 ? new HashSet<string>() : await worlds.WhomCanJoinAsync(caller, playing, cancellationToken).ConfigureAwait(false);
         return new ResultBase<FriendsView>().Ok(new FriendsView
         {
             NorseId = caller.Username,
@@ -554,6 +765,8 @@ public sealed class FriendService(IFriendStore friends, IAccountStore accounts, 
                     Playing = status == OnlineStatus.Offline ? null : presence!.Playing,
                     SeenAt = presence?.ShownSeenAt,
                     Unread = link.Unread,
+                    CanJoin = reachable.Contains(link.OtherId),
+                    InvitedYou = link.InviteAt(now),
                 };
             }).OrderByDescending(friend => friend.Status).ToList(),
             Incoming = People(FriendState.Asked),

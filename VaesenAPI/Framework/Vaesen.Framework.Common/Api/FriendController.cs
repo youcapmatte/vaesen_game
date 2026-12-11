@@ -18,6 +18,9 @@ namespace Vaesen.Framework.Common.Api;
 [Route("api/friends")]
 public sealed class FriendController(IFriendService friends, IAccountService accounts) : ControllerBase
 {
+    /// <summary>The launcher's version. Only those that know invitations and gifts send it.</summary>
+    public const string LauncherHeader = "X-Norse-Launcher";
+
     /// <summary>The friends list. Calling it also shows the caller as online, playing the game they name.</summary>
     [HttpPost("sync")]
     public Task<ActionResult<ResultBase<FriendsView>>> Sync([FromBody] FriendsSyncRequest? request, CancellationToken cancellationToken) =>
@@ -66,6 +69,18 @@ public sealed class FriendController(IFriendService friends, IAccountService acc
     public Task<ActionResult<ResultBase<FriendsView>>> Unblock([FromRoute] string accountId, CancellationToken cancellationToken) =>
         AsCallerAsync(caller => friends.UnblockAsync(caller, accountId, cancellationToken), cancellationToken);
 
+    /// <summary>Asks a friend to come and play a game. Holds for an hour.</summary>
+    [EnableRateLimiting(FriendLimits.Requests)]
+    [HttpPost("{accountId}/invite")]
+    public Task<ActionResult<ResultBase<FriendsView>>> Invite(
+        [FromRoute] string accountId, [FromBody] GameInviteRequest? request, CancellationToken cancellationToken) =>
+        AsCallerAsync(caller => friends.InviteAsync(caller, accountId, request?.GameId, cancellationToken), cancellationToken);
+
+    /// <summary>The caller says no thanks to this friend's invitation.</summary>
+    [HttpDelete("{accountId}/invite")]
+    public Task<ActionResult<ResultBase<FriendsView>>> DeclineInvite([FromRoute] string accountId, CancellationToken cancellationToken) =>
+        AsCallerAsync(caller => friends.AnswerInviteAsync(caller, accountId, cancellationToken), cancellationToken);
+
     /// <summary>The newest messages with a friend, oldest of them first. Pass the first one's sentAt as before for earlier ones.</summary>
     [HttpGet("{accountId}/messages")]
     public Task<ActionResult<ResultBase<IReadOnlyList<ChatMessageView>>>> Messages(
@@ -96,8 +111,16 @@ public sealed class FriendController(IFriendService friends, IAccountService acc
     private async Task<ActionResult<ResultBase<T>>> AsCallerAsync<T>(Func<Account, Task<ResultBase<T>>> act, CancellationToken cancellationToken)
     {
         var account = await accounts.SignInAsync(User.GetSubject(), cancellationToken).ConfigureAwait(false);
-        return this.ToActionResult(account is { Success: true, Result: { } caller }
+        var result = account is { Success: true, Result: { } caller }
             ? await act(caller).ConfigureAwait(false)
-            : new ResultBase<T>().Fail(account.ErrorMessage, account.ErrorCode));
+            : new ResultBase<T>().Fail(account.ErrorMessage, account.ErrorCode);
+
+        // A launcher from before it said its version cannot read a list with a kind of notification it does not know.
+        if (result.Result is FriendsView view && string.IsNullOrEmpty(Request.Headers[LauncherHeader].ToString()))
+        {
+            view.Notifications = view.Notifications.Where(n => n.Kind is NotificationKind.FriendRequest or NotificationKind.FriendAccepted).ToList();
+        }
+
+        return this.ToActionResult(result);
     }
 }

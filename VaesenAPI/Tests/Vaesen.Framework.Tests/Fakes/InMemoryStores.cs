@@ -10,7 +10,7 @@ namespace Vaesen.Framework.Tests.Fakes;
 /// In-memory stand-in for the DynamoDB repositories, with the same rules: reads return copies, writes check versions
 /// and unique values, and multi-item writes are all or nothing. Register one instance for all store interfaces.
 /// </summary>
-public sealed class InMemoryDatabase : IAccountStore, ICharacterStore, IGuildStore, IPurchaseStore, IPlayTermsStore, IFriendStore, IConfigStore<GameVersion>
+public sealed partial class InMemoryDatabase : IAccountStore, ICharacterStore, IGuildStore, IPurchaseStore, IPlayTermsStore, IFriendStore, IConfigStore<GameVersion>
 {
     private readonly Dictionary<string, BaseCore> _items = new(StringComparer.Ordinal);
 
