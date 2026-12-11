@@ -3,7 +3,11 @@
 **/Intermediate/
 **/Saved/
 **/DerivedDataCache/
-**/Build/
+**/Build/*
+# The game's icon is kept there, because Unreal looks for it there.
+!VaesenGame/Build/Windows/
+VaesenGame/Build/Windows/*
+!VaesenGame/Build/Windows/Application.ico
 **/Plugins/*/Binaries/
 **/Plugins/*/Intermediate/
 
