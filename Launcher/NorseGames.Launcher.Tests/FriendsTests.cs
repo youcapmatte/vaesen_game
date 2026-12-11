@@ -75,10 +75,15 @@ public sealed class FakeFriends
                 Befriend(other);
                 return;
             }
+            if (!other.UsersCanAdd)
+                throw new FriendsException(other.Name + " does not take friend requests.", "cannot_be_added");
             _asking.Add(other.Name);
             other._asked.Add(name);
             other.Tell(FriendNotification.FriendRequest, name);
         });
+
+        public bool UsersCanAdd { get; private set; } = true;
+        public Task<FriendsList> SetUsersCanAddAsync(bool usersCanAdd, CancellationToken ct = default) => Do(() => UsersCanAdd = usersCanAdd);
 
         public Task<FriendsList> AcceptAsync(string accountId, CancellationToken ct = default) => Do(() => Befriend(all._people[accountId]));
         public Task<FriendsList> RemoveAsync(string accountId, CancellationToken ct = default) => Do(() => End(all._people[accountId]));
@@ -148,7 +153,7 @@ public sealed class FakeFriends
                 return Task.FromResult(new FriendsList(name, _status,
                     _friends.Select(n => all._people[n]).OrderByDescending(p => p._status)
                         .Select(p => new Friend(p.Name, p.Name, p._status, p._status == FriendStatus.Offline ? null : p._playing, p._seen, Unread(p.Name))).ToList(),
-                    People(_asked), People(_asking), People(_blocked), _inbox.ToList()));
+                    People(_asked), People(_asking), People(_blocked), _inbox.ToList(), UsersCanAdd));
             }
         }
     }
@@ -401,6 +406,58 @@ public class FriendsTests
         window.Close();
         await WaitForAsync(() => closed, "the window closes");
         Assert.Equal(FriendStatus.Offline, elsaApi.Status);
+    }
+
+    [Fact]
+    public async Task The_API_is_told_whether_others_can_add_the_player()
+    {
+        var (client, api) = Client(_ => (HttpStatusCode.OK,
+            """{"success":true,"result":{"norseId":"elsa","status":"Online","usersCanAdd":false,"friends":[],"incoming":[],"outgoing":[],"blocked":[]}}"""));
+        Assert.False((await client.SetUsersCanAddAsync(false)).UsersCanAdd);
+        Assert.Equal(("PUT", "https://api.test/api/friends/settings", """{"usersCanAdd":false}"""),
+            (api.Requests.Single().Method, api.Requests.Single().Url, api.Requests.Single().Body));
+
+        // An API from before the setting: everyone can be added.
+        var (old, _) = Client(_ => (HttpStatusCode.OK,
+            """{"success":true,"result":{"norseId":"elsa","status":"Online","friends":[],"incoming":[],"outgoing":[],"blocked":[]}}"""));
+        Assert.True((await old.SyncAsync(null, TimeSpan.Zero)).UsersCanAdd);
+    }
+
+    [AvaloniaFact]
+    public async Task A_player_can_choose_not_to_be_added()
+    {
+        using var game = new TestGame();
+        using var service = new FakeSignInService();
+        var api = new FakeFriends();
+        var (starApi, nilsApi) = (api.Person("star"), api.Person("nils"));
+        var (window, _, star, _) = await OpenAsync(game, service, starApi);
+        star.ToggleCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        var box = window.FindControl<CheckBox>("UsersCanAddBox")!;
+        Assert.True(box.IsEnabled && box.IsChecked == true);
+
+        box.IsChecked = false;
+        await WaitForAsync(() => !starApi.UsersCanAdd, "the API is told");
+        var refused = await Assert.ThrowsAsync<FriendsException>(() => nilsApi.RequestAsync("star"));
+        Assert.Equal("star does not take friend requests.", refused.Message);
+        var syncs = starApi.Syncs;
+        await WaitForAsync(() => starApi.Syncs > syncs + 1, "the list is read again");
+        Assert.False(box.IsChecked);
+        Screenshot(window, "39-friends-cannot-be-added");
+
+        // Not saved: the box goes back to what counts, and the panel says why.
+        starApi.Failure = new FriendsException("Your friends cannot be reached right now.");
+        box.IsChecked = true;
+        await WaitForAsync(() => star.Message.Length > 0 && box.IsChecked == false, "the box goes back");
+        Assert.True(star.IsMessageBad);
+        Assert.False(starApi.UsersCanAdd);
+        starApi.Failure = null;
+
+        // Changed on another computer.
+        await starApi.SetUsersCanAddAsync(true);
+        await WaitForAsync(() => box.IsChecked == true, "the box follows");
+        Assert.True(starApi.UsersCanAdd);
+        window.Close();
     }
 
     [AvaloniaFact]

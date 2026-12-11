@@ -75,6 +75,31 @@ public partial class FriendsViewModel : ObservableObject
 
     [ObservableProperty] private string _norseId = "";
 
+    /// <summary>Others may ask the player to be friends. Set by the box in the panel, and by what the API says.</summary>
+    [ObservableProperty] private bool _usersCanAdd = true;
+
+    private bool _showing;
+
+    partial void OnUsersCanAddChanged(bool value)
+    {
+        if (!_showing)
+            _ = SaveUsersCanAddAsync(value);
+    }
+
+    private async Task SaveUsersCanAddAsync(bool value)
+    {
+        // Not saved: the box says what still counts.
+        if (!await ChangeAsync(ct => client.SetUsersCanAddAsync(value, ct)) && _list is { } list)
+            ShowUsersCanAdd(list.UsersCanAdd);
+    }
+
+    private void ShowUsersCanAdd(bool value)
+    {
+        _showing = true;
+        UsersCanAdd = value;
+        _showing = false;
+    }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusText), nameof(IsOnline), nameof(IsAway))]
     private FriendStatus _status;
@@ -156,6 +181,7 @@ public partial class FriendsViewModel : ObservableObject
         AddName = Message = ConnectionText = OnlineText = NorseId = "";
         FriendsTitle = "FRIENDS";
         Status = FriendStatus.Offline;
+        ShowUsersCanAdd(true);
         Badge = 0;
         Friends.Clear();
         Incoming.Clear();
@@ -235,6 +261,7 @@ public partial class FriendsViewModel : ObservableObject
         var before = _list;
         _list = list;
         NorseId = list.NorseId;
+        ShowUsersCanAdd(list.UsersCanAdd);
         Status = list.Status;
 
         // Rows are only made anew when they say something else, so a menu that is open on one stays open.

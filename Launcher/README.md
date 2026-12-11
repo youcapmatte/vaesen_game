@@ -213,7 +213,8 @@ one.
 Signed in, **Friends** in the sidebar opens a panel over the right side of the window (`Friends.cs`, `FriendsViewModel`):
 the player's own NorseID to give away, a box to add someone by theirs, requests to answer, who is online and what they
 play, and a conversation with each friend. A number on the button counts unread messages and requests.
-Everything is kept by the API (VaesenAPI/README.md, "Friends"); the launcher keeps nothing.
+With **Others can add me as a friend** off, nobody can send the player a request (for someone many would ask); they can
+still add others. Everything is kept by the API (VaesenAPI/README.md, "Friends"); the launcher keeps nothing.
 
 **Notifications** (`NotificationsViewModel`) are behind the bell next to it: a friend request (answered right there) and a yes
 to one's own. The API keeps the latest 30, so what came while the launcher was closed is told when it opens, on any

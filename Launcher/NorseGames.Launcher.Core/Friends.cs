@@ -37,10 +37,11 @@ public sealed record FriendNotification(string Id, string Kind, string AccountId
 /// <param name="Incoming">Who waits for the player's answer.</param>
 /// <param name="Outgoing">Whose answer the player waits for.</param>
 /// <param name="Notifications">What happened to the player, the latest first.</param>
+/// <param name="UsersCanAdd">Others may ask the player to be friends.</param>
 public sealed record FriendsList(
     string NorseId, FriendStatus Status, IReadOnlyList<Friend> Friends,
     IReadOnlyList<FriendPerson> Incoming, IReadOnlyList<FriendPerson> Outgoing, IReadOnlyList<FriendPerson> Blocked,
-    IReadOnlyList<FriendNotification>? Notifications = null);
+    IReadOnlyList<FriendNotification>? Notifications = null, bool UsersCanAdd = true);
 
 public sealed record FriendMessage(string Id, bool Mine, string Text, DateTimeOffset SentAt);
 
@@ -64,6 +65,9 @@ public interface IFriendsClient
     Task LeaveAsync(CancellationToken ct = default);
 
     Task<FriendsList> RequestAsync(string norseId, CancellationToken ct = default);
+
+    /// <summary>Whether others may ask the player to be friends.</summary>
+    Task<FriendsList> SetUsersCanAddAsync(bool usersCanAdd, CancellationToken ct = default);
     Task<FriendsList> AcceptAsync(string accountId, CancellationToken ct = default);
 
     /// <summary>Ends a friendship, declines a request or takes one back.</summary>
@@ -94,6 +98,9 @@ public sealed class FriendsClient(StoreSettings settings, HttpClient http, Func<
 
     public Task<FriendsList> RequestAsync(string norseId, CancellationToken ct = default) =>
         SendAsync<FriendsList>(HttpMethod.Post, "requests", new { norseId }, ct);
+
+    public Task<FriendsList> SetUsersCanAddAsync(bool usersCanAdd, CancellationToken ct = default) =>
+        SendAsync<FriendsList>(HttpMethod.Put, "settings", new { usersCanAdd }, ct);
 
     public Task<FriendsList> AcceptAsync(string accountId, CancellationToken ct = default) =>
         SendAsync<FriendsList>(HttpMethod.Post, Of(accountId) + "/accept", null, ct);

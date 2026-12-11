@@ -617,6 +617,8 @@
               <Button Grid.Column="2" Classes="quiet small" Content="Copy" Click="OnCopyNorseIdClick" />
               <Button Grid.Column="3" Classes="icon" Content="✕" Command="{Binding ToggleCommand}" ToolTip.Tip="Close" />
             </Grid>
+            <CheckBox x:Name="UsersCanAddBox" IsChecked="{Binding UsersCanAdd}" IsEnabled="{Binding IsLoaded}" Content="Others can add me as a friend" FontSize="13" Margin="8,0,0,0"
+                      ToolTip.Tip="Turn this off to get no new friend requests. You can still add others." />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
               <TextBox x:Name="AddBox" Text="{Binding AddName}" PlaceholderText="Add a friend by NorseID" MaxLength="64">
                 <TextBox.KeyBindings>
