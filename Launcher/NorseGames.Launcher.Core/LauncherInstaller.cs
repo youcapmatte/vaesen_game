@@ -138,7 +138,14 @@ public sealed class LauncherInstaller(
         {
             Marshal.FinalReleaseComObject(link);
         }
+        // Windows remembers icons by file name: without this, an icon pinned to the taskbar keeps the previous version's.
+        SHChangeNotify(AssociationsChanged, 0, IntPtr.Zero, IntPtr.Zero);
     }
+
+    private const int AssociationsChanged = 0x08000000;
+
+    [DllImport("shell32.dll")]
+    private static extern void SHChangeNotify(int change, uint flags, IntPtr item1, IntPtr item2);
 
     [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
     private class ShellLink;

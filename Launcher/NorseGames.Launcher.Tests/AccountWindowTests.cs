@@ -81,9 +81,22 @@ public class AccountWindowTests
         await WaitForAsync(() => launcher.IsSignedIn);
         Assert.False(window.FindControl<Border>("AccountForm")!.IsVisible);
         Assert.Equal("", launcher.FormPassword);
-        Assert.Equal("Elsa Bergman", window.FindControl<TextBlock>("AccountName")!.Text);
-        Assert.Equal("elsa@example.test", launcher.AccountEmail);
+        Assert.Equal(("Elsa Bergman", "elsa@example.test"), (launcher.AccountName, launcher.AccountEmail));
+        Assert.Equal("Elsa Bergman", window.FindControl<TextBlock>("AccountLabel")!.Text);
+        Assert.False(window.FindControl<Button>("SignInButton")!.IsEffectivelyVisible);
+        Assert.False(window.FindControl<Button>("SettingsButton")!.IsEffectivelyVisible);
         Screenshot(window, "9-signed-in");
+
+        // Settings and signing out are in the menu under the name, which closes when one is chosen.
+        var account = window.FindControl<Button>("AccountButton")!;
+        account.Flyout!.ShowAt(account);
+        Dispatcher.UIThread.RunJobs();
+        Screenshot(window, "9-account-menu");
+        var menu = (StackPanel)((Flyout)account.Flyout).Content!;
+        Assert.Equal("Elsa Bergman", menu.Children.OfType<TextBlock>().First().Text);
+        menu.Children.OfType<Button>().First().RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(account.Flyout.IsOpen);
         window.Close();
 
         // The next launcher opens signed in.
@@ -134,7 +147,7 @@ public class AccountWindowTests
         launcher.SubmitAccountFormCommand.Execute(null);
         await WaitForAsync(() => launcher.IsSignedIn);
         Assert.False(launcher.IsAccountFormOpen);
-        Assert.Equal("Nils Holm", window.FindControl<TextBlock>("AccountName")!.Text);
+        Assert.Equal("Nils Holm", window.FindControl<TextBlock>("AccountLabel")!.Text);
         Assert.Equal("NO", service.Users["nils@example.test"].Country);
         Assert.Contains("nils@example.test", window.FindControl<TextBlock>("AccountNotice")!.Text);
         Assert.Equal("", launcher.FormPassword + launcher.FormPasswordAgain);

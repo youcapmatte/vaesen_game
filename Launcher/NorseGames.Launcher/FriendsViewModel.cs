@@ -14,19 +14,22 @@ namespace NorseGames.Launcher;
 /// <param name="idle">How long the computer has been untouched; null when this computer cannot tell.</param>
 /// <param name="playing">The id of the game that is running, or null.</param>
 /// <param name="gameName">A game's name by its id, or null when the launcher does not know it.</param>
+/// <param name="play">Plays a sound, if the player wants them.</param>
 public partial class FriendsViewModel : ObservableObject
 {
     private readonly IFriendsClient client;
     private readonly Func<TimeSpan?> idle;
     private readonly Func<string?> playing;
     private readonly Func<string, string?> gameName;
+    private readonly Action<LauncherSound> play;
 
-    public FriendsViewModel(IFriendsClient client, Func<TimeSpan?> idle, Func<string?> playing, Func<string, string?> gameName)
+    public FriendsViewModel(IFriendsClient client, Func<TimeSpan?> idle, Func<string?> playing, Func<string, string?> gameName, Action<LauncherSound> play)
     {
         this.client = client;
         this.idle = idle;
         this.playing = playing;
         this.gameName = gameName;
+        this.play = play;
         Notifications = new NotificationsViewModel(
             () => ChangeAsync(ct => client.ReadNotificationsAsync(ct), quiet: true),
             () => ChangeAsync(ct => client.ClearNotificationsAsync(ct)));
@@ -75,30 +78,11 @@ public partial class FriendsViewModel : ObservableObject
 
     [ObservableProperty] private string _norseId = "";
 
-    /// <summary>Others may ask the player to be friends. Set by the box in the panel, and by what the API says.</summary>
+    /// <summary>Others may ask the player to be friends: what the API says. Chosen in the launcher's settings.</summary>
     [ObservableProperty] private bool _usersCanAdd = true;
 
-    private bool _showing;
-
-    partial void OnUsersCanAddChanged(bool value)
-    {
-        if (!_showing)
-            _ = SaveUsersCanAddAsync(value);
-    }
-
-    private async Task SaveUsersCanAddAsync(bool value)
-    {
-        // Not saved: the box says what still counts.
-        if (!await ChangeAsync(ct => client.SetUsersCanAddAsync(value, ct)) && _list is { } list)
-            ShowUsersCanAdd(list.UsersCanAdd);
-    }
-
-    private void ShowUsersCanAdd(bool value)
-    {
-        _showing = true;
-        UsersCanAdd = value;
-        _showing = false;
-    }
+    /// <summary>Saves who may ask the player to be friends. False when it was not saved; <see cref="Message"/> then says why.</summary>
+    public Task<bool> SaveUsersCanAddAsync(bool value) => ChangeAsync(ct => client.SetUsersCanAddAsync(value, ct));
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusText), nameof(IsOnline), nameof(IsAway))]
@@ -181,7 +165,7 @@ public partial class FriendsViewModel : ObservableObject
         AddName = Message = ConnectionText = OnlineText = NorseId = "";
         FriendsTitle = "FRIENDS";
         Status = FriendStatus.Offline;
-        ShowUsersCanAdd(true);
+        UsersCanAdd = true;
         Badge = 0;
         Friends.Clear();
         Incoming.Clear();
@@ -261,7 +245,7 @@ public partial class FriendsViewModel : ObservableObject
         var before = _list;
         _list = list;
         NorseId = list.NorseId;
-        ShowUsersCanAdd(list.UsersCanAdd);
+        UsersCanAdd = list.UsersCanAdd;
         Status = list.Status;
 
         // Rows are only made anew when they say something else, so a menu that is open on one stays open.
@@ -324,7 +308,10 @@ public partial class FriendsViewModel : ObservableObject
     /// <summary>Those that came while the launcher was closed are told when it opens.</summary>
     private void TellOfNotifications(IReadOnlyList<NotificationViewModel> news)
     {
-        if (news.Count == 0 || (Notifications.IsOpen && IsWindowActive))
+        if (news.Count == 0)
+            return;
+        play(LauncherSound.Notification);
+        if (Notifications.IsOpen && IsWindowActive)
             return;
         if (news.Count == 1)
             Notifications.Tell(news[0].Text, async () =>
@@ -338,8 +325,11 @@ public partial class FriendsViewModel : ObservableObject
 
     private void TellOfMessages(FriendsList before, FriendsList now)
     {
-        if (now.Friends.FirstOrDefault(friend => friend.Unread > (before.Friends.FirstOrDefault(b => b.AccountId == friend.AccountId)?.Unread ?? 0)) is { } writer
-            && !IsReading(writer.AccountId))
+        if (now.Friends.FirstOrDefault(friend => friend.Unread > (before.Friends.FirstOrDefault(b => b.AccountId == friend.AccountId)?.Unread ?? 0)) is not { } writer)
+            return;
+        // Also in the conversation the player has open: they may be looking elsewhere.
+        play(LauncherSound.Message);
+        if (!IsReading(writer.AccountId))
             Notifications.Tell("New message from " + writer.NorseId, () => OpenPanelChatAsync(writer.AccountId));
     }
 

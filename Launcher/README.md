@@ -69,7 +69,7 @@ move. `channel` is `live`; `platform` is Unreal's name: `Win64`, `Mac` or `Linux
 - Downloads go to `.launcher\downloads\<sha>.part` and are resumed with an HTTP Range request after a pause,
   a dropped connection or a restart.
 - Files the new build no longer has are deleted.
-- **Verify files** (the game's Options) hashes everything on disk and downloads again what is damaged or missing.
+- **Verify files** (the game's options, behind the gear next to Play) hashes everything on disk and downloads again what is damaged or missing.
 - If the host cannot be reached, an installed game can still be played.
 
 Objects never change once uploaded, so they can be cached forever; only `manifest.json` must not be cached.
@@ -188,14 +188,18 @@ get the sign-in (it has its own stand-in login), and the subscription below does
 
 ## Store
 
-Signed in, a game's page has two sides, **Game** and **Shop** (`Store.cs`, `StoreItemViewModel`, and the shop
-part of `GameViewModel`). The shop shows the game as a wide card with its price and **Buy now**, and under it the
+The bar at the top is the same everywhere: **Shop** on the left; friends, the bell and the player's account on the right
+(**Settings** and **Sign out** are in the menu under the name). The list on the left is the games.
+
+Signed in, **Shop** shows everything Norse Games sells (`ShopViewModel`, `Store.cs`, `StoreItemViewModel`, and each game's
+shelves in `GameViewModel`): a section per game, those with something to buy first and those that are only announced last,
+and **All / one game** to choose between once there is more than one. Products whose game is not in the catalog are not
+shown. A section shows the game as a wide card with its price and **Buy now**, and under it the
 yearly subscription (**Subscribe**; once active, when it renews or ends and **Manage**, which opens Stripe's page for
 cancelling or changing card) and the mysteries as cards with a price and **Buy**. A mystery is locked until everything
 it needs is owned and says what that is ("Needs Vaesen", "Needs The Dance of Dreams"); what is owned says "In your
-library". The Game side shows a small prompt that leads to the shop while something is
-missing ("Vaesen is not in your library yet."). The cards' pictures are the first letter of the name until products
-have pictures of their own, and the descriptions are the API's (`Store:Products` in its settings).
+library". A game's own page shows a small prompt that opens the shop at that game while something is
+missing ("Vaesen is not in your library yet."). A product without a picture shows the first letter of its name, and the descriptions are the API's (`Store:Products` in its settings).
 Buy first shows what is bought and the terms of purchase (`OrderViewModel`, `GET api/store/terms`), which have to be
 accepted every time. For a subscription there is a step before the terms: each mystery that is out, with a tick or a cross
 and why (the `offer` the API gives with the product), and what today's price is made of. It then asks the API for a payment page (`POST api/store/checkout`, with the version that was accepted), opens it in the system browser (Stripe Checkout: the launcher never sees a card) and
@@ -205,15 +209,15 @@ hour or until the player presses Cancel. A payment made after that is found the 
 Products, prices and who owns what all come from the API (VaesenAPI/README.md, "The store"); the launcher keeps
 none of it. The API is at `StoreSettings.DefaultApiUrl`, or `NORSEGAMES_API_URL` for one on this machine.
 
-The label at the top of the page shows the player's own subscription ("Active", "Payment needed") and is hidden without
+The label at the top of a game's page shows the player's own subscription ("Active", "Payment needed") and is hidden without
 one.
 
 ## Friends
 
-Signed in, **Friends** in the sidebar opens a panel over the right side of the window (`Friends.cs`, `FriendsViewModel`):
+Signed in, **Friends** in the bar at the top opens a panel over the right side of the window (`Friends.cs`, `FriendsViewModel`):
 the player's own NorseID to give away, a box to add someone by theirs, requests to answer, who is online and what they
 play, and a conversation with each friend. A number on the button counts unread messages and requests.
-With **Others can add me as a friend** off, nobody can send the player a request (for someone many would ask); they can
+With **Others can add me as a friend** off (under Settings), nobody can send the player a request (for someone many would ask); they can
 still add others. Everything is kept by the API (VaesenAPI/README.md, "Friends"); the launcher keeps nothing.
 
 **Notifications** (`NotificationsViewModel`) are behind the bell next to it: a friend request (answered right there) and a yes
@@ -221,7 +225,9 @@ to one's own. The API keeps the latest 30, so what came while the launcher was c
 computer. New ones, and new messages, show for seven seconds as a line at the top of the window; when the launcher is
 not in front they show in the corner of the screen instead (`NotificationWindow`, the launcher's own small window on
 every platform; it does not take the keyboard) and on Windows the taskbar button lights up. The player can turn the
-desktop ones off under Settings. Nothing is told while the launcher is closed. For a new kind, say what it reads in
+desktop ones off under Settings. Nothing is told while the launcher is closed. A message pops and a notification rings a
+light bell (`LauncherSound.cs`, sounds made by `Art/sounds.py`), also in a conversation that is open; **Play sounds** under
+Settings turns that off, and it is on until then. For a new kind, say what it reads in
 `NotificationViewModel.Describe`.
 
 While the player is signed in the launcher asks the API every 10 seconds (3 with a conversation open). That is also what
@@ -303,7 +309,7 @@ Not done yet:
 
 - The download site names the file `NorseLauncher-<version>-<runtime>`. Launchers before 0.7.3 do not know themselves by
   that name and would not install: do not offer an older one there again.
-- The launcher has no icon of its own: the window, the exe and the Start menu entry use Vaesen's (`Assets\vaesen.ico`).
+- The launcher's icon is the gold N (`Assets\norse.ico`, made by `Art/icon.py` from `Art/icon.png`); the V is Vaesen's.
 - Game and shop pictures are built in (`Assets/Games/{game id}.png`, `Assets/Products/{product id}.png`; `Art/crop.py` cuts the
   shop's from the paintings in `Art/Products`, `Art/draw.py` draws Valhalla's icon): a new game or product shows its first letter until the catalog can point to art on the host.
 - A game with `"comingSoon": true` in the catalog is shown with its shop and has nothing to install (launcher 0.5.0 and later;

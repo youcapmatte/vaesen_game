@@ -259,12 +259,12 @@ public class FriendsTests
 
     /// <summary>A launcher of its own, with someone signed in.</summary>
     private static async Task<(MainWindow Window, MainViewModel Launcher, FriendsViewModel Friends, Idle Idle)> OpenAsync(
-        TestGame game, FakeSignInService service, IFriendsClient client)
+        TestGame game, FakeSignInService service, IFriendsClient client, Action<LauncherSound>? play = null)
     {
         var idle = new Idle();
         var account = new AccountService(service.Settings(), new MemoryCredentialStore(), Http, address => service.Browse(address));
         var launcher = new MainViewModel(game.Settings(), new PlaceholderSubscriptionService(), () => { },
-            games: [game.Game], account: account, friends: client, idle: () => idle.Time);
+            games: [game.Game], account: account, friends: client, idle: () => idle.Time, play: play);
         var friends = launcher.Friends!;
         friends.PollInterval = friends.ChatPollInterval = TimeSpan.FromMilliseconds(60);
         friends.WatchInterval = TimeSpan.FromMilliseconds(20);
@@ -430,33 +430,47 @@ public class FriendsTests
         using var service = new FakeSignInService();
         var api = new FakeFriends();
         var (starApi, nilsApi) = (api.Person("star"), api.Person("nils"));
-        var (window, _, star, _) = await OpenAsync(game, service, starApi);
-        star.ToggleCommand.Execute(null);
+        var (window, launcher, star, _) = await OpenAsync(game, service, starApi);
+        await WaitForAsync(() => star.IsLoaded, "the list is read");
+        launcher.ToggleSettingsCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
-        var box = window.FindControl<CheckBox>("UsersCanAddBox")!;
-        Assert.True(box.IsEnabled && box.IsChecked == true);
+        var box = window.FindControl<ToggleSwitch>("UsersCanAddBox")!;
+        Assert.True(box.IsEffectivelyVisible && box.IsChecked == true);
+
+        // Closed without saving: nothing changes.
+        box.IsChecked = false;
+        launcher.ToggleSettingsCommand.Execute(null);
+        launcher.ToggleSettingsCommand.Execute(null);
+        Assert.True(starApi.UsersCanAdd && box.IsChecked == true);
 
         box.IsChecked = false;
-        await WaitForAsync(() => !starApi.UsersCanAdd, "the API is told");
+        await launcher.SaveSettingsCommand.ExecuteAsync(null);
+        Assert.False(starApi.UsersCanAdd || launcher.IsSettingsOpen);
         var refused = await Assert.ThrowsAsync<FriendsException>(() => nilsApi.RequestAsync("star"));
         Assert.Equal("star does not take friend requests.", refused.Message);
         var syncs = starApi.Syncs;
         await WaitForAsync(() => starApi.Syncs > syncs + 1, "the list is read again");
+        launcher.ToggleSettingsCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
         Assert.False(box.IsChecked);
         Screenshot(window, "39-friends-cannot-be-added");
 
-        // Not saved: the box goes back to what counts, and the panel says why.
+        // Not saved: the settings stay open and say why.
         starApi.Failure = new FriendsException("Your friends cannot be reached right now.");
         box.IsChecked = true;
-        await WaitForAsync(() => star.Message.Length > 0 && box.IsChecked == false, "the box goes back");
-        Assert.True(star.IsMessageBad);
+        await launcher.SaveSettingsCommand.ExecuteAsync(null);
+        Assert.True(launcher.IsSettingsOpen);
+        Assert.Equal("Your friends cannot be reached right now.", launcher.SettingsMessage);
         Assert.False(starApi.UsersCanAdd);
         starApi.Failure = null;
+        launcher.ToggleSettingsCommand.Execute(null);
 
         // Changed on another computer.
         await starApi.SetUsersCanAddAsync(true);
-        await WaitForAsync(() => box.IsChecked == true, "the box follows");
-        Assert.True(starApi.UsersCanAdd);
+        await WaitForAsync(() => star.UsersCanAdd, "the launcher follows");
+        launcher.ToggleSettingsCommand.Execute(null);
+        Assert.True(box.IsChecked);
+        Assert.Equal("", launcher.SettingsMessage);
         window.Close();
     }
 
@@ -570,5 +584,65 @@ public class FriendsTests
         Assert.True(bell.IsEmpty);
         Assert.Equal(3, elsa.Incoming.Count);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task A_message_pops_and_a_notification_rings_unless_sounds_are_off()
+    {
+        using var game = new TestGame();
+        using var service = new FakeSignInService();
+        var api = new FakeFriends();
+        var (elsaApi, nilsApi) = (api.Person("elsa"), api.Person("nils"));
+        var heard = new List<LauncherSound>();
+        var (window, launcher, elsa, _) = await OpenAsync(game, service, elsaApi, heard.Add);
+        Assert.Empty(heard);
+
+        await nilsApi.RequestAsync("elsa");
+        await WaitForAsync(() => heard.Count > 0, "the bell rings");
+        Assert.Equal([LauncherSound.Notification], heard);
+
+        // The same request is not new at the next turn, and what the player does themself makes no sound.
+        await elsa.Incoming.Single().AcceptCommand.ExecuteAsync(null);
+        await elsa.SyncAsync();
+        Assert.Single(heard);
+
+        await nilsApi.SendAsync("elsa", "Hello");
+        await WaitForAsync(() => heard.Count > 1, "the message pops");
+        Assert.Equal(LauncherSound.Message, heard[1]);
+
+        // With the conversation open as well, but not for what the player writes.
+        elsa.ToggleCommand.Execute(null);
+        await elsa.Friends.Single().OpenChatCommand.ExecuteAsync(null);
+        await WaitForAsync(() => elsaApi.Unread("nils") == 0, "it has been read");
+        await elsa.SyncAsync();
+        elsa.Chat!.Text = "Hello yourself";
+        await elsa.Chat.SendCommand.ExecuteAsync(null);
+        await elsa.SyncAsync();
+        Assert.Equal(2, heard.Count);
+        await nilsApi.SendAsync("elsa", "Shall we play?");
+        await WaitForAsync(() => heard.Count > 2, "it pops in the open conversation");
+        Assert.Equal(LauncherSound.Message, heard[2]);
+
+        // On until the player says otherwise, and only when that is saved.
+        launcher.ToggleSettingsCommand.Execute(null);
+        var wanted = window.FindControl<ToggleSwitch>("SoundsSwitch")!;
+        Assert.True(wanted.IsChecked);
+        Screenshot(window, "40-settings-sound");
+        wanted.IsChecked = false;
+        await launcher.SaveSettingsCommand.ExecuteAsync(null);
+        await api.Person("tora").RequestAsync("elsa");
+        await WaitForAsync(() => elsa.Notifications.Unread == 1, "it is told without a sound");
+        Assert.Equal(3, heard.Count);
+        launcher.ToggleSettingsCommand.Execute(null);
+        Assert.False(wanted.IsChecked);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_sounds_are_in_the_launcher()
+    {
+        foreach (var sound in Enum.GetValues<LauncherSound>())
+            Assert.Equal("RIFF", Encoding.ASCII.GetString(SoundPlayer.Read(sound), 0, 4));
+        Assert.True(new LauncherSettings().Sounds);
     }
 }

@@ -4,7 +4,7 @@
         x:Class="NorseGames.Launcher.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="Norse Launcher"
-        Icon="/Assets/vaesen.ico"
+        Icon="/Assets/norse.ico"
         Width="1180" Height="600"
         CanResize="False"
         WindowStartupLocation="CenterScreen"
@@ -93,6 +93,33 @@
       <Setter Property="BorderBrush" Value="{StaticResource Amber}" />
     </Style>
     <Style Selector="Button.tab.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{StaticResource Amber}" />
+    </Style>
+
+    <Style Selector="FlyoutPresenter.menu">
+      <Setter Property="Background" Value="#1C2420" />
+      <Setter Property="BorderBrush" Value="#26FFFFFF" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="8" />
+    </Style>
+
+    <!-- The choices over the shop -->
+    <Style Selector="Button.chip">
+      <Setter Property="Background" Value="#14FFFFFF" />
+      <Setter Property="Foreground" Value="{StaticResource InkMuted}" />
+      <Setter Property="Padding" Value="16,6" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="CornerRadius" Value="15" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.chip.selected">
+      <Setter Property="Foreground" Value="{StaticResource Ink}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Amber}" />
+    </Style>
+    <Style Selector="Button.chip.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="BorderBrush" Value="{StaticResource Amber}" />
     </Style>
 
@@ -232,6 +259,13 @@
     <Style Selector="ListBox.games ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="#24FFFFFF" />
     </Style>
+    <!-- The shop is open: no game is what the player is looking at. -->
+    <Style Selector="ListBox.games.away ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.games.away ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#14FFFFFF" />
+    </Style>
   </Window.Styles>
 
   <Grid>
@@ -246,58 +280,16 @@
           </StackPanel>
 
           <StackPanel DockPanel.Dock="Bottom" Spacing="10">
-            <!-- The player's account -->
-            <StackPanel x:Name="AccountArea" IsVisible="{Binding IsAccountAvailable}" Spacing="8" Margin="0,0,0,8">
-              <StackPanel IsVisible="{Binding IsSignedOut}" Spacing="8">
-                <Button x:Name="SignInButton" Classes="quiet" Content="Sign in" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                        Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
-                        Command="{Binding ShowSignInCommand}" />
-                <Button x:Name="SignUpButton" Classes="quiet" Content="Create account" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                        Command="{Binding ShowSignUpCommand}" />
-              </StackPanel>
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,0,0,8" IsVisible="{Binding Friends.IsAvailable, FallbackValue=False}">
-                <Button x:Name="FriendsButton" Classes="quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                        Command="{Binding Friends.ToggleCommand}">
-                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                    <TextBlock Text="Friends" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Friends.OnlineText}" FontSize="12" VerticalAlignment="Center" />
-                    <Border Grid.Column="2" Classes="badge" IsVisible="{Binding Friends.HasBadge, FallbackValue=False}">
-                      <TextBlock x:Name="FriendsBadge" Text="{Binding Friends.BadgeText}" />
-                    </Border>
-                  </Grid>
-                </Button>
-                <Button x:Name="BellButton" Grid.Column="1" Classes="quiet" Padding="10,0" VerticalAlignment="Stretch" VerticalContentAlignment="Center"
-                        ToolTip.Tip="Notifications" AutomationProperties.Name="Notifications" Command="{Binding Friends.Notifications.ToggleCommand}">
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <PathIcon Width="15" Height="17" Foreground="{StaticResource Ink}"
-                              Data="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z" />
-                    <Border Classes="badge" IsVisible="{Binding Friends.Notifications.HasUnread, FallbackValue=False}">
-                      <TextBlock x:Name="BellBadge" Text="{Binding Friends.Notifications.UnreadText}" />
-                    </Border>
-                  </StackPanel>
-                </Button>
-              </Grid>
-              <StackPanel IsVisible="{Binding IsSignedIn}" Spacing="2">
-                <TextBlock Classes="muted" Text="SIGNED IN AS" FontSize="11" LetterSpacing="2" Margin="8,0,0,2" />
-                <TextBlock x:Name="AccountName" Text="{Binding AccountName}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="8,0" />
-                <TextBlock Classes="muted" Text="{Binding AccountEmail}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="8,0"
-                           IsVisible="{Binding AccountEmail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                <Button Classes="quiet" Content="Sign out" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,8,0,0"
-                        Command="{Binding SignOutCommand}" />
-              </StackPanel>
-              <TextBlock x:Name="AccountNotice" Classes="muted" Text="{Binding AccountNotice}" FontSize="12" TextWrapping="Wrap" Margin="8,0"
-                         IsVisible="{Binding AccountNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-              <TextBlock x:Name="AccountMessage" Text="{Binding AccountMessage}" Foreground="{StaticResource Bad}" FontSize="12" TextWrapping="Wrap" Margin="8,0"
-                         IsVisible="{Binding AccountMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-            </StackPanel>
-            <Button Classes="quiet" Content="Settings" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                    Command="{Binding ToggleSettingsCommand}" />
+            <TextBlock x:Name="AccountNotice" Classes="muted" Text="{Binding AccountNotice}" FontSize="12" TextWrapping="Wrap" Margin="8,0"
+                       IsVisible="{Binding AccountNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock x:Name="AccountMessage" Text="{Binding AccountMessage}" Foreground="{StaticResource Bad}" FontSize="12" TextWrapping="Wrap" Margin="8,0"
+                       IsVisible="{Binding AccountMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <TextBlock Classes="muted" Text="{Binding LauncherVersionText}" FontSize="12" HorizontalAlignment="Center" />
           </StackPanel>
 
           <DockPanel>
             <TextBlock DockPanel.Dock="Top" Classes="muted" Text="GAMES" FontSize="11" LetterSpacing="2" Margin="8,0,0,8" />
-            <ListBox x:Name="GameList" Classes="games" ItemsSource="{Binding Games}" SelectedItem="{Binding SelectedGame}"
+            <ListBox x:Name="GameList" Classes="games" Classes.away="{Binding Shop.IsOpen}" Tapped="OnGameTapped" ItemsSource="{Binding Games}" SelectedItem="{Binding SelectedGame}"
                      SelectionMode="AlwaysSelected">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:GameViewModel">
@@ -322,10 +314,10 @@
         </DockPanel>
       </Border>
 
-      <!-- Right: the selected game's page -->
-      <Grid Grid.Column="1" DataContext="{Binding SelectedGame}" x:DataType="vm:GameViewModel" ClipToBounds="True">
+      <!-- Right: the bar, and under it the selected game's page or the shop -->
+      <Grid Grid.Column="1" RowDefinitions="56,*" ClipToBounds="True">
         <!-- Backdrop: dusk over a dark forest floor -->
-        <Border>
+        <Border Grid.RowSpan="2">
           <Border.Background>
             <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
               <GradientStop Offset="0" Color="#16231E" />
@@ -334,7 +326,7 @@
             </LinearGradientBrush>
           </Border.Background>
         </Border>
-        <Border>
+        <Border Grid.RowSpan="2">
           <Border.Background>
             <RadialGradientBrush Center="78%,18%" GradientOrigin="78%,18%" RadiusX="55%" RadiusY="70%">
               <GradientStop Offset="0" Color="#33D9A441" />
@@ -343,30 +335,274 @@
           </Border.Background>
         </Border>
 
-        <Grid RowDefinitions="Auto,*,Auto" Margin="40,28,40,32">
-
-          <!-- Top: the page's two sides, subscription and the game's options -->
-          <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
-            <StackPanel x:Name="PageTabs" Grid.Column="0" Orientation="Horizontal" Spacing="22" VerticalAlignment="Center" IsVisible="{Binding IsShopAvailable}">
-              <Button x:Name="GameTab" Classes="tab" Classes.selected="{Binding IsGamePageOpen}" Content="GAME" Command="{Binding ShowGameCommand}" />
-              <Button x:Name="ShopTab" Classes="tab" Classes.selected="{Binding IsShopOpen}" Content="SHOP" Command="{Binding ShowShopCommand}" />
-            </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="12">
-              <Border x:Name="SubscriptionPill" Background="#1FFFFFFF" CornerRadius="6" Padding="14,8"
-                      IsVisible="{Binding SubscriptionText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                  <TextBlock Classes="muted" Text="Subscription" VerticalAlignment="Center" />
-                  <Ellipse Classes="dot" Classes.active="{Binding IsSubscriptionActive}" Width="8" Height="8" VerticalAlignment="Center" />
-                  <TextBlock x:Name="SubscriptionStatus" Classes="subscription" Classes.active="{Binding IsSubscriptionActive}"
-                             Text="{Binding SubscriptionText}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                </StackPanel>
-              </Border>
-              <Button Classes="quiet" Content="Options" Command="{Binding ToggleSettingsCommand}" IsVisible="{Binding IsOut}" />
+        <!-- The bar at the top, the same wherever the player is: the shop, their friends and their account -->
+        <Border x:Name="TopBar" Grid.Row="0" Background="#660A0E0D" BorderBrush="#1AFFFFFF" BorderThickness="0,0,0,1" Padding="40,0,24,0">
+          <Grid ColumnDefinitions="*,Auto">
+            <Button x:Name="ShopButton" Classes="tab" Classes.selected="{Binding Shop.IsOpen}" Content="SHOP" VerticalAlignment="Center"
+                    IsVisible="{Binding Shop.IsAvailable}" Command="{Binding Shop.OpenCommand}" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <StackPanel x:Name="AccountArea" Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsAccountAvailable}">
+                <Button x:Name="FriendsButton" Classes="quiet" IsVisible="{Binding Friends.IsAvailable, FallbackValue=False}"
+                        Command="{Binding Friends.ToggleCommand}">
+                  <Grid ColumnDefinitions="Auto,Auto,Auto">
+                    <TextBlock Text="Friends" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Friends.OnlineText}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"
+                               IsVisible="{Binding Friends.OnlineText, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
+                    <Border Grid.Column="2" Classes="badge" Margin="8,0,0,0" IsVisible="{Binding Friends.HasBadge, FallbackValue=False}">
+                      <TextBlock x:Name="FriendsBadge" Text="{Binding Friends.BadgeText}" />
+                    </Border>
+                  </Grid>
+                </Button>
+                <Button x:Name="BellButton" Classes="quiet" IsVisible="{Binding Friends.IsAvailable, FallbackValue=False}" Padding="10,0" VerticalAlignment="Stretch" VerticalContentAlignment="Center"
+                        ToolTip.Tip="Notifications" AutomationProperties.Name="Notifications" Command="{Binding Friends.Notifications.ToggleCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Width="15" Height="17" Foreground="{StaticResource Ink}"
+                              Data="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z" />
+                    <Border Classes="badge" IsVisible="{Binding Friends.Notifications.HasUnread, FallbackValue=False}">
+                      <TextBlock x:Name="BellBadge" Text="{Binding Friends.Notifications.UnreadText}" />
+                    </Border>
+                  </StackPanel>
+                </Button>
+                <Button x:Name="AccountButton" Classes="quiet" Padding="8,4,12,4" IsVisible="{Binding IsSignedIn}"
+                        ToolTip.Tip="Your account" AutomationProperties.Name="Your account">
+                  <Button.Flyout>
+                    <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="menu">
+                      <StackPanel Width="220" Spacing="2">
+                        <TextBlock x:Name="AccountName" Text="{Binding AccountName}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="8,2,8,0" />
+                        <TextBlock Classes="muted" Text="{Binding AccountEmail}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="8,0"
+                                   IsVisible="{Binding AccountEmail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <Border Height="1" Background="#1FFFFFFF" Margin="0,8,0,4" />
+                        <Button x:Name="SettingsItem" Classes="row" Content="Settings" Command="{Binding ToggleSettingsCommand}" Click="OnAccountMenuClick" />
+                        <Button x:Name="SignOutItem" Classes="row" Content="Sign out" Command="{Binding SignOutCommand}" Click="OnAccountMenuClick" />
+                      </StackPanel>
+                    </Flyout>
+                  </Button.Flyout>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Panel Width="26" Height="26">
+                      <Ellipse Fill="#33D9A441" />
+                      <TextBlock Text="{Binding AccountInitial}" FontFamily="{StaticResource TitleFont}" FontSize="14" Foreground="{StaticResource Amber}"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Panel>
+                    <TextBlock x:Name="AccountLabel" Text="{Binding AccountLabel}" FontWeight="SemiBold" MaxWidth="150" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <PathIcon Width="9" Height="6" Foreground="{StaticResource InkMuted}" Data="M0 0 L5 6 L10 0 Z" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+              <!-- Signed in, the settings are in the account's menu. -->
+              <Button x:Name="SettingsButton" Classes="quiet" Content="Settings" IsVisible="{Binding !IsSignedIn}" Command="{Binding ToggleSettingsCommand}" />
+              <Button x:Name="SignUpButton" Classes="quiet" Content="Create account" IsVisible="{Binding IsSignedOut}" Command="{Binding ShowSignUpCommand}" />
+              <Button x:Name="SignInButton" Classes="quiet" Content="Sign in" IsVisible="{Binding IsSignedOut}"
+                      Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold" Command="{Binding ShowSignInCommand}" />
             </StackPanel>
           </Grid>
+        </Border>
+
+        <!-- The shop: every game, with the mysteries or adventures to add to it -->
+        <DockPanel x:Name="ShopPage" Grid.Row="1" Margin="40,18,26,14" IsVisible="{Binding Shop.IsOpen}">
+          <ItemsControl x:Name="ShopFilters" DockPanel.Dock="Top" Margin="0,0,0,14" ItemsSource="{Binding Shop.Filters}" IsVisible="{Binding Shop.HasFilters}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="8" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ShopFilterViewModel">
+                <Button Classes="chip" Classes.selected="{Binding IsSelected}" Content="{Binding Name}" Command="{Binding ChooseCommand}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <ScrollViewer x:Name="ShopScroll" Padding="0,0,14,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="14">
+              <Border x:Name="ShopNotice" Classes="card" IsVisible="{Binding Shop.Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <StackPanel Spacing="10" HorizontalAlignment="Left">
+                  <TextBlock Text="{Binding Shop.Notice}" FontSize="16" FontWeight="SemiBold" />
+                  <TextBlock Classes="muted" Text="Nothing has changed in your library. Try again in a moment." FontSize="13" />
+                  <Button Classes="quiet" Content="Try again" HorizontalAlignment="Left" Command="{Binding Shop.RetryCommand}" />
+                </StackPanel>
+              </Border>
+              <Border x:Name="ShopClosed" Classes="card" Padding="18,12" BorderBrush="#33D9A441" IsVisible="{Binding Shop.IsClosed}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                  <TextBlock Text="The shop is closed right now: you can look, but nothing can be bought." VerticalAlignment="Center"
+                             FontSize="13" TextWrapping="Wrap" />
+                  <Button Grid.Column="1" Classes="quiet" Content="Try again" Command="{Binding Shop.RetryCommand}" />
+                </Grid>
+              </Border>
+              <ItemsControl x:Name="ShopSections" ItemsSource="{Binding Shop.Sections}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ShopSectionViewModel">
+                    <StackPanel Spacing="14" Margin="0,0,0,10">
+                      <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding HasHeading}">
+                        <Border Width="32" Height="32" CornerRadius="7" ClipToBounds="True" Background="#1FFFFFFF">
+                          <Panel>
+                            <TextBlock Text="{Binding Game.Monogram}" FontFamily="{StaticResource TitleFont}" FontSize="18"
+                                       Foreground="{StaticResource Amber}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Image Source="{Binding Game.Icon}" Stretch="UniformToFill" />
+                          </Panel>
+                        </Border>
+                        <TextBlock Text="{Binding Game.Title}" FontFamily="{StaticResource TitleFont}" FontSize="20" LetterSpacing="4" VerticalAlignment="Center" />
+                      </StackPanel>
+                      <StackPanel Spacing="14" DataContext="{Binding Game}" x:DataType="vm:GameViewModel">
+                        <ItemsControl Classes="shopGames" ItemsSource="{Binding ShopGames}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:StoreItemViewModel">
+                              <Border Classes="card" Margin="0,0,0,2">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="22">
+                                  <Border Grid.Column="0" Classes="art" Width="170" Height="120">
+                                    <Panel>
+                                      <!-- The letter shows where a product has no picture. -->
+                                      <TextBlock Text="{Binding Initial}" FontFamily="{StaticResource TitleFont}" FontSize="72" Foreground="{StaticResource Amber}"
+                                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                      <Image Source="{Binding Picture}" Stretch="UniformToFill" />
+                                    </Panel>
+                                  </Border>
+                                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
+                                    <TextBlock Classes="muted" Text="{Binding KindText}" FontSize="11" LetterSpacing="2" />
+                                    <TextBlock Text="{Binding Name}" FontFamily="{StaticResource TitleFont}" FontSize="30" />
+                                    <TextBlock Classes="muted" Text="{Binding Description}" FontSize="13" TextWrapping="Wrap" />
+                                  </StackPanel>
+                                  <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="8" Width="190">
+                                    <TextBlock Text="{Binding PriceText}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding IsBuyVisible}" />
+                                    <TextBlock Text="{Binding PriceText}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding IsComingSoon}" />
+                                    <TextBlock Text="Coming soon" Foreground="{StaticResource Amber}" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding IsComingSoon}" />
+                                    <Button Classes="quiet" Content="Buy now" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="14,11"
+                                            Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
+                                            Command="{Binding BuyCommand}" IsVisible="{Binding IsBuyVisible}" />
+                                    <TextBlock Text="✓  In your library" Foreground="{StaticResource Good}" FontWeight="SemiBold" HorizontalAlignment="Right"
+                                               IsVisible="{Binding IsOwned}" />
+                                  <StackPanel Spacing="6" IsVisible="{Binding IsBuying}">
+                                    <TextBlock Classes="muted" Text="Pay in your browser, then come back here." FontSize="12" TextWrapping="Wrap" />
+                                    <Button Classes="quiet" Content="Cancel" HorizontalAlignment="Left" Command="{Binding CancelBuyCommand}" />
+                                  </StackPanel>
+                                  <TextBlock Text="{Binding Message}" Foreground="{StaticResource Bad}" FontSize="12" TextWrapping="Wrap"
+                                             IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                  </StackPanel>
+                                </Grid>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <ItemsControl Classes="shopSubscriptions" ItemsSource="{Binding ShopSubscriptions}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:StoreItemViewModel">
+                              <Border Classes="card" BorderBrush="#66D9A441" Margin="0,0,0,2">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="22">
+                                  <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="6">
+                                    <TextBlock Text="{Binding KindText}" Foreground="{StaticResource Amber}" FontSize="11" LetterSpacing="2" />
+                                    <TextBlock Text="{Binding Name}" FontFamily="{StaticResource TitleFont}" FontSize="26" />
+                                    <TextBlock Classes="muted" Text="{Binding Description}" FontSize="13" TextWrapping="Wrap" />
+                                    <TextBlock Classes="muted" Text="Renews every year until you cancel. What you got during a year stays yours." FontSize="12" TextWrapping="Wrap"
+                                               IsVisible="{Binding !IsOwned}" />
+                                  </StackPanel>
+                                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="8" Width="190">
+                                    <TextBlock Text="{Binding PriceText}" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding !IsOwned}" />
+                                    <TextBlock Classes="muted" Text="{Binding CatchUpText}" FontSize="12" TextWrapping="Wrap" TextAlignment="Right" HorizontalAlignment="Right"
+                                               IsVisible="{Binding CatchUpText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    <Button Classes="quiet" Content="Subscribe" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="14,11"
+                                            Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
+                                            Command="{Binding BuyCommand}" IsVisible="{Binding IsBuyVisible}" />
+                                    <TextBlock Classes="muted" Text="{Binding LockText}" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding IsLocked}" />
+                                    <TextBlock Text="✓  Active" Foreground="{StaticResource Good}" FontWeight="SemiBold" HorizontalAlignment="Right"
+                                               IsVisible="{Binding IsSubscriptionActive}" />
+                                    <TextBlock Text="Payment needed" Foreground="{StaticResource Bad}" FontWeight="SemiBold" HorizontalAlignment="Right"
+                                               IsVisible="{Binding IsPaymentNeeded}" />
+                                    <TextBlock Classes="muted" Text="{Binding SubscriptionText}" FontSize="12" TextWrapping="Wrap" HorizontalAlignment="Right" TextAlignment="Right"
+                                               IsVisible="{Binding SubscriptionText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    <Button Classes="quiet" Content="Manage" HorizontalAlignment="Right" Command="{Binding ManageCommand}" IsVisible="{Binding IsOwned}" />
+                                    <StackPanel Spacing="6" IsVisible="{Binding IsBuying}">
+                                      <TextBlock Classes="muted" Text="Pay in your browser, then come back here." FontSize="12" TextWrapping="Wrap" />
+                                      <Button Classes="quiet" Content="Cancel" HorizontalAlignment="Left" Command="{Binding CancelBuyCommand}" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Message}" Foreground="{StaticResource Bad}" FontSize="12" TextWrapping="Wrap"
+                                               IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                  </StackPanel>
+                                </Grid>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Classes="muted" Text="{Binding ShopAddOnsTitle}" FontSize="11" LetterSpacing="2" Margin="2,6,0,-4" IsVisible="{Binding HasShopAddOns}" />
+                        <ItemsControl Classes="shopAddOns" ItemsSource="{Binding ShopAddOns}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <WrapPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:StoreItemViewModel">
+                              <Border Classes="card" Width="272" Margin="0,0,16,16" Padding="0" ClipToBounds="True">
+                                <StackPanel>
+                                  <Border Classes="art" Height="96" CornerRadius="7,7,0,0">
+                                    <Grid>
+                                      <Panel>
+                                        <!-- The letter shows where a product has no picture. -->
+                                        <TextBlock Text="{Binding Initial}" FontFamily="{StaticResource TitleFont}" FontSize="60" Foreground="{StaticResource Amber}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <Image Source="{Binding Picture}" Stretch="UniformToFill" />
+                                      </Panel>
+                                      <Border Background="#B3000000" IsVisible="{Binding IsLocked}">
+                                        <TextBlock Text="{Binding LockText}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   TextWrapping="Wrap" TextAlignment="Center" Margin="14,0" />
+                                      </Border>
+                                    </Grid>
+                                  </Border>
+                                  <StackPanel Margin="16,12,16,14" Spacing="6">
+                                    <TextBlock Classes="muted" Text="{Binding KindText}" FontSize="11" LetterSpacing="2" />
+                                    <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock Classes="muted" Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" MinHeight="32" />
+                                    <TextBlock Text="{Binding IncludedText}" Foreground="{StaticResource Amber}" FontSize="12" TextWrapping="Wrap"
+                                               IsVisible="{Binding IncludedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
+                                      <TextBlock Grid.Column="0" Text="{Binding PriceText}" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                 IsVisible="{Binding !IsOwned}" />
+                                      <TextBlock Grid.Column="0" Text="✓  In your library" Foreground="{StaticResource Good}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                 IsVisible="{Binding IsOwned}" />
+                                      <Button Grid.Column="1" Classes="quiet" Content="Buy"
+                                              Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold" Padding="22,8"
+                                              Command="{Binding BuyCommand}" IsVisible="{Binding IsBuyVisible}" />
+                                      <TextBlock Grid.Column="1" Text="Coming soon" Foreground="{StaticResource Amber}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                 IsVisible="{Binding IsComingSoon}" />
+                                    </Grid>
+                                    <StackPanel Spacing="6" IsVisible="{Binding IsBuying}">
+                                      <TextBlock Classes="muted" Text="Pay in your browser, then come back here." FontSize="12" TextWrapping="Wrap" />
+                                      <Button Classes="quiet" Content="Cancel" HorizontalAlignment="Left" Command="{Binding CancelBuyCommand}" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Message}" Foreground="{StaticResource Bad}" FontSize="12" TextWrapping="Wrap"
+                                               IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                  </StackPanel>
+                                </StackPanel>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="2,0,0,8" IsVisible="{Binding Shop.HasItemsForSale}"
+                         Text="Payment is made on Stripe's page in your browser. The launcher never sees your card." />
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+
+        <Panel Grid.Row="1" IsVisible="{Binding !Shop.IsOpen}">
+        <Grid RowDefinitions="Auto,*,Auto" Margin="40,18,40,32" DataContext="{Binding SelectedGame}" x:DataType="vm:GameViewModel">
+
+          <!-- Top: the player's subscription to the game -->
+          <Border x:Name="SubscriptionPill" Background="#1FFFFFFF" CornerRadius="6" Padding="14,8" HorizontalAlignment="Right"
+                  IsVisible="{Binding SubscriptionText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <TextBlock Classes="muted" Text="Subscription" VerticalAlignment="Center" />
+              <Ellipse Classes="dot" Classes.active="{Binding IsSubscriptionActive}" Width="8" Height="8" VerticalAlignment="Center" />
+              <TextBlock x:Name="SubscriptionStatus" Classes="subscription" Classes.active="{Binding IsSubscriptionActive}"
+                         Text="{Binding SubscriptionText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
+          </Border>
 
           <!-- Middle: title, and what the shop has for this player -->
-          <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="24" IsVisible="{Binding IsGamePageOpen}">
+          <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="24">
             <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="10">
               <!-- A long name gets smaller rather than cut off. -->
               <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
@@ -388,166 +624,8 @@
             </Border>
           </Grid>
 
-          <!-- The shop: the game, and the mysteries to add to it -->
-          <ScrollViewer x:Name="ShopPage" Grid.Row="1" Grid.RowSpan="2" Margin="0,18,-14,-10" Padding="0,0,14,0"
-                        IsVisible="{Binding IsShopOpen}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Spacing="14">
-              <Border x:Name="ShopNotice" Classes="card" IsVisible="{Binding ShopNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                <StackPanel Spacing="10" HorizontalAlignment="Left">
-                  <TextBlock Text="{Binding ShopNotice}" FontSize="16" FontWeight="SemiBold" />
-                  <TextBlock Classes="muted" Text="Nothing has changed in your library. Try again in a moment." FontSize="13" />
-                  <Button Classes="quiet" Content="Try again" HorizontalAlignment="Left" Command="{Binding RetryShopCommand}" />
-                </StackPanel>
-              </Border>
-              <Border x:Name="ShopClosed" Classes="card" Padding="18,12" BorderBrush="#33D9A441" IsVisible="{Binding IsShopClosed}">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                  <TextBlock Text="The shop is closed right now: you can look, but nothing can be bought." VerticalAlignment="Center"
-                             FontSize="13" TextWrapping="Wrap" />
-                  <Button Grid.Column="1" Classes="quiet" Content="Try again" Command="{Binding RetryShopCommand}" />
-                </Grid>
-              </Border>
-              <ItemsControl x:Name="ShopGames" ItemsSource="{Binding ShopGames}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:StoreItemViewModel">
-                    <Border Classes="card" Margin="0,0,0,2">
-                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="22">
-                        <Border Grid.Column="0" Classes="art" Width="170" Height="120">
-                          <Panel>
-                            <!-- The letter shows where a product has no picture. -->
-                            <TextBlock Text="{Binding Initial}" FontFamily="{StaticResource TitleFont}" FontSize="72" Foreground="{StaticResource Amber}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            <Image Source="{Binding Picture}" Stretch="UniformToFill" />
-                          </Panel>
-                        </Border>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
-                          <TextBlock Classes="muted" Text="{Binding KindText}" FontSize="11" LetterSpacing="2" />
-                          <TextBlock Text="{Binding Name}" FontFamily="{StaticResource TitleFont}" FontSize="30" />
-                          <TextBlock Classes="muted" Text="{Binding Description}" FontSize="13" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="8" Width="190">
-                          <TextBlock Text="{Binding PriceText}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding IsBuyVisible}" />
-                          <TextBlock Text="{Binding PriceText}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding IsComingSoon}" />
-                          <TextBlock Text="Coming soon" Foreground="{StaticResource Amber}" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding IsComingSoon}" />
-                          <Button Classes="quiet" Content="Buy now" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="14,11"
-                                  Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
-                                  Command="{Binding BuyCommand}" IsVisible="{Binding IsBuyVisible}" />
-                          <TextBlock Text="✓  In your library" Foreground="{StaticResource Good}" FontWeight="SemiBold" HorizontalAlignment="Right"
-                                     IsVisible="{Binding IsOwned}" />
-                        <StackPanel Spacing="6" IsVisible="{Binding IsBuying}">
-                          <TextBlock Classes="muted" Text="Pay in your browser, then come back here." FontSize="12" TextWrapping="Wrap" />
-                          <Button Classes="quiet" Content="Cancel" HorizontalAlignment="Left" Command="{Binding CancelBuyCommand}" />
-                        </StackPanel>
-                        <TextBlock Text="{Binding Message}" Foreground="{StaticResource Bad}" FontSize="12" TextWrapping="Wrap"
-                                   IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                        </StackPanel>
-                      </Grid>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-
-              <ItemsControl x:Name="ShopSubscriptions" ItemsSource="{Binding ShopSubscriptions}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:StoreItemViewModel">
-                    <Border Classes="card" BorderBrush="#66D9A441" Margin="0,0,0,2">
-                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="22">
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="6">
-                          <TextBlock Text="{Binding KindText}" Foreground="{StaticResource Amber}" FontSize="11" LetterSpacing="2" />
-                          <TextBlock Text="{Binding Name}" FontFamily="{StaticResource TitleFont}" FontSize="26" />
-                          <TextBlock Classes="muted" Text="{Binding Description}" FontSize="13" TextWrapping="Wrap" />
-                          <TextBlock Classes="muted" Text="Renews every year until you cancel. What you got during a year stays yours." FontSize="12" TextWrapping="Wrap"
-                                     IsVisible="{Binding !IsOwned}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="8" Width="190">
-                          <TextBlock Text="{Binding PriceText}" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding !IsOwned}" />
-                          <TextBlock Classes="muted" Text="{Binding CatchUpText}" FontSize="12" TextWrapping="Wrap" TextAlignment="Right" HorizontalAlignment="Right"
-                                     IsVisible="{Binding CatchUpText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                          <Button Classes="quiet" Content="Subscribe" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="14,11"
-                                  Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold"
-                                  Command="{Binding BuyCommand}" IsVisible="{Binding IsBuyVisible}" />
-                          <TextBlock Classes="muted" Text="{Binding LockText}" FontWeight="SemiBold" HorizontalAlignment="Right" IsVisible="{Binding IsLocked}" />
-                          <TextBlock Text="✓  Active" Foreground="{StaticResource Good}" FontWeight="SemiBold" HorizontalAlignment="Right"
-                                     IsVisible="{Binding IsSubscriptionActive}" />
-                          <TextBlock Text="Payment needed" Foreground="{StaticResource Bad}" FontWeight="SemiBold" HorizontalAlignment="Right"
-                                     IsVisible="{Binding IsPaymentNeeded}" />
-                          <TextBlock Classes="muted" Text="{Binding SubscriptionText}" FontSize="12" TextWrapping="Wrap" HorizontalAlignment="Right" TextAlignment="Right"
-                                     IsVisible="{Binding SubscriptionText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                          <Button Classes="quiet" Content="Manage" HorizontalAlignment="Right" Command="{Binding ManageCommand}" IsVisible="{Binding IsOwned}" />
-                          <StackPanel Spacing="6" IsVisible="{Binding IsBuying}">
-                            <TextBlock Classes="muted" Text="Pay in your browser, then come back here." FontSize="12" TextWrapping="Wrap" />
-                            <Button Classes="quiet" Content="Cancel" HorizontalAlignment="Left" Command="{Binding CancelBuyCommand}" />
-                          </StackPanel>
-                          <TextBlock Text="{Binding Message}" Foreground="{StaticResource Bad}" FontSize="12" TextWrapping="Wrap"
-                                     IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                        </StackPanel>
-                      </Grid>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-
-              <TextBlock Classes="muted" Text="{Binding ShopAddOnsTitle}" FontSize="11" LetterSpacing="2" Margin="2,6,0,-4" IsVisible="{Binding HasShopAddOns}" />
-              <ItemsControl x:Name="ShopAddOns" ItemsSource="{Binding ShopAddOns}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <WrapPanel Orientation="Horizontal" />
-                  </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:StoreItemViewModel">
-                    <Border Classes="card" Width="272" Margin="0,0,16,16" Padding="0" ClipToBounds="True">
-                      <StackPanel>
-                        <Border Classes="art" Height="96" CornerRadius="7,7,0,0">
-                          <Grid>
-                            <Panel>
-                              <!-- The letter shows where a product has no picture. -->
-                              <TextBlock Text="{Binding Initial}" FontFamily="{StaticResource TitleFont}" FontSize="60" Foreground="{StaticResource Amber}"
-                                         HorizontalAlignment="Center" VerticalAlignment="Center" />
-                              <Image Source="{Binding Picture}" Stretch="UniformToFill" />
-                            </Panel>
-                            <Border Background="#B3000000" IsVisible="{Binding IsLocked}">
-                              <TextBlock Text="{Binding LockText}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                         TextWrapping="Wrap" TextAlignment="Center" Margin="14,0" />
-                            </Border>
-                          </Grid>
-                        </Border>
-                        <StackPanel Margin="16,12,16,14" Spacing="6">
-                          <TextBlock Classes="muted" Text="{Binding KindText}" FontSize="11" LetterSpacing="2" />
-                          <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
-                          <TextBlock Classes="muted" Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" MinHeight="32" />
-                          <TextBlock Text="{Binding IncludedText}" Foreground="{StaticResource Amber}" FontSize="12" TextWrapping="Wrap"
-                                     IsVisible="{Binding IncludedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                          <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
-                            <TextBlock Grid.Column="0" Text="{Binding PriceText}" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"
-                                       IsVisible="{Binding !IsOwned}" />
-                            <TextBlock Grid.Column="0" Text="✓  In your library" Foreground="{StaticResource Good}" FontWeight="SemiBold" VerticalAlignment="Center"
-                                       IsVisible="{Binding IsOwned}" />
-                            <Button Grid.Column="1" Classes="quiet" Content="Buy"
-                                    Background="{StaticResource Amber}" Foreground="#17130A" FontWeight="SemiBold" Padding="22,8"
-                                    Command="{Binding BuyCommand}" IsVisible="{Binding IsBuyVisible}" />
-                            <TextBlock Grid.Column="1" Text="Coming soon" Foreground="{StaticResource Amber}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
-                                       IsVisible="{Binding IsComingSoon}" />
-                          </Grid>
-                          <StackPanel Spacing="6" IsVisible="{Binding IsBuying}">
-                            <TextBlock Classes="muted" Text="Pay in your browser, then come back here." FontSize="12" TextWrapping="Wrap" />
-                            <Button Classes="quiet" Content="Cancel" HorizontalAlignment="Left" Command="{Binding CancelBuyCommand}" />
-                          </StackPanel>
-                          <TextBlock Text="{Binding Message}" Foreground="{StaticResource Bad}" FontSize="12" TextWrapping="Wrap"
-                                     IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                        </StackPanel>
-                      </StackPanel>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-
-              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="2,0,0,8" IsVisible="{Binding HasStoreItemsForSale}"
-                         Text="Payment is made on Stripe's page in your browser. The launcher never sees your card." />
-            </StackPanel>
-          </ScrollViewer>
-
           <!-- Bottom: status, progress and the one big button -->
-          <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="32" IsVisible="{Binding IsGamePageOpen}">
+          <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="32">
             <StackPanel Grid.Column="0" VerticalAlignment="Bottom" Spacing="6">
               <TextBlock x:Name="Status" Text="{Binding StatusText}" FontSize="18" FontWeight="SemiBold" />
               <TextBlock Classes="muted" Text="{Binding DetailText}" FontSize="13" TextTrimming="CharacterEllipsis" />
@@ -561,12 +639,22 @@
             <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Spacing="8">
               <Button Classes="quiet" Content="Pause" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                       Command="{Binding CancelCommand}" IsVisible="{Binding IsWorking}" />
-              <Button x:Name="PrimaryButton" Classes="primary" Content="{Binding PrimaryText}" Command="{Binding PrimaryCommand}" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="OptionsButton" Classes="quiet" Width="64" Height="64" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                        ToolTip.Tip="{Binding SettingsTitle}" AutomationProperties.Name="{Binding SettingsTitle}"
+                        Command="{Binding ToggleSettingsCommand}" IsVisible="{Binding IsOut}">
+                  <PathIcon Width="24" Height="24" Foreground="{StaticResource Ink}"
+                            Data="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z" />
+                </Button>
+                <Button x:Name="PrimaryButton" Classes="primary" Content="{Binding PrimaryText}" Command="{Binding PrimaryCommand}" />
+              </StackPanel>
             </StackPanel>
           </Grid>
         </Grid>
+        </Panel>
 
         <!-- The game's options -->
+        <Panel Grid.RowSpan="2" DataContext="{Binding SelectedGame}" x:DataType="vm:GameViewModel">
         <Border IsVisible="{Binding IsSettingsOpen}" Background="#99000000" />
         <Border IsVisible="{Binding IsSettingsOpen}" HorizontalAlignment="Right" Width="440"
                 Background="#141B18" BorderBrush="#26FFFFFF" BorderThickness="1,0,0,0" Padding="28,24">
@@ -597,11 +685,12 @@
             </StackPanel>
           </DockPanel>
         </Border>
+        </Panel>
       </Grid>
     </Grid>
 
     <!-- Friends: over the right side of the page -->
-    <Border x:Name="FriendsPanel" IsVisible="{Binding Friends.IsOpen, FallbackValue=False}" HorizontalAlignment="Right" Width="340"
+    <Border x:Name="FriendsPanel" IsVisible="{Binding Friends.IsOpen, FallbackValue=False}" HorizontalAlignment="Right" Width="340" Margin="0,56,0,0"
             Background="#101614" BorderBrush="#26FFFFFF" BorderThickness="1,0,0,0" BoxShadow="-8 0 24 0 #80000000">
       <Panel DataContext="{Binding Friends}" x:DataType="vm:FriendsViewModel">
 
@@ -617,8 +706,6 @@
               <Button Grid.Column="2" Classes="quiet small" Content="Copy" Click="OnCopyNorseIdClick" />
               <Button Grid.Column="3" Classes="icon" Content="✕" Command="{Binding ToggleCommand}" ToolTip.Tip="Close" />
             </Grid>
-            <CheckBox x:Name="UsersCanAddBox" IsChecked="{Binding UsersCanAdd}" IsEnabled="{Binding IsLoaded}" Content="Others can add me as a friend" FontSize="13" Margin="8,0,0,0"
-                      ToolTip.Tip="Turn this off to get no new friend requests. You can still add others." />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
               <TextBox x:Name="AddBox" Text="{Binding AddName}" PlaceholderText="Add a friend by NorseID" MaxLength="64">
                 <TextBox.KeyBindings>
@@ -789,7 +876,7 @@
     </Border>
 
     <!-- Notifications: in the same place as friends -->
-    <Border x:Name="NotificationsPanel" IsVisible="{Binding Friends.Notifications.IsOpen, FallbackValue=False}" HorizontalAlignment="Right" Width="340"
+    <Border x:Name="NotificationsPanel" IsVisible="{Binding Friends.Notifications.IsOpen, FallbackValue=False}" HorizontalAlignment="Right" Width="340" Margin="0,56,0,0"
             Background="#101614" BorderBrush="#26FFFFFF" BorderThickness="1,0,0,0" BoxShadow="-8 0 24 0 #80000000">
       <DockPanel DataContext="{Binding Friends.Notifications}" x:DataType="vm:NotificationsViewModel" Margin="16,18,16,16">
         <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="8,0,0,14">
@@ -833,7 +920,7 @@
     </Border>
 
     <!-- A message or a request that came while the player was looking at something else -->
-    <Button x:Name="FriendsNotice" Classes="quiet" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="240,22,0,0" Padding="16,11"
+    <Button x:Name="FriendsNotice" Classes="quiet" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="240,66,0,0" Padding="16,11"
             Background="#1C2420" BorderBrush="{StaticResource Amber}" BorderThickness="1"
             Command="{Binding Friends.Notifications.OpenNoticeCommand}"
             IsVisible="{Binding Friends.Notifications.Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}">
@@ -842,8 +929,8 @@
 
     <!-- The launcher's own settings -->
     <Border IsVisible="{Binding IsSettingsOpen}" Background="#99000000" />
-    <Border IsVisible="{Binding IsSettingsOpen}" HorizontalAlignment="Left" Width="440"
-            Background="#141B18" BorderBrush="#26FFFFFF" BorderThickness="0,0,1,0" Padding="28,24">
+    <Border IsVisible="{Binding IsSettingsOpen}" HorizontalAlignment="Right" Width="440"
+            Background="#141B18" BorderBrush="#26FFFFFF" BorderThickness="1,0,0,0" Padding="28,24">
       <DockPanel>
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
           <Button Classes="quiet" Content="Close" Command="{Binding ToggleSettingsCommand}" />
@@ -856,12 +943,27 @@
           <TextBlock Classes="label" Text="Update server (address or folder)" />
           <TextBox Text="{Binding UpdateUrl}" PlaceholderText="Default" />
           <TextBlock Classes="muted" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
-                     Text="Where the launcher and every game get their updates. Install folders and launch options are under each game's Options." />
+                     Text="Where the launcher and every game get their updates. Install folders and launch options are behind the gear on each game's page." />
+
+          <StackPanel x:Name="FriendsSettings" IsVisible="{Binding CanChooseUsersCanAdd}">
+            <TextBlock Classes="label" Text="Friends" />
+            <ToggleSwitch x:Name="UsersCanAddBox" IsChecked="{Binding UsersCanAdd}" OnContent="Others can add me as a friend" OffContent="Others can add me as a friend" />
+            <TextBlock Classes="muted" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
+                       Text="Turn this off to get no new friend requests. You can still add others." />
+          </StackPanel>
 
           <TextBlock Classes="label" Text="Notifications" />
-          <CheckBox x:Name="DesktopNotificationsBox" IsChecked="{Binding DesktopNotifications}" Content="Show them on the desktop" />
+          <ToggleSwitch x:Name="DesktopNotificationsBox" IsChecked="{Binding DesktopNotifications}" OnContent="Show them on the desktop" OffContent="Show them on the desktop" />
           <TextBlock Classes="muted" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
                      Text="In the corner of the screen when the launcher is not in front: friend requests, answers and messages." />
+
+          <TextBlock Classes="label" Text="Sound" />
+          <ToggleSwitch x:Name="SoundsSwitch" IsChecked="{Binding Sounds}" OnContent="Play sounds" OffContent="Play sounds" />
+          <TextBlock Classes="muted" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
+                     Text="A pop when a friend writes, and a light bell for a notification." />
+
+          <TextBlock x:Name="SettingsMessage" Classes="bad" Text="{Binding SettingsMessage}" TextWrapping="Wrap" Margin="0,18,0,0"
+                     IsVisible="{Binding SettingsMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         </StackPanel>
       </DockPanel>
     </Border>

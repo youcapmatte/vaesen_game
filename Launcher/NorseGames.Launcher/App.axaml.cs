@@ -30,7 +30,8 @@ public class App : Application
                 new StoreClient(StoreSettings.FromEnvironment(), AccountHttp, account.GetAccessTokenAsync),
                 OpenBrowser,
                 new FriendsClient(StoreSettings.FromEnvironment(), AccountHttp, account.GetAccessTokenAsync),
-                UserIdle.Get);
+                UserIdle.Get,
+                SoundPlayer.Play);
             desktop.MainWindow = new MainWindow { DataContext = viewModel };
             _ = viewModel.StartAsync();
         }

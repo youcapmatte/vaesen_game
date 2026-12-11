@@ -1,10 +1,12 @@
 using System.Runtime.InteropServices;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace NorseGames.Launcher;
 
@@ -18,6 +20,7 @@ public partial class MainWindow : Window
             if (DataContext is MainViewModel launcher)
             {
                 launcher.PropertyChanged += OnLauncherChanged;
+                launcher.Shop.Turned += () => ShopScroll.ScrollToHome();
                 if (launcher.Friends is { } friends)
                 {
                     friends.PropertyChanged += OnFriendsChanged;
@@ -102,6 +105,17 @@ public partial class MainWindow : Window
         friends.IsMessageBad = false;
         friends.Message = "Copied. Give it to a friend so they can add you.";
     }
+
+    /// <summary>A game in the list leads to its page, also the one that is selected already while the shop is open.</summary>
+    private void OnGameTapped(object? sender, TappedEventArgs e)
+    {
+        if (DataContext is MainViewModel launcher && (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not null)
+            launcher.ShowGameCommand.Execute(null);
+    }
+
+    /// <summary>Something was chosen in the account's menu: it closes, once the choice has been carried out.</summary>
+    private void OnAccountMenuClick(object? sender, RoutedEventArgs e) =>
+        Dispatcher.UIThread.Post(() => AccountButton.Flyout?.Hide());
 
     private NotificationWindow? _popup;
 

@@ -83,54 +83,18 @@ public partial class GameViewModel(
 
     public bool IsOut => !game.ComingSoon;
 
-    /// <summary>The page shows the game's shop instead of the game.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsGamePageOpen))]
-    private bool _isShopOpen;
-
-    public bool IsGamePageOpen => !IsShopOpen;
-
     /// <summary>On the game's page, what the shop has for this player ("Vaesen is not in your library yet."), or empty.</summary>
     [ObservableProperty] private string _shopPrompt = "";
 
-    /// <summary>The page has a Shop side: there is something to show, or a reason why there is not.</summary>
-    [ObservableProperty] private bool _isShopAvailable;
-
-    /// <summary>Why the shop is empty ("The shop cannot be reached right now."), or empty.</summary>
-    [ObservableProperty] private string _shopNotice = "";
-
-    /// <summary>Reads the store again. Set by the launcher, which knows who is signed in.</summary>
-    public Func<Task>? ReloadShop { get; set; }
+    /// <summary>Opens the launcher's shop at this game's products. Set by the launcher.</summary>
+    public Action<string?>? OpenShop { get; init; }
 
     [RelayCommand]
-    private void ShowShop()
+    private void ShowShop() => OpenShop?.Invoke(game.Id);
+
+    /// <summary>Puts these products on the game's shelves in the shop (<see cref="ShopViewModel"/>).</summary>
+    public void ShowStore(IEnumerable<StoreItemViewModel> items)
     {
-        IsShopOpen = IsShopAvailable;
-    }
-
-    /// <summary>The shop shows its products but is not selling right now.</summary>
-    [ObservableProperty] private bool _isShopClosed;
-
-    [RelayCommand]
-    private Task RetryShopAsync() => ReloadShop?.Invoke() ?? Task.CompletedTask;
-
-    /// <summary>The store could not be read: what was shown stays, and a shop with nothing in it says why.</summary>
-    public void ShowShopUnavailable(string notice)
-    {
-        if (HasStoreItems)
-            return;
-        ShopNotice = notice;
-        IsShopAvailable = true;
-        ShopPrompt = "";
-    }
-
-    [RelayCommand]
-    private void ShowGame() => IsShopOpen = false;
-
-    /// <summary>Shows these products in the game's shop.</summary>
-    public void ShowStore(IEnumerable<StoreItemViewModel> items, bool closed = false)
-    {
-        IsShopClosed = closed;
         StoreItems.Clear();
         ShopGames.Clear();
         ShopSubscriptions.Clear();
@@ -148,10 +112,6 @@ public partial class GameViewModel(
         ShopAddOnsTitle = ShopAddOns.FirstOrDefault()?.Product.Kind is not { Length: > 0 } kind ? ""
             : (kind.EndsWith('y') ? kind[..^1] + "ies" : kind + "s").ToUpperInvariant();
         HasStoreItemsForSale = StoreItems.Any(item => !item.IsComingSoon);
-        ShopNotice = "";
-        IsShopAvailable = HasStoreItems;
-        if (!HasStoreItems)
-            IsShopOpen = false;
 
         var toAdd = ShopAddOns.Count(item => !item.IsOwned);
         ShopPrompt = HasStoreItems && !HasStoreItemsForSale ? "See what is coming to " + game.Name + "."

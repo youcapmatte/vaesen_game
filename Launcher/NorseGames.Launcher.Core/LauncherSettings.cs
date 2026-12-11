@@ -34,6 +34,8 @@ public sealed class LauncherSettings
     public string SelectedGame { get; set; } = "";
     /// <summary>Show what is new in the corner of the screen when the launcher is not in front.</summary>
     public bool DesktopNotifications { get; set; } = true;
+    /// <summary>A pop for a message and a bell for a notification.</summary>
+    public bool Sounds { get; set; } = true;
     /// <summary>By <see cref="GameDefinition.Id"/>.</summary>
     public Dictionary<string, GameSettings> Games { get; set; } = [];
 

@@ -48,7 +48,8 @@ public partial class MainViewModel : ObservableObject
         IStoreClient? store = null,
         Action<Uri>? openBrowser = null,
         IFriendsClient? friends = null,
-        Func<TimeSpan?>? idle = null)
+        Func<TimeSpan?>? idle = null,
+        Action<LauncherSound>? play = null)
     {
         _store = store;
         _openBrowser = openBrowser;
@@ -61,16 +62,37 @@ public partial class MainViewModel : ObservableObject
         _installAndRestart = installAndRestart;
         _updateUrl = settings.UpdateUrl;
         _desktopNotifications = settings.DesktopNotifications;
+        _sounds = settings.Sounds;
 
-        Games = [.. (games ?? LegacyVaesenLauncher.Catalog.GamesFor(GamePlatform.Current)).Select(game => new GameViewModel(game, settings, subscriptions, saveSettings))];
+        Games = [.. (games ?? LegacyVaesenLauncher.Catalog.GamesFor(GamePlatform.Current)).Select(CreateGame)];
         if (Games.Count == 0)
             throw new ArgumentException("The launcher needs at least one game.", nameof(games));
+        Shop = new ShopViewModel(() => Games, LoadStoreAsync);
         _selectedGame = Games.FirstOrDefault(game => game.Game.Id == settings.SelectedGame) ?? Games[0];
         if (_account is not null && friends is not null)
             Friends = new FriendsViewModel(friends, idle ?? (() => null),
                 () => Games.FirstOrDefault(game => game.State == GameState.Running)?.Game.Id,
-                id => Games.FirstOrDefault(game => game.Game.Id == id)?.Name);
+                id => Games.FirstOrDefault(game => game.Game.Id == id)?.Name,
+                sound =>
+                {
+                    if (_settings.Sounds)
+                        play?.Invoke(sound);
+                });
+        if (Friends is not null)
+            Friends.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(FriendsViewModel.NorseId))
+                    return;
+                OnPropertyChanged(nameof(AccountLabel));
+                OnPropertyChanged(nameof(AccountInitial));
+            };
     }
+
+    private GameViewModel CreateGame(GameDefinition game) =>
+        new(game, _settings, _subscriptions, _saveSettings) { OpenShop = id => Shop.OpenAt(id) };
+
+    /// <summary>Everything that is sold, for all games.</summary>
+    public ShopViewModel Shop { get; }
 
     /// <summary>The player's friends, or null when the launcher does not know where to ask.</summary>
     public FriendsViewModel? Friends { get; }
@@ -156,13 +178,28 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Something for the signed-in player to know (a mail to open), or empty.</summary>
     [ObservableProperty] private string _accountNotice = "";
 
-    [ObservableProperty] private string _accountName = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccountLabel), nameof(AccountInitial))]
+    private string _accountName = "";
+
+    /// <summary>On the account button: the NorseID, which is what friends see, or the name until that is known.</summary>
+    public string AccountLabel => Friends is { NorseId.Length: > 0 } friends ? friends.NorseId : AccountName;
+    public string AccountInitial => AccountLabel.Length > 0 ? AccountLabel[..1].ToUpperInvariant() : "";
     [ObservableProperty] private string _accountEmail = "";
     /// <summary>Why signing in did not work, or empty.</summary>
     [ObservableProperty] private string _accountMessage = "";
     [ObservableProperty] private string _updateUrl;
     /// <summary>The tick in the settings; <see cref="ShowsOnDesktop"/> is what is in force.</summary>
     [ObservableProperty] private bool _desktopNotifications;
+    /// <summary>The switch in the settings; counts when it is saved.</summary>
+    [ObservableProperty] private bool _sounds;
+
+    /// <summary>Others may ask the player to be friends. Kept by the API with their account, not on this computer.</summary>
+    [ObservableProperty] private bool _usersCanAdd = true;
+    /// <summary>Signed in, and what counts now was known when the settings were opened.</summary>
+    [ObservableProperty] private bool _canChooseUsersCanAdd;
+    /// <summary>Why the settings could not be saved.</summary>
+    [ObservableProperty] private string _settingsMessage = "";
 
     /// <summary>What is new shows in the corner of the screen when the launcher is not in front.</summary>
     public bool ShowsOnDesktop => _settings.DesktopNotifications;
@@ -187,6 +224,9 @@ public partial class MainViewModel : ObservableObject
             SelectedGame = oldValue ?? Games[0];
             return;
         }
+        // Another game was chosen; the same one made anew from the catalog leaves the shop open.
+        if (oldValue?.Game.Id != newValue.Game.Id)
+            ShowGame();
         if (_settings.SelectedGame == newValue.Game.Id)
             return;
         _settings.SelectedGame = newValue.Game.Id;
@@ -199,6 +239,10 @@ public partial class MainViewModel : ObservableObject
             // Which game was open last is not worth an error.
         }
     }
+
+    /// <summary>Back from the shop to the selected game's page.</summary>
+    [RelayCommand]
+    private void ShowGame() => Shop.IsOpen = false;
 
     /// <summary>What the launcher does when it opens: updates itself if a newer launcher is out, then looks at the games.</summary>
     public async Task StartAsync()
@@ -270,12 +314,8 @@ public partial class MainViewModel : ObservableObject
         catch (Exception e) when (e is StoreException or OperationCanceledException)
         {
             // What was shown stays: a store that cannot be read for a moment has not changed what the player owns.
-            // A page with nothing shown yet says so, instead of looking as if there were no shop.
-            foreach (var game in Games)
-            {
-                game.ReloadShop ??= LoadStoreAsync;
-                game.ShowShopUnavailable("The shop cannot be reached right now.");
-            }
+            // A shop with nothing shown yet says so, instead of looking as if there were none.
+            Shop.ShowUnavailable("The shop cannot be reached right now.");
         }
     }
 
@@ -285,12 +325,11 @@ public partial class MainViewModel : ObservableObject
         {
             // A purchase the player is in the middle of keeps its row, so the wait is not lost from sight.
             var waiting = game.StoreItems.Where(item => item.IsBuying).ToList();
-            game.ReloadShop ??= LoadStoreAsync;
             game.ShowStore((listing?.Products ?? []).Where(product => product.GameId == game.Game.Id).Select(product =>
                 waiting.FirstOrDefault(item => item.Id == product.Id && !product.Owned)
-                ?? new StoreItemViewModel(product, listing!.Open, RequiredName(listing, product), BuyAsync, ManageAsync)),
-                closed: listing is { Open: false });
+                ?? new StoreItemViewModel(product, listing!.Open, RequiredName(listing, product), BuyAsync, ManageAsync)));
         }
+        Shop.Show(closed: listing is { Open: false });
     }
 
     /// <summary>What the player must own first and does not: "A", "A and B", "A, B and C". Null when nothing is missing.</summary>
@@ -616,7 +655,7 @@ public partial class MainViewModel : ObservableObject
                 result.Add(existing);
                 continue;
             }
-            var created = new GameViewModel(definition, _settings, _subscriptions, _saveSettings);
+            var created = CreateGame(definition);
             result.Add(created);
             added.Add(created);
         }
@@ -637,6 +676,7 @@ public partial class MainViewModel : ObservableObject
             if (at != index)
                 Games.Move(at, index);
         }
+        Shop.Arrange();
         return added;
     }
 
@@ -693,6 +733,10 @@ public partial class MainViewModel : ObservableObject
     {
         UpdateUrl = _settings.UpdateUrl;
         DesktopNotifications = _settings.DesktopNotifications;
+        Sounds = _settings.Sounds;
+        CanChooseUsersCanAdd = Friends is { IsLoaded: true };
+        UsersCanAdd = Friends?.UsersCanAdd ?? true;
+        SettingsMessage = "";
         IsSettingsOpen = !IsSettingsOpen;
     }
 
@@ -702,7 +746,16 @@ public partial class MainViewModel : ObservableObject
     {
         _settings.UpdateUrl = UpdateUrl.Trim();
         _settings.DesktopNotifications = DesktopNotifications;
+        _settings.Sounds = Sounds;
         _saveSettings();
+        SettingsMessage = "";
+        if (CanChooseUsersCanAdd && Friends is { IsLoaded: true } friends && friends.UsersCanAdd != UsersCanAdd
+            && !await friends.SaveUsersCanAddAsync(UsersCanAdd))
+        {
+            // The rest is saved. The panel stays open, so the player sees this is not and can try again.
+            SettingsMessage = friends.Message;
+            return;
+        }
         IsSettingsOpen = false;
         await Task.WhenAll(Games.Select(game => game.RefreshIfIdleAsync()));
     }

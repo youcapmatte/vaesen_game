@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -215,7 +217,7 @@ public class StoreTests
         var window = new MainWindow { DataContext = launcher };
         window.Show();
         await launcher.RefreshAsync();
-        Assert.False(window.FindControl<StackPanel>("PageTabs")!.IsVisible);
+        Assert.False(window.FindControl<Button>("ShopButton")!.IsVisible);
         Assert.False(window.FindControl<Border>("ShopPrompt")!.IsVisible);
         launcher.ShowSignInCommand.Execute(null);
         launcher.FormEmail = "elsa@example.test";
@@ -247,6 +249,12 @@ public class StoreTests
         Assert.False(launcher.IsOrderOpen);
     }
 
+    /// <summary>The shelves of one kind that the shop shows: "shopGames", "shopSubscriptions" or "shopAddOns".</summary>
+    private static List<ItemsControl> Shelves(Window window, string kind) =>
+        window.GetVisualDescendants().OfType<ItemsControl>().Where(shelf => shelf.Classes.Contains(kind)).ToList();
+
+    private static ItemsControl Shelf(Window window, string kind) => Shelves(window, kind).Single();
+
     private static void Screenshot(Window window, string name)
     {
         var folder = Path.Combine(AppContext.BaseDirectory, "Screenshots");
@@ -271,19 +279,21 @@ public class StoreTests
         Assert.Equal(("BASE GAME", "V", false), (items[0].KindText, items[0].Initial, items[0].IsLocked));
         Assert.Equal(("MYSTERY", "T", true, "Needs Vaesen"), (items[2].KindText, items[2].Initial, items[2].IsLocked, items[2].LockText));
 
-        // The game's page says what is missing and leads to the shop; the shop has its own side of the page.
+        // The game's page says what is missing and leads to the shop, which is also in the bar.
         var page = launcher.SelectedGame;
-        Assert.True(window.FindControl<StackPanel>("PageTabs")!.IsVisible);
+        Assert.True(window.FindControl<Button>("ShopButton")!.IsEffectivelyVisible);
         Assert.True(window.FindControl<Border>("ShopPrompt")!.IsVisible);
         Assert.Equal("Vaesen is not in your library yet.", page.ShopPrompt);
-        Assert.False(window.FindControl<ScrollViewer>("ShopPage")!.IsVisible);
+        Assert.False(window.FindControl<DockPanel>("ShopPage")!.IsVisible);
         Screenshot(window, "14-shop-prompt");
         page.ShowShopCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
-        Assert.True(window.FindControl<ScrollViewer>("ShopPage")!.IsVisible);
+        Assert.True(window.FindControl<DockPanel>("ShopPage")!.IsVisible);
         Assert.False(window.FindControl<Button>("PrimaryButton")!.IsEffectivelyVisible);
-        Assert.Equal(1, window.FindControl<ItemsControl>("ShopGames")!.ItemCount);
-        Assert.Equal(1, window.FindControl<ItemsControl>("ShopAddOns")!.ItemCount);
+        Assert.Equal(1, Shelf(window, "shopGames").ItemCount);
+        Assert.Equal(1, Shelf(window, "shopAddOns").ItemCount);
+        // With one game there is nothing to choose between.
+        Assert.False(window.FindControl<ItemsControl>("ShopFilters")!.IsVisible);
         Screenshot(window, "14-store");
 
         // Buy: the payment page opens and the launcher waits.
@@ -303,7 +313,7 @@ public class StoreTests
         Assert.False(items[0].IsBuyVisible);
         Assert.Equal(("Mystery", true, false), (items[2].Note, items[2].BuyCommand.CanExecute(null), items[2].IsLocked));
         Assert.Equal("1 more mystery to play.", page.ShopPrompt);
-        Assert.True(page.IsShopOpen);
+        Assert.True(launcher.Shop.IsOpen);
 
         await AcceptAndPayAsync(launcher, items[2]);
         await WaitForAsync(() => opened.Count == 2);
@@ -312,7 +322,7 @@ public class StoreTests
         Assert.Equal(["vaesen", "vaesen-thursday-wolf"], store.Checkouts);
         Assert.Equal("", page.ShopPrompt);
         Screenshot(window, "16-store-owned");
-        page.ShowGameCommand.Execute(null);
+        launcher.ShowGameCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
         Assert.True(window.FindControl<Button>("PrimaryButton")!.IsEffectivelyVisible);
         Assert.False(window.FindControl<Border>("ShopPrompt")!.IsVisible);
@@ -321,8 +331,8 @@ public class StoreTests
         // Signed out, the page has nothing to buy.
         launcher.SignOutCommand.Execute(null);
         await WaitForAsync(() => !launcher.SelectedGame.HasStoreItems);
-        Assert.False(page.IsShopOpen);
-        Assert.False(window.FindControl<StackPanel>("PageTabs")!.IsVisible);
+        Assert.False(launcher.Shop.IsOpen);
+        Assert.False(window.FindControl<Button>("ShopButton")!.IsVisible);
         Assert.True(window.FindControl<Button>("PrimaryButton")!.IsEffectivelyVisible);
         window.Close();
     }
@@ -509,7 +519,7 @@ public class StoreTests
         Assert.Equal(("Needs The Thursday Wolf of Gruvbo and The Second Night", false), (Item("vaesen-third").LockText, Item("vaesen-third").BuyCommand.CanExecute(null)));
         Assert.Equal((true, "Needs The Second Night to play"), (Item("vaesen-gift").IsOwned, Item("vaesen-gift").LockText));
         Dispatcher.UIThread.RunJobs();
-        window.FindControl<ScrollViewer>("ShopPage")!.ScrollToEnd();
+        window.FindControl<ScrollViewer>("ShopScroll")!.ScrollToEnd();
         Screenshot(window, "23-follow-ups");
         window.Close();
     }
@@ -568,27 +578,27 @@ public class StoreTests
         launcher.FormPassword = FakeSignInService.ElsaPassword;
         launcher.SubmitAccountFormCommand.Execute(null);
         var page = launcher.SelectedGame;
-        await WaitForAsync(() => launcher.IsSignedIn && page.IsShopAvailable);
+        await WaitForAsync(() => launcher.IsSignedIn && launcher.Shop.IsAvailable);
 
-        // The Shop side is there, with the reason instead of products.
-        Assert.True(window.FindControl<StackPanel>("PageTabs")!.IsVisible);
+        // The shop is there, with the reason instead of products.
+        Assert.True(window.FindControl<Button>("ShopButton")!.IsVisible);
         Assert.False(page.HasStoreItems);
-        page.ShowShopCommand.Execute(null);
+        launcher.Shop.OpenCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
         Assert.True(window.FindControl<Border>("ShopNotice")!.IsEffectivelyVisible);
-        Assert.Equal("The shop cannot be reached right now.", page.ShopNotice);
+        Assert.Equal("The shop cannot be reached right now.", launcher.Shop.Notice);
         Screenshot(window, "18-shop-unreachable");
 
         store.Failure = null;
-        page.RetryShopCommand.Execute(null);
+        launcher.Shop.RetryCommand.Execute(null);
         await WaitForAsync(() => page.HasStoreItems);
-        Assert.Equal("", page.ShopNotice);
+        Assert.Equal("", launcher.Shop.Notice);
         Assert.False(window.FindControl<Border>("ShopNotice")!.IsVisible);
-        Assert.True(page.IsShopOpen);
+        Assert.True(launcher.Shop.IsOpen);
 
         // Signed out there is no shop to reach.
         launcher.SignOutCommand.Execute(null);
-        await WaitForAsync(() => !page.IsShopAvailable);
+        await WaitForAsync(() => !launcher.Shop.IsAvailable);
         window.Close();
     }
 
@@ -613,8 +623,40 @@ public class StoreTests
             new GameDefinition { Id = "valhalla", Name = "Valhalla", Tagline = "Earn your place in Odin's hall", SortOrder = 2, ComingSoon = true });
         using var __ = service;
 
-        // Vaesen's own shop: its mysteries have pictures. A product without one keeps its letter.
+        // The whole shop: what can be bought first, whatever the order in the list. Each game under its own name.
+        launcher.Shop.OpenCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal([("Vaesen", true), ("Valhalla", true)], launcher.Shop.Sections.Select(section => (section.Game.Name, section.HasHeading)));
+        Assert.Equal([("All", true), ("Vaesen", false), ("Valhalla", false)], launcher.Shop.Filters.Select(filter => (filter.Name, filter.IsSelected)));
+        Assert.True(window.FindControl<ItemsControl>("ShopFilters")!.IsVisible);
+        Assert.Equal(2, Shelves(window, "shopGames").Count);
+        Screenshot(window, "43-shop-for-all-games");
+        launcher.Shop.Filters[2].ChooseCommand.Execute(null);
+        Assert.Equal([("Valhalla", false)], launcher.Shop.Sections.Select(section => (section.Game.Name, section.HasHeading)));
+        Assert.Equal([false, false, true], launcher.Shop.Filters.Select(filter => filter.IsSelected));
+        Assert.False(launcher.Shop.HasItemsForSale);
+
+        // The store is read again: the choice stays. From the bar it is everything again.
+        await launcher.LoadStoreAsync();
+        Assert.Equal("Valhalla", Assert.Single(launcher.Shop.Sections).Game.Name);
+        launcher.Shop.OpenCommand.Execute(null);
+        Assert.Equal(2, launcher.Shop.Sections.Count);
+
+        // A game in the list leads out of the shop, also the one that was selected all along.
+        var row = window.FindControl<ListBox>("GameList")!.ContainerFromIndex(0)!;
+        var at = row.TranslatePoint(new Point(60, 20), window)!.Value;
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((false, "Vaesen"), (launcher.Shop.IsOpen, launcher.SelectedGame.Name));
+        launcher.Shop.OpenCommand.Execute(null);
+        launcher.SelectedGame = launcher.Games[1];
+        Assert.False(launcher.Shop.IsOpen);
+        launcher.SelectedGame = launcher.Games[0];
+
+        // From Vaesen's page the shop opens at Vaesen: its mysteries have pictures. A product without one keeps its letter.
         launcher.SelectedGame.ShowShopCommand.Execute(null);
+        Assert.Equal("Vaesen", Assert.Single(launcher.Shop.Sections).Game.Name);
         Assert.Equal("MYSTERIES", launcher.SelectedGame.ShopAddOnsTitle);
         Assert.All(launcher.SelectedGame.ShopAddOns, item => Assert.NotNull(item.Picture));
         Assert.Null(ProductPicture.For("no-such-product"));
