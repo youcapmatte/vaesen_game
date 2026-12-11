@@ -19,7 +19,7 @@ function Frame({ children }: { children: React.ReactNode }) {
         <Stack align="center" gap="md" ta="center">
           <Text className="nx-kicker">Norse Games</Text>
           <SightMark size={30} />
-          <Title order={1} fz={{ base: 40, sm: 54 }} lh={1}>Vaesen</Title>
+          <Title order={1} fz={{ base: 40, sm: 54 }} lh={1}>Norse Launcher</Title>
           <Divider width={260} />
           {children}
         </Stack>
@@ -44,7 +44,7 @@ export function DownloadPage({ version, published, downloads, visitorOs, userNam
   return (
     <Frame>
       <Text className="nx-flourish" fz="lg" c="var(--nx-parchment-2)" maw={480}>
-        Download the launcher. It installs the game, keeps it up to date and starts it.
+        Download the launcher. It installs your games, keeps them up to date and starts them.
       </Text>
       <Text fz="sm" c="var(--nx-sepia)" data-testid="launcher-version">
         Launcher version <b>{version}</b>{publishedOn ? `, published ${publishedOn}` : ""}
@@ -89,7 +89,7 @@ export function DownloadPage({ version, published, downloads, visitorOs, userNam
       {hasUnixFile && (
         <Text fz="xs" c="var(--nx-sepia)" maw={520}>
           On macOS and Linux the download is one file. Make it runnable before the first start:{" "}
-          <Code>chmod +x VaesenLauncher-{version}-*</Code>
+          <Code>chmod +x NorseLauncher-{version}-*</Code>
         </Text>
       )}
       {userName && <Text fz="xs" c="var(--nx-sepia)">Signed in as {userName}</Text>}

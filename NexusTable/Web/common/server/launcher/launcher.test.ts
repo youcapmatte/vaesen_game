@@ -19,10 +19,10 @@ const manifest = (files: unknown[], version: unknown = "0.1.0") => JSON.stringif
 const release: LauncherRelease = {
   version: "0.1.0",
   files: [
-    { runtime: "win-x64", key: "launcher/0.1.0/win-x64/VaesenLauncher.exe", size: 49_000_000, sha256: SHA },
-    { runtime: "osx-arm64", key: "launcher/0.1.0/osx-arm64/VaesenLauncher", size: 47_000_000 },
-    { runtime: "osx-x64", key: "launcher/0.1.0/osx-x64/VaesenLauncher", size: 47_500_000 },
-    { runtime: "linux-x64", key: "launcher/0.1.0/linux-x64/VaesenLauncher", size: 48_000_000 },
+    { runtime: "win-x64", key: "launcher/0.1.0/win-x64/NorseGamesLauncher.exe", size: 49_000_000, sha256: SHA },
+    { runtime: "osx-arm64", key: "launcher/0.1.0/osx-arm64/NorseGamesLauncher", size: 47_000_000 },
+    { runtime: "osx-x64", key: "launcher/0.1.0/osx-x64/NorseGamesLauncher", size: 47_500_000 },
+    { runtime: "linux-x64", key: "launcher/0.1.0/linux-x64/NorseGamesLauncher", size: 48_000_000 },
   ],
 };
 
@@ -36,11 +36,11 @@ const AGENTS = {
 
 describe("parseRelease", () => {
   it("reads the version and the files", () => {
-    const parsed = parseRelease(manifest([{ runtime: "win-x64", key: "launcher/0.1.0/win-x64/VaesenLauncher.exe", size: 12, sha256: SHA.toUpperCase() }]), "launcher");
+    const parsed = parseRelease(manifest([{ runtime: "win-x64", key: "launcher/0.1.0/win-x64/NorseGamesLauncher.exe", size: 12, sha256: SHA.toUpperCase() }]), "launcher");
     expect(parsed).toEqual({
       version: "0.1.0",
       published: "2026-12-05T12:00:00Z",
-      files: [{ runtime: "win-x64", key: "launcher/0.1.0/win-x64/VaesenLauncher.exe", size: 12, sha256: SHA }],
+      files: [{ runtime: "win-x64", key: "launcher/0.1.0/win-x64/NorseGamesLauncher.exe", size: 12, sha256: SHA }],
     });
   });
 
@@ -50,10 +50,10 @@ describe("parseRelease", () => {
 
   it.each([
     ["a game build object", "objects/ab/abcdef"],
-    ["another version's file", "launcher/0.0.9/win-x64/VaesenLauncher.exe"],
-    ["another runtime's folder", "launcher/0.1.0/linux-x64/VaesenLauncher"],
+    ["another version's file", "launcher/0.0.9/win-x64/NorseGamesLauncher.exe"],
+    ["another runtime's folder", "launcher/0.1.0/linux-x64/NorseGamesLauncher"],
     ["a path that climbs out", "launcher/0.1.0/win-x64/../../../live/Win64/manifest.json"],
-    ["a nested path", "launcher/0.1.0/win-x64/extra/VaesenLauncher.exe"],
+    ["a nested path", "launcher/0.1.0/win-x64/extra/NorseGamesLauncher.exe"],
     ["the folder itself", "launcher/0.1.0/win-x64/"],
   ])("drops a file whose key is %s", (_what, key) => {
     expect(parseRelease(manifest([{ runtime: "win-x64", key, size: 1 }]), "launcher").files).toEqual([]);
@@ -61,12 +61,12 @@ describe("parseRelease", () => {
 
   it("drops unknown runtimes and keeps the first file of a runtime", () => {
     const parsed = parseRelease(manifest([
-      { runtime: "win-arm64", key: "launcher/0.1.0/win-arm64/VaesenLauncher.exe", size: 1 },
-      { runtime: "linux-x64", key: "launcher/0.1.0/linux-x64/VaesenLauncher", size: 1 },
+      { runtime: "win-arm64", key: "launcher/0.1.0/win-arm64/NorseGamesLauncher.exe", size: 1 },
+      { runtime: "linux-x64", key: "launcher/0.1.0/linux-x64/NorseGamesLauncher", size: 1 },
       { runtime: "linux-x64", key: "launcher/0.1.0/linux-x64/Other", size: 2 },
       null,
     ]), "/launcher/");
-    expect(parsed.files.map((f) => f.key)).toEqual(["launcher/0.1.0/linux-x64/VaesenLauncher"]);
+    expect(parsed.files.map((f) => f.key)).toEqual(["launcher/0.1.0/linux-x64/NorseGamesLauncher"]);
   });
 
   it.each([[null], [""], ["../live"], ["0.1.0/win-x64"], ["1..2"], [7]])("refuses the version %p", (version) => {
@@ -111,7 +111,7 @@ describe("the visitor's platform", () => {
     const { downloads, os } = listDownloads(partial, { userAgent: AGENTS.mac });
     expect(os).toBe("macos");
     expect(downloads.map((d) => d.runtime)).toEqual(["osx-arm64", "win-x64", "linux-x64"]);
-    expect(downloads[1]).toMatchObject({ label: "Windows", fileName: "VaesenLauncher-0.1.0-win-x64.exe", size: 49_000_000, sha256: SHA });
+    expect(downloads[1]).toMatchObject({ label: "Windows", fileName: "NorseLauncher-0.1.0-win-x64.exe", size: 49_000_000, sha256: SHA });
   });
 });
 
@@ -120,13 +120,13 @@ describe("createDownloadLink", () => {
     const sign = jest.fn<ReturnType<SignGet>, Parameters<SignGet>>().mockResolvedValue("https://signed.example/x");
     await expect(createDownloadLink(release, "win-x64", sign)).resolves.toBe("https://signed.example/x");
     expect(sign).toHaveBeenCalledWith({
-      key: "launcher/0.1.0/win-x64/VaesenLauncher.exe",
+      key: "launcher/0.1.0/win-x64/NorseGamesLauncher.exe",
       expiresIn: LINK_LIFETIME_SECONDS,
-      contentDisposition: 'attachment; filename="VaesenLauncher-0.1.0-win-x64.exe"',
+      contentDisposition: 'attachment; filename="NorseLauncher-0.1.0-win-x64.exe"',
     });
   });
 
-  it.each([["win-arm64"], [""], ["../win-x64"], ["launcher/0.1.0/win-x64/VaesenLauncher.exe"], ["__proto__"]])(
+  it.each([["win-arm64"], [""], ["../win-x64"], ["launcher/0.1.0/win-x64/NorseGamesLauncher.exe"], ["__proto__"]])(
     "signs nothing for the runtime %p",
     async (runtime) => {
       const sign = jest.fn();
@@ -142,8 +142,8 @@ describe("createDownloadLink", () => {
   });
 
   it("names macOS and Linux files without an extension", () => {
-    expect(downloadFileName("0.1.0", "osx-arm64")).toBe("VaesenLauncher-0.1.0-osx-arm64");
-    expect(downloadFileName("0.1.0", "linux-x64")).toBe("VaesenLauncher-0.1.0-linux-x64");
+    expect(downloadFileName("0.1.0", "osx-arm64")).toBe("NorseLauncher-0.1.0-osx-arm64");
+    expect(downloadFileName("0.1.0", "linux-x64")).toBe("NorseLauncher-0.1.0-linux-x64");
   });
 });
 
@@ -159,12 +159,12 @@ describe("the S3 link", () => {
     const url = new URL(link!);
 
     expect(url.origin).toBe("https://vaesen-game-builds.s3.eu-central-1.amazonaws.com");
-    expect(url.pathname).toBe("/launcher/0.1.0/osx-arm64/VaesenLauncher");
+    expect(url.pathname).toBe("/launcher/0.1.0/osx-arm64/NorseGamesLauncher");
     expect(url.searchParams.get("X-Amz-Expires")).toBe("300");
     expect(url.searchParams.get("X-Amz-Algorithm")).toBe("AWS4-HMAC-SHA256");
     expect(url.searchParams.get("X-Amz-Credential")).toMatch(/^AKIAEXAMPLEEXAMPLE00\/\d{8}\/eu-central-1\/s3\/aws4_request$/);
     expect(url.searchParams.get("X-Amz-Signature")).toMatch(/^[0-9a-f]{64}$/);
-    expect(url.searchParams.get("response-content-disposition")).toBe('attachment; filename="VaesenLauncher-0.1.0-osx-arm64"');
+    expect(url.searchParams.get("response-content-disposition")).toBe('attachment; filename="NorseLauncher-0.1.0-osx-arm64"');
   });
 
   it("signs each object separately", async () => {

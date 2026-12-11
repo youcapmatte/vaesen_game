@@ -61,7 +61,7 @@ Run everything from PowerShell in this folder (`NexusTable/Infra`).
 
 ## The game's download site
 
-https://nexus-game.norse.games hands the Vaesen launcher to signed-in players. It is not a service of its own: it is the web app's `/download` page, and on that host name the web app shows nothing else. Sign-in is the same Auth0 application and Discord connection as the table.
+https://nexus-game.norse.games hands the Norse Launcher to signed-in players. It is not a service of its own: it is the web app's `/download` page, and on that host name the web app shows nothing else. Sign-in is the same Auth0 application and Discord connection as the table.
 
 | Piece | Where |
 |---|---|

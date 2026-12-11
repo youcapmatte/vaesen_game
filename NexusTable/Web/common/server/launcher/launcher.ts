@@ -143,9 +143,9 @@ export function orderRuntimes(hints: VisitorHints): { runtimes: Runtime[]; os?: 
   return { runtimes: [...RUNTIMES].sort((a, b) => rank(a) - rank(b)), os };
 }
 
-/** VaesenLauncher-0.1.0-win-x64.exe: the version and platform are in the name, so two downloads don't get mixed up. */
+/** NorseLauncher-0.1.0-win-x64.exe: the version and platform are in the name, so two downloads don't get mixed up. */
 export function downloadFileName(version: string, runtime: Runtime): string {
-  return `VaesenLauncher-${version}-${runtime}${PLATFORMS[runtime].extension}`;
+  return `NorseLauncher-${version}-${runtime}${PLATFORMS[runtime].extension}`;
 }
 
 /** The download page's rows: the release's files, the visitor's platform first. Runtimes without a file are left out. */

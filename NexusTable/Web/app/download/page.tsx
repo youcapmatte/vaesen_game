@@ -7,8 +7,8 @@ import { type LauncherRelease, listDownloads } from "@/common/server/launcher/la
 import { DownloadPage, DownloadsUnavailable } from "@/modules/download/DownloadPage";
 
 export const metadata: Metadata = {
-  title: "Vaesen: download the game",
-  description: "The Vaesen launcher for Windows, macOS and Linux.",
+  title: "Norse Launcher: download",
+  description: "The Norse Launcher for Windows, macOS and Linux.",
 };
 
 /** The launcher downloads (the front page of nexus-game.norse.games). Signed-out visitors go to the Discord sign-in and come back. */

@@ -18,14 +18,14 @@
 
 .EXAMPLE
     ..\..\Launcher\Publish.ps1; .\publish-launcher.ps1
-    Builds the launcher and uploads it under the version in Launcher\Vaesen.Launcher\Vaesen.Launcher.csproj.
+    Builds the launcher and uploads it under the version in Launcher\NorseGames.Launcher\NorseGames.Launcher.csproj.
 
 .EXAMPLE
     .\publish-launcher.ps1 -Version 0.1.0 -Promote
     Offers 0.1.0 again, from the files already in the bucket.
 #>
 param(
-    # Default: <Version> in Launcher\Vaesen.Launcher\Vaesen.Launcher.csproj.
+    # Default: <Version> in Launcher\NorseGames.Launcher\NorseGames.Launcher.csproj.
     [string]$Version,
     # Default: Launcher\publish in this repository.
     [string]$PublishDir,
@@ -51,7 +51,7 @@ function Invoke-Aws([string]$What, [string[]]$Arguments) {
 }
 
 if (-not $Version) {
-    $project = Join-Path $RepositoryRoot "Launcher\Vaesen.Launcher\Vaesen.Launcher.csproj"
+    $project = Join-Path $RepositoryRoot "Launcher\NorseGames.Launcher\NorseGames.Launcher.csproj"
     if (-not (Test-Path $project)) { throw "Pass -Version: there is no $project to read it from." }
     $Version = ([xml](Get-Content $project -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
     if (-not $Version) { throw "Pass -Version: $project has no <Version>." }

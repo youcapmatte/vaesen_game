@@ -184,7 +184,7 @@ The API image's context is the repository root because it references `VaesenAPI/
 
 [Infra/](Infra/README.md) is an AWS CDK app (C#) that runs everything at https://nexus.norse.games: DynamoDB, the three images on ECS Fargate behind one HTTPS load balancer, and the DNS. Deploy with `Infra/deploy.ps1`; the README there walks through the first deploy.
 
-The same web app also serves the game's download page (`/download`) at https://nexus-game.norse.games: the Vaesen launcher per platform, for signed-in players, through five-minute signed links. See [Infra/README.md](Infra/README.md#the-games-download-site). Locally it is http://localhost:3030/download, and needs the `AUTH0_*` values and a signed-in AWS profile (`.env.example`).
+The same web app also serves the game's download page (`/download`) at https://nexus-game.norse.games: the Norse Launcher per platform, for signed-in players, through five-minute signed links. See [Infra/README.md](Infra/README.md#the-games-download-site). Locally it is http://localhost:3030/download, and needs the `AUTH0_*` values and a signed-in AWS profile (`.env.example`).
 
 ## Next milestones (from DESIGN.md)
 
