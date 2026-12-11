@@ -85,12 +85,24 @@ public partial class FriendsViewModel : ObservableObject
     public Task<bool> SaveUsersCanAddAsync(bool value) => ChangeAsync(ct => client.SetUsersCanAddAsync(value, ct));
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StatusText), nameof(IsOnline), nameof(IsAway))]
+    [NotifyPropertyChangedFor(nameof(IsOnline), nameof(IsAway), nameof(IsBusy))]
     private FriendStatus _status;
 
-    public string StatusText => Status.ToString();
-    public bool IsOnline => Status == FriendStatus.Online;
+    /// <summary>What the player has chosen to look like.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsOnline), nameof(IsBusy))]
+    private StatusChoice _choice;
+
+    /// <summary>What friends read under the player's name: the launcher writes it ("Hanging around", "Playing Vaesen").</summary>
+    [ObservableProperty] private string _statusText = "Offline";
+
+    public bool IsOnline => Status == FriendStatus.Online && !IsBusy;
     public bool IsAway => Status == FriendStatus.Away;
+    /// <summary>Not to be disturbed: nothing pops up and nothing makes a sound.</summary>
+    public bool IsBusy => Status != FriendStatus.Offline && Choice == StatusChoice.Busy;
+
+    [RelayCommand]
+    private Task ChooseStatusAsync(StatusChoice choice) => ChangeAsync(ct => client.SetStatusAsync(choice, ct));
 
     public ObservableCollection<FriendViewModel> Friends { get; } = [];
     public ObservableCollection<FriendPersonViewModel> Incoming { get; } = [];
@@ -165,6 +177,8 @@ public partial class FriendsViewModel : ObservableObject
         AddName = Message = ConnectionText = OnlineText = NorseId = "";
         FriendsTitle = "FRIENDS";
         Status = FriendStatus.Offline;
+        Choice = StatusChoice.Online;
+        StatusText = "Offline";
         UsersCanAdd = true;
         Badge = 0;
         Friends.Clear();
@@ -247,6 +261,8 @@ public partial class FriendsViewModel : ObservableObject
         NorseId = list.NorseId;
         UsersCanAdd = list.UsersCanAdd;
         Status = list.Status;
+        Choice = list.Choice;
+        StatusText = Choice == StatusChoice.Invisible ? "Appearing offline" : FriendViewModel.Describe(Status, IsBusy, playing(), null, gameName);
 
         // Rows are only made anew when they say something else, so a menu that is open on one stays open.
         Update(Friends, list.Friends.Select(friend => new FriendViewModel(friend, gameName, OpenChatAsync, RemoveAsync, BlockAsync)).ToList());
@@ -310,6 +326,9 @@ public partial class FriendsViewModel : ObservableObject
     {
         if (news.Count == 0)
             return;
+        // The bell still counts them.
+        if (IsBusy)
+            return;
         play(LauncherSound.Notification);
         if (Notifications.IsOpen && IsWindowActive)
             return;
@@ -325,7 +344,7 @@ public partial class FriendsViewModel : ObservableObject
 
     private void TellOfMessages(FriendsList before, FriendsList now)
     {
-        if (now.Friends.FirstOrDefault(friend => friend.Unread > (before.Friends.FirstOrDefault(b => b.AccountId == friend.AccountId)?.Unread ?? 0)) is not { } writer)
+        if (IsBusy || now.Friends.FirstOrDefault(friend => friend.Unread > (before.Friends.FirstOrDefault(b => b.AccountId == friend.AccountId)?.Unread ?? 0)) is not { } writer)
             return;
         // Also in the conversation the player has open: they may be looking elsewhere.
         play(LauncherSound.Message);
@@ -454,24 +473,26 @@ public sealed partial class FriendViewModel(
     public string NorseId => friend.NorseId;
     public string Initial => friend.NorseId.Length > 0 ? friend.NorseId[..1].ToUpperInvariant() : "?";
     public FriendStatus Status => friend.Status;
-    public bool IsOnline => Status == FriendStatus.Online;
+    public bool IsOnline => Status == FriendStatus.Online && !IsBusy;
     public bool IsAway => Status == FriendStatus.Away;
+    public bool IsBusy => friend.Busy && Status != FriendStatus.Offline;
     public bool IsHere => Status != FriendStatus.Offline;
     public int Unread => friend.Unread;
     public bool HasUnread => Unread > 0;
     public string UnreadText => Unread > 99 ? "99+" : Unread.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>"Online", "Playing Vaesen", "Away", "Away, in Vaesen", "Last online 2 hours ago".</summary>
-    public string StatusText { get; } = Describe(friend, gameName);
+    /// <summary>"Hanging around", "Playing Vaesen", "Away", "Away, in Vaesen", "Do not disturb", "Last online 2 hours ago".</summary>
+    public string StatusText { get; } = Describe(friend.Status, friend.Busy, friend.Playing, friend.SeenAt, gameName);
 
-    private static string Describe(Friend friend, Func<string, string?> gameName)
+    internal static string Describe(FriendStatus status, bool busy, string? playing, DateTimeOffset? seenAt, Func<string, string?> gameName)
     {
-        var game = friend.Playing is { } id ? gameName(id) ?? "a game" : null;
-        return friend.Status switch
+        var game = playing is { } id ? gameName(id) ?? "a game" : null;
+        return status switch
         {
-            FriendStatus.Online => game is null ? "Online" : "Playing " + game,
+            not FriendStatus.Offline when busy => game is null ? "Do not disturb" : "Do not disturb, in " + game,
+            FriendStatus.Online => game is null ? "Hanging around" : "Playing " + game,
             FriendStatus.Away => game is null ? "Away" : "Away, in " + game,
-            _ => friend.SeenAt is { } seen ? "Last online " + Ago(DateTimeOffset.UtcNow - seen) : "Offline",
+            _ => seenAt is { } seen ? "Last online " + Ago(DateTimeOffset.UtcNow - seen) : "Offline",
         };
     }
 
@@ -492,7 +513,7 @@ public sealed partial class FriendViewModel(
     [RelayCommand]
     private Task BlockAsync() => block(AccountId);
 
-    private (string, string, FriendStatus, string, int) Shown => (AccountId, NorseId, Status, StatusText, Unread);
+    private (string, string, FriendStatus, bool, string, int) Shown => (AccountId, NorseId, Status, IsBusy, StatusText, Unread);
 
     public bool Equals(FriendViewModel? other) => other is not null && Shown == other.Shown;
     public override bool Equals(object? obj) => Equals(obj as FriendViewModel);

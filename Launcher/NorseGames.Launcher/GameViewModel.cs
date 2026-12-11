@@ -96,19 +96,13 @@ public partial class GameViewModel(
     public void ShowStore(IEnumerable<StoreItemViewModel> items)
     {
         StoreItems.Clear();
-        ShopGames.Clear();
-        ShopSubscriptions.Clear();
-        ShopAddOns.Clear();
         foreach (var item in items)
-        {
             StoreItems.Add(item);
-            (item.IsGame ? ShopGames : item.IsSubscription ? ShopSubscriptions : ShopAddOns).Add(item);
-        }
+        ArrangeShelves(_ => true);
         var subscription = ShopSubscriptions.FirstOrDefault();
         IsSubscriptionActive = subscription is { IsSubscriptionActive: true };
         SubscriptionText = IsSubscriptionActive ? "Active" : subscription is { IsPaymentNeeded: true } ? "Payment needed" : "";
         HasStoreItems = StoreItems.Count > 0;
-        HasShopAddOns = ShopAddOns.Count > 0;
         ShopAddOnsTitle = ShopAddOns.FirstOrDefault()?.Product.Kind is not { Length: > 0 } kind ? ""
             : (kind.EndsWith('y') ? kind[..^1] + "ies" : kind + "s").ToUpperInvariant();
         HasStoreItemsForSale = StoreItems.Any(item => !item.IsComingSoon);
@@ -120,6 +114,17 @@ public partial class GameViewModel(
             : toAdd > 1 ? toAdd + " more mysteries to play."
             : "";
     }
+
+    /// <summary>Leaves only some products on the shelves: what the player searches the shop for.</summary>
+    internal void ArrangeShelves(Func<StoreItemViewModel, bool> shown)
+    {
+        var items = StoreItems.Where(shown).ToList();
+        FriendsViewModel.Update(ShopGames, items.Where(item => item.IsGame).ToList());
+        FriendsViewModel.Update(ShopSubscriptions, items.Where(item => item.IsSubscription).ToList());
+        FriendsViewModel.Update(ShopAddOns, items.Where(item => item is { IsGame: false, IsSubscription: false }).ToList());
+        HasShopAddOns = ShopAddOns.Count > 0;
+    }
+
     public string Name => game.Name;
     /// <summary>The name as the page's headline sets it.</summary>
     public string Title { get; } = game.Name.ToUpperInvariant();

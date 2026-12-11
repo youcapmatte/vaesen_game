@@ -1,10 +1,12 @@
 using System.Net;
 using System.Text;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using NorseGames.Launcher.Core;
 
 namespace NorseGames.Launcher.Tests;
@@ -32,6 +34,23 @@ public sealed class FakeFriends
 
         public FriendsException? Failure { get; set; }
         public int UnreadNotifications => _inbox.Count(n => !n.Read);
+
+        private StatusChoice _choice;
+        private TimeSpan _idle;
+
+        private void Appear() => _status = _choice switch
+        {
+            StatusChoice.Invisible => FriendStatus.Offline,
+            StatusChoice.Away => FriendStatus.Away,
+            StatusChoice.Busy => FriendStatus.Online,
+            _ => _idle >= AwayAfter ? FriendStatus.Away : FriendStatus.Online,
+        };
+
+        public Task<FriendsList> SetStatusAsync(StatusChoice choice, CancellationToken ct = default) => Do(() =>
+        {
+            _choice = choice;
+            Appear();
+        });
 
         private void Tell(string kind, string about, bool say = true)
         {
@@ -61,7 +80,8 @@ public sealed class FakeFriends
             Syncs++;
             _playing = playing;
             _seen = DateTimeOffset.UtcNow;
-            _status = idle >= AwayAfter ? FriendStatus.Away : FriendStatus.Online;
+            _idle = idle;
+            Appear();
         });
 
         public Task LeaveAsync(CancellationToken ct = default) => Do(() => _status = FriendStatus.Offline);
@@ -152,8 +172,9 @@ public sealed class FakeFriends
                 static List<FriendPerson> People(IEnumerable<string> names) => names.Select(n => new FriendPerson(n, n)).ToList();
                 return Task.FromResult(new FriendsList(name, _status,
                     _friends.Select(n => all._people[n]).OrderByDescending(p => p._status)
-                        .Select(p => new Friend(p.Name, p.Name, p._status, p._status == FriendStatus.Offline ? null : p._playing, p._seen, Unread(p.Name))).ToList(),
-                    People(_asked), People(_asking), People(_blocked), _inbox.ToList(), UsersCanAdd));
+                        .Select(p => new Friend(p.Name, p.Name, p._status, p._status == FriendStatus.Offline ? null : p._playing, p._seen, Unread(p.Name),
+                            p._choice == StatusChoice.Busy)).ToList(),
+                    People(_asked), People(_asking), People(_blocked), _inbox.ToList(), UsersCanAdd, _choice));
             }
         }
     }
@@ -317,7 +338,7 @@ public class FriendsTests
         Assert.True(nils.IsOpen && nils.IsListOpen && nils.HasIncoming);
         Screenshot(nilsWindow, "32-friend-request");
         await nils.Incoming.Single().AcceptCommand.ExecuteAsync(null);
-        Assert.Equal(("elsa", "Online", 0), (nils.Friends.Single().NorseId, nils.Friends.Single().StatusText, nils.Badge));
+        Assert.Equal(("elsa", "Hanging around", 0), (nils.Friends.Single().NorseId, nils.Friends.Single().StatusText, nils.Badge));
         await WaitForAsync(() => elsa.HasFriends && !elsa.HasOutgoing, "both have the other");
         Assert.Equal("nils accepted your friend request", elsa.Notifications.Notice);
 
@@ -385,7 +406,7 @@ public class FriendsTests
         await nilsApi.SyncAsync("a-game-not-in-the-list", TimeSpan.FromMinutes(11));
         var (window, launcher, elsa, idle) = await OpenAsync(game, service, elsaApi);
         Assert.Equal(("Away, in a game", true), (elsa.Friends.Single().StatusText, elsa.Friends.Single().IsAway));
-        Assert.Equal(("Online", "1 online"), (elsa.StatusText, elsa.OnlineText));
+        Assert.Equal(("Hanging around", "1 online"), (elsa.StatusText, elsa.OnlineText));
 
         idle.Time = TimeSpan.FromMinutes(9.9);
         await Task.Delay(200);
@@ -421,6 +442,94 @@ public class FriendsTests
         var (old, _) = Client(_ => (HttpStatusCode.OK,
             """{"success":true,"result":{"norseId":"elsa","status":"Online","friends":[],"incoming":[],"outgoing":[],"blocked":[]}}"""));
         Assert.True((await old.SyncAsync(null, TimeSpan.Zero)).UsersCanAdd);
+    }
+
+    [Fact]
+    public async Task The_API_is_told_the_status_the_player_chooses()
+    {
+        var (client, api) = Client(_ => (HttpStatusCode.OK, """
+            {"success":true,"result":{"norseId":"elsa","status":"Offline","choice":"Invisible","incoming":[],"outgoing":[],"blocked":[],
+              "friends":[{"accountId":"account-1","norseId":"nils","status":"Online","busy":true,"playing":null,"seenAt":null,"unread":0}]}}
+            """));
+        var list = await client.SetStatusAsync(StatusChoice.Invisible);
+        Assert.Equal((StatusChoice.Invisible, true), (list.Choice, list.Friends.Single().Busy));
+        Assert.Equal(("PUT", "https://api.test/api/friends/status", """{"status":"Invisible"}"""),
+            (api.Requests.Single().Method, api.Requests.Single().Url, api.Requests.Single().Body));
+    }
+
+    [AvaloniaFact]
+    public async Task A_player_chooses_a_status_and_is_left_alone_when_busy()
+    {
+        using var game = new TestGame();
+        using var service = new FakeSignInService();
+        var api = new FakeFriends();
+        var (elsaApi, nilsApi, toraApi) = (api.Person("elsa"), api.Person("nils"), api.Person("tora"));
+        foreach (var (friend, name) in new[] { (nilsApi, "nils"), (toraApi, "tora") })
+        {
+            await friend.RequestAsync("elsa");
+            await elsaApi.AcceptAsync(name);
+        }
+        await nilsApi.SyncAsync(game.Game.Id, TimeSpan.Zero);
+        await nilsApi.SetStatusAsync(StatusChoice.Busy);
+        await toraApi.SyncAsync(null, TimeSpan.Zero);
+        api.Person("ivar");
+        var olle = api.Person("olle");
+        await elsaApi.RequestAsync("ivar");
+        var heard = new List<LauncherSound>();
+        var (window, _, elsa, _) = await OpenAsync(game, service, elsaApi, heard.Add);
+        elsa.ToggleCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        var nils = elsa.Friends.Single(friend => friend.NorseId == "nils");
+        Assert.Equal((true, false, "Do not disturb, in " + game.Game.Name), (nils.IsBusy, nils.IsOnline, nils.StatusText));
+        Assert.Equal("Hanging around", window.FindControl<TextBlock>("OwnStatus")!.Text);
+
+        // Every choice in the menu does what it says, and the menu closes.
+        var button = window.FindControl<Button>("StatusButton")!;
+        async Task ChooseAsync(string name, string expected)
+        {
+            var menu = (Flyout)button.Flyout!;
+            menu.ShowAt(button);
+            Dispatcher.UIThread.RunJobs();
+            if (name == "ChooseBusy")
+                Screenshot(window, "45-status-menu");
+            var choice = ((StackPanel)menu.Content!).Children.OfType<Button>().Single(item => item.Name == name);
+            var at = choice.TranslatePoint(new Avalonia.Point(40, 15), TopLevel.GetTopLevel(choice)!)!.Value;
+            TopLevel.GetTopLevel(choice)!.MouseDown(at, MouseButton.Left);
+            TopLevel.GetTopLevel(choice)!.MouseUp(at, MouseButton.Left);
+            await WaitForAsync(() => elsa.StatusText == expected, expected);
+            Assert.False(menu.IsOpen);
+        }
+
+        await ChooseAsync("ChooseAway", "Away");
+        Assert.True(elsa.IsAway);
+        await ChooseAsync("ChooseInvisible", "Appearing offline");
+        Assert.False(elsa.IsAway || elsa.IsOnline || elsa.IsBusy);
+        Assert.Equal(FriendStatus.Offline, elsaApi.Status);
+        await ChooseAsync("ChooseBusy", "Do not disturb");
+        Screenshot(window, "46-status-busy");
+
+        // Counted, but neither heard nor shown.
+        heard.Clear();
+        elsa.Notifications.Notice = "";
+        await toraApi.SendAsync("elsa", "Are you there?");
+        await olle.RequestAsync("elsa");
+        await WaitForAsync(() => elsa.Badge == 2 && elsa.Notifications.HasUnread, "both are counted");
+        Assert.Empty(heard);
+        Assert.Equal("", elsa.Notifications.Notice);
+
+        // What came meanwhile is not told afterwards; what comes next is.
+        await ChooseAsync("ChooseOnline", "Hanging around");
+        await elsa.SyncAsync();
+        Assert.Empty(heard);
+        await toraApi.SendAsync("elsa", "Hello?");
+        await WaitForAsync(() => heard.Count == 1, "the message pops");
+
+        // A friend is written to with the button on their row.
+        var message = window.FindControl<ItemsControl>("FriendRows")!.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("message"));
+        Assert.True(message.IsEffectivelyVisible);
+        message.Command!.Execute(null);
+        await WaitForAsync(() => elsa.IsChatOpen, "the conversation opens");
+        window.Close();
     }
 
     [AvaloniaFact]

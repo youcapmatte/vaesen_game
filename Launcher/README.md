@@ -194,7 +194,8 @@ The bar at the top is the same everywhere: **Shop** on the left; friends, the be
 Signed in, **Shop** shows everything Norse Games sells (`ShopViewModel`, `Store.cs`, `StoreItemViewModel`, and each game's
 shelves in `GameViewModel`): a section per game, those with something to buy first and those that are only announced last,
 and **All / one game** to choose between once there is more than one. Products whose game is not in the catalog are not
-shown. A section shows the game as a wide card with its price and **Buy now**, and under it the
+shown. Under that choice is a search: every word must be in a product's name, description, kind or game,
+whatever the case or accents. It searches within the game that is chosen and is forgotten when the shop is opened anew. A section shows the game as a wide card with its price and **Buy now**, and under it the
 yearly subscription (**Subscribe**; once active, when it renews or ends and **Manage**, which opens Stripe's page for
 cancelling or changing card) and the mysteries as cards with a price and **Buy**. A mystery is locked until everything
 it needs is owned and says what that is ("Needs Vaesen", "Needs The Dance of Dreams"); what is owned says "In your
@@ -238,6 +239,11 @@ once; after a crash or a lost connection it takes 45 seconds.
 
 - Windows and macOS always know the idle time. Linux knows it under X11 and under GNOME on Wayland; on other Wayland
   desktops only the launcher's own window counts, and a running game counts as being there.
+- The player can also choose a status under their NorseID: **Online** (the automatic one above), **Away**, **Do not disturb**
+  (no sounds and no pop-ups; the bell and the badges still count) or **Appear offline**. The API keeps it until they choose again.
+- The line friends read is the launcher's: "Hanging around", "Playing Vaesen", "Away, in Vaesen" (`FriendViewModel.Describe`).
+- A friend is written to with the button on their row, a click on the row, or a right click. Only friends can write to each
+  other: a request has to be accepted first.
 - A game controller is not keyboard or mouse: someone who only uses one shows as away after ten minutes.
 
 ## May the account play

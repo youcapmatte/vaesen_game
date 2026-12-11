@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -22,6 +23,29 @@ public partial class ShopViewModel(Func<IReadOnlyList<GameViewModel>> games, Fun
     public ObservableCollection<ShopFilterViewModel> Filters { get; } = [];
 
     [ObservableProperty] private bool _hasFilters;
+
+    /// <summary>What the player searches for: every word of it must be in a product's name, description, kind or game.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSearch))]
+    [NotifyCanExecuteChangedFor(nameof(ClearSearchCommand))]
+    private string _search = "";
+
+    public bool HasSearch => Search.Length > 0;
+
+    /// <summary>There are products to search among.</summary>
+    [ObservableProperty] private bool _canSearch;
+
+    /// <summary>Why a search shows nothing, or empty.</summary>
+    [ObservableProperty] private string _noMatches = "";
+
+    partial void OnSearchChanged(string value)
+    {
+        Arrange();
+        Turned?.Invoke();
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSearch))]
+    private void ClearSearch() => Search = "";
 
     /// <summary>There is something to show, or a reason why there is not.</summary>
     [ObservableProperty] private bool _isAvailable;
@@ -50,9 +74,15 @@ public partial class ShopViewModel(Func<IReadOnlyList<GameViewModel>> games, Fun
     {
         if (!IsAvailable)
             return;
+        Search = "";
+        IsOpen = true;
+        Choose(gameId);
+    }
+
+    private void Choose(string? gameId)
+    {
         _only = gameId;
         Arrange();
-        IsOpen = true;
         Turned?.Invoke();
     }
 
@@ -65,7 +95,7 @@ public partial class ShopViewModel(Func<IReadOnlyList<GameViewModel>> games, Fun
         IsClosed = closed;
         Notice = "";
         Arrange();
-        IsAvailable = Sections.Count > 0;
+        IsAvailable = CanSearch;
         if (!IsAvailable)
             IsOpen = false;
     }
@@ -73,7 +103,7 @@ public partial class ShopViewModel(Func<IReadOnlyList<GameViewModel>> games, Fun
     /// <summary>The store could not be read: what was shown stays, and a shop with nothing in it says why.</summary>
     internal void ShowUnavailable(string notice)
     {
-        if (Sections.Count > 0)
+        if (CanSearch)
             return;
         Notice = notice;
         IsAvailable = true;
@@ -91,17 +121,30 @@ public partial class ShopViewModel(Func<IReadOnlyList<GameViewModel>> games, Fun
         {
             Filters.Clear();
             foreach (var (id, name) in choices)
-                Filters.Add(new ShopFilterViewModel(id, name, OpenAt));
+                Filters.Add(new ShopFilterViewModel(id, name, Choose));
         }
         foreach (var filter in Filters)
             filter.IsSelected = filter.Id == _only;
         HasFilters = Filters.Count > 0;
 
+        CanSearch = sold.Count > 0;
+        var words = Search.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        foreach (var game in sold)
+            game.ArrangeShelves(item => words.All(word => IsIn(word, item.Name) || IsIn(word, item.Description) || IsIn(word, item.KindText) || IsIn(word, game.Name)));
+
         // The heading is for telling games apart.
-        var shown = sold.Where(game => _only is null || game.Game.Id == _only).ToList();
-        FriendsViewModel.Update(Sections, shown.Select(game => new ShopSectionViewModel(game, shown.Count > 1)).ToList());
+        var wanted = sold.Where(game => _only is null || game.Game.Id == _only).ToList();
+        var shown = wanted.Where(game => game.ShopGames.Count + game.ShopSubscriptions.Count + game.ShopAddOns.Count > 0).ToList();
+        FriendsViewModel.Update(Sections, shown.Select(game => new ShopSectionViewModel(game, wanted.Count > 1)).ToList());
         HasItemsForSale = shown.Any(game => game.HasStoreItemsForSale);
+        NoMatches = words.Length > 0 && shown.Count == 0
+            ? $"Nothing {(_only is null || wanted.Count == 0 ? "in the shop" : "for " + wanted[0].Name)} matches \u201c{Search.Trim()}\u201d."
+            : "";
     }
+
+    /// <summary>Whatever the case, and with or without accents: "nacken" finds "Näcken".</summary>
+    private static bool IsIn(string word, string text) =>
+        CultureInfo.InvariantCulture.CompareInfo.IndexOf(text, word, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
 }
 
 /// <summary>One game's part of the shop.</summary>

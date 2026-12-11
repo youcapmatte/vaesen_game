@@ -14,13 +14,26 @@ public enum FriendStatus
     Online,
 }
 
+/// <summary>How the player wants to look to their friends. Kept by the API until they choose something else.</summary>
+public enum StatusChoice
+{
+    /// <summary>Online, and away by itself when the computer is untouched.</summary>
+    Online,
+    Away,
+    /// <summary>Does not want to be disturbed.</summary>
+    Busy,
+    /// <summary>Offline to everyone else.</summary>
+    Invisible,
+}
+
 /// <summary>Someone who has asked, been asked or been blocked.</summary>
 public sealed record FriendPerson(string AccountId, string NorseId);
 
 /// <param name="Playing">The id of the game they are playing, or null.</param>
 /// <param name="SeenAt">When they were last online, or null when never.</param>
 /// <param name="Unread">Messages from them the player has not read.</param>
-public sealed record Friend(string AccountId, string NorseId, FriendStatus Status, string? Playing, DateTimeOffset? SeenAt, int Unread);
+/// <param name="Busy">Online, but does not want to be disturbed.</param>
+public sealed record Friend(string AccountId, string NorseId, FriendStatus Status, string? Playing, DateTimeOffset? SeenAt, int Unread, bool Busy = false);
 
 /// <summary>Something that happened to the player. Kept by the API until they clear it.</summary>
 /// <param name="Kind">One of the names here; an API newer than the launcher may have others.</param>
@@ -38,10 +51,12 @@ public sealed record FriendNotification(string Id, string Kind, string AccountId
 /// <param name="Outgoing">Whose answer the player waits for.</param>
 /// <param name="Notifications">What happened to the player, the latest first.</param>
 /// <param name="UsersCanAdd">Others may ask the player to be friends.</param>
+/// <param name="Choice">What the player has chosen to look like.</param>
 public sealed record FriendsList(
     string NorseId, FriendStatus Status, IReadOnlyList<Friend> Friends,
     IReadOnlyList<FriendPerson> Incoming, IReadOnlyList<FriendPerson> Outgoing, IReadOnlyList<FriendPerson> Blocked,
-    IReadOnlyList<FriendNotification>? Notifications = null, bool UsersCanAdd = true);
+    IReadOnlyList<FriendNotification>? Notifications = null, bool UsersCanAdd = true,
+    StatusChoice Choice = StatusChoice.Online);
 
 public sealed record FriendMessage(string Id, bool Mine, string Text, DateTimeOffset SentAt);
 
@@ -68,6 +83,9 @@ public interface IFriendsClient
 
     /// <summary>Whether others may ask the player to be friends.</summary>
     Task<FriendsList> SetUsersCanAddAsync(bool usersCanAdd, CancellationToken ct = default);
+
+    /// <summary>How the player looks to their friends from now on.</summary>
+    Task<FriendsList> SetStatusAsync(StatusChoice choice, CancellationToken ct = default);
     Task<FriendsList> AcceptAsync(string accountId, CancellationToken ct = default);
 
     /// <summary>Ends a friendship, declines a request or takes one back.</summary>
@@ -101,6 +119,9 @@ public sealed class FriendsClient(StoreSettings settings, HttpClient http, Func<
 
     public Task<FriendsList> SetUsersCanAddAsync(bool usersCanAdd, CancellationToken ct = default) =>
         SendAsync<FriendsList>(HttpMethod.Put, "settings", new { usersCanAdd }, ct);
+
+    public Task<FriendsList> SetStatusAsync(StatusChoice choice, CancellationToken ct = default) =>
+        SendAsync<FriendsList>(HttpMethod.Put, "status", new { status = choice.ToString() }, ct);
 
     public Task<FriendsList> AcceptAsync(string accountId, CancellationToken ct = default) =>
         SendAsync<FriendsList>(HttpMethod.Post, Of(accountId) + "/accept", null, ct);

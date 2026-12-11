@@ -117,6 +117,10 @@ public partial class MainWindow : Window
     private void OnAccountMenuClick(object? sender, RoutedEventArgs e) =>
         Dispatcher.UIThread.Post(() => AccountButton.Flyout?.Hide());
 
+    /// <summary>A status was chosen: the menu closes, once the choice has been carried out.</summary>
+    private void OnStatusMenuClick(object? sender, RoutedEventArgs e) =>
+        Dispatcher.UIThread.Post(() => StatusButton.Flyout?.Hide());
+
     private NotificationWindow? _popup;
 
     /// <summary>The small window in the corner of the screen, while there is one.</summary>

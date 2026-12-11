@@ -636,6 +636,36 @@ public class StoreTests
         Assert.Equal([false, false, true], launcher.Shop.Filters.Select(filter => filter.IsSelected));
         Assert.False(launcher.Shop.HasItemsForSale);
 
+        // A search in what is chosen, then in everything. Every word counts, wherever it stands and whatever its case.
+        var search = window.FindControl<TextBox>("ShopSearch")!;
+        Assert.True(search.IsEffectivelyVisible && window.FindControl<Border>("ShopDivider")!.IsEffectivelyVisible);
+        search.Text = "dreams";
+        Assert.Empty(launcher.Shop.Sections);
+        Assert.Equal("Nothing for Valhalla matches \u201cdreams\u201d.", launcher.Shop.NoMatches);
+        Screenshot(window, "47-shop-search-nothing");
+        launcher.Shop.Filters[0].ChooseCommand.Execute(null);
+        Assert.Equal(("dreams", ""), (launcher.Shop.Search, launcher.Shop.NoMatches));
+        var found = Assert.Single(launcher.Shop.Sections);
+        Assert.Equal(("Vaesen", true, "The Dance of Dreams", 0), (found.Game.Name, found.HasHeading, found.Game.ShopAddOns.Single().Name, found.Game.ShopGames.Count));
+        search.Text = " VALHALLA  shíp ";
+        Assert.Equal("The Longship of the Dead", Assert.Single(launcher.Shop.Sections).Game.ShopAddOns.Single().Name);
+        Screenshot(window, "48-shop-search");
+
+        // The store is read again: the search stays. Escape ends it.
+        await launcher.LoadStoreAsync();
+        Assert.Single(Assert.Single(launcher.Shop.Sections).Game.ShopAddOns);
+        search.Focus();
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Assert.Equal(("", 2), (launcher.Shop.Search, launcher.Shop.Sections.Count));
+        Assert.Equal(5, launcher.Shop.Sections[1].Game.ShopAddOns.Count);
+        launcher.Shop.Filters[2].ChooseCommand.Execute(null);
+
+        // A search that finds nothing is no empty shop, and opening the shop from the bar forgets it.
+        search.Text = "no such thing";
+        await launcher.LoadStoreAsync();
+        Assert.True(launcher.Shop is { IsOpen: true, IsAvailable: true, NoMatches.Length: > 0 });
+        search.Text = "";
+
         // The store is read again: the choice stays. From the bar it is everything again.
         await launcher.LoadStoreAsync();
         Assert.Equal("Valhalla", Assert.Single(launcher.Shop.Sections).Game.Name);

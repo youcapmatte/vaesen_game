@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:NorseGames.Launcher"
+        xmlns:core="using:NorseGames.Launcher.Core"
         x:Class="NorseGames.Launcher.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="Norse Launcher"
@@ -187,6 +188,9 @@
     </Style>
     <Style Selector="Ellipse.status.away">
       <Setter Property="Fill" Value="{StaticResource Amber}" />
+    </Style>
+    <Style Selector="Ellipse.status.busy">
+      <Setter Property="Fill" Value="{StaticResource Bad}" />
     </Style>
     <Style Selector="Button.row">
       <Setter Property="Background" Value="Transparent" />
@@ -411,6 +415,20 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          <TextBox x:Name="ShopSearch" DockPanel.Dock="Top" Margin="0,0,14,14" Text="{Binding Shop.Search}" PlaceholderText="Search the shop" MaxLength="60"
+                   IsVisible="{Binding Shop.CanSearch}" AutomationProperties.Name="Search the shop">
+            <TextBox.KeyBindings>
+              <KeyBinding Gesture="Escape" Command="{Binding Shop.ClearSearchCommand}" />
+            </TextBox.KeyBindings>
+            <TextBox.InnerLeftContent>
+              <PathIcon Width="14" Height="14" Margin="10,0,0,0" Foreground="{StaticResource InkMuted}"
+                        Data="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
+            </TextBox.InnerLeftContent>
+            <TextBox.InnerRightContent>
+              <Button Classes="icon" Content="✕" FontSize="11" ToolTip.Tip="Clear" IsVisible="{Binding Shop.HasSearch}" Command="{Binding Shop.ClearSearchCommand}" />
+            </TextBox.InnerRightContent>
+          </TextBox>
+          <Border x:Name="ShopDivider" DockPanel.Dock="Top" Height="1" Background="#26FFFFFF" Margin="0,0,14,16" IsVisible="{Binding Shop.CanSearch}" />
           <ScrollViewer x:Name="ShopScroll" Padding="0,0,14,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="14">
               <Border x:Name="ShopNotice" Classes="card" IsVisible="{Binding Shop.Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
@@ -427,6 +445,11 @@
                   <Button Grid.Column="1" Classes="quiet" Content="Try again" Command="{Binding Shop.RetryCommand}" />
                 </Grid>
               </Border>
+              <StackPanel x:Name="ShopNoMatches" Spacing="12" Margin="0,40,0,0" HorizontalAlignment="Center"
+                          IsVisible="{Binding Shop.NoMatches, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <TextBlock Text="{Binding Shop.NoMatches}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                <Button Classes="quiet" Content="Clear the search" HorizontalAlignment="Center" Command="{Binding Shop.ClearSearchCommand}" />
+              </StackPanel>
               <ItemsControl x:Name="ShopSections" ItemsSource="{Binding Shop.Sections}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:ShopSectionViewModel">
@@ -442,7 +465,7 @@
                         <TextBlock Text="{Binding Game.Title}" FontFamily="{StaticResource TitleFont}" FontSize="20" LetterSpacing="4" VerticalAlignment="Center" />
                       </StackPanel>
                       <StackPanel Spacing="14" DataContext="{Binding Game}" x:DataType="vm:GameViewModel">
-                        <ItemsControl Classes="shopGames" ItemsSource="{Binding ShopGames}">
+                        <ItemsControl Classes="shopGames" ItemsSource="{Binding ShopGames}" IsVisible="{Binding ShopGames.Count}">
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:StoreItemViewModel">
                               <Border Classes="card" Margin="0,0,0,2">
@@ -482,7 +505,7 @@
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
-                        <ItemsControl Classes="shopSubscriptions" ItemsSource="{Binding ShopSubscriptions}">
+                        <ItemsControl Classes="shopSubscriptions" ItemsSource="{Binding ShopSubscriptions}" IsVisible="{Binding ShopSubscriptions.Count}">
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:StoreItemViewModel">
                               <Border Classes="card" BorderBrush="#66D9A441" Margin="0,0,0,2">
@@ -697,15 +720,69 @@
         <!-- Everyone -->
         <DockPanel x:Name="FriendsList" IsVisible="{Binding IsListOpen}" Margin="16,18,16,16">
           <StackPanel DockPanel.Dock="Top" Spacing="12" Margin="0,0,0,14">
-            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10" Margin="8,0,0,0">
-              <Ellipse Classes="status" Classes.online="{Binding IsOnline}" Classes.away="{Binding IsAway}" VerticalAlignment="Center" ToolTip.Tip="{Binding StatusText}" />
-              <StackPanel Grid.Column="1">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="8,0,0,0">
+              <StackPanel>
                 <TextBlock Classes="muted" Text="YOUR NORSEID" FontSize="11" LetterSpacing="2" />
                 <TextBlock x:Name="OwnNorseId" Text="{Binding NorseId}" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
               </StackPanel>
-              <Button Grid.Column="2" Classes="quiet small" Content="Copy" Click="OnCopyNorseIdClick" />
-              <Button Grid.Column="3" Classes="icon" Content="✕" Command="{Binding ToggleCommand}" ToolTip.Tip="Close" />
+              <Button Grid.Column="1" Classes="quiet small" Content="Copy" Click="OnCopyNorseIdClick" />
+              <Button Grid.Column="2" Classes="icon" Content="✕" Command="{Binding ToggleCommand}" ToolTip.Tip="Close" />
             </Grid>
+            <!-- How the player looks to their friends, and the choice of it -->
+            <Button x:Name="StatusButton" Classes="quiet" Padding="10,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                    ToolTip.Tip="What your friends see" AutomationProperties.Name="Your status">
+              <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="menu">
+                  <StackPanel Width="270" Spacing="2">
+                    <Button x:Name="ChooseOnline" Classes="row" Click="OnStatusMenuClick"
+                            Command="{Binding ChooseStatusCommand}" CommandParameter="{x:Static core:StatusChoice.Online}">
+                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Ellipse Classes="status online" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1">
+                          <TextBlock Text="Online" FontSize="14" />
+                          <TextBlock Classes="muted" Text="Away by itself after 10 minutes" FontSize="11" />
+                        </StackPanel>
+                      </Grid>
+                    </Button>
+                    <Button x:Name="ChooseAway" Classes="row" Click="OnStatusMenuClick"
+                            Command="{Binding ChooseStatusCommand}" CommandParameter="{x:Static core:StatusChoice.Away}">
+                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Ellipse Classes="status away" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1">
+                          <TextBlock Text="Away" FontSize="14" />
+                          <TextBlock Classes="muted" Text="Until you change it" FontSize="11" />
+                        </StackPanel>
+                      </Grid>
+                    </Button>
+                    <Button x:Name="ChooseBusy" Classes="row" Click="OnStatusMenuClick"
+                            Command="{Binding ChooseStatusCommand}" CommandParameter="{x:Static core:StatusChoice.Busy}">
+                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Ellipse Classes="status busy" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1">
+                          <TextBlock Text="Do not disturb" FontSize="14" />
+                          <TextBlock Classes="muted" Text="No sounds and no pop-ups" FontSize="11" />
+                        </StackPanel>
+                      </Grid>
+                    </Button>
+                    <Button x:Name="ChooseInvisible" Classes="row" Click="OnStatusMenuClick"
+                            Command="{Binding ChooseStatusCommand}" CommandParameter="{x:Static core:StatusChoice.Invisible}">
+                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Ellipse Classes="status" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1">
+                          <TextBlock Text="Appear offline" FontSize="14" />
+                          <TextBlock Classes="muted" Text="You can still read and write" FontSize="11" />
+                        </StackPanel>
+                      </Grid>
+                    </Button>
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9">
+                <Ellipse Classes="status" Classes.online="{Binding IsOnline}" Classes.away="{Binding IsAway}" Classes.busy="{Binding IsBusy}" VerticalAlignment="Center" />
+                <TextBlock x:Name="OwnStatus" Grid.Column="1" Text="{Binding StatusText}" FontSize="13" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <PathIcon Grid.Column="2" Width="9" Height="6" Foreground="{StaticResource InkMuted}" Data="M0 0 L5 6 L10 0 Z" VerticalAlignment="Center" />
+              </Grid>
+            </Button>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
               <TextBox x:Name="AddBox" Text="{Binding AddName}" PlaceholderText="Add a friend by NorseID" MaxLength="64">
                 <TextBox.KeyBindings>
@@ -751,14 +828,21 @@
                 <ItemsControl x:Name="FriendRows" ItemsSource="{Binding Friends}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:FriendViewModel">
-                      <Grid ColumnDefinitions="*,Auto">
+                      <Grid ColumnDefinitions="*,Auto,Auto" Background="Transparent">
+                        <Grid.ContextFlyout>
+                          <MenuFlyout>
+                            <MenuItem Header="Send a message" Command="{Binding OpenChatCommand}" />
+                            <MenuItem Header="Remove friend" Command="{Binding RemoveCommand}" />
+                            <MenuItem Header="Block" Command="{Binding BlockCommand}" />
+                          </MenuFlyout>
+                        </Grid.ContextFlyout>
                         <Button Classes="row" Command="{Binding OpenChatCommand}">
                           <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="11">
                             <Panel Width="36" Height="36">
                               <Ellipse Fill="#1FFFFFFF" />
                               <TextBlock Text="{Binding Initial}" FontFamily="{StaticResource TitleFont}" FontSize="18" Foreground="{StaticResource Amber}"
                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
-                              <Ellipse Classes="status" Classes.online="{Binding IsOnline}" Classes.away="{Binding IsAway}"
+                              <Ellipse Classes="status" Classes.online="{Binding IsOnline}" Classes.away="{Binding IsAway}" Classes.busy="{Binding IsBusy}"
                                        HorizontalAlignment="Right" VerticalAlignment="Bottom" />
                             </Panel>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -770,7 +854,10 @@
                             </Border>
                           </Grid>
                         </Button>
-                        <Button Grid.Column="1" Classes="icon" Content="⋯" ToolTip.Tip="More">
+                        <Button Grid.Column="1" Classes="icon message" ToolTip.Tip="Send a message" AutomationProperties.Name="Send a message" Command="{Binding OpenChatCommand}">
+                          <PathIcon Width="16" Height="15" Data="M4 2h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H7l-5 4V4c0-1.1.9-2 2-2z" />
+                        </Button>
+                        <Button Grid.Column="2" Classes="icon" Content="⋯" ToolTip.Tip="More">
                           <Button.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedRight">
                               <MenuItem Header="Send a message" Command="{Binding OpenChatCommand}" />
@@ -791,6 +878,7 @@
               </StackPanel>
               <StackPanel IsVisible="{Binding HasOutgoing}" Margin="0,0,0,12">
                 <TextBlock Classes="muted" Text="WAITING FOR AN ANSWER" FontSize="11" LetterSpacing="2" Margin="8,0,0,6" />
+                <TextBlock Classes="muted" Text="You can write to each other once they accept." FontSize="12" TextWrapping="Wrap" Margin="8,0,0,4" />
                 <ItemsControl x:Name="OutgoingPeople" ItemsSource="{Binding Outgoing}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:FriendPersonViewModel">
@@ -829,7 +917,7 @@
             <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="10">
               <Button x:Name="ChatBack" Classes="icon" Content="‹" FontSize="20" Command="{Binding Chat.CloseCommand}" ToolTip.Tip="All friends" />
               <Ellipse Grid.Column="1" Classes="status" Classes.online="{Binding Chat.Friend.IsOnline, FallbackValue=False}"
-                       Classes.away="{Binding Chat.Friend.IsAway, FallbackValue=False}" VerticalAlignment="Center" />
+                       Classes.away="{Binding Chat.Friend.IsAway, FallbackValue=False}" Classes.busy="{Binding Chat.Friend.IsBusy, FallbackValue=False}" VerticalAlignment="Center" />
               <StackPanel Grid.Column="2">
                 <TextBlock x:Name="ChatName" Text="{Binding Chat.Friend.NorseId}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                 <TextBlock Classes="muted" Text="{Binding Chat.Friend.StatusText}" FontSize="12" TextTrimming="CharacterEllipsis" />
