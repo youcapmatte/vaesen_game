@@ -23,6 +23,9 @@ public interface IFriendService
     /// <summary>Asks someone to be friends. When they have asked the caller already, the two are friends at once.</summary>
     Task<ResultBase<FriendsView>> RequestAsync(Account caller, string norseId, CancellationToken cancellationToken = default);
 
+    /// <summary>Whether others may ask the caller to be friends. Those who have asked already still wait for an answer.</summary>
+    Task<ResultBase<FriendsView>> SetUsersCanAddAsync(Account caller, bool usersCanAdd, CancellationToken cancellationToken = default);
+
     Task<ResultBase<FriendsView>> AcceptAsync(Account caller, string otherId, CancellationToken cancellationToken = default);
 
     /// <summary>Ends a friendship, declines a request or takes the caller's own back. Nothing between them: nothing happens.</summary>
@@ -53,6 +56,7 @@ public sealed class FriendService(IFriendStore friends, IAccountStore accounts, 
     public const string NotFriends = "not_friends";
     public const string AlreadyFriends = "already_friends";
     public const string TooManyFriends = "too_many_friends";
+    public const string CannotBeAdded = "cannot_be_added";
 
     public const int MaxFriends = 200;
 
@@ -151,6 +155,12 @@ public sealed class FriendService(IFriendStore friends, IAccountStore accounts, 
                     mine.State = theirs.State = FriendState.Friends;
                     return new ResultBase().Ok();
                 default:
+                    // Said before a block is looked at, so that the answer does not give one away.
+                    if (!other.UsersCanAdd)
+                    {
+                        return new ResultBase().Fail($"{other.Username} does not take friend requests.", CannotBeAdded);
+                    }
+
                     mine.State = FriendState.Requested;
 
                     // Whoever has blocked the caller sees nothing, and the caller is not told.
@@ -162,6 +172,37 @@ public sealed class FriendService(IFriendStore friends, IAccountStore accounts, 
                     return new ResultBase().Ok();
             }
         }, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<ResultBase<FriendsView>> SetUsersCanAddAsync(Account caller, bool usersCanAdd, CancellationToken cancellationToken = default)
+    {
+        var account = caller;
+        for (var attempt = 0; attempt < Attempts; attempt++)
+        {
+            if (account.UsersCanAdd == usersCanAdd)
+            {
+                return await ViewAsync(account, null, cancellationToken).ConfigureAwait(false);
+            }
+
+            account.UsersCanAdd = usersCanAdd;
+            account.UpdatedBy = caller.Id;
+            var saved = await accounts.UpdateAsync(account, cancellationToken).ConfigureAwait(false);
+            if (saved.Success)
+            {
+                return await ViewAsync(account, null, cancellationToken).ConfigureAwait(false);
+            }
+
+            // Something else on the account was changed meanwhile, such as a guild: again, from what it is now.
+            if (saved.ErrorCode != ErrorCodes.Conflict
+                || await accounts.GetAsync(caller.Id, cancellationToken).ConfigureAwait(false) is not { } current)
+            {
+                return new ResultBase<FriendsView>().Fail(saved.ErrorMessage, saved.ErrorCode);
+            }
+
+            account = current;
+        }
+
+        return new ResultBase<FriendsView>().Fail("The data was changed by someone else at the same time. Try again.", ErrorCodes.Conflict);
     }
 
     public Task<ResultBase<FriendsView>> AcceptAsync(Account caller, string otherId, CancellationToken cancellationToken = default) =>
@@ -465,6 +506,7 @@ public sealed class FriendService(IFriendStore friends, IAccountStore accounts, 
         return new ResultBase<FriendsView>().Ok(new FriendsView
         {
             NorseId = caller.Username,
+            UsersCanAdd = caller.UsersCanAdd,
             Status = (own ?? presenceById.GetValueOrDefault(ownId))?.StatusAt(now) ?? OnlineStatus.Offline,
             Friends = mates.Select(link =>
             {

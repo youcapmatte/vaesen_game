@@ -45,6 +45,13 @@ public sealed class Account : BaseCore
     [JsonProperty("ownedMysteryIds")]
     public List<string> OwnedMysteryIds { get; set; } = [];
 
+    /// <summary>
+    /// Other players may ask this one to be friends. The player's own choice, for those who would get too many requests;
+    /// they can still add others themselves. True for accounts from before it could be chosen.
+    /// </summary>
+    [JsonProperty("usersCanAdd")]
+    public bool UsersCanAdd { get; set; } = true;
+
     public bool OwnsMystery(string mysteryId) => OwnedMysteryIds.Contains(mysteryId, StringComparer.Ordinal);
 }
 

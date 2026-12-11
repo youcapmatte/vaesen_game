@@ -192,6 +192,10 @@ public sealed class FriendsView
     [JsonConverter(typeof(StringEnumConverter))]
     public OnlineStatus Status { get; set; }
 
+    /// <summary>Others may ask the caller to be friends: <see cref="Account.UsersCanAdd"/>.</summary>
+    [JsonProperty("usersCanAdd")]
+    public bool UsersCanAdd { get; set; } = true;
+
     /// <summary>Those online first, then those away, then by name.</summary>
     [JsonProperty("friends")]
     public List<FriendView> Friends { get; set; } = [];
@@ -264,6 +268,12 @@ public sealed class FriendsSyncRequest
     /// <summary>How long ago the caller last touched their keyboard or mouse.</summary>
     [JsonProperty("idleSeconds")]
     public double IdleSeconds { get; set; }
+}
+
+public sealed class FriendSettingsRequest
+{
+    [JsonProperty("usersCanAdd")]
+    public bool? UsersCanAdd { get; set; }
 }
 
 public sealed class FriendRequestRequest

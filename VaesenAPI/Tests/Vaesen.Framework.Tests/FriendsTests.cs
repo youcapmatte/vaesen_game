@@ -93,6 +93,48 @@ public class FriendsTests
     }
 
     [Fact]
+    public async Task SomeoneWhoCannotBeAdded_IsNotAsked_ButCanAsk()
+    {
+        await using var factory = new VaesenApiFactory();
+        var (star, starId) = await PersonAsync(factory, "star");
+        var (elsa, elsaId) = await PersonAsync(factory, "elsa");
+        var (nils, _) = await PersonAsync(factory, "nils");
+        var (olle, olleId) = await PersonAsync(factory, "olle");
+        Assert.True((await SyncAsync(star)).UsersCanAdd);
+        await AskAsync(elsa, "star");
+
+        async Task<HttpResponseMessage> SetAsync(object body) => await star.PutAsJsonAsync($"{Friends}/settings", body);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SetAsync(new { })).StatusCode);
+        Assert.False((await (await SetAsync(new { usersCanAdd = false })).ReadResultAsync<FriendsView>()).Result!.UsersCanAdd);
+        Assert.False((await SyncAsync(star)).UsersCanAdd);
+        Assert.True((await SyncAsync(elsa)).UsersCanAdd);
+
+        // Nobody new gets through, and someone who is blocked is told the same as everyone else.
+        await star.PutAsync($"{Friends}/{olleId}/block", null);
+        foreach (var client in new[] { nils, olle })
+        {
+            var refused = await AskAsync(client, "star");
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Equal(("cannot_be_added", "star does not take friend requests."),
+                await refused.ReadResultAsync<FriendsView>() is var said ? (said.ErrorCode, said.ErrorMessage) : default);
+            Assert.Empty((await SyncAsync(client)).Outgoing);
+        }
+
+        // Who asked before can still be answered, and the one who cannot be added may add others.
+        Assert.Equal("elsa", (await SyncAsync(star)).Incoming.Single().NorseId);
+        Assert.Equal(HttpStatusCode.OK, (await star.PostAsync($"{Friends}/{elsaId}/accept", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await AskAsync(star, "nils")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await AskAsync(nils, "star")).StatusCode);
+        Assert.Equal(2, (await SyncAsync(star)).Friends.Count);
+
+        await SetAsync(new { usersCanAdd = true });
+        await star.DeleteAsync($"{Friends}/{olleId}/block");
+        Assert.Equal(HttpStatusCode.OK, (await AskAsync(olle, "star")).StatusCode);
+        Assert.Equal("olle", (await SyncAsync(star)).Incoming.Single().NorseId);
+        Assert.NotEmpty(starId);
+    }
+
+    [Fact]
     public async Task ARequest_CanBeDeclined_TakenBack_AndAFriendRemoved()
     {
         await using var factory = new VaesenApiFactory();

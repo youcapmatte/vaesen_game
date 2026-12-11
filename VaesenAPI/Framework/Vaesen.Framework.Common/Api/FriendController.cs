@@ -35,6 +35,13 @@ public sealed class FriendController(IFriendService friends, IAccountService acc
     public Task<ActionResult<ResultBase<FriendsView>>> RequestFriend([FromBody] FriendRequestRequest? request, CancellationToken cancellationToken) =>
         AsCallerAsync(caller => friends.RequestAsync(caller, request?.NorseId ?? "", cancellationToken), cancellationToken);
 
+    /// <summary>The caller chooses whether others may ask them to be friends.</summary>
+    [HttpPut("settings")]
+    public Task<ActionResult<ResultBase<FriendsView>>> Settings([FromBody] FriendSettingsRequest? request, CancellationToken cancellationToken) =>
+        AsCallerAsync(caller => request?.UsersCanAdd is { } usersCanAdd
+            ? friends.SetUsersCanAddAsync(caller, usersCanAdd, cancellationToken)
+            : Task.FromResult(new ResultBase<FriendsView>().Fail("Expected usersCanAdd: true or false.", ErrorCodes.Invalid)), cancellationToken);
+
     [HttpPost("{accountId}/accept")]
     public Task<ActionResult<ResultBase<FriendsView>>> Accept([FromRoute] string accountId, CancellationToken cancellationToken) =>
         AsCallerAsync(caller => friends.AcceptAsync(caller, accountId, cancellationToken), cancellationToken);
