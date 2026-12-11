@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DeveloperSettings.h"
+#include "World/VaesenServerRegion.h"
 #include "VaesenSettings.generated.h"
 
 class USoundBase;
@@ -91,6 +92,13 @@ public:
 
 	/** Adds the headers every API request carries (the access key, when there is one). */
 	void AddApiHeaders(class IHttpRequest& Request) const;
+
+	/** The part of the world the servers are for: it decides the time of day in the maps everyone shares. */
+	UPROPERTY(Config, EditAnywhere, Category = "Server")
+	EVaesenServerRegion ServerRegion = EVaesenServerRegion::Europe;
+
+	/** This server's region: -ServerRegion= on the command line (Europe, NorthAmerica, Asia or Oceania), else ServerRegion. */
+	EVaesenServerRegion GetServerRegion() const;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Maps", meta = (AllowedClasses = "/Script/Engine.World"))
 	TSoftObjectPtr<UWorld> LoginMap;

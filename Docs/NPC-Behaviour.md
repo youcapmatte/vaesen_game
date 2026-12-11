@@ -60,7 +60,7 @@ How it looks (turning in place, setting off, stopping, looking at people) is in 
 
 **What.** `AVaesenWorldTime` is a replicated actor the server sets from the clock each time it reads it. On every client it carries the time forward and turns the map's movable sun: up in the south-east at 07:00, 34 degrees high at midday, down in the south-west at 17:30, forty minutes of twilight either side, and a dim blue light through the night. `L_Gruvbo` has a fixed exposure, because automatic exposure brightens a dark scene back into day. Every house has a weak lamp.
 
-**Where.** `World/VaesenWorldTime.h/.cpp`; the exposure volume and lamps are in the map script. Only a map with a case has a clock, so the castle's light does not change.
+**Where.** `World/VaesenWorldTime.h/.cpp`; the exposure volume and lamps are in the map script. A map without a case keeps the real time of day in the server's region instead (Docs/Uppsala-Map.md).
 
 **Checked.** Screenshots in play at 13:00, 15:30 and 22:30.
 

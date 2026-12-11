@@ -32,6 +32,7 @@ void AVaesenWorldTime::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME(AVaesenWorldTime, Rate);
 	DOREPLIFETIME(AVaesenWorldTime, bRunning);
 	DOREPLIFETIME(AVaesenWorldTime, SetAt);
+	DOREPLIFETIME(AVaesenWorldTime, bRealTime);
 }
 
 AVaesenWorldTime* AVaesenWorldTime::Get(const UWorld* World)
@@ -52,8 +53,22 @@ void AVaesenWorldTime::SetTime(double InMinute, double InRate, bool bInRunning)
 	Minute = static_cast<float>(InMinute);
 	Rate = static_cast<float>(InRate);
 	bRunning = bInRunning;
+	bRealTime = false;
 	SetAt = GetWorld()->GetTimeSeconds();
 	ForceNetUpdate();
+}
+
+void AVaesenWorldTime::SetRealTime(const FDateTime& Local)
+{
+	const double Now = Local.GetTimeOfDay().GetTotalMinutes();
+	// Carried forward it stays right by itself, all but for a server's own time falling behind and summer time: it is
+	// sent again only when it is off by more than a second or so.
+	const double Off = FMath::Abs(GetMinute() - Now);
+	if (!bRealTime || FMath::Min(Off, WorldDayMinutes - Off) > 0.02)
+	{
+		SetTime(Now, 1.0 / 60.0, true);
+		bRealTime = true;
+	}
 }
 
 double AVaesenWorldTime::GetMinute() const

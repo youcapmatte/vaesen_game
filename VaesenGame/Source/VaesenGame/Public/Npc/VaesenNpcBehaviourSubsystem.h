@@ -71,6 +71,9 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UVaesenNpcBehaviourSubsystem, STATGROUP_Tickables); }
 
+	/** Whether a mystery is played in this map. */
+	bool HasCase() const { return FindCase() != nullptr; }
+
 	/** The in-world time as the server last worked it out: minutes since midnight, and the weekday. */
 	bool GetClock(double& OutMinute, FString& OutWeekday) const;
 

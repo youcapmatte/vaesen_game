@@ -432,6 +432,13 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Injuries|Healing", meta = (ClampMin = "0"))
 	float MinutesPerSecondWithoutClock = 1.0f;
 
+	/**
+	 * In-world minutes a real second where the world's clock keeps real time (the castle, Uppsala): injuries there heal
+	 * and worsen as if a day took two hours, not twenty-four.
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Injuries|Healing", meta = (ClampMin = "0"))
+	float MinutesPerSecondInRealTime = 0.2f;
+
 	/** Speed of a downed character, crawling, as a multiple of walking. */
 	UPROPERTY(Config, EditAnywhere, Category = "Injuries|Downed", meta = (ClampMin = "0", ClampMax = "1"))
 	float DownedSpeedMultiplier = 0.25f;
