@@ -82,6 +82,8 @@ UNexusUITheme::UNexusUITheme()
 	SetBrush(ENexusBrush::RarityEpic, Box(ENexusColor::Accent, 0.0f, ENexusColor::Accent, 1.0f, 2.0f));
 	SetBrush(ENexusBrush::KeyCap, Box(ENexusColor::Background, 0.9f, ENexusColor::Muted, 0.7f));
 	SetBrush(ENexusBrush::Well, FSlateColorBrush(GetColor(ENexusColor::Background, 0.6f)));
+	SetBrush(ENexusBrush::LoginBackground, FSlateColorBrush(GetColor(ENexusColor::Background)));
+	SetBrush(ENexusBrush::Logo, FSlateNoResource());
 
 	BarBackground = Box(ENexusColor::Background, 0.95f, ENexusColor::Brass, 0.5f);
 	BarFills[static_cast<int32>(ENexusBarKind::Neutral)] = FSlateColorBrush(GetColor(ENexusColor::Accent, 0.85f));
@@ -183,6 +185,29 @@ const UNexusUITheme* UNexusUITheme::Get()
 		return Theme;
 	}
 	return GetDefault<UNexusUITheme>();
+}
+
+FEditableTextBoxStyle UNexusUITheme::GetTextBoxStyle() const
+{
+	const auto Box = [this](float FillOpacity, ENexusColor Outline, float OutlineOpacity)
+	{
+		return FSlateRoundedBoxBrush(GetColor(ENexusColor::Background, FillOpacity), 0.0f, GetColor(Outline, OutlineOpacity), 1.0f);
+	};
+	const FSlateFontInfo Font = GetFont(ENexusTextRole::Field);
+	FEditableTextBoxStyle Style;
+	Style.SetBackgroundImageNormal(Box(0.82f, ENexusColor::Brass, 0.7f));
+	Style.SetBackgroundImageHovered(Box(0.82f, ENexusColor::Brass, 1.0f));
+	Style.SetBackgroundImageFocused(Box(0.9f, ENexusColor::Accent, 1.0f));
+	Style.SetBackgroundImageReadOnly(Box(0.6f, ENexusColor::Muted, 0.3f));
+	Style.SetBackgroundColor(FLinearColor::White);
+	Style.SetForegroundColor(GetColor(ENexusColor::Text));
+	Style.SetFocusedForegroundColor(GetColor(ENexusColor::Text));
+	Style.SetReadOnlyForegroundColor(GetColor(ENexusColor::Muted));
+	Style.SetPadding(FMargin(14.0f, 9.0f));
+	Style.SetFont(Font);
+	Style.TextStyle.SetFont(Font);
+	Style.TextStyle.SetColorAndOpacity(GetColor(ENexusColor::Text));
+	return Style;
 }
 
 FLinearColor UNexusUITheme::GetColor(ENexusColor Color, float Opacity) const

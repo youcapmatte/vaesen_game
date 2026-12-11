@@ -122,4 +122,36 @@ static FAutoConsoleCommandWithWorldAndArgs GNexusUITestMenuCommand(
 		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Walk](float DeltaTime) { return Walk->Tick(DeltaTime); }));
 	}));
 
+static FAutoConsoleCommandWithWorldAndArgs GNexusUITestShotCommand(
+	TEXT("Vaesen.UI.TestShot"),
+	TEXT("Vaesen.UI.TestShot [seconds] [name] [quit]: after the seconds, takes a picture with the interface to Saved/NexusUI."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		const float Seconds = Args.Num() > 0 ? FCString::Atof(*Args[0]) : 3.0f;
+		const FString Name = Args.Num() > 1 ? Args[1] : TEXT("shot");
+		const bool bQuit = Args.Num() > 2 && Args[2] == TEXT("quit");
+		const TSharedRef<float> Left = MakeShared<float>(Seconds);
+		const TSharedRef<bool> bTaken = MakeShared<bool>(false);
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Left, bTaken, Name, bQuit](float DeltaTime)
+		{
+			*Left -= DeltaTime;
+			if (*Left > 0.0f)
+			{
+				return true;
+			}
+			if (!*bTaken)
+			{
+				*bTaken = true;
+				*Left = 1.5f;
+				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("NexusUI") / (Name + TEXT(".png")), true, false);
+				return true;
+			}
+			if (bQuit)
+			{
+				FPlatformMisc::RequestExit(false);
+			}
+			return false;
+		}));
+	}));
+
 #endif

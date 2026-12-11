@@ -66,6 +66,14 @@ void UNexusButton::ApplyTheme()
 	SetStyle(UNexusUITheme::Get()->GetButtonStyle(Variant, bSelected));
 }
 
+// ---- Text box ----
+
+TSharedRef<SWidget> UNexusEditableTextBox::RebuildWidget()
+{
+	WidgetStyle = UNexusUITheme::Get()->GetTextBoxStyle();
+	return Super::RebuildWidget();
+}
+
 // ---- Image, border, bar ----
 
 TSharedRef<SWidget> UNexusImage::RebuildWidget()
@@ -302,6 +310,7 @@ void UNexusStatRow::ReleaseSlateResources(bool bReleaseChildren)
 #if WITH_EDITOR
 const FText UNexusTextBlock::GetPaletteCategory() { return NexusWidgets::PaletteCategory(); }
 const FText UNexusButton::GetPaletteCategory() { return NexusWidgets::PaletteCategory(); }
+const FText UNexusEditableTextBox::GetPaletteCategory() { return NexusWidgets::PaletteCategory(); }
 const FText UNexusImage::GetPaletteCategory() { return NexusWidgets::PaletteCategory(); }
 const FText UNexusBorder::GetPaletteCategory() { return NexusWidgets::PaletteCategory(); }
 const FText UNexusProgressBar::GetPaletteCategory() { return NexusWidgets::PaletteCategory(); }

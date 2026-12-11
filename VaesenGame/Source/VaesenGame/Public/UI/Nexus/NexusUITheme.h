@@ -100,6 +100,10 @@ enum class ENexusBrush : uint8
 	KeyCap,
 	/** The dark well a picture or a preview sits in. */
 	Well,
+	/** The picture behind the login screen. */
+	LoginBackground,
+	/** The game's logo, as on the login screen. */
+	Logo,
 	Count UMETA(Hidden)
 };
 
@@ -189,6 +193,9 @@ public:
 	const FSlateBrush& GetBrush(ENexusBrush Brush) const { return Brushes[static_cast<int32>(Brush)]; }
 	const FButtonStyle& GetButtonStyle(ENexusButtonVariant Variant, bool bSelected) const;
 	FProgressBarStyle GetBarStyle(ENexusBarKind Kind) const;
+
+	/** A box to type in: dark, brass-edged, brighter-edged while typed in. */
+	FEditableTextBoxStyle GetTextBoxStyle() const;
 
 	/** The palette, as sRGB (what a hex colour is). */
 	UPROPERTY(EditAnywhere, Category = "Palette", meta = (ArraySizeEnum = "/Script/VaesenGame.ENexusColor"))

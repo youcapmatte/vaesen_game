@@ -4,6 +4,7 @@
 #include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/ContentWidget.h"
+#include "Components/EditableTextBox.h"
 #include "Components/Image.h"
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
@@ -74,6 +75,21 @@ protected:
 
 private:
 	void ApplyTheme();
+};
+
+/** A box to type in, in the theme's look. */
+UCLASS(meta = (DisplayName = "Nexus Text Box"))
+class VAESENGAME_API UNexusEditableTextBox : public UEditableTextBox
+{
+	GENERATED_BODY()
+
+public:
+#if WITH_EDITOR
+	virtual const FText GetPaletteCategory() override;
+#endif
+
+protected:
+	virtual TSharedRef<SWidget> RebuildWidget() override;
 };
 
 /** One of the theme's pictures: a divider, an ornament, a slot's layer... */

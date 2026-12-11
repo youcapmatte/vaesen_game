@@ -8,6 +8,7 @@ UNexusUITheme  (DA_NexusUITheme, the one place the look is kept)
     ├── UNexusPanel          a framed panel
     ├── UNexusButton         secondary, primary, tab, nav, close
     ├── UNexusTextBlock      text by role: title, heading, body, value...
+    ├── UNexusEditableTextBox  a box to type in
     ├── UNexusImage / UNexusBorder   a picture or frame of the theme
     ├── UNexusProgressBar    a bar
     ├── UNexusKeyHint        a key cap and what it does
@@ -107,6 +108,17 @@ are the same ones (`UVaesenInventoryScreenWidget` and so on), with new, optional
 What the kit's picture shows but the game doesn't have is left out, not faked: level and XP, health/stamina/focus
 bars (the pools are deliberately never shown as bars), rarity, durability, a weight limit, Inspect and Compare.
 The rarity slot frames and the bar styles are in the theme for when there is something to show.
+
+## The login screen
+
+`WBP_Nexus_Login` (parent `UVaesenLoginWidget`, set in Project Settings > Vaesen > Login Screen Widget): the
+picture behind (`ENexusBrush::LoginBackground`), the logo (`ENexusBrush::Logo`), its line, and a panel with the
+username, the password (hidden as it is typed) and Log in. `WBP_Nexus_LoginProgress` is the box over it while
+logging in. The text boxes are `UNexusEditableTextBox`. The old `WBP_Login` is still there, unused.
+
+![The login screen](Nexus-UI-Login.png)
+
+`Vaesen.UI.TestShot [seconds] [name] [quit]` takes one picture of whatever is on screen (start on `L_Login`).
 
 ## Looking at it without playing
 

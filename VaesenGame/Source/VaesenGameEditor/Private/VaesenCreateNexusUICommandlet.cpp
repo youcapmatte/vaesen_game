@@ -30,6 +30,8 @@
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "UI/Inventory/VaesenCharacterSummaryWidget.h"
+#include "UI/Login/VaesenLoginProgressWidget.h"
+#include "UI/Login/VaesenLoginWidget.h"
 #include "UI/Inventory/VaesenEquipmentPanelWidget.h"
 #include "UI/Inventory/VaesenEquipmentSlotWidget.h"
 #include "UI/Inventory/VaesenInventoryPanelWidget.h"
@@ -171,7 +173,8 @@ namespace VaesenNexusUI
 		if (UTexture2D* Texture = LoadTexture(Name))
 		{
 			Brush.SetResourceObject(Texture);
-			Brush.ImageSize = FVector2D(Texture->GetSizeX(), Texture->GetSizeY());
+			// From the source: the built texture may not be ready this soon after its import.
+			Brush.ImageSize = FVector2D(Texture->Source.GetSizeX(), Texture->Source.GetSizeY());
 		}
 		Brush.DrawAs = ESlateBrushDrawType::Image;
 		return Brush;
@@ -291,6 +294,8 @@ namespace VaesenNexusUI
 		SetBrush(ENexusBrush::RarityRare, Boxed(TEXT("T_UI_Slot_Rare"), 0.125f, 0.125f));
 		SetBrush(ENexusBrush::RarityEpic, Boxed(TEXT("T_UI_Slot_Epic"), 0.125f, 0.125f));
 		SetBrush(ENexusBrush::KeyCap, Boxed(TEXT("T_UI_KeyCap"), 0.25f, 0.25f));
+		SetBrush(ENexusBrush::LoginBackground, Picture(TEXT("T_UI_Login_Background")));
+		SetBrush(ENexusBrush::Logo, Picture(TEXT("T_UI_Logo_Vaesen")));
 
 		Theme->BarBackground = Boxed(TEXT("T_UI_Bar_Frame"), 0.0625f, 0.25f);
 		Theme->BarFills[static_cast<int32>(ENexusBarKind::Neutral)] = Picture(TEXT("T_UI_Bar_XP"));
@@ -949,6 +954,114 @@ namespace VaesenNexusUI
 	}
 }
 
+namespace VaesenNexusUI
+{
+	/** The box over the login screen while logging in: what is happening, and Cancel. */
+	void CreateLoginProgress()
+	{
+		UWidgetBlueprint* Blueprint = CreateBlueprint(TEXT("WBP_Nexus_LoginProgress"), UVaesenLoginProgressWidget::StaticClass());
+		if (!Blueprint)
+		{
+			return;
+		}
+		const FBuilder Build{ Blueprint->WidgetTree };
+
+		// Over the whole screen, so the form under it can't be pressed.
+		UOverlay* Root = Build.Make<UOverlay>();
+		Blueprint->WidgetTree->RootWidget = Root;
+		UNexusImage* Shade = Build.Image(ENexusBrush::Backdrop);
+		Shade->SetVisibility(ESlateVisibility::Visible);
+		Shade->SetRenderOpacity(0.7f);
+		FBuilder::AddLayer(Root, Shade);
+
+		UNexusPanel* Panel = Build.Make<UNexusPanel>();
+		Panel->Padding = FMargin(36.0f, 30.0f);
+		UVerticalBox* Content = Build.Make<UVerticalBox>();
+		Panel->AddChild(Content);
+		UNexusTextBlock* Message = Build.Text(TEXT("MessageText"), TEXT("Connecting..."), ENexusTextRole::Body);
+		Message->SetAutoWrapText(true);
+		Message->SetJustification(ETextJustify::Center);
+		FBuilder::AddRow(Content, Message, 24.0f);
+		if (UVerticalBoxSlot* Slot = FBuilder::AddRow(Content, Build.Sized(Build.Button(TEXT("CancelButton"), TEXT("Cancel"), ENexusButtonVariant::Secondary), 180.0f, 44.0f)))
+		{
+			Slot->SetHorizontalAlignment(HAlign_Center);
+		}
+		FBuilder::AddLayer(Root, Build.Sized(Panel, 460.0f, 0.0f), HAlign_Center, VAlign_Center);
+
+		Finish(Blueprint);
+	}
+
+	/** The login screen: the picture, the logo and its line, and the form. */
+	void CreateLogin()
+	{
+		UClass* ProgressClass = LoadWidgetClass(TEXT("WBP_Nexus_LoginProgress"));
+		if (!ProgressClass)
+		{
+			return;
+		}
+		UWidgetBlueprint* Blueprint = CreateBlueprint(TEXT("WBP_Nexus_Login"), UVaesenLoginWidget::StaticClass());
+		if (!Blueprint)
+		{
+			return;
+		}
+		const FBuilder Build{ Blueprint->WidgetTree };
+
+		UOverlay* Root = Build.Make<UOverlay>();
+		Blueprint->WidgetTree->RootWidget = Root;
+
+		// The picture fills the screen whatever its shape, cut at the sides or top and bottom rather than stretched.
+		UScaleBox* Fill = Build.Make<UScaleBox>();
+		Fill->SetStretch(EStretch::ScaleToFill);
+		Fill->AddChild(Build.Image(ENexusBrush::LoginBackground));
+		FBuilder::AddLayer(Root, Fill);
+		// Darkened a little, so the logo and the form stand clear of it.
+		UNexusImage* Shade = Build.Image(ENexusBrush::Backdrop);
+		Shade->SetRenderOpacity(0.38f);
+		FBuilder::AddLayer(Root, Shade);
+
+		UVerticalBox* Column = Build.Make<UVerticalBox>();
+		FBuilder::AddLayer(Root, Column, HAlign_Center, VAlign_Center);
+		const auto Centered = [](UVerticalBoxSlot* Slot)
+		{
+			if (Slot)
+			{
+				Slot->SetHorizontalAlignment(HAlign_Center);
+			}
+		};
+
+		Centered(FBuilder::AddRow(Column, Build.Text(NAME_None, TEXT("NEXUS"), ENexusTextRole::Brand), 4.0f));
+		// The logo is three wide to one high.
+		Centered(FBuilder::AddRow(Column, Build.Sized(Build.Image(ENexusBrush::Logo), 780.0f, 260.0f), 6.0f));
+		Centered(FBuilder::AddRow(Column, Build.Text(NAME_None, TEXT("In the darkness of Scandinavia, they linger\u2026"), ENexusTextRole::Tagline), 44.0f));
+
+		UNexusPanel* Panel = Build.Make<UNexusPanel>();
+		Panel->Padding = FMargin(40.0f, 34.0f);
+		UVerticalBox* Form = Build.Make<UVerticalBox>();
+		Panel->AddChild(Form);
+		const auto Field = [&Build, Form](FName Name, const TCHAR* Label, bool bPassword, float Below)
+		{
+			FBuilder::AddRow(Form, Build.Text(NAME_None, Label, ENexusTextRole::Muted), 6.0f);
+			UNexusEditableTextBox* Box = Build.Make<UNexusEditableTextBox>(Name);
+			Box->SetIsPassword(bPassword);
+			FBuilder::AddRow(Form, Build.Sized(Box, 0.0f, 48.0f), Below);
+		};
+		Field(TEXT("UsernameTextBox"), TEXT("Username or email"), false, 18.0f);
+		Field(TEXT("PasswordTextBox"), TEXT("Password"), true, 28.0f);
+		FBuilder::AddRow(Form, Build.Sized(Build.Button(TEXT("LoginButton"), TEXT("Log in"), ENexusButtonVariant::Primary), 0.0f, 52.0f), 16.0f);
+		UNexusTextBlock* Status = Build.Text(TEXT("StatusText"), TEXT(""), ENexusTextRole::Muted);
+		Status->SetAutoWrapText(true);
+		Status->SetJustification(ETextJustify::Center);
+		FBuilder::AddRow(Form, Status);
+		Centered(FBuilder::AddRow(Column, Build.Sized(Panel, 480.0f, 0.0f)));
+
+		UVaesenLoginProgressWidget* Progress = Build.Make<UVaesenLoginProgressWidget>(TEXT("LoginProgress"), ProgressClass);
+		Progress->SetVisibility(ESlateVisibility::Collapsed);
+		FBuilder::AddLayer(Root, Progress);
+
+		Finish(Blueprint);
+	}
+}
+
 UVaesenCreateNexusUICommandlet::UVaesenCreateNexusUICommandlet()
 {
 	IsClient = false;
@@ -968,7 +1081,8 @@ int32 UVaesenCreateNexusUICommandlet::Main(const FString& Params)
 	const TCHAR* Widgets[] = {
 		TEXT("WBP_Nexus_ItemTooltip"), TEXT("WBP_Nexus_InventorySlot"), TEXT("WBP_Nexus_EquipmentSlot"), TEXT("WBP_Nexus_QuickSlot"),
 		TEXT("WBP_Nexus_QuickBar"), TEXT("WBP_Nexus_EquipmentPanel"), TEXT("WBP_Nexus_CharacterSummary"), TEXT("WBP_Nexus_InventoryPanel"),
-		TEXT("WBP_Nexus_ContainerPanel"), TEXT("WBP_Nexus_ItemDetails"), TEXT("WBP_Nexus_InventoryPage"), TEXT("WBP_Nexus_GameMenu")
+		TEXT("WBP_Nexus_ContainerPanel"), TEXT("WBP_Nexus_ItemDetails"), TEXT("WBP_Nexus_InventoryPage"), TEXT("WBP_Nexus_GameMenu"),
+		TEXT("WBP_Nexus_LoginProgress"), TEXT("WBP_Nexus_Login")
 	};
 	if (bReplace)
 	{
@@ -999,5 +1113,7 @@ int32 UVaesenCreateNexusUICommandlet::Main(const FString& Params)
 	CreateItemDetails();
 	CreateInventoryPage();
 	CreateGameMenu();
+	CreateLoginProgress();
+	CreateLogin();
 	return 0;
 }
