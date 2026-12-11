@@ -15,6 +15,7 @@
 #include "Player/VaesenPlayerState.h"
 #include "Riding/VaesenHorse.h"
 #include "UI/Inventory/VaesenInventoryScreenWidget.h"
+#include "UI/Menu/VaesenGameMenuWidget.h"
 #include "UI/Inventory/VaesenQuickBarWidget.h"
 #include "UI/Notes/SVaesenNotes.h"
 #include "UI/Subtitles/SVaesenSubtitles.h"
@@ -356,9 +357,15 @@ SVaesenSubtitles* AVaesenPlayerController::GetSubtitles()
 	return Subtitles.Get();
 }
 
+UUserWidget* AVaesenPlayerController::GetInventoryRoot() const
+{
+	return GameMenu ? static_cast<UUserWidget*>(GameMenu) : static_cast<UUserWidget*>(InventoryScreen);
+}
+
 bool AVaesenPlayerController::IsInventoryOpen() const
 {
-	return InventoryScreen && InventoryScreen->IsInViewport();
+	const UUserWidget* Root = GetInventoryRoot();
+	return Root && Root->IsInViewport();
 }
 
 void AVaesenPlayerController::ToggleInventory()
@@ -383,6 +390,19 @@ void AVaesenPlayerController::OpenInventory(UVaesenInventoryComponent* Container
 
 	if (!InventoryScreen)
 	{
+		// The inventory as a page of the in-game menu, when there is one.
+		if (const TSubclassOf<UVaesenGameMenuWidget> MenuClass = UVaesenSettings::Get()->GameMenuWidget.LoadSynchronous())
+		{
+			GameMenu = CreateWidget<UVaesenGameMenuWidget>(this, MenuClass);
+			InventoryScreen = GameMenu ? GameMenu->GetInventoryScreen() : nullptr;
+			if (!InventoryScreen)
+			{
+				GameMenu = nullptr;
+			}
+		}
+	}
+	if (!InventoryScreen)
+	{
 		const TSubclassOf<UVaesenInventoryScreenWidget> ScreenClass = UVaesenSettings::Get()->InventoryScreenWidget.LoadSynchronous();
 		if (!ScreenClass)
 		{
@@ -392,9 +412,13 @@ void AVaesenPlayerController::OpenInventory(UVaesenInventoryComponent* Container
 	}
 
 	InventoryScreen->SetInventories(PlayerCharacter->GetInventory(), Container);
-	if (!InventoryScreen->IsInViewport())
+	if (GameMenu)
 	{
-		InventoryScreen->AddToViewport(10);
+		GameMenu->ShowPage(EVaesenMenuPage::Inventory);
+	}
+	if (UUserWidget* Root = GetInventoryRoot(); !Root->IsInViewport())
+	{
+		Root->AddToViewport(10);
 		if (QuickBar)
 		{
 			QuickBar->SetVisibility(ESlateVisibility::Collapsed);
@@ -418,7 +442,7 @@ void AVaesenPlayerController::CloseInventory()
 		return;
 	}
 
-	InventoryScreen->RemoveFromParent();
+	GetInventoryRoot()->RemoveFromParent();
 	if (QuickBar)
 	{
 		QuickBar->SetVisibility(ESlateVisibility::SelfHitTestInvisible);

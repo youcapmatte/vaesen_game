@@ -22,6 +22,8 @@ class UVaesenItemTooltipWidget;
  *   ThumbnailImage  (Image)   - the item's thumbnail; hidden when it has none
  *   NameText        (Text)    - the item's name, shown when it has no thumbnail
  *   QuantityText    (Text)    - the stack's count (hidden for single items); for a pouch, used / total pouch slots
+ *   HoverBorder     (any)     - optional layer shown while the mouse (or a drag) is over the slot
+ *   SelectionBorder (any)     - optional layer shown while the slot is the selected one
  *
  * TEMPORARY: all bindings are BindWidgetOptional while the UI is being built. Make them BindWidget when it's done.
  */
@@ -43,6 +45,15 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Inventory")
 	UVaesenItem* GetItem() const;
+
+	int32 GetSlotIndex() const { return SlotIndex; }
+
+	/** Marks the slot as the selected one (shows SelectionBorder). */
+	void SetSelected(bool bInSelected);
+
+	/** The slot was pressed with the left mouse button (also an empty one); the panel selects it. */
+	DECLARE_DELEGATE_OneParam(FVaesenSlotPressed, UVaesenInventorySlotWidget*);
+	FVaesenSlotPressed OnPressed;
 
 protected:
 	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
@@ -81,6 +92,12 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> QuantityText;
 
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWidget> HoverBorder;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWidget> SelectionBorder;
+
 private:
 	/** The local player's inventory, through which every change is requested. */
 	UVaesenInventoryComponent* GetPlayerInventory() const;
@@ -94,4 +111,6 @@ private:
 	TObjectPtr<UVaesenItemTooltipWidget> Tooltip;
 
 	TWeakObjectPtr<UVaesenInventoryComponent> QuickTransferTarget;
+
+	bool bSelected = false;
 };

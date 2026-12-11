@@ -134,6 +134,13 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "UI")
 	TSoftClassPtr<UVaesenInventoryScreenWidget> InventoryScreenWidget;
 
+	/**
+	 * The in-game menu (top bar with the game's pages, opening on the inventory), e.g. WBP_Nexus_GameMenu. When set,
+	 * it is shown instead of the inventory screen alone, and its inventory page is the inventory screen.
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "UI")
+	TSoftClassPtr<class UVaesenGameMenuWidget> GameMenuWidget;
+
 	/** The quick bar on screen during play (keys 1-8), e.g. WBP_QuickBar. Empty = none. */
 	UPROPERTY(Config, EditAnywhere, Category = "UI")
 	TSoftClassPtr<UVaesenQuickBarWidget> QuickBarWidget;

@@ -1,0 +1,23 @@
+{
+  "background": "#0B0E10",
+  "panel": "#141818",
+  "surface": "#23282C",
+  "brass": "#8E7648",
+  "accent": "#D6B874",
+  "text": "#E6DDC5",
+  "muted": "#9D9582",
+  "titleFont": "Cinzel",
+  "bodyFont": "Crimson Text",
+  "referenceResolution": [
+    1920,
+    1080
+  ],
+  "spacing": [
+    4,
+    8,
+    12,
+    16,
+    24,
+    32
+  ]
+}

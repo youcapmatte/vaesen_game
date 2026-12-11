@@ -5,6 +5,7 @@
 #include "Player/VaesenPlayerController.h"
 #include "UI/Inventory/VaesenEquipmentPanelWidget.h"
 #include "UI/Inventory/VaesenInventoryPanelWidget.h"
+#include "UI/Inventory/VaesenItemDetailsWidget.h"
 #include "UI/Inventory/VaesenItemDragDropOperation.h"
 
 void UVaesenInventoryScreenWidget::NativeOnInitialized()
@@ -12,6 +13,51 @@ void UVaesenInventoryScreenWidget::NativeOnInitialized()
 	Super::NativeOnInitialized();
 	// Takes keyboard focus, for Tab / I / Escape.
 	SetIsFocusable(true);
+
+	if (PlayerPanel)
+	{
+		PlayerPanel->OnSelectionChanged.AddUObject(this, &UVaesenInventoryScreenWidget::HandleSelectionChanged);
+	}
+	if (ContainerPanel)
+	{
+		ContainerPanel->OnSelectionChanged.AddUObject(this, &UVaesenInventoryScreenWidget::HandleSelectionChanged);
+	}
+}
+
+void UVaesenInventoryScreenWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+	// Opens on everything, with nothing selected.
+	if (PlayerPanel)
+	{
+		PlayerPanel->SetFilter(EVaesenItemFilter::All);
+		PlayerPanel->SetSelectedIndex(INDEX_NONE);
+	}
+	if (ItemDetails)
+	{
+		ItemDetails->SetSlot(nullptr, INDEX_NONE);
+	}
+}
+
+void UVaesenInventoryScreenWidget::HandleSelectionChanged(UVaesenInventoryPanelWidget* Panel)
+{
+	UVaesenInventoryPanelWidget* Other = Panel == PlayerPanel ? ContainerPanel : PlayerPanel;
+	if (Panel->GetSelectedIndex() != INDEX_NONE)
+	{
+		// One selection on the screen.
+		if (Other && Other->GetSelectedIndex() != INDEX_NONE)
+		{
+			Other->SetSelectedIndex(INDEX_NONE);
+		}
+		if (ItemDetails)
+		{
+			ItemDetails->SetSlot(Panel->GetInventory(), Panel->GetSelectedIndex());
+		}
+	}
+	else if (ItemDetails && (!Other || Other->GetSelectedIndex() == INDEX_NONE))
+	{
+		ItemDetails->SetSlot(nullptr, INDEX_NONE);
+	}
 }
 
 void UVaesenInventoryScreenWidget::SetInventories(UVaesenInventoryComponent* PlayerInventory, UVaesenInventoryComponent* Container)
@@ -35,6 +81,11 @@ void UVaesenInventoryScreenWidget::SetInventories(UVaesenInventoryComponent* Pla
 		ContainerPanel->SetInventory(Container);
 		ContainerPanel->SetQuickTransferTarget(PlayerInventory);
 		ContainerPanel->SetVisibility(Container ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+	}
+	if (ItemDetails && ContainerPanel)
+	{
+		// The container takes the details' place while it is open.
+		ItemDetails->SetVisibility(Container ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
 	}
 }
 
@@ -63,6 +114,18 @@ FReply UVaesenInventoryScreenWidget::NativeOnKeyDown(const FGeometry& InGeometry
 		if (AVaesenPlayerController* Controller = Cast<AVaesenPlayerController>(GetOwningPlayer()))
 		{
 			Controller->CloseInventory();
+		}
+		return FReply::Handled();
+	}
+	if (ItemDetails && ItemDetails->GetItem() && (Key == EKeys::E || Key == EKeys::X))
+	{
+		if (Key == EKeys::E)
+		{
+			ItemDetails->UseItem();
+		}
+		else
+		{
+			ItemDetails->DropItem();
 		}
 		return FReply::Handled();
 	}

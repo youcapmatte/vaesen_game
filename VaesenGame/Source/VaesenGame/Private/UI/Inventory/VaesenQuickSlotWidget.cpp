@@ -102,10 +102,7 @@ FReply UVaesenQuickSlotWidget::NativeOnMouseButtonDown(const FGeometry& InGeomet
 
 bool UVaesenQuickSlotWidget::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
 {
-	if (SlotBorder)
-	{
-		SlotBorder->SetBrushColor(NormalColor);
-	}
+	SetLook(ESlotLook::Normal);
 	if (Accepts(InOperation))
 	{
 		const UVaesenItemDragDropOperation* Operation = CastChecked<UVaesenItemDragDropOperation>(InOperation);
@@ -118,35 +115,39 @@ bool UVaesenQuickSlotWidget::NativeOnDrop(const FGeometry& InGeometry, const FDr
 void UVaesenQuickSlotWidget::NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
 	Super::NativeOnMouseEnter(InGeometry, InMouseEvent);
-	if (SlotBorder)
-	{
-		SlotBorder->SetBrushColor(HoveredColor);
-	}
+	SetLook(ESlotLook::Hovered);
 }
 
 void UVaesenQuickSlotWidget::NativeOnMouseLeave(const FPointerEvent& InMouseEvent)
 {
 	Super::NativeOnMouseLeave(InMouseEvent);
-	if (SlotBorder)
-	{
-		SlotBorder->SetBrushColor(NormalColor);
-	}
+	SetLook(ESlotLook::Normal);
 }
 
 void UVaesenQuickSlotWidget::NativeOnDragEnter(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
 {
 	Super::NativeOnDragEnter(InGeometry, InDragDropEvent, InOperation);
-	if (SlotBorder)
-	{
-		SlotBorder->SetBrushColor(Accepts(InOperation) ? HoveredColor : RefusedColor);
-	}
+	SetLook(Accepts(InOperation) ? ESlotLook::Hovered : ESlotLook::Refused);
 }
 
 void UVaesenQuickSlotWidget::NativeOnDragLeave(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
 {
 	Super::NativeOnDragLeave(InDragDropEvent, InOperation);
+	SetLook(ESlotLook::Normal);
+}
+
+void UVaesenQuickSlotWidget::SetLook(ESlotLook Look)
+{
 	if (SlotBorder)
 	{
-		SlotBorder->SetBrushColor(NormalColor);
+		SlotBorder->SetBrushColor(Look == ESlotLook::Hovered ? HoveredColor : Look == ESlotLook::Refused ? RefusedColor : NormalColor);
+	}
+	if (HoverBorder)
+	{
+		HoverBorder->SetVisibility(Look == ESlotLook::Hovered ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
+	if (RefusedBorder)
+	{
+		RefusedBorder->SetVisibility(Look == ESlotLook::Refused ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	}
 }

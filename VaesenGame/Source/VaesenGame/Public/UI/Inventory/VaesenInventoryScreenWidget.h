@@ -5,7 +5,9 @@
 #include "VaesenInventoryScreenWidget.generated.h"
 
 class UTextBlock;
+class UVaesenCharacterSummaryWidget;
 class UVaesenInventoryComponent;
+class UVaesenItemDetailsWidget;
 class UVaesenEquipmentPanelWidget;
 class UVaesenInventoryPanelWidget;
 
@@ -19,6 +21,10 @@ class UVaesenInventoryPanelWidget;
  *   PlayerPanel     (WBP_InventoryPanel)  - the player's inventory
  *   ContainerPanel  (WBP_InventoryPanel)  - the container; collapsed when there is none
  *   HintText        (Text)                - optional controls reminder
+ *   ItemDetails     (a VaesenItemDetailsWidget) - optional; the item of the slot that was clicked. E uses it, X drops it.
+ *                                           Hidden while a container is open (it takes that place).
+ *
+ * It is the whole screen by itself, or the inventory page of the in-game menu (UVaesenGameMenuWidget).
  * Add a WBP_DropZone anywhere (it needs no name) for a "Drop" box, and a WBP_QuickBar for the quick slots.
  * The root should be a full-screen widget that's hit-testable (e.g. a lightly tinted Border), to catch drops.
  *
@@ -36,6 +42,7 @@ public:
 
 protected:
 	virtual void NativeOnInitialized() override;
+	virtual void NativeConstruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 	virtual bool NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
@@ -52,7 +59,14 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> HintText;
 
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UVaesenItemDetailsWidget> ItemDetails;
+
 private:
+	/** A slot was clicked in one of the panels, or the selected item changed. */
+	void HandleSelectionChanged(UVaesenInventoryPanelWidget* Panel);
+
+
 	TWeakObjectPtr<UVaesenInventoryComponent> PlayerInventoryShown;
 	TWeakObjectPtr<UVaesenInventoryComponent> ContainerShown;
 };

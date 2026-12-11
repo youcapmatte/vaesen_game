@@ -16,7 +16,18 @@ void UVaesenInventorySlotWidget::SetSlot(UVaesenInventoryComponent* InInventory,
 {
 	Inventory = InInventory;
 	SlotIndex = InSlotIndex;
+	SetHighlighted(false);
+	SetSelected(false);
 	Refresh();
+}
+
+void UVaesenInventorySlotWidget::SetSelected(bool bInSelected)
+{
+	bSelected = bInSelected;
+	if (SelectionBorder)
+	{
+		SelectionBorder->SetVisibility(bSelected ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
 }
 
 void UVaesenInventorySlotWidget::SetQuickTransferTarget(UVaesenInventoryComponent* Target)
@@ -92,6 +103,11 @@ void UVaesenInventorySlotWidget::ShowQuantity(int32 Amount)
 
 FReply UVaesenInventorySlotWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
+	if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
+	{
+		OnPressed.ExecuteIfBound(this);
+	}
+
 	UVaesenInventoryComponent* PlayerInventory = GetPlayerInventory();
 	if (!GetItem() || !PlayerInventory)
 	{
@@ -201,5 +217,9 @@ void UVaesenInventorySlotWidget::SetHighlighted(bool bHighlighted)
 	if (SlotBorder)
 	{
 		SlotBorder->SetBrushColor(bHighlighted ? HoveredColor : NormalColor);
+	}
+	if (HoverBorder)
+	{
+		HoverBorder->SetVisibility(bHighlighted ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	}
 }

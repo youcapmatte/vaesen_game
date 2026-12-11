@@ -116,6 +116,13 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UVaesenInventoryScreenWidget> InventoryScreen;
 
+	/** The in-game menu the inventory screen is a page of, when one is set in the project settings. */
+	UPROPERTY(Transient)
+	TObjectPtr<class UVaesenGameMenuWidget> GameMenu;
+
+	/** What is put on screen for the inventory: the menu, or the inventory screen alone. */
+	UUserWidget* GetInventoryRoot() const;
+
 	UPROPERTY(Transient)
 	TObjectPtr<UVaesenQuickBarWidget> QuickBar;
 
