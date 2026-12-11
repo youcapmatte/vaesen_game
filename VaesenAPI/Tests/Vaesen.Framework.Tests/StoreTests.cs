@@ -355,7 +355,7 @@ public class StoreTests
         var page = await keyed.CreateClient().GetAsync($"{Store}/checkout/return?result=paid");
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
         Assert.Equal("text/html", page.Content.Headers.ContentType!.MediaType);
-        Assert.Contains("go back to the Norse Games launcher", await page.Content.ReadAsStringAsync());
+        Assert.Contains("go back to the Norse Launcher", await page.Content.ReadAsStringAsync());
 
         var backOffice = await client.GetAsync("/api/accounts/account-00000000-0000-0000-0000-000000000000/purchases");
         Assert.Equal(HttpStatusCode.Unauthorized, backOffice.StatusCode);

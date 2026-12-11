@@ -103,9 +103,9 @@ public sealed class StoreController(IStoreService store, IOptions<StoreOptions> 
     {
         var (title, text) = result switch
         {
-            "paid" => ("Thank you", "Your payment is done. You can close this page and go back to the Norse Games launcher."),
-            "managed" => ("All done", "You can close this page and go back to the Norse Games launcher."),
-            _ => ("Nothing was bought", "The payment was cancelled. You can close this page and go back to the Norse Games launcher."),
+            "paid" => ("Thank you", "Your payment is done. You can close this page and go back to the Norse Launcher."),
+            "managed" => ("All done", "You can close this page and go back to the Norse Launcher."),
+            _ => ("Nothing was bought", "The payment was cancelled. You can close this page and go back to the Norse Launcher."),
         };
         return Content(Page(title, text), "text/html", Encoding.UTF8);
     }
