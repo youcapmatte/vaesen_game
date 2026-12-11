@@ -154,6 +154,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Characters|Appearance")
 	TSoftObjectPtr<class UIKRetargeter> MetaHumanRetargeter;
 
+	/** The animations NPCs stand, turn and walk with (Docs/NPC-Movement.md). Empty: the players' animation Blueprint. */
+	UPROPERTY(Config, EditAnywhere, Category = "Characters|NPCs")
+	TSoftObjectPtr<class UVaesenNpcMovementSet> NpcMovement;
+
 	/** The character creator's panel; none: the plain UVaesenCharacterCreatorWidget. */
 	UPROPERTY(Config, EditAnywhere, Category = "Characters|Appearance")
 	TSoftClassPtr<class UVaesenCharacterCreatorWidget> CharacterCreatorWidget;

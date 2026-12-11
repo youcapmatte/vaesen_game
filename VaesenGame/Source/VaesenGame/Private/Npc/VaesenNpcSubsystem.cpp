@@ -24,6 +24,33 @@
 
 DEFINE_LOG_CATEGORY_STATIC(LogVaesenNpc, Log, All);
 
+// "Vaesen.Npc.Attend <npc id> [0]" in the server's console: that NPC attends to the first player, as if they talked.
+static FAutoConsoleCommandWithWorldAndArgs GVaesenNpcAttendCommand(
+	TEXT("Vaesen.Npc.Attend"),
+	TEXT("Vaesen.Npc.Attend <npc id> [0]: that NPC looks at and turns to the nearest player, without a conversation; 0 ends it (server)."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		UVaesenNpcSubsystem* const Npcs = World ? World->GetSubsystem<UVaesenNpcSubsystem>() : nullptr;
+		if (!Npcs || Args.IsEmpty() || World->GetNetMode() == NM_Client)
+		{
+			return;
+		}
+		const AVaesenBaseCharacter* const Npc = UVaesenNpcSubsystem::FindNpcByVoiceIdentity(World, UVaesenNpcSubsystem::GetVoiceIdentity(Args[0]));
+		APawn* Nearest = nullptr;
+		if (Npc && (Args.Num() < 2 || Args[1] != TEXT("0")))
+		{
+			for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+			{
+				APawn* const Pawn = It->IsValid() ? (*It)->GetPawn() : nullptr;
+				if (Pawn && (!Nearest || Npc->GetSquaredDistanceTo(Pawn) < Npc->GetSquaredDistanceTo(Nearest)))
+				{
+					Nearest = Pawn;
+				}
+			}
+		}
+		Npcs->AttendTo(Args[0], Nearest);
+	}));
+
 namespace VaesenNpc
 {
 	const TCHAR* IdentityPrefix = TEXT("npc-");
@@ -244,12 +271,15 @@ void UVaesenNpcSubsystem::SpawnDevNpcs()
 void UVaesenNpcSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-	if (DirectorUrl.IsEmpty() || !IsServer())
+	if (!IsServer())
 	{
 		return;
 	}
-
 	TurnNpcs(DeltaTime);
+	if (DirectorUrl.IsEmpty())
+	{
+		return;
+	}
 
 	TimeUntilGazeSample -= DeltaTime;
 	if (TimeUntilGazeSample <= 0.0f)
@@ -709,35 +739,67 @@ bool UVaesenNpcSubsystem::Give(AVaesenBaseCharacter& Npc, const FString& ItemId,
 	return true;
 }
 
+AActor* UVaesenNpcSubsystem::FindAttended(const FString& NpcId) const
+{
+	const AGameStateBase* const GameState = GetWorld()->GetGameState();
+	const FString* const Identity = Attending.Find(NpcId);
+	if (!GameState || !Identity || Identity->IsEmpty())
+	{
+		return nullptr;
+	}
+	for (const APlayerState* PlayerState : GameState->PlayerArray)
+	{
+		const AVaesenPlayerState* const Player = Cast<AVaesenPlayerState>(PlayerState);
+		if (Player && Player->GetVoiceIdentity() == *Identity)
+		{
+			return Player->GetPawn();
+		}
+	}
+	return nullptr;
+}
+
+void UVaesenNpcSubsystem::AttendTo(const FString& NpcId, AActor* Target)
+{
+	if (Target)
+	{
+		ToldToAttend.Add(NpcId, Target);
+	}
+	else
+	{
+		ToldToAttend.Remove(NpcId);
+	}
+}
+
 void UVaesenNpcSubsystem::TurnNpcs(float DeltaTime)
 {
-	const UWorld* const World = GetWorld();
-	const AGameStateBase* const GameState = World->GetGameState();
-	if (Attending.IsEmpty() || !GameState)
-	{
-		return;
-	}
-
-	for (TActorIterator<AVaesenBaseCharacter> It(World); It; ++It)
+	for (TActorIterator<AVaesenBaseCharacter> It(GetWorld()); It; ++It)
 	{
 		AVaesenBaseCharacter* const Npc = *It;
-		const FString* const Identity = Npc->IsNpc() ? Attending.Find(Npc->GetNpcId()) : nullptr;
-		if (!Identity)
+		if (!Npc->IsNpc())
 		{
 			continue;
 		}
 
-		for (const APlayerState* PlayerState : GameState->PlayerArray)
+		const TWeakObjectPtr<AActor>* const ToldTo = ToldToAttend.Find(Npc->GetNpcId());
+		AActor* const Target = ToldTo && ToldTo->IsValid() ? ToldTo->Get() : FindAttended(Npc->GetNpcId());
+		// Looking at someone the moment they speak hides most of the wait for the answer.
+		Npc->SetLookTarget(Target);
+		if (!Target || Npc->GetVelocity().Size2D() > 5.0)
 		{
-			const AVaesenPlayerState* const Player = Cast<AVaesenPlayerState>(PlayerState);
-			const APawn* const Pawn = Player && Player->GetVoiceIdentity() == *Identity ? Player->GetPawn() : nullptr;
-			if (Pawn)
-			{
-				// Turning to someone the moment they speak hides most of the wait for the answer.
-				const FRotator Wanted(0.0, (Pawn->GetActorLocation() - Npc->GetActorLocation()).Rotation().Yaw, 0.0);
-				Npc->SetActorRotation(FMath::RInterpConstantTo(Npc->GetActorRotation(), Wanted, DeltaTime, TurnRate));
-				break;
-			}
+			TurnedAwayFor.Remove(Npc->GetNpcId());
+			continue;
+		}
+
+		// The eyes and head do it (UVaesenNpcAnimInstance). The body comes round when that is too far for them, and
+		// after a while when it is merely uncomfortable. It is turned at once; what is seen of it steps round.
+		const float Yaw = (float)(Target->GetActorLocation() - Npc->GetActorLocation()).Rotation().Yaw;
+		const float Off = FMath::Abs(FMath::FindDeltaAngleDegrees((float)Npc->GetActorRotation().Yaw, Yaw));
+		float& For = TurnedAwayFor.FindOrAdd(Npc->GetNpcId());
+		For = Off > TurnBodyLaterAngle ? For + DeltaTime : 0.0f;
+		if (Off > TurnBodyAngle || For > TurnBodyLaterSeconds)
+		{
+			For = 0.0f;
+			Npc->SetActorRotation(FRotator(0.0, Yaw, 0.0));
 		}
 	}
 }

@@ -69,7 +69,20 @@ public:
 	 */
 	const FString& GetNpcId() const { return NpcId; }
 	bool IsNpc() const { return !NpcId.IsEmpty(); }
-	void SetNpcId(const FString& InNpcId) { NpcId = InNpcId; }
+	void SetNpcId(const FString& InNpcId);
+
+	/**
+	 * Whoever this NPC attends to: it looks at them (UVaesenNpcAnimInstance, Docs/NPC-Movement.md). Set by the server
+	 * from what the director says, replicated; null for nobody.
+	 */
+	AActor* GetLookTarget() const { return LookTarget; }
+	void SetLookTarget(AActor* InTarget) { LookTarget = InTarget; }
+
+	/** NPCs' is replicated: clients tell from it at once that one is stopping, and play that. */
+	virtual bool ShouldReplicateAcceleration() const override { return IsNpc() || Super::ShouldReplicateAcceleration(); }
+
+	/** How fast NPCs walk (cm/s): as fast as their walking animations do. */
+	static constexpr float NpcWalkSpeed = 206.0f;
 
 	/**
 	 * Server: this NPC, called Speaker, now says Text (a sentence), which every client near enough to hear it shows
@@ -160,8 +173,20 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Abilities")
 	TObjectPtr<UAbilitySystemComponent> AbilitySystem;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Replicated, Category = "NPC")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, ReplicatedUsing = OnRep_NpcId, Category = "NPC")
 	FString NpcId;
+
+	UFUNCTION()
+	void OnRep_NpcId() { BecomeNpc(); }
+
+	/**
+	 * Makes this character walk as NPCs do: at their speed, setting off, turning and stopping no faster than the
+	 * animations do, and animated by UVaesenNpcAnimInstance where anyone sees it. Server and clients alike.
+	 */
+	void BecomeNpc();
+
+	UPROPERTY(Transient, Replicated)
+	TObjectPtr<AActor> LookTarget;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "NPC", meta = (ClampMin = "0", Units = "cm"))
 	float HearingRadius = 800.0f;

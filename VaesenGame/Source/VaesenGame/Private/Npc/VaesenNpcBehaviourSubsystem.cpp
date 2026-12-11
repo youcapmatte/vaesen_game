@@ -506,10 +506,8 @@ void UVaesenNpcBehaviourSubsystem::Walk(float DeltaTime)
 			continue;
 		}
 
-		const FVector Direction = To.GetSafeNormal();
-		Npc->AddMovementInput(Direction, 1.0f);
-		const FRotator Facing(0.0, Direction.Rotation().Yaw, 0.0);
-		Npc->SetActorRotation(FMath::RInterpConstantTo(Npc->GetActorRotation(), Facing, DeltaTime, 360.0f));
+		// Its movement component turns it to where it goes, as fast as someone walking can.
+		Npc->AddMovementInput(To.GetSafeNormal(), 1.0f);
 	}
 }
 

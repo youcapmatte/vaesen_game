@@ -82,3 +82,9 @@ VaesenGame/Data/Uppsala/build/
 
 # Python caches
 __pycache__/
+
+# Copied from Epic's Game Animation Sample while Scripts/Editor/SetupNpcMovement.py runs; only the retargeted clips in
+# VaesenGame/Content/Vaesen/Animations/Npc are kept
+VaesenGame/Content/Characters/UEFN_Mannequin/
+VaesenGame/Content/Characters/UE5_Mannequins/
+/VaesenGame/build-*.log

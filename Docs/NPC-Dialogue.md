@@ -152,6 +152,8 @@ Not in this version: whisper, NPCs talking to each other, NPCs moving (walking o
 sessions, character files from the Mystery framework, the "an NPC can hear you" cue, and
 telling clients whom an NPC attends to (it only turns).
 
+An NPC looks at the player it attends to, and turns to them: [NPC movement](NPC-Movement.md).
+
 ## Proximity voice between players
 
 Players hear each other by distance, through the same LiveKit room and the same code that plays NPC voices.

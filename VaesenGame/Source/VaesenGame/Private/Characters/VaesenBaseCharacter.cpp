@@ -12,16 +12,51 @@
 #include "Characters/VaesenCharacterMovementComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Core/VaesenSettings.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Inventory/VaesenEquipmentComponent.h"
 #include "Items/VaesenItemTypes.h"
 #include "Net/UnrealNetwork.h"
+#include "Npc/VaesenNpcAnimInstance.h"
+#include "Npc/VaesenNpcMovementSet.h"
 #include "Player/VaesenPlayerController.h"
 
 void AVaesenBaseCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AVaesenBaseCharacter, NpcId);
+	DOREPLIFETIME(AVaesenBaseCharacter, LookTarget);
+}
+
+void AVaesenBaseCharacter::SetNpcId(const FString& InNpcId)
+{
+	NpcId = InNpcId;
+	BecomeNpc();
+}
+
+void AVaesenBaseCharacter::BecomeNpc()
+{
+	UCharacterMovementComponent* const Movement = GetCharacterMovement();
+	if (!IsNpc() || !Movement)
+	{
+		return;
+	}
+
+	bUseControllerRotationYaw = false;
+	Movement->bOrientRotationToMovement = true;
+	Movement->RotationRate = FRotator(0.0f, 200.0f, 0.0f);
+	Movement->MaxWalkSpeed = NpcWalkSpeed;
+	// As the walking animations set off and stop: anything else has the feet slide.
+	Movement->MaxAcceleration = 600.0f;
+	Movement->BrakingDecelerationWalking = 600.0f;
+	Movement->bUseSeparateBrakingFriction = true;
+	Movement->BrakingFriction = 0.0f;
+
+	const UClass* const AnimClass = GetMesh()->GetAnimClass();
+	if (GetNetMode() != NM_DedicatedServer && !UVaesenSettings::Get()->NpcMovement.IsNull() && !(AnimClass && AnimClass->IsChildOf<UVaesenNpcAnimInstance>()))
+	{
+		GetMesh()->SetAnimInstanceClass(UVaesenNpcAnimInstance::StaticClass());
+	}
 }
 
 void AVaesenBaseCharacter::MulticastSay_Implementation(const FString& Speaker, const FString& Text)

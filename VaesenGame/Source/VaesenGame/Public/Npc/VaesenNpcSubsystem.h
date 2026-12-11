@@ -87,6 +87,9 @@ public:
 	/** Whether the director last said this NPC is attending to someone: it is in a conversation. Server only. */
 	bool IsInConversation(const FString& NpcId) const { const FString* const Identity = Attending.Find(NpcId); return Identity && !Identity->IsEmpty(); }
 
+	/** Has the NPC attend to Target whatever the director says, as if they talked; null: as the director says. Server only. */
+	void AttendTo(const FString& NpcId, AActor* Target);
+
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 	virtual void Tick(float DeltaTime) override;
@@ -121,9 +124,16 @@ protected:
 	UPROPERTY(Config)
 	float GiveReach = 300.0f;
 
-	/** How fast an NPC turns to whoever it's attending to (degrees per second). */
+	/** An NPC turns its body to whoever it attends to when they are further than this from its front (degrees). */
 	UPROPERTY(Config)
-	float TurnRate = 240.0f;
+	float TurnBodyAngle = 50.0f;
+
+	/** When they are only this far from it, it turns after TurnBodyLaterSeconds. */
+	UPROPERTY(Config)
+	float TurnBodyLaterAngle = 20.0f;
+
+	UPROPERTY(Config)
+	float TurnBodyLaterSeconds = 2.0f;
 
 	UPROPERTY(Config)
 	TArray<FVaesenNpcSpawn> DevNpcs;
@@ -142,6 +152,8 @@ private:
 	void SendReport();
 	void HandleReportResponse(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bConnected);
 	void TurnNpcs(float DeltaTime);
+	/** The body of the player the director last said this NPC attends to. */
+	AActor* FindAttended(const FString& NpcId) const;
 	void TakeAnswer(const FString& NpcId, const FJsonObject& Npc);
 
 	/** Hands one of ItemId from the NPC to the player with that voice identity, if the world allows it. */
@@ -157,6 +169,12 @@ private:
 
 	/** NpcId to the voice identity of the player it's attending to, as the director last said. */
 	TMap<FString, FString> Attending;
+
+	/** NpcId to whom it was told to attend to (AttendTo). */
+	TMap<FString, TWeakObjectPtr<AActor>> ToldToAttend;
+
+	/** NpcId to how long whoever it attends to has been well to the side of it (seconds). */
+	TMap<FString, float> TurnedAwayFor;
 
 	/**
 	 * NpcId to the highest number seen on anything the director said of it (a sentence, something it did, something

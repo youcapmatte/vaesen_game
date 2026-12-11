@@ -41,10 +41,12 @@ The eleven people of the Gruvbo case live a week in the game world. Each has a s
 
 ## 4. Walking
 
+How it looks (turning in place, setting off, stopping, looking at people) is in [NPC movement](NPC-Movement.md).
+
 **What.** `UVaesenNpcBehaviourSubsystem` runs on the game server. It fetches `GET api/behaviour/{society}/cases/{mystery}` (the clock, every person's week resolved day by day, and the clues), reads the clock again every 5 seconds and carries it forward in between. Once a second it looks at each NPC:
 
 - **Target.** The current block's affordance, or its place, as an actor in the map tagged `place:<id>`. Each NPC stands at its own offset from the marker so two people do not share a spot.
-- **Route.** People walk by waypoints, not by a navigation mesh: actors tagged `way:<id>` with a `to:<id>` tag for each neighbour, laid along the paths and in and out of every door. A marker's `at:<id>` tag names the waypoint it is entered from. The server finds the shortest way and steers the character along it at 190 cm/s.
+- **Route.** People walk by waypoints, not by a navigation mesh: actors tagged `way:<id>` with a `to:<id>` tag for each neighbour, laid along the paths and in and out of every door. A marker's `at:<id>` tag names the waypoint it is entered from. The server finds the shortest way and steers the character along it at 206 cm/s.
 - **Presence.** At its place it takes a few steps about the spot every 10 to 30 seconds, except when asleep.
 - **Conversation.** While the talking side says the NPC is attending to someone, it stands still; five seconds after, it walks on.
 - **Stuck.** No headway for 25 seconds: it is put at its place and the server logs it.

@@ -891,7 +891,8 @@ void AVaesenPlayerCharacter::ApplyViewMode()
 	// Everyone (owner, server, other players): in first person the body turns with the view, otherwise it turns
 	// toward where it walks. Must match on owner and server for movement to replicate smoothly.
 	// A rider's body never turns with the view: the horse turns toward where it is ridden.
-	const bool bBodyTurnsWithView = bFirstPerson && !MountState.Horse;
+	// Nor does an NPC's, which has no view.
+	const bool bBodyTurnsWithView = bFirstPerson && !MountState.Horse && !IsNpc();
 	bUseControllerRotationYaw = bBodyTurnsWithView;
 	GetCharacterMovement()->bOrientRotationToMovement = !bBodyTurnsWithView;
 
