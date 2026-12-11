@@ -138,7 +138,12 @@ def main():
     # The chosen tab and the main action: lit, but not hovered.
     button("T_UI_Button_Active", a(WARM, 0.92), a(ACCENT, 0.9), a(ACCENT, 0.22), ACCENT, 0.14)
 
-    slot("T_UI_Slot_Empty", a(INK, 0.92), (60, 58, 52, 255), tick=a(BRASS, 0.6))
+    # A dark well with a soft lighter rim inside its edge, as if recessed.
+    slot("T_UI_Slot_Empty", a(INK, 0.94), (74, 70, 61, 255), tick=a(BRASS, 0.7), glow_color=(120, 108, 84), glow_strength=0.10)
+    # Laid over a picture to fade its edges into the panel around it (the character in the equipment panel).
+    im = canvas(256, 256)
+    im.alpha_composite(glow(256, 256, (12, 15, 16), 1.0, 46))
+    finish(im, "T_UI_Vignette")
     slot("T_UI_Slot_Hover", None, a(BRASS, 1.0), glow_color=ACCENT, glow_strength=0.16)
     slot("T_UI_Slot_Selected", None, a(ACCENT, 1.0), border_width=2, tick=a(ACCENT, 1.0), glow_color=ACCENT, glow_strength=0.30)
     slot("T_UI_Slot_Refused", None, (150, 60, 50, 255), glow_color=(150, 60, 50), glow_strength=0.25)

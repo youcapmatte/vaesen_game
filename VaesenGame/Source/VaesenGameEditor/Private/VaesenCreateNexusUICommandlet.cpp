@@ -66,8 +66,8 @@ namespace VaesenNexusUI
 	constexpr float Gap = 24.0f;
 	constexpr float LeftWidth = 400.0f;
 	constexpr float RightWidth = 420.0f;
-	constexpr float SlotWidth = 130.0f;
-	constexpr float SlotHeight = 120.0f;
+	constexpr float SlotWidth = 138.0f;
+	constexpr float SlotHeight = 118.0f;
 	constexpr float SlotGap = 10.0f;
 	constexpr float SmallSlot = 76.0f;
 
@@ -296,6 +296,7 @@ namespace VaesenNexusUI
 		SetBrush(ENexusBrush::KeyCap, Boxed(TEXT("T_UI_KeyCap"), 0.25f, 0.25f));
 		SetBrush(ENexusBrush::LoginBackground, Picture(TEXT("T_UI_Login_Background")));
 		SetBrush(ENexusBrush::Logo, Picture(TEXT("T_UI_Logo_Vaesen")));
+		SetBrush(ENexusBrush::Vignette, Picture(TEXT("T_UI_Vignette")));
 
 		Theme->BarBackground = Boxed(TEXT("T_UI_Bar_Frame"), 0.0625f, 0.25f);
 		Theme->BarFills[static_cast<int32>(ENexusBarKind::Neutral)] = Picture(TEXT("T_UI_Bar_XP"));
@@ -685,7 +686,11 @@ namespace VaesenNexusUI
 
 		FBuilder::AddColumn(Doll, Build.Make<UVerticalBox>(TEXT("LeftSlots")), 10.0f);
 		UNexusBorder* Well = Build.Border(ENexusBrush::Well, 0.0f);
-		Well->SetContent(Build.Make<UImage>(TEXT("PreviewImage")));
+		// The character is drawn on black: its edges are faded into the panel.
+		UOverlay* Preview = Build.Make<UOverlay>();
+		FBuilder::AddLayer(Preview, Build.Make<UImage>(TEXT("PreviewImage")));
+		FBuilder::AddLayer(Preview, Build.Image(ENexusBrush::Vignette));
+		Well->SetContent(Preview);
 		FBuilder::AddColumn(Doll, Build.Sized(Well, 0.0f, 5.0f * SmallSlot + 4.0f * 6.0f), 10.0f, true);
 		FBuilder::AddColumn(Doll, Build.Make<UVerticalBox>(TEXT("RightSlots")));
 
@@ -776,7 +781,7 @@ namespace VaesenNexusUI
 		}
 		const FBuilder Build{ Blueprint->WidgetTree };
 
-		UNexusBorder* Frame = Build.Border(ENexusBrush::InsetFrame, 26.0f);
+		UNexusBorder* Frame = Build.Border(ENexusBrush::PanelFrame, 28.0f);
 		Blueprint->WidgetTree->RootWidget = Frame;
 		UOverlay* Layers = Build.Make<UOverlay>();
 		Frame->SetContent(Layers);
@@ -856,7 +861,7 @@ namespace VaesenNexusUI
 		// Left: the character, what they wear, and what they are.
 		UOverlay* LeftLayers = Build.Make<UOverlay>();
 		FBuilder::AddLayer(LeftLayers, Build.Image(ENexusBrush::PanelBackground));
-		UNexusBorder* LeftFrame = Build.Border(ENexusBrush::InsetFrame, 16.0f);
+		UNexusBorder* LeftFrame = Build.Border(ENexusBrush::PanelFrame, 20.0f);
 		FBuilder::AddLayer(LeftLayers, LeftFrame);
 		UVerticalBox* Left = Build.Make<UVerticalBox>();
 		LeftFrame->SetContent(Left);
@@ -867,7 +872,11 @@ namespace VaesenNexusUI
 		// The window: the inventory, and beside it the selected item (or the container being looted).
 		UNexusPanel* Window = Build.Make<UNexusPanel>();
 		Window->Padding = FMargin(32.0f, 30.0f);
-		FBuilder::AddColumn(Columns, Window, 0.0f, true, VAlign_Fill);
+		// With the frame's one ornament on its top edge.
+		UOverlay* WindowLayers = Build.Make<UOverlay>();
+		FBuilder::AddLayer(WindowLayers, Window);
+		FBuilder::AddLayer(WindowLayers, Build.Sized(Build.Image(ENexusBrush::Ornament), 160.0f, 16.0f), HAlign_Center, VAlign_Top, FMargin(0.0f, -7.0f, 0.0f, 0.0f));
+		FBuilder::AddColumn(Columns, WindowLayers, 0.0f, true, VAlign_Fill);
 		UHorizontalBox* Inside = Build.Make<UHorizontalBox>();
 		Window->AddChild(Inside);
 

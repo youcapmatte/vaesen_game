@@ -84,6 +84,7 @@ UNexusUITheme::UNexusUITheme()
 	SetBrush(ENexusBrush::Well, FSlateColorBrush(GetColor(ENexusColor::Background, 0.6f)));
 	SetBrush(ENexusBrush::LoginBackground, FSlateColorBrush(GetColor(ENexusColor::Background)));
 	SetBrush(ENexusBrush::Logo, FSlateNoResource());
+	SetBrush(ENexusBrush::Vignette, FSlateNoResource());
 
 	BarBackground = Box(ENexusColor::Background, 0.95f, ENexusColor::Brass, 0.5f);
 	BarFills[static_cast<int32>(ENexusBarKind::Neutral)] = FSlateColorBrush(GetColor(ENexusColor::Accent, 0.85f));

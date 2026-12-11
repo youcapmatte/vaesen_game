@@ -104,6 +104,8 @@ enum class ENexusBrush : uint8
 	LoginBackground,
 	/** The game's logo, as on the login screen. */
 	Logo,
+	/** Laid over a picture: fades its edges into the panel around it. */
+	Vignette,
 	Count UMETA(Hidden)
 };
 
