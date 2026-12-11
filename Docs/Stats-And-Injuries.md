@@ -85,7 +85,8 @@ the table has one.
 - **Down** (`State.Downed`): a critical injury, or Stamina at 0 while bleeding. Crawling only. Another's first aid
   stabilises. Nobody within 3 minutes: `OnNotStabilised`, which for players means out of the mystery (`State.TakenOut`,
   unconscious). Nobody dies.
-- **Healing** runs on the world's clock (in-world minutes), twice as fast once treated. Untreated wounds that can
+- **Healing** runs on the world's clock (in-world minutes; where that keeps real time, the castle and Uppsala, at
+  `MinutesPerSecondInRealTime`), twice as fast once treated. Untreated wounds that can
   worsen do (a deep cut becomes infected after two days).
 - **Kept**: injuries are saved to the character (`PUT api/sessions/server/characters/{id}/injuries`) as they change
   and when it leaves, and are back the next time it plays, less the time between.

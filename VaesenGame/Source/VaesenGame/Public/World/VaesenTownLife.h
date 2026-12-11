@@ -7,6 +7,7 @@
 
 class AExponentialHeightFog;
 class UAudioComponent;
+class UMaterialInstanceDynamic;
 class UMaterialParameterCollection;
 class UPointLightComponent;
 class URotatingMovementComponent;
@@ -14,10 +15,11 @@ class USceneComponent;
 class USoundBase;
 class UStaticMesh;
 class UStaticMeshComponent;
+class UTexture2D;
 
 /**
  * The hour and the weather as the town shows them, each 0..1 unless said. The same on every machine: worked out from
- * the world's clock (AVaesenWorldTime) and the server's own time, with nothing sent for it.
+ * the world's clock (AVaesenWorldTime) and the weather's time (AVaesenGameState), with nothing else sent for it.
  */
 struct FVaesenTownState
 {
@@ -45,9 +47,11 @@ struct FVaesenTownState
  *
  *   - lights the street lamps nearest the camera (LampPlaces: a real light at each would be hundreds),
  *   - keeps the rain and the snow (sheets of mesh) round the camera, and thickens the map's fog,
+ *   - finds what is overhead round the camera, so that neither falls indoors (Roofs, read by their materials),
  *   - plays the rain and the wind,
- *   - on the server, starts the world's clock if the map has nobody else to (a case's engine sets it elsewhere): a
- *     day every DayLengthMinutes.
+ *   - on the server, starts the world's clock if nobody else has: a day every DayLengthMinutes. Maps everyone shares
+ *     have the time of the server's region from the start (AVaesenGameState), and a mystery's comes from its engine,
+ *     so this is only for a mystery whose engine does not answer.
  *
  * Everything but the last is on the players' machines only.
  */
@@ -106,6 +110,8 @@ protected:
 private:
 	void StartClock();
 	void PlaceLampLights(const FVector& Eye);
+	void FindRoofs(const FVector& Eye);
+	void FindRoof(const FIntPoint& Cell, const FVector& Eye);
 
 	UPROPERTY(VisibleAnywhere, Category = "Ambience")
 	TObjectPtr<UStaticMeshComponent> Rain;
@@ -121,6 +127,20 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Ambience")
 	TArray<TObjectPtr<UPointLightComponent>> LampLights;
+
+	/**
+	 * How high the topmost thing is (metres) over each square of the ground round the camera. A square's place in it is
+	 * its place in the world, wrapped round, so nothing moves in it when the camera does.
+	 */
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Roofs;
+
+	TArray<FFloat16> RoofHeights;
+	/** Which square of the world each of RoofHeights is for. */
+	TArray<FIntPoint> RoofCells;
+	FIntPoint RoofsMiddle = FIntPoint(MAX_int32, MAX_int32);
+	bool bRoofsMissing = true;
+	int32 NextRoof = 0;
 
 	FVaesenTownState State;
 	TWeakObjectPtr<AExponentialHeightFog> Fog;

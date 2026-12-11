@@ -124,6 +124,9 @@ class Graph:
             raise RuntimeError(f"Could not join {source.get_name()} to the material")
 
 
+# How far the roofs go that the ambience finds round the camera before they start over (VaesenTownLife.cpp: RoofSide * RoofCell).
+ROOFS_CM = 3200.0
+
 TOLD = ["Night", "Late", "Smoke", "Mist", "Roost", "Uncanny", "Rain", "Snow", "Wind"]
 
 
@@ -230,6 +233,11 @@ def look_material(name, look, collection, noise):
         v = g.plus(g.times(g.part(g.where(), "b"), 0.0006 if rain else 0.004), g.times(clock, 1.6 if rain else 0.12))
         blots = g.join(g.two("AppendVector", u, v), g.node("TextureSample", texture=noise), "UVs")
         falling = g.one("Saturate", g.times(g.plus((blots, "R"), -0.58 if rain else -0.72), 5.0 if rain else 9.0))
+        # Only under the open sky: the ambience (AVaesenTownAmbience::FindRoofs) keeps how high the topmost thing is, in
+        # metres, over every square round the camera. Until it has (RoofsKnown) it falls everywhere.
+        roofs = g.join(g.times(g.part(g.where(), "rg"), 1.0 / ROOFS_CM), g.node("TextureSampleParameter2D", parameter_name="Roofs", texture=noise), "UVs")
+        under = g.one("Saturate", g.times(g.minus((roofs, "R"), g.times(g.part(g.where(), "b"), 0.01)), 8.0))
+        falling = g.times(falling, g.one("OneMinus", g.times(under, g.node("ScalarParameter", parameter_name="RoofsKnown", default_value=0.0))))
         g.to(g.times(falling, g.times(g.told("Rain" if rain else "Snow"), 0.5 if rain else 0.9)), opacity)
         g.to(g.vector(0.7, 0.75, 0.8) if rain else g.vector(0.95, 0.95, 0.95), base)
 
@@ -517,4 +525,18 @@ def build():
                f"{len(town['doors'])} doors, {len(town['labels'])} labels")
 
 
-build()
+def remake_weather():
+    """Only the materials of the rain and the snow, in place: the maps and everything else stay as they are."""
+    collection, noise = (unreal.load_asset(f"{ASSETS}/{name}") for name in ("MPC_UppsalaTown", "T_UppsalaSmokeNoise"))
+    if collection is None or noise is None:
+        raise RuntimeError("The town's assets are not made yet: run Scripts/CreateUppsalaGreybox.bat")
+    for name in ("rain", "snow"):
+        if not unreal.EditorAssetLibrary.save_loaded_asset(look_material(name, {"type": name}, collection, noise)):
+            raise RuntimeError(f"Could not save the material of the {name}")
+    unreal.log("GREYBOX remade the rain and the snow")
+
+
+if os.environ.get("UPPSALA_ONLY") == "weather":
+    remake_weather()
+else:
+    build()

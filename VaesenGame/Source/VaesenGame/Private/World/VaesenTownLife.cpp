@@ -7,20 +7,35 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Game/VaesenGameState.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/RotatingMovementComponent.h"
+#include "HAL/IConsoleManager.h"
 #include "Kismet/KismetMaterialLibrary.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
 #include "World/VaesenWorldTime.h"
 
+static TAutoConsoleVariable<float> CVarVaesenFalling(
+	TEXT("Vaesen.Weather.Falling"), -1.0f,
+	TEXT("How hard it rains (or snows), 0..1, on this machine only, for testing. Below 0: as the weather has it."), ECVF_Cheat);
+
 namespace VaesenTownLife
 {
+	// The roofs known round the camera: RoofSide squares of RoofCell cm each way. The sheets of rain go 14 m out; M_UppsalaRain
+	// and M_UppsalaSnow (CreateUppsalaGreybox.py, ROOFS_CM) know how far it all goes.
+	constexpr int32 RoofSide = 128;
+	constexpr double RoofCell = 25.0;
+	/** Higher than anything: where nobody has looked yet it does not rain. */
+	constexpr float RoofUnknown = 5000.0f;
+
 	double ServerNow(const UWorld* World)
 	{
 		const AGameStateBase* const GameState = World ? World->GetGameState() : nullptr;
@@ -151,9 +166,19 @@ FVaesenTownState AVaesenTownAmbience::Compute(const UWorld* World, bool bWinter)
 	}
 	Out.Smoke = 0.55f + 0.45f * FMath::Max(Around(Hour, 7.5f, 2.0f), Around(Hour, 18.5f, 3.0f));
 
-	// The weather drifts with the server's own time: a few minutes of this, a few of that.
-	const double Now = ServerNow(World);
-	const float Falling = FMath::Clamp((Drift(Now / 420.0, 11) - 0.62f) * 5.0f, 0.0f, 1.0f);
+	// The weather drifts with a time of its own, the same on every server of a map everyone shares: a few minutes of
+	// this, a few of that. Until the server has said what it is, the weather is calm.
+	const AVaesenGameState* const GameState = World ? World->GetGameState<AVaesenGameState>() : nullptr;
+	double Now = 0.0;
+	if (!GameState || !GameState->GetWeatherTime(Now))
+	{
+		return Out;
+	}
+	float Falling = FMath::Clamp((Drift(Now / 420.0, 11) - 0.62f) * 5.0f, 0.0f, 1.0f);
+	if (const float Told = CVarVaesenFalling.GetValueOnGameThread(); Told >= 0.0f)
+	{
+		Falling = FMath::Min(Told, 1.0f);
+	}
 	Out.Rain = bWinter ? 0.0f : Falling;
 	Out.Snow = bWinter ? Falling : 0.0f;
 	Out.Fog = FMath::Clamp((Drift(Now / 600.0, 23) - 0.68f) * 4.0f, 0.0f, 1.0f);
@@ -184,6 +209,30 @@ void AVaesenTownAmbience::BeginPlay()
 
 	Rain->SetStaticMesh(RainMesh);
 	Snow->SetStaticMesh(SnowMesh);
+
+	// What is overhead, for the materials of both to leave out what would fall through it.
+	const int32 Squares = VaesenTownLife::RoofSide * VaesenTownLife::RoofSide;
+	RoofHeights.Init(FFloat16(VaesenTownLife::RoofUnknown), Squares);
+	RoofCells.Init(FIntPoint(MAX_int32, MAX_int32), Squares);
+	Roofs = UTexture2D::CreateTransient(VaesenTownLife::RoofSide, VaesenTownLife::RoofSide, PF_R16F, NAME_None,
+		TConstArrayView64<uint8>(reinterpret_cast<const uint8*>(RoofHeights.GetData()), RoofHeights.Num() * sizeof(FFloat16)));
+	if (Roofs)
+	{
+		Roofs->SRGB = false;
+		Roofs->AddressX = TA_Wrap;
+		Roofs->AddressY = TA_Wrap;
+		Roofs->Filter = TF_Bilinear;
+		Roofs->NeverStream = true;
+		Roofs->UpdateResource();
+		for (UStaticMeshComponent* const Sheet : { Rain.Get(), Snow.Get() })
+		{
+			if (UMaterialInstanceDynamic* const Look = Sheet->GetStaticMesh() ? Sheet->CreateDynamicMaterialInstance(0) : nullptr)
+			{
+				Look->SetTextureParameterValue(TEXT("Roofs"), Roofs);
+				Look->SetScalarParameterValue(TEXT("RoofsKnown"), 1.0f);
+			}
+		}
+	}
 	if (RainSound)
 	{
 		RainAudio->SetSound(RainSound);
@@ -230,6 +279,97 @@ void AVaesenTownAmbience::PlaceLampLights(const FVector& Eye)
 	}
 }
 
+void AVaesenTownAmbience::FindRoof(const FIntPoint& Cell, const FVector& Eye)
+{
+	using namespace VaesenTownLife;
+	const FVector Top((Cell.X + 0.5) * RoofCell, (Cell.Y + 0.5) * RoofCell, Eye.Z + 15000.0);
+	const FVector Bottom(Top.X, Top.Y, Eye.Z - 2000.0);
+
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(VaesenRoofs), /*bTraceComplex*/ true);
+	float Height = static_cast<float>(Bottom.Z);
+	// Past whatever can move (a horse, a carriage, a door): it would leave a dry patch behind.
+	for (int32 Try = 0; Try < 4; ++Try)
+	{
+		FHitResult Hit;
+		if (!GetWorld()->LineTraceSingleByChannel(Hit, Top, Bottom, ECC_Visibility, Params))
+		{
+			break;
+		}
+		const UPrimitiveComponent* const What = Hit.GetComponent();
+		if (!What || What->Mobility != EComponentMobility::Movable)
+		{
+			Height = static_cast<float>(Hit.ImpactPoint.Z);
+			break;
+		}
+		Params.AddIgnoredComponent(What);
+	}
+
+	const int32 Index = (Cell.Y & (RoofSide - 1)) * RoofSide + (Cell.X & (RoofSide - 1));
+	RoofHeights[Index] = FFloat16(Height / 100.0f);
+	RoofCells[Index] = Cell;
+}
+
+void AVaesenTownAmbience::FindRoofs(const FVector& Eye)
+{
+	using namespace VaesenTownLife;
+	if (!Roofs)
+	{
+		return;
+	}
+
+	const FIntPoint Middle(FMath::FloorToInt32(Eye.X / RoofCell), FMath::FloorToInt32(Eye.Y / RoofCell));
+	if (Middle != RoofsMiddle)
+	{
+		// Somewhere else altogether: what is known is of no use, and would show for a moment.
+		if (RoofsMiddle.X == MAX_int32 || FMath::Max(FMath::Abs(Middle.X - RoofsMiddle.X), FMath::Abs(Middle.Y - RoofsMiddle.Y)) > RoofSide / 2)
+		{
+			RoofHeights.Init(FFloat16(RoofUnknown), RoofSide * RoofSide);
+			RoofCells.Init(FIntPoint(MAX_int32, MAX_int32), RoofSide * RoofSide);
+		}
+		RoofsMiddle = Middle;
+		bRoofsMissing = true;
+	}
+
+	const FIntPoint Corner = Middle - FIntPoint(RoofSide / 2, RoofSide / 2);
+	const auto CellAt = [&Corner](int32 Index) { return Corner + FIntPoint(Index % RoofSide, Index / RoofSide); };
+
+	// The squares come into reach since last time (all of them at first, over half a second or so)...
+	if (bRoofsMissing)
+	{
+		int32 Left = 512;
+		bRoofsMissing = false;
+		for (int32 Index = 0; Index < RoofSide * RoofSide; ++Index)
+		{
+			const FIntPoint Cell = CellAt(Index);
+			if (RoofCells[(Cell.Y & (RoofSide - 1)) * RoofSide + (Cell.X & (RoofSide - 1))] != Cell)
+			{
+				if (Left-- <= 0)
+				{
+					bRoofsMissing = true;
+					break;
+				}
+				FindRoof(Cell, Eye);
+			}
+		}
+	}
+	// ...and a few of the rest again, as houses may have been streamed in since.
+	for (int32 Again = 0; Again < 64; ++Again)
+	{
+		FindRoof(CellAt(NextRoof), Eye);
+		NextRoof = (NextRoof + 1) % (RoofSide * RoofSide);
+	}
+
+	const int32 Size = RoofHeights.Num() * sizeof(FFloat16);
+	uint8* const Copy = static_cast<uint8*>(FMemory::Malloc(Size));
+	FMemory::Memcpy(Copy, RoofHeights.GetData(), Size);
+	Roofs->UpdateTextureRegions(0, 1, new FUpdateTextureRegion2D(0, 0, 0, 0, RoofSide, RoofSide), RoofSide * sizeof(FFloat16), sizeof(FFloat16), Copy,
+		[](uint8* Data, const FUpdateTextureRegion2D* Region)
+		{
+			FMemory::Free(Data);
+			delete Region;
+		});
+}
+
 void AVaesenTownAmbience::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -264,6 +404,10 @@ void AVaesenTownAmbience::Tick(float DeltaSeconds)
 	Snow->SetVisibility(SnowMesh && State.Snow > 0.02f);
 	Rain->SetWorldLocation(Eye);
 	Snow->SetWorldLocation(Eye);
+	if (State.Rain > 0.02f || State.Snow > 0.02f)
+	{
+		FindRoofs(Eye);
+	}
 
 	if (RainSound)
 	{

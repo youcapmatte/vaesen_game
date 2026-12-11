@@ -7,8 +7,8 @@
 class ADirectionalLight;
 
 /**
- * The in-world time of day, as every client knows it. The server sets it from the engine's clock
- * (UVaesenNpcBehaviourSubsystem); it replicates, and each client carries it forward at its rate between updates.
+ * The in-world time of day, as every client knows it. The server sets it: where a mystery is played from the engine's
+ * clock (UVaesenNpcBehaviourSubsystem), elsewhere to the time in its region (AVaesenGameState). It replicates, and each client carries it forward at its rate between updates.
  *
  * On clients it turns the map's sun: up in the south-east at seven, low over the south at midday (it is October in
  * Bergslagen), down in the south-west at half past five, and a dim blue light through the night. A map whose sun is
@@ -27,6 +27,12 @@ public:
 
 	/** Server: the time now, how fast it passes (in-world minutes a real second) and whether it passes at all. */
 	void SetTime(double InMinute, double InRate, bool bInRunning);
+
+	/** Server: the time on a clock on the wall somewhere, which passes as fast as real time does. */
+	void SetRealTime(const FDateTime& Local);
+
+	/** Whether this is real time, a day taking a day: what should not take that long goes by a pace of its own. */
+	bool IsRealTime() const { return bRealTime; }
 
 	/** Minutes since midnight, now. */
 	double GetMinute() const;
@@ -49,6 +55,9 @@ private:
 
 	UPROPERTY(Replicated)
 	bool bRunning = false;
+
+	UPROPERTY(Replicated)
+	bool bRealTime = false;
 
 	/** The server's world time when Minute was set, for carrying it forward. */
 	UPROPERTY(Replicated)

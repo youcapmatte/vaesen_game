@@ -353,7 +353,11 @@ void UVaesenInjuryComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	{
 		// In-world time: the world's clock where there is one, and it runs.
 		const AVaesenWorldTime* const Clock = AVaesenWorldTime::Get(GetWorld());
-		const float Rate = Clock ? (Clock->IsRunning() ? Clock->GetRate() : 0.0f) : Rules->MinutesPerSecondWithoutClock;
+		float Rate = Rules->MinutesPerSecondWithoutClock;
+		if (Clock)
+		{
+			Rate = Clock->IsRealTime() ? Rules->MinutesPerSecondInRealTime : (Clock->IsRunning() ? Clock->GetRate() : 0.0f);
+		}
 		PassTime(Rate * DeltaTime);
 	}
 

@@ -19,6 +19,21 @@ FString UVaesenSettings::GetApiBaseUrl() const
 	return Url;
 }
 
+EVaesenServerRegion UVaesenSettings::GetServerRegion() const
+{
+	FString Name;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ServerRegion="), Name))
+	{
+		const int64 Value = StaticEnum<EVaesenServerRegion>()->GetValueByNameString(Name);
+		if (Value != INDEX_NONE)
+		{
+			return static_cast<EVaesenServerRegion>(Value);
+		}
+		UE_LOG(LogTemp, Error, TEXT("-ServerRegion=%s is no region; using %s"), *Name, *UEnum::GetValueAsString(ServerRegion));
+	}
+	return ServerRegion;
+}
+
 void UVaesenSettings::AddApiHeaders(IHttpRequest& Request) const
 {
 	if (!ApiAccessKey.IsEmpty())

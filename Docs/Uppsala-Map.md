@@ -78,16 +78,26 @@ Without the town's data or assets the script builds the castle in rolling land o
 
 ## What makes it alive
 
-All of it is the same for every player, and none of it costs the server anything worth counting: the hour and the weather are worked out on each machine from the world's clock and the server's time (`AVaesenTownAmbience`, `VaesenTownLife.h`), and told to the materials through one parameter collection (`MPC_UppsalaTown`: Night, Late, Smoke, Mist, Roost, Uncanny, Rain, Snow, Wind). `Scripts/Uppsala/town_life.py` decides where everything is.
+All of it is the same for every player, and none of it costs the server anything worth counting: the hour and the weather are worked out on each machine from the world's clock and the weather's time (`AVaesenTownAmbience`, `VaesenTownLife.h`), and told to the materials through one parameter collection (`MPC_UppsalaTown`: Night, Late, Smoke, Mist, Roost, Uncanny, Rain, Snow, Wind). `Scripts/Uppsala/town_life.py` decides where everything is.
 
 - **The hour.** Bells strike it (the cathedral, the parish churches); the Gunilla bell is rung at 6 and 21. 410 gas lamps light at dusk, with moths round them. 53,505 windows light of an evening and go dark one by one through the night. Chimneys smoke most at breakfast and at supper. Mist lies on the river at dawn. The jackdaws draw in to their towers at dusk, and bats come out.
 - **Trades.** Smithies ring with hammering by day and glow with the forge; inns have a lantern over the door, voices inside of an evening and horses tied up outside; the cathedral's organ is heard at service hours.
 - **Things that move.** A train comes through the station every 11 minutes and stops a minute; a steamboat comes up to the harbour and goes back; the mill's wheel turns; boats rock at their moorings; flags, washing, shop signs and 3,085 trees move with the wind.
 - **Animals.** Cats, dogs and hens in the yards, pigeons on the squares, rats on the quays, ducks and swans on the river, horses, cattle and sheep at pasture (`AVaesenAnimal`).
-- **Weather.** Rain (snow with `bWinter`), fog and wind come and go, the same for everyone.
+- **Weather.** Rain (snow with `bWinter`), fog and wind come and go, the same for everyone. The server sends one number for it (`AVaesenGameState::GetWeatherTime`). The castle and the town go by real time (UTC), so they always have the same weather, also after a restart. A map a mystery is played in (one with a line in `Cases`, `DefaultGame.ini`) has its own, from the name of its game session. `Vaesen.Weather.Falling 1` in the console makes it rain on your own machine, `-1` gives the weather back.
+- **Roofs.** Rain and snow are sheets round the camera, so they know nothing of houses. While either falls the ambience traces down on to every 25 cm square within 16 m of the camera and keeps the heights in a small texture; their materials leave out what is below. It works for anything that does not move and blocks Visibility. `Scripts/RemakeWeather.bat` makes just those two materials again.
 - **What should not be there.** Some nights, in the small hours: lights over the meadows, and a fiddle by the weir.
 
-If the map has no clock of its own the ambience starts one on the server: a day every two hours, beginning at 8. The castle's level has the same ambience, bells and train, so the town seen from the tower keeps the same hour.
+The time of day is the real one. Every server has a region (`ServerRegion` in `DefaultGame.ini`, always Europe for now; `-ServerRegion=` on a server's command line), and every map without a mystery keeps that region's time, so the castle and the town always agree:
+
+| Region | Time | Summer time |
+|---|---|---|
+| `Europe` | Central European, UTC+1 | last Sunday of March to last of October |
+| `NorthAmerica` | Eastern, UTC-5 | second Sunday of March to first of November |
+| `Asia` | UTC+8 (Singapore, China) | none |
+| `Oceania` | Sydney, UTC+10 | first Sunday of October to first of April |
+
+A mystery's map keeps the mystery's own clock. The sun does not follow the season: it is always October, up from 7 to half past five. Injuries in the castle and the town heal and worsen at the pace they had before, as if a day took two hours (`MinutesPerSecondInRealTime`). `Vaesen.World.Hour 12` in the server's console (or the editor's) holds the time there for testing, `-1` lets it go. The code is `AVaesenGameState` and `VaesenServerRegion`.
 
 What to find to replace the stand-ins is in [Uppsala-Assets.md](Uppsala-Assets.md).
 
@@ -119,6 +129,6 @@ The castle's grounds (L_Gyllencreutz) and the town (L_Uppsala) are two maps on t
 - **Crossing.** 1.5 m outside the fence in the castle level, or 0.5 m inside it in the town, the picture dips to black and comes back: no line of text, no loading screen (`TravelToServerQuick`). After 4 seconds, or when the other world's server had to be started first, it is the loading screen proper.
 - **Arriving.** The player arrives where they were, facing as they did. The client sends the place (`?Arrive=X,Y,Z,Yaw`), and the server takes it only within 25 m of one of its travel points' boxes, and puts the player on the ground there (`AVaesenGameModeBase::RestartPlayer`).
 
-The travel points are set up by the two map scripts (`bQuick`, `bKeepPlace`, `PlaceOffset`, `PreloadMap`, and `EnterBox` for the town's side). Not done: the two worlds keep their own clocks and weather, so the hour can differ across the dip; and the API is asked for the server only at the crossing, because asking reserves a place that lapses after a minute.
+The travel points are set up by the two map scripts (`bQuick`, `bKeepPlace`, `PlaceOffset`, `PreloadMap`, and `EnterBox` for the town's side). The hour and the weather are the same on both sides. Not done: the API is asked for the server only at the crossing, because asking reserves a place that lapses after a minute.
 
 Never played: compiled and the maps regenerated, no more.
