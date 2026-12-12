@@ -54,6 +54,7 @@ UNexusUITheme::UNexusUITheme()
 	SetText(ENexusTextRole::KeyCap, true, TEXT("SemiBold"), 11, ENexusColor::Text);
 	SetText(ENexusTextRole::Caption, false, TEXT("Medium"), 13, ENexusColor::Muted);
 	SetText(ENexusTextRole::Tagline, false, TEXT("MediumItalic"), 22, ENexusColor::Text, 150);
+	SetText(ENexusTextRole::HeroButton, true, TEXT("SemiBold"), 17, ENexusColor::Text, 320, true);
 	SetText(ENexusTextRole::Field, false, TEXT("SemiBold"), 18, ENexusColor::Text);
 
 	// Without textures the same look is drawn with plain boxes; DA_NexusUITheme puts the artwork in.
@@ -137,6 +138,12 @@ UNexusUITheme::UNexusUITheme()
 	SetButton(ENexusButtonVariant::Tab, Bare, Lit);
 	SetButton(ENexusButtonVariant::Nav, Bare, BareChosen);
 	SetButton(ENexusButtonVariant::Close, Cross, Cross);
+	FButtonStyle Grand = Lit;
+	Grand.NormalForeground = GetColor(ENexusColor::Text);
+	Grand.HoveredForeground = FLinearColor::White;
+	Grand.NormalPadding = FMargin(56.0f, 10.0f);
+	Grand.PressedPadding = FMargin(56.0f, 11.0f, 56.0f, 9.0f);
+	SetButton(ENexusButtonVariant::Hero, Grand, Grand);
 
 	// Widgets don't exist on a dedicated server, and the engine font may not be loaded there.
 	if (!IsRunningDedicatedServer())

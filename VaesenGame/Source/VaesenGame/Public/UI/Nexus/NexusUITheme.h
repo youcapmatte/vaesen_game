@@ -67,6 +67,8 @@ enum class ENexusTextRole : uint8
 	Tagline,
 	/** What is typed into a text box. */
 	Field,
+	/** The label of the grand button: capitals, widely spaced. */
+	HeroButton,
 	Count UMETA(Hidden)
 };
 
@@ -122,6 +124,8 @@ enum class ENexusButtonVariant : uint8
 	Nav,
 	/** The cross that closes a window. The picture is the button; it has no label. */
 	Close,
+	/** The one grand button of a screen, such as Log in: gilt, with an ornament at each end. */
+	Hero,
 	Count UMETA(Hidden)
 };
 

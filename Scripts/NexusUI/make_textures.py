@@ -74,6 +74,59 @@ def button(name, fill, border, inner, glow_color=None, glow_strength=0.0):
     finish(im, name)
 
 
+def hero_button(name, lift, glow_strength, edge):
+    """The one grand button of a screen (Log in): a gilt double border, an ornament at each end, light on its edges.
+
+    Drawn at the height it is shown at (64): its top and bottom halves are the nine-slice's edges, so the ornaments
+    at the ends keep their shape and only the middle stretches sideways.
+    """
+    w, h = 256, 64
+    im = canvas(w, h)
+    px = im.load()
+    # A warm, dark plate, a little lighter across the middle.
+    for y in range(2 * S, (h - 2) * S):
+        t = abs(y / (h * S - 1) - 0.5) * 2
+        c = tuple(int(WARM_DARK[i] * (0.55 + lift) + (WARM[i] - WARM_DARK[i]) * (1 - t) * (0.9 + lift)) for i in range(3))
+        for x in range(2 * S, (w - 2) * S):
+            px[x, y] = c + (250,)
+    # Light gathered on the top and bottom edges, strongest in the middle.
+    g = Image.new("L", (w * S, h * S), 0)
+    gd = ImageDraw.Draw(g)
+    for y0 in (0, h - 4):
+        gd.ellipse([w * S * 0.3, (y0 - 5) * S, w * S * 0.7, (y0 + 9) * S], fill=int(255 * glow_strength))
+    g = g.filter(ImageFilter.GaussianBlur(4 * S))
+    light = Image.new("RGBA", (w * S, h * S), (255, 196, 96, 0))
+    light.putalpha(g)
+    im.alpha_composite(light)
+    d = ImageDraw.Draw(im)
+    # The border: gilt outside, a dark gap, a fine line inside.
+    rect(d, 0, 0, w, h, outline=a(edge, 1.0), width=2)
+    rect(d, 2, 2, w - 2, h - 2, outline=(24, 17, 9, 255), width=2)
+    rect(d, 5, 5, w - 5, h - 5, outline=a(BRASS, 0.75), width=1)
+    # A bright run along the middle of the top and bottom edges.
+    for y in (1, h - 1):
+        for x in range(w * S):
+            k = max(0.0, 1 - abs(x / (w * S - 1) - 0.5) * 3.2)
+            if k > 0:
+                for yy in range(int((y - 1) * S), int((y + 1) * S)):
+                    r, gg, b, al = px[x, yy]
+                    px[x, yy] = (int(r + (255 - r) * k * 0.8), int(gg + (232 - gg) * k * 0.8), int(b + (170 - b) * k * 0.8), al)
+    d = ImageDraw.Draw(im)
+    # At each end: a lozenge with a bead in it, a curl above and below, and a point towards the label.
+    gold = a(ACCENT, 1.0)
+    cy = h / 2
+    for cx, sx in ((22, 1), (w - 22, -1)):
+        for sy in (-1, 1):
+            # From the lozenge's tip out to the corner, then a short run along the inner line.
+            line(d, [(cx, cy + sy * 11), (cx - sx * 12, cy + sy * 22), (cx + sx * 6, cy + sy * 22)], a(BRASS, 1.0), 1)
+            d.arc([(cx - 4 + sx * 8) * S, (cy + sy * 17 - 4) * S, (cx + 4 + sx * 8) * S, (cy + sy * 17 + 4) * S], 0, 360, fill=a(BRASS, 0.9), width=S)
+        d.polygon([((cx - 8) * S, cy * S), (cx * S, (cy - 11) * S), ((cx + 8) * S, cy * S), (cx * S, (cy + 11) * S)], fill=(30, 21, 10, 255))
+        line(d, [(cx - 8, cy), (cx, cy - 11), (cx + 8, cy), (cx, cy + 11), (cx - 8, cy)], gold, 1)
+        d.ellipse([(cx - 2.5) * S, (cy - 2.5) * S, (cx + 2.5) * S, (cy + 2.5) * S], fill=gold)
+        d.polygon([((cx + sx * 11) * S, (cy - 3) * S), ((cx + sx * 22) * S, cy * S), ((cx + sx * 11) * S, (cy + 3) * S)], fill=a(BRASS, 1.0))
+    finish(im, name)
+
+
 def slot(name, fill, border, border_width=1, tick=None, glow_color=None, glow_strength=0.0):
     w = h = 128
     im = canvas(w, h)
@@ -135,6 +188,9 @@ def main():
     button("T_UI_Button_Hovered", a(WARM, 0.96), a(ACCENT, 1.0), a(ACCENT, 0.30), ACCENT, 0.22)
     button("T_UI_Button_Pressed", a(WARM_DARK, 0.98), a(BRASS, 1.0), a(BRASS, 0.30))
     button("T_UI_Button_Disabled", a(INK, 0.6), a(MUTED, 0.30), a(MUTED, 0.08))
+    hero_button("T_UI_Button_Hero_Normal", 0.0, 0.55, (176, 146, 86))
+    hero_button("T_UI_Button_Hero_Hovered", 0.25, 0.95, ACCENT)
+    hero_button("T_UI_Button_Hero_Pressed", -0.15, 0.35, BRASS)
     # The chosen tab and the main action: lit, but not hovered.
     button("T_UI_Button_Active", a(WARM, 0.92), a(ACCENT, 0.9), a(ACCENT, 0.22), ACCENT, 0.14)
 

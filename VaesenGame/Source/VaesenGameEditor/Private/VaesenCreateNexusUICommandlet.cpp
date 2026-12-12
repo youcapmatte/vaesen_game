@@ -333,6 +333,14 @@ namespace VaesenNexusUI
 		ChosenPage.Normal = Underline;
 		ChosenPage.Hovered = Underline;
 		ChosenPage.Pressed = Underline;
+		for (FButtonStyle* Hero : { &Theme->Buttons[Index(ENexusButtonVariant::Hero)], &Theme->SelectedButtons[Index(ENexusButtonVariant::Hero)] })
+		{
+			// The ends with their ornaments keep their shape; the middle stretches. The picture is as high as the button.
+			Hero->Normal = Boxed(TEXT("T_UI_Button_Hero_Normal"), 0.19f, 0.5f);
+			Hero->Hovered = Boxed(TEXT("T_UI_Button_Hero_Hovered"), 0.19f, 0.5f);
+			Hero->Pressed = Boxed(TEXT("T_UI_Button_Hero_Pressed"), 0.19f, 0.5f);
+			Hero->Disabled = Hero->Pressed;
+		}
 		for (FButtonStyle* Close : { &Theme->Buttons[Index(ENexusButtonVariant::Close)], &Theme->SelectedButtons[Index(ENexusButtonVariant::Close)] })
 		{
 			Close->Normal = Picture(TEXT("T_UI_Close_Normal"));
@@ -409,7 +417,7 @@ namespace VaesenNexusUI
 			Widget->Variant = Variant;
 			if (Label)
 			{
-				UNexusTextBlock* LabelText = Text(LabelName, Label, Variant == ENexusButtonVariant::Nav ? ENexusTextRole::Nav : ENexusTextRole::Button);
+				UNexusTextBlock* LabelText = Text(LabelName, Label, Variant == ENexusButtonVariant::Nav ? ENexusTextRole::Nav : Variant == ENexusButtonVariant::Hero ? ENexusTextRole::HeroButton : ENexusTextRole::Button);
 				if (UButtonSlot* Slot = Cast<UButtonSlot>(Widget->AddChild(LabelText)))
 				{
 					Slot->SetHorizontalAlignment(HAlign_Center);
@@ -1056,7 +1064,7 @@ namespace VaesenNexusUI
 		};
 		Field(TEXT("UsernameTextBox"), TEXT("Username or email"), false, 18.0f);
 		Field(TEXT("PasswordTextBox"), TEXT("Password"), true, 28.0f);
-		FBuilder::AddRow(Form, Build.Sized(Build.Button(TEXT("LoginButton"), TEXT("Log in"), ENexusButtonVariant::Primary), 0.0f, 52.0f), 16.0f);
+		FBuilder::AddRow(Form, Build.Sized(Build.Button(TEXT("LoginButton"), TEXT("LOGIN"), ENexusButtonVariant::Hero), 0.0f, 64.0f), 16.0f);
 		UNexusTextBlock* Status = Build.Text(TEXT("StatusText"), TEXT(""), ENexusTextRole::Muted);
 		Status->SetAutoWrapText(true);
 		Status->SetJustification(ETextJustify::Center);
