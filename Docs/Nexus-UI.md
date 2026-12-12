@@ -141,3 +141,19 @@ artist, at two to four times the size and with real transparency:
 - icons for the menu's tabs and the filter tabs
 - corner ornaments and flourishes for the panel frame
 - item pictures (most items have no Thumbnail yet and show their name instead)
+
+## The ornate button (WBP_VaesenButton)
+
+One button for Log in, Continue, Play, Accept and the like, on every screen: `WBP_VaesenButton`
+(`/Game/Nexus/UI/Widgets`), class `UVaesenOrnateButton`. Put it in a screen and set **Button Text**, **Button Width**
+and **Button Height**; bind to **On Clicked**. Do not rebuild it per screen.
+
+- Layers: `Img_Plate` (bronze), `Img_Frame` (gold, a point at each end), `Img_GlowTop` / `Img_GlowBottom` (light on
+  the edges), `Txt_Label`. The `Btn_Action` button around them draws nothing; mouse, keyboard and gamepad work as for
+  any button.
+- States: normal, hovered or focused (plate bright, light full, 150 ms), pressed (dark, scale 0.985), disabled (no
+  colour, no light). **Glow Intensity**, **Enable Hover Animation**, and hover and click sounds (none set) are options.
+- Label: Cinzel Medium 24, letter spacing 200, text colour from the palette (text role `OrnateButton` in the theme).
+- Pictures: `Scripts/NexusUI/make_ornate_button.py` draws `T_UI_OrnateButton_*` (1024x144, twice the shown size).
+  Painted replacements with the same names and sizes drop in: run the generator with `-Replace -ReplaceTheme`.
+- The login screen uses it as `LoginOrnateButton`. The older "Hero" style of `UNexusButton` is no longer used there.

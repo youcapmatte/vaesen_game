@@ -44,6 +44,9 @@
 #include "UI/Menu/VaesenGameMenuWidget.h"
 #include "UI/Nexus/NexusUITheme.h"
 #include "UI/Nexus/NexusWidgets.h"
+#include "UI/Nexus/VaesenOrnateButton.h"
+#include "Components/Button.h"
+#include "Components/TextBlock.h"
 #include "UObject/SavePackage.h"
 #include "WidgetBlueprint.h"
 
@@ -297,6 +300,13 @@ namespace VaesenNexusUI
 		SetBrush(ENexusBrush::LoginBackground, Picture(TEXT("T_UI_Login_Background")));
 		SetBrush(ENexusBrush::Logo, Picture(TEXT("T_UI_Logo_Vaesen")));
 		SetBrush(ENexusBrush::Vignette, Picture(TEXT("T_UI_Vignette")));
+		// The ornate button is drawn 144 high and shown at that height (scaled as a whole), so the ends, a tenth of
+		// the picture each, keep their shape and only the middle is made longer.
+		SetBrush(ENexusBrush::OrnatePlate, Boxed(TEXT("T_UI_OrnateButton_Plate"), 0.1f, 0.5f));
+		SetBrush(ENexusBrush::OrnateFrame, Boxed(TEXT("T_UI_OrnateButton_Frame"), 0.1f, 0.5f));
+		SetBrush(ENexusBrush::OrnatePlateDisabled, Boxed(TEXT("T_UI_OrnateButton_Plate_Disabled"), 0.1f, 0.5f));
+		SetBrush(ENexusBrush::OrnateFrameDisabled, Boxed(TEXT("T_UI_OrnateButton_Frame_Disabled"), 0.1f, 0.5f));
+		SetBrush(ENexusBrush::OrnateGlow, Picture(TEXT("T_UI_OrnateButton_Glow")));
 
 		Theme->BarBackground = Boxed(TEXT("T_UI_Bar_Frame"), 0.0625f, 0.25f);
 		Theme->BarFills[static_cast<int32>(ENexusBarKind::Neutral)] = Picture(TEXT("T_UI_Bar_XP"));
@@ -974,6 +984,43 @@ namespace VaesenNexusUI
 namespace VaesenNexusUI
 {
 	/** The box over the login screen while logging in: what is happening, and Cancel. */
+	/** The ornate gilt button, one for every screen: its layers over each other inside a button that draws nothing. */
+	void CreateOrnateButton()
+	{
+		UWidgetBlueprint* Blueprint = CreateBlueprint(TEXT("WBP_VaesenButton"), UVaesenOrnateButton::StaticClass());
+		if (!Blueprint)
+		{
+			return;
+		}
+		const FBuilder Build{ Blueprint->WidgetTree };
+		USizeBox* Size = Build.Make<USizeBox>(TEXT("Size"));
+		Blueprint->WidgetTree->RootWidget = Size;
+		UButton* Button = Build.Make<UButton>(TEXT("Btn_Action"));
+		Size->AddChild(Button);
+		UScaleBox* Scale = Build.Make<UScaleBox>();
+		Scale->SetStretch(EStretch::ScaleToFit);
+		if (UButtonSlot* Slot = Cast<UButtonSlot>(Button->AddChild(Scale)))
+		{
+			Slot->SetPadding(FMargin(0.0f));
+			Slot->SetHorizontalAlignment(HAlign_Fill);
+			Slot->SetVerticalAlignment(VAlign_Fill);
+		}
+		Scale->SetVisibility(ESlateVisibility::HitTestInvisible);
+		USizeBox* Native = Build.Make<USizeBox>(TEXT("NativeSize"));
+		Scale->AddChild(Native);
+		UOverlay* Layers = Build.Make<UOverlay>();
+		Native->AddChild(Layers);
+		FBuilder::AddLayer(Layers, Build.Make<UImage>(TEXT("Img_Plate")));
+		FBuilder::AddLayer(Layers, Build.Make<UImage>(TEXT("Img_Frame")));
+		// The light lies on the top and bottom edges and reaches a little outside the button.
+		FBuilder::AddLayer(Layers, Build.Make<UImage>(TEXT("Img_GlowTop")), HAlign_Fill, VAlign_Top);
+		FBuilder::AddLayer(Layers, Build.Make<UImage>(TEXT("Img_GlowBottom")), HAlign_Fill, VAlign_Bottom);
+		UTextBlock* Label = Build.Make<UTextBlock>(TEXT("Txt_Label"));
+		Label->SetText(FText::FromString(TEXT("BUTTON")));
+		FBuilder::AddLayer(Layers, Label, HAlign_Center, VAlign_Center);
+		Finish(Blueprint);
+	}
+
 	void CreateLoginProgress()
 	{
 		UWidgetBlueprint* Blueprint = CreateBlueprint(TEXT("WBP_Nexus_LoginProgress"), UVaesenLoginProgressWidget::StaticClass());
@@ -1064,7 +1111,11 @@ namespace VaesenNexusUI
 		};
 		Field(TEXT("UsernameTextBox"), TEXT("Username or email"), false, 18.0f);
 		Field(TEXT("PasswordTextBox"), TEXT("Password"), true, 28.0f);
-		FBuilder::AddRow(Form, Build.Sized(Build.Button(TEXT("LoginButton"), TEXT("LOGIN"), ENexusButtonVariant::Hero), 0.0f, 64.0f), 16.0f);
+		UVaesenOrnateButton* Login = Build.Make<UVaesenOrnateButton>(TEXT("LoginOrnateButton"), LoadWidgetClass(TEXT("WBP_VaesenButton")));
+		Login->ButtonText = FText::FromString(TEXT("LOGIN"));
+		Login->ButtonWidth = 400.0f;
+		Login->ButtonHeight = 72.0f;
+		FBuilder::AddRow(Form, Login, 16.0f);
 		UNexusTextBlock* Status = Build.Text(TEXT("StatusText"), TEXT(""), ENexusTextRole::Muted);
 		Status->SetAutoWrapText(true);
 		Status->SetJustification(ETextJustify::Center);
@@ -1099,7 +1150,7 @@ int32 UVaesenCreateNexusUICommandlet::Main(const FString& Params)
 		TEXT("WBP_Nexus_ItemTooltip"), TEXT("WBP_Nexus_InventorySlot"), TEXT("WBP_Nexus_EquipmentSlot"), TEXT("WBP_Nexus_QuickSlot"),
 		TEXT("WBP_Nexus_QuickBar"), TEXT("WBP_Nexus_EquipmentPanel"), TEXT("WBP_Nexus_CharacterSummary"), TEXT("WBP_Nexus_InventoryPanel"),
 		TEXT("WBP_Nexus_ContainerPanel"), TEXT("WBP_Nexus_ItemDetails"), TEXT("WBP_Nexus_InventoryPage"), TEXT("WBP_Nexus_GameMenu"),
-		TEXT("WBP_Nexus_LoginProgress"), TEXT("WBP_Nexus_Login")
+		TEXT("WBP_VaesenButton"), TEXT("WBP_Nexus_LoginProgress"), TEXT("WBP_Nexus_Login")
 	};
 	if (bReplace)
 	{
@@ -1130,6 +1181,7 @@ int32 UVaesenCreateNexusUICommandlet::Main(const FString& Params)
 	CreateItemDetails();
 	CreateInventoryPage();
 	CreateGameMenu();
+	CreateOrnateButton();
 	CreateLoginProgress();
 	CreateLogin();
 	return 0;

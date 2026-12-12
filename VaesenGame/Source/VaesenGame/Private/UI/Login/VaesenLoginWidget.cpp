@@ -10,6 +10,7 @@
 #include "Sound/SoundBase.h"
 #include "UI/Login/VaesenLoginProgressWidget.h"
 #include "UI/Login/VaesenTermsWidget.h"
+#include "UI/Nexus/VaesenOrnateButton.h"
 #include "UI/Loading/VaesenLoadingScreenSubsystem.h"
 
 namespace VaesenLogin
@@ -29,11 +30,18 @@ void UVaesenLoginWidget::NativeOnInitialized()
 	// Normally caught by the Widget Blueprint compiler; guards against a stale or broken Blueprint.
 	if (!HasRequiredWidgets())
 	{
-		UE_LOG(LogVaesenApi, Warning, TEXT("%s needs UsernameTextBox, PasswordTextBox and LoginButton to log in."), *GetClass()->GetName());
+		UE_LOG(LogVaesenApi, Warning, TEXT("%s needs UsernameTextBox, PasswordTextBox and LoginButton (or LoginOrnateButton) to log in."), *GetClass()->GetName());
 		return;
 	}
 
-	LoginButton->OnClicked.AddDynamic(this, &UVaesenLoginWidget::HandleLoginClicked);
+	if (LoginButton)
+	{
+		LoginButton->OnClicked.AddDynamic(this, &UVaesenLoginWidget::HandleLoginClicked);
+	}
+	if (LoginOrnateButton)
+	{
+		LoginOrnateButton->OnClicked.AddDynamic(this, &UVaesenLoginWidget::HandleLoginClicked);
+	}
 	PasswordTextBox->OnTextCommitted.AddDynamic(this, &UVaesenLoginWidget::HandlePasswordCommitted);
 	if (LoginProgress)
 	{
@@ -73,7 +81,7 @@ void UVaesenLoginWidget::NativeConstruct()
 
 bool UVaesenLoginWidget::HasRequiredWidgets() const
 {
-	return UsernameTextBox && PasswordTextBox && LoginButton;
+	return UsernameTextBox && PasswordTextBox && (LoginButton || LoginOrnateButton);
 }
 
 void UVaesenLoginWidget::HandlePasswordCommitted(const FText& Text, ETextCommit::Type CommitMethod)
@@ -272,7 +280,14 @@ void UVaesenLoginWidget::SetFormEnabled(bool bEnabled)
 {
 	UsernameTextBox->SetIsEnabled(bEnabled);
 	PasswordTextBox->SetIsEnabled(bEnabled);
-	LoginButton->SetIsEnabled(bEnabled);
+	if (LoginButton)
+	{
+		LoginButton->SetIsEnabled(bEnabled);
+	}
+	if (LoginOrnateButton)
+	{
+		LoginOrnateButton->SetIsEnabled(bEnabled);
+	}
 }
 
 void UVaesenLoginWidget::SetStatus(const FText& Message)

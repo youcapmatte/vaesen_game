@@ -69,6 +69,8 @@ enum class ENexusTextRole : uint8
 	Field,
 	/** The label of the grand button: capitals, widely spaced. */
 	HeroButton,
+	/** The label of the ornate gilt button (UVaesenOrnateButton). */
+	OrnateButton,
 	Count UMETA(Hidden)
 };
 
@@ -108,6 +110,12 @@ enum class ENexusBrush : uint8
 	Logo,
 	/** Laid over a picture: fades its edges into the panel around it. */
 	Vignette,
+	/** The ornate gilt button's layers (UVaesenOrnateButton): the bronze plate, the gold frame, both without colour for a button that can't be pressed, and the light on its edges. */
+	OrnatePlate,
+	OrnateFrame,
+	OrnatePlateDisabled,
+	OrnateFrameDisabled,
+	OrnateGlow,
 	Count UMETA(Hidden)
 };
 

@@ -55,6 +55,7 @@ UNexusUITheme::UNexusUITheme()
 	SetText(ENexusTextRole::Caption, false, TEXT("Medium"), 13, ENexusColor::Muted);
 	SetText(ENexusTextRole::Tagline, false, TEXT("MediumItalic"), 22, ENexusColor::Text, 150);
 	SetText(ENexusTextRole::HeroButton, true, TEXT("SemiBold"), 17, ENexusColor::Text, 320, true);
+	SetText(ENexusTextRole::OrnateButton, true, TEXT("Medium"), 24, ENexusColor::Text, 200);
 	SetText(ENexusTextRole::Field, false, TEXT("SemiBold"), 18, ENexusColor::Text);
 
 	// Without textures the same look is drawn with plain boxes; DA_NexusUITheme puts the artwork in.
@@ -86,6 +87,10 @@ UNexusUITheme::UNexusUITheme()
 	SetBrush(ENexusBrush::LoginBackground, FSlateColorBrush(GetColor(ENexusColor::Background)));
 	SetBrush(ENexusBrush::Logo, FSlateNoResource());
 	SetBrush(ENexusBrush::Vignette, FSlateNoResource());
+	for (ENexusBrush Layer : { ENexusBrush::OrnatePlate, ENexusBrush::OrnateFrame, ENexusBrush::OrnatePlateDisabled, ENexusBrush::OrnateFrameDisabled, ENexusBrush::OrnateGlow })
+	{
+		SetBrush(Layer, FSlateNoResource());
+	}
 
 	BarBackground = Box(ENexusColor::Background, 0.95f, ENexusColor::Brass, 0.5f);
 	BarFills[static_cast<int32>(ENexusBarKind::Neutral)] = FSlateColorBrush(GetColor(ENexusColor::Accent, 0.85f));
