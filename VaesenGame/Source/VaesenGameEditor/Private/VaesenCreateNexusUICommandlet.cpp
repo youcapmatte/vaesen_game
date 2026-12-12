@@ -1093,7 +1093,7 @@ namespace VaesenNexusUI
 			}
 		};
 
-		Centered(FBuilder::AddRow(Column, Build.Text(NAME_None, TEXT("NEXUS"), ENexusTextRole::Brand), 4.0f));
+		Centered(FBuilder::AddRow(Column, Build.Text(NAME_None, TEXT("NORSE GAMES"), ENexusTextRole::Brand), 4.0f));
 		// The logo is three wide to one high.
 		Centered(FBuilder::AddRow(Column, Build.Sized(Build.Image(ENexusBrush::Logo), 780.0f, 260.0f), 6.0f));
 		Centered(FBuilder::AddRow(Column, Build.Text(NAME_None, TEXT("In the darkness of Scandinavia, they linger\u2026"), ENexusTextRole::Tagline), 44.0f));
