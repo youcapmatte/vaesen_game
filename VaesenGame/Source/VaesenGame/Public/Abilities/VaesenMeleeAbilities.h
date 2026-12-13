@@ -23,6 +23,8 @@ public:
 		const FGameplayTagContainer* TargetTags, FGameplayTagContainer* OptionalRelevantTags) const override;
 	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;
 	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled) override;
+	virtual void PreActivate(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo,
+		FOnGameplayAbilityEnded::FDelegate* OnGameplayAbilityEndedDelegate, const FGameplayEventData* TriggerEventData = nullptr) override;
 
 	/** The attack this would make now (the next swing of a combo), or false if there's none (a heavy attack on a weapon without one). */
 	bool ResolveAttack(const FGameplayAbilityActorInfo* ActorInfo, FVaesenMeleeAttack& OutAttack) const;
@@ -49,8 +51,20 @@ private:
 	/** Server, bare hands: one sweep in front of the character. */
 	void UnarmedStrike();
 
+	/**
+	 * The shield this attack bashes with, or null: left mouse from behind a raised shield (a weapon in the other hand)
+	 * strikes with the shield, not the weapon.
+	 */
+	const class UVaesenMeleeWeaponItem* GetBashingShield(const FGameplayAbilityActorInfo* ActorInfo) const;
+
+	/** What this attack hits with: the drawn weapon, or the shield of a bash. */
+	const class UVaesenWeaponItem* GetStrikingWeapon() const;
+
 	FVaesenMeleeAttack Attack;
 	bool bWindowOpen = false;
+
+	/** This attack is a shield bash (decided as it starts, before starting it drops the guard). */
+	bool bShieldBash = false;
 
 	/** The combo: the swing that comes next, and when the last one was over. */
 	int32 ComboStep = 0;

@@ -289,6 +289,10 @@ Held, aimed and shot as the rifle. **R** loads it (7 s, can't be interrupted), a
 
 It's procedural (no animation of its own yet): the Shoulder Aim node stands the weapon where the anim instance says (**Load Blend**, `LoadWeapon`, `LoadRightHand`), off the right hand, and solves both arms to it; where the loading hand is through the reload is `AVaesenRangedWeaponActor::GetLoadingHand` (a table of moments: change it there). The ramrod is the weapon actor's own part, shown in the hand and down the bore while it's rammed (along the mesh's `Muzzle` socket). The rifle's reload montage still plays under it (the body's sway). Sounds (`DA_WeaponSounds_MuzzleLoader`), played as the loading comes to them: a click as the ball is set in, the ramrod going home on each stroke, the lock cocked; nothing yet for the powder. In the self-test: `20a` to `20d`.
 
+### 0.7k The buckler
+
+In the off hand, drawn with the main-hand weapon (H). **Right mouse raises it**: the left arm brings it in front of his chest, its face ahead (procedural: the Shoulder Aim node's **Shield Blend**, `ShieldGuard`, `ShieldOnHand`); the weapon in the right hand stays where it is. With a shield drawn the guard is the shield's: its block profile (it stops 80%, and arrows and bullets too), its wear, its sound, and a blow knocks it back toward the chest. **Left mouse from behind the raised shield bashes with it** (`AM_1HM_Stab01_Mirrored_Bash`: the sword pack's left-handed thrust; 4 blunt and a push, the shield's own strike line); it drops the guard, as any attack does. With the guard down, left mouse is the main-hand weapon's as ever. A buckler alone in the hands (no main-hand weapon) bashes on left mouse at any time. Sounds (`DA_WeaponSounds_Shield`): a blade landing on a shield, a whoosh for the bash. In the self-test: `21a` to `21c`.
+
 ### 0.8 How weapons are held (sockets), and the Weapon Fit rig
 
 Every weapon is held by sockets on its mesh. The rule is the same for every weapon: **X toward the muzzle, Z up**.

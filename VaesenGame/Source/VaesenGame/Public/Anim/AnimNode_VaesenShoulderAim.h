@@ -52,6 +52,14 @@ struct FVaesenShoulderAimInput
 	FTransform LoadWeapon;
 	FVector LoadRightHand = FVector::ZeroVector;
 
+	/**
+	 * A shield on the left arm, raised to guard (ShieldBlend 0..1): it goes to ShieldGuard (the mesh's space), the left
+	 * arm with it (ShieldOnHand: the shield on the left hand bone). GuardKnock drives it back.
+	 */
+	float ShieldBlend = 0.0f;
+	FTransform ShieldOnHand;
+	FTransform ShieldGuard;
+
 	/** The shoulder pocket on clavicle_r (the skeleton's ShoulderPocket socket); without it, next to upperarm_r. */
 	FTransform PocketOnClavicle;
 	bool bHasPocketSocket = false;

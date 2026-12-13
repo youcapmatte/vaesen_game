@@ -109,6 +109,27 @@ void FAnimNode_VaesenShoulderAim::EvaluateSkeletalControl_AnyThread(FComponentSp
 	const auto Pose = [&](const FBoneReference& Bone) { return Output.Pose.GetComponentSpaceTransform(Bone.GetCompactPoseIndex(Bones)); };
 	const auto Emit = [&](const FBoneReference& Bone, const FTransform& Transform) { OutBoneTransforms.Add(FBoneTransform(Bone.GetCompactPoseIndex(Bones), Transform)); };
 
+	// A shield on the left arm, raised to guard: the arm brings it in front of him, its face ahead; a blow on it drives
+	// it back toward the chest. (Whatever the right hand holds.)
+	const auto RaiseShield = [&]()
+	{
+		const float Raised = FMath::Clamp(Input.ShieldBlend, 0.0f, 1.0f);
+		if (Raised <= 0.0f)
+		{
+			return;
+		}
+		FTransform UpperLeft = Pose(UpperArmL), LowerLeft = Pose(LowerArmL), LeftHand = Pose(HandL);
+		const float Knock = FMath::Clamp(Input.GuardKnock, 0.0f, 1.0f);
+		FTransform Guarding = Input.ShieldGuard;
+		Guarding.AddToTranslation(FVector(0.0, -14.0 * Knock, 4.0 * Knock));
+		FTransform Shield;
+		Shield.Blend(Input.ShieldOnHand * LeftHand, Guarding, Raised);
+		SolveArm(UpperLeft, LowerLeft, LeftHand, Input.ShieldOnHand.Inverse() * Shield);
+		Emit(UpperArmL, UpperLeft);
+		Emit(LowerArmL, LowerLeft);
+		Emit(HandL, LeftHand);
+	};
+
 	FTransform Hand = Pose(HandR);
 	// The weapon bone sits on the right palm (hand_r_weapon); the weapon on it by its own hold.
 	const FTransform& WeaponBoneInHand = Input.PalmOnHand;
@@ -155,6 +176,7 @@ void FAnimNode_VaesenShoulderAim::EvaluateSkeletalControl_AnyThread(FComponentSp
 			Emit(LowerArmL, LowerL);
 			Emit(HandL, HandLeft);
 		}
+		RaiseShield();
 		OutBoneTransforms.Sort(FCompareBoneTransformIndex());
 		return;
 	}
@@ -367,6 +389,10 @@ void FAnimNode_VaesenShoulderAim::EvaluateSkeletalControl_AnyThread(FComponentSp
 		Emit(UpperArmL, UpperL);
 		Emit(LowerArmL, LowerL);
 		Emit(HandL, HandLeft);
+	}
+	else
+	{
+		RaiseShield();
 	}
 	OutBoneTransforms.Sort(FCompareBoneTransformIndex());
 }

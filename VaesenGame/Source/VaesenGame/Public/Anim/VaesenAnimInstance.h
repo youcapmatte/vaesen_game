@@ -59,6 +59,9 @@ public:
 	/** Guarding with a weapon held across the chest by the Shoulder Aim node, 0..1. */
 	float GetGuardBlend() const { return GuardAlpha; }
 
+	/** How far a shield on the left arm is raised to guard (0..1). */
+	float GetShieldGuardBlend() const { return ShieldGuardAlpha; }
+
 	/** A bow in the left fist, carried in the plain stance (not nocked, guarding or in one of the bow's motions), 0..1: the arm holds it hanging at his side. */
 	float GetBowCarry() const { return BowCarryAlpha; }
 
@@ -252,6 +255,9 @@ private:
 
 	/** A muzzle-loader being loaded: how far it's stood in front of him for it (0..1; the Shoulder Aim node's LoadBlend). */
 	float MuzzleLoadBlend = 0.0f;
+
+	/** A shield on the left arm raised to guard (0..1; the Shoulder Aim node's ShieldBlend). */
+	float ShieldGuardAlpha = 0.0f;
 
 	float TriggerPulse = 0.0f;
 

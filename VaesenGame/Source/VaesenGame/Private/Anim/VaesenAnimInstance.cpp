@@ -10,6 +10,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Inventory/VaesenEquipmentComponent.h"
+#include "Items/VaesenMeleeWeaponItem.h"
 #include "Items/VaesenWeaponItem.h"
 #include "Items/VaesenRangedWeaponItem.h"
 #include "KismetAnimationLibrary.h"
@@ -322,7 +323,22 @@ void UVaesenAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 
 	// A guard held procedurally (bProceduralGuard: no guard animation, or one that turns side-on): the Shoulder Aim node
 	// holds the weapon in front of the chest (a long gun across it in both hands); a blow knocks it back.
-	const bool bGuard = bGuardUp && (In.bHeld || bLeftFist) && bHandsFree && !bShoulderAim && Weapon && Weapon->GetCategoryDefaults().bProceduralGuard;
+	// A shield on the left arm takes the guard: it's raised in front of him, its face (its X) ahead, a little to his left
+	// of the middle (the weapon in the other hand stays where it is). Manny faces +Y; his left is +X.
+	const UVaesenWeaponItem* Shield = Equipment ? Equipment->GetDrawnShield() : nullptr;
+	const AVaesenWeaponActor* ShieldActor = Shield ? Shield->GetWeaponActor() : nullptr;
+	const bool bShieldUp = bGuardUp && bHandsFree && ShieldActor && ShieldActor->IsInHand() && Shield->CanParry();
+	ShieldGuardAlpha = !ShieldActor ? 0.0f : FMath::FInterpTo(ShieldGuardAlpha, bShieldUp ? 1.0f : 0.0f, DeltaSeconds, 10.0f);
+	In.ShieldBlend = ShieldGuardAlpha;
+	if (ShieldActor && ShieldGuardAlpha > 0.0f)
+	{
+		In.ShieldOnHand = ShieldActor->GetActorTransform().GetRelativeTransform(Body->GetSocketTransform(TEXT("hand_l")));
+		In.ShieldOnHand.SetScale3D(FVector::OneVector);
+		const FVector Chest = Body->GetSocketTransform(TEXT("spine_05"), RTS_Component).GetLocation();
+		In.ShieldGuard = FTransform(FRotationMatrix::MakeFromXZ(FVector(0.12, 1.0, 0.0).GetSafeNormal(), FVector::ZAxisVector).ToQuat(), Chest + FVector(9.0, 40.0, -16.0));
+	}
+	const bool bLoneShield = Shield && Weapon == Shield;
+	const bool bGuard = bGuardUp && !ShieldActor && (In.bHeld || bLeftFist) && bHandsFree && !bShoulderAim && Weapon && Weapon->GetCategoryDefaults().bProceduralGuard;
 	GuardAlpha = !(In.bHeld || bLeftFist) ? 0.0f : Rig ? (bGuard ? 1.0f : 0.0f) : FMath::FInterpTo(GuardAlpha, bGuard ? 1.0f : 0.0f, DeltaSeconds, 10.0f);
 	In.GuardBlend = GuardAlpha;
 	// Manny faces +Y; his left is +X. A gun's barrel (X) goes across, its top away from him. A bow (in the left fist; its
@@ -336,14 +352,14 @@ void UVaesenAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		: FRotationMatrix::MakeFromXZ(bBladeGuard ? FVector(0.12, 0.3, 0.95).GetSafeNormal() : Across, Ahead)).ToQuat();
 	In.GuardFromChest = bBladeGuard && !bLeftHolds ? FVector(-16.0, 42.0, -26.0) : FVector(-2.0, 30.0, -10.0);
 	In.GuardMiddleInWeapon = bLeftFist ? FVector::ZeroVector : bLeftHolds ? LeftGrip.GetLocation() * 0.5 : bBladeGuard ? FVector::ZeroVector : FVector(20.0, 0.0, 0.0);
-	In.bLeftHeld = bLeftFist;
+	In.bLeftHeld = bLeftFist && !bLoneShield;
 	In.GripOnLeftHand = bLeftFist && Held.IsValid() ? Held.Hold->InHand * Weapon->GetCategoryDefaults().InHand : FTransform::Identity;
 	In.RightHandInWeapon = FTransform(FVector(0.0, 30.0, 2.0));
 	In.GuardKnock = KickAt(static_cast<float>(Now - GuardKnockTime), 0.3f);
 
 	// A bow carried in the plain stance hangs at his side (the Shoulder Aim node brings the fist to it); in the bow's
 	// own motions (taking it from the back, nocking, the hold) the arm is the animation's.
-	const bool bCarried = bLeftFist && !bAiming && !bGuard && !IsAnyMontagePlaying();
+	const bool bCarried = bLeftFist && !bLoneShield && !bAiming && !bGuard && !IsAnyMontagePlaying();
 	BowCarryAlpha = Rig ? (bCarried ? 1.0f : 0.0f) : FMath::FInterpTo(BowCarryAlpha, bCarried ? 1.0f : 0.0f, DeltaSeconds, 10.0f);
 	In.LeftCarryBlend = BowCarryAlpha;
 

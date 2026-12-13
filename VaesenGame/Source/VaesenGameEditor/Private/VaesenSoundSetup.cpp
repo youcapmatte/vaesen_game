@@ -678,6 +678,13 @@ namespace VaesenSoundSetup
 			// Bare hands: a plain whoosh as a fist goes out (the blows land with the impact table's).
 			{ EVaesenWeaponCategory::Unarmed, SoundSet(TEXT("DA_WeaponSounds_Fists"), {
 				{ EVaesenWeaponSound::SwingLight, OurCue(TEXT("SC_Bow_Swing")) }, { EVaesenWeaponSound::SwingHeavy, OurCue(TEXT("SC_Bow_Swing")) } }) },
+			// The shield: a blade landing on it (the pack's own sword-on-shield), a whoosh as it's thrust out to bash.
+			{ EVaesenWeaponCategory::Shield, SoundSet(TEXT("DA_WeaponSounds_Shield"), {
+				{ EVaesenWeaponSound::Draw, Unslung }, { EVaesenWeaponSound::Sheath, Unslung },
+				{ EVaesenWeaponSound::SwingLight, OurCue(TEXT("SC_Bow_Swing")) },
+				{ EVaesenWeaponSound::Block, RandomTakes(TEXT("SC_Shield_Block"), Snappy(Takes(Weapons, TEXT("Impact_Sword_To_Shield"), 5))) },
+				{ EVaesenWeaponSound::Parry, OurCue(TEXT("SC_Shield_Block")) },
+				{ EVaesenWeaponSound::DropLand, OurCue(TEXT("SC_WeaponDrop")) } }) },
 		};
 		for (const TPair<EVaesenWeaponCategory, UVaesenWeaponSoundSet*>& Kind : OneHanded)
 		{

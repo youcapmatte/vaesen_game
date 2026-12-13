@@ -45,6 +45,16 @@ bool UVaesenGA_MeleeAttack::ResolveAttack(const FGameplayAbilityActorInfo* Actor
 {
 	const UVaesenWeaponItem* Weapon = GetDrawnWeapon(ActorInfo);
 	const UVaesenWeaponCategoryDefaults* Defaults = UVaesenWeaponCategoryDefaults::Get();
+	if (const UVaesenMeleeWeaponItem* Shield = GetBashingShield(ActorInfo))
+	{
+		// From behind a raised shield, left mouse strikes with the shield.
+		OutAttack = Shield->GetCategoryDefaults().LightAttack;
+		if (!OutAttack.Montage)
+		{
+			OutAttack.Montage = Shield->GetMontage(&FVaesenWeaponMontages::Attack);
+		}
+		return true;
+	}
 	if (!Weapon)
 	{
 		// Bare hands are always there.
@@ -200,7 +210,7 @@ void UVaesenGA_MeleeAttack::OpenHitWindow()
 		return;
 	}
 	bWindowOpen = true;
-	const UVaesenWeaponItem* Weapon = GetDrawnWeapon();
+	const UVaesenWeaponItem* Weapon = GetStrikingWeapon();
 	if (AVaesenWeaponActor* Actor = Weapon ? Weapon->GetWeaponActor() : nullptr)
 	{
 		Actor->BeginHitWindow(Attack);
@@ -218,11 +228,44 @@ void UVaesenGA_MeleeAttack::CloseHitWindow()
 		return;
 	}
 	bWindowOpen = false;
-	const UVaesenWeaponItem* Weapon = GetDrawnWeapon();
+	const UVaesenWeaponItem* Weapon = GetStrikingWeapon();
 	if (AVaesenWeaponActor* Actor = Weapon ? Weapon->GetWeaponActor() : nullptr)
 	{
 		Actor->EndHitWindow();
 	}
+}
+
+const UVaesenMeleeWeaponItem* UVaesenGA_MeleeAttack::GetBashingShield(const FGameplayAbilityActorInfo* ActorInfo) const
+{
+	// Left mouse, a shield on the arm beside a weapon in the hand (a shield alone is the weapon: it always bashes), and
+	// the guard up. Starting the attack drops the guard, so once it has started it's what was decided then.
+	const AVaesenBaseCharacter* Character = GetVaesenCharacter(ActorInfo);
+	const UVaesenEquipmentComponent* Equipment = Character ? Character->GetEquipment() : nullptr;
+	const UVaesenMeleeWeaponItem* Shield = !bHeavy && Equipment ? Equipment->GetDrawnShield() : nullptr;
+	if (!Shield || Shield->IsBroken() || Equipment->GetDrawnWeapon() == Shield)
+	{
+		return nullptr;
+	}
+	const UAbilitySystemComponent* ASC = ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr;
+	return bShieldBash || (ASC && ASC->HasMatchingGameplayTag(VaesenTags::State_Blocking)) ? Shield : nullptr;
+}
+
+const UVaesenWeaponItem* UVaesenGA_MeleeAttack::GetStrikingWeapon() const
+{
+	if (const UVaesenMeleeWeaponItem* Shield = GetBashingShield(GetCurrentActorInfo()))
+	{
+		return Shield;
+	}
+	return GetDrawnWeapon();
+}
+
+void UVaesenGA_MeleeAttack::PreActivate(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo,
+	FOnGameplayAbilityEnded::FDelegate* OnGameplayAbilityEndedDelegate, const FGameplayEventData* TriggerEventData)
+{
+	// Before the guard is dropped (attacking cancels the block): whether this is a bash from behind the shield.
+	bShieldBash = false;
+	bShieldBash = GetBashingShield(ActorInfo) != nullptr;
+	Super::PreActivate(Handle, ActorInfo, ActivationInfo, OnGameplayAbilityEndedDelegate, TriggerEventData);
 }
 
 void UVaesenGA_MeleeAttack::UnarmedStrike()
@@ -268,6 +311,7 @@ void UVaesenGA_MeleeAttack::EndAbility(const FGameplayAbilitySpecHandle Handle, 
 		Character->OnMeleeHitWindow.Remove(HitWindowHandle);
 	}
 	HitWindowHandle.Reset();
+	bShieldBash = false;
 	if (bWasCancelled)
 	{
 		// Staggered, blocked or sheathed mid-swing: the swing stops, and so does the combo.

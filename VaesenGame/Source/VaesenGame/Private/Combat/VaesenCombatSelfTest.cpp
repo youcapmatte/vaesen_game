@@ -1874,4 +1874,110 @@ void UVaesenCombatSelfTest::BuildSteps()
 		Equipment->RequestSheathe();
 		return 1.2f;
 	} });
+
+	// --- The buckler: on the left arm beside a sword; right mouse raises it, left mouse from behind it bashes ---
+	const TSharedRef<float> BeforeShield = MakeShared<float>(0.0f);
+	const TSharedRef<float> ShieldWear = MakeShared<float>(0.0f);
+	Steps.Add({ TEXT("Buckler"), [this, Inventory, Tap, Holster]()
+	{
+		ResetAll();
+		Controller->SetControlRotation((Attacker->GetActorLocation() - Fighter->GetActorLocation()).Rotation());
+		Check(GiveAndEquip(*Path(Weapons, TEXT("BP_Weapon_OldSword"))), TEXT("the sword in the main hand (replaces the musket)"));
+		// Room in the bag for the buckler: the long guns and bows the steps before left there go.
+		for (const TCHAR* Carried : { TEXT("BP_Weapon_MuzzleLoader"), TEXT("BP_Weapon_Crossbow"), TEXT("BP_Weapon_HuntingBow"), TEXT("BP_Weapon_KragRifle") })
+		{
+			if (UClass* Class = LoadTestClass(*Path(Weapons, Carried)))
+			{
+				Inventory->RemoveItemsOfClass(Class, 1);
+			}
+		}
+		Check(GiveAndEquip(*Path(Weapons, TEXT("BP_Weapon_Buckler"))), TEXT("the buckler in the off hand"));
+		Tap(Holster);
+		return 2.0f;
+	} });
+	Steps.Add({ FString(), [this, Equipment, ASC, AimOrBlock]()
+	{
+		const UVaesenWeaponItem* Sword = Equipment->GetDrawnWeapon();
+		const UVaesenMeleeWeaponItem* Buckler = Equipment->GetDrawnShield();
+		Check(Sword && Sword->Category == EVaesenWeaponCategory::OneHandedSword && Buckler && Buckler->GetWeaponActor() && Buckler->GetWeaponActor()->IsInHand(),
+			TEXT("H drew both: the sword in the right hand, the buckler on the left arm"));
+		Check(Buckler && Buckler->CanParry() && Buckler->GetSound(EVaesenWeaponSound::Block) && Buckler->GetSound(EVaesenWeaponSound::SwingLight),
+			TEXT("the buckler can guard, and has its sounds: a blow landing on it, the bash"));
+		Press(AimOrBlock);
+		Check(ASC->HasMatchingGameplayTag(VaesenTags::State_Blocking), TEXT("right mouse raises the guard"));
+		return 0.7f;
+	} });
+	Steps.Add({ FString(), [this, Equipment, ASC, BeforeShield, ShieldWear]()
+	{
+		const UVaesenMeleeWeaponItem* Buckler = Equipment->GetDrawnShield();
+		const UVaesenWeaponItem* Sword = Equipment->GetDrawnWeapon();
+		const AVaesenWeaponActor* Actor = Buckler ? Buckler->GetWeaponActor() : nullptr;
+		const UVaesenAnimInstance* Anim = Cast<UVaesenAnimInstance>(Fighter->GetMesh()->GetAnimInstance());
+		// In front of him, its face (its X) ahead, at chest height.
+		const FVector Offset = Actor ? Actor->GetActorLocation() - Fighter->GetActorLocation() : FVector::ZeroVector;
+		const float Ahead = static_cast<float>(FVector::DotProduct(Offset, Fighter->GetActorForwardVector()));
+		const float Facing = Actor ? static_cast<float>(FVector::DotProduct(Actor->GetActorForwardVector(), Fighter->GetActorForwardVector())) : 0.0f;
+		const float Up = Actor ? static_cast<float>(Actor->GetActorLocation().Z - Fighter->GetMesh()->GetSocketLocation(TEXT("pelvis")).Z) : 0.0f;
+		Check(Anim && Anim->GetShieldGuardBlend() > 0.9f && Anim->GetGuardBlend() < 0.1f && Ahead > 28.0f && Facing > 0.85f && Up > 25.0f,
+			FString::Printf(TEXT("the buckler raised in front of him (%.0f cm ahead, %.0f above the pelvis, its face %.2f ahead); the sword isn't raised with it"), Ahead, Up, Facing));
+		Shot(TEXT("21a_BucklerGuard"), nullptr, 0.0f, true);
+		// A blow on it (past the parry window: a block): the buckler takes it and its wear, not the sword.
+		const float Health = ASC->GetNumericAttribute(UVaesenAttributeSet::GetHealthAttribute());
+		const float SwordBefore = Sword ? Sword->GetDurability() : 0.0f;
+		*ShieldWear = Buckler ? Buckler->GetDurability() : 0.0f;
+		FVaesenDamagePacket Swing;
+		Swing.Entries.Emplace(VaesenTags::Damage_Slashing, 10.0f);
+		UVaesenCombatLibrary::ApplyDamagePacket(Attacker, Fighter, Swing, FHitResult(), nullptr);
+		const float Taken = Health - ASC->GetNumericAttribute(UVaesenAttributeSet::GetHealthAttribute());
+		Check(Taken > 0.0f && Taken < 4.0f, FString::Printf(TEXT("a blow of 10 on the buckler: %.1f gets through"), Taken));
+		Check(Buckler && Buckler->GetDurability() < *ShieldWear && Sword && FMath::IsNearlyEqual(Sword->GetDurability(), SwordBefore),
+			FString::Printf(TEXT("the buckler wears (%.2f), the sword doesn't"), Buckler ? *ShieldWear - Buckler->GetDurability() : 0.0f));
+		Check(Anim && Anim->WasGuardKnocked(0.1f), TEXT("and it's knocked back"));
+		return 0.12f;
+	} });
+	Steps.Add({ FString(), [this, Tap, Attack, BeforeShield]()
+	{
+		Shot(TEXT("21b_BucklerKnocked"), nullptr, 0.0f, true);
+		// From behind it, left mouse bashes with it.
+		Target->SetActorLocation(Fighter->GetActorLocation() + Fighter->GetActorForwardVector() * 100.0f + FVector(0.0, 0.0, -10.0));
+		Target->GetVaesenAbilitySystem()->ResetVitals();
+		Fighter->GetVaesenAbilitySystem()->ResetVitals();
+		*BeforeShield = DummyDamage(Target);
+		Tap(Attack);
+		return 0.25f;
+	} });
+	Steps.Add({ FString(), [this, ASC, AimOrBlock, PlayingMontage]()
+	{
+		Check(PlayingMontage() == TEXT("AM_1HM_Stab01_Mirrored_Bash") && !ASC->HasMatchingGameplayTag(VaesenTags::State_Blocking),
+			FString::Printf(TEXT("left mouse from behind the buckler: a bash with it, the guard dropped (%s)"), *PlayingMontage()));
+		Shot(TEXT("21c_BucklerBash"));
+		Release(AimOrBlock);
+		return 1.2f;
+	} });
+	Steps.Add({ FString(), [this, Tap, Attack, BeforeShield]()
+	{
+		Check(DummyDamage(Target) > *BeforeShield, FString::Printf(TEXT("the bash hits the dummy (%.0f)"), DummyDamage(Target) - *BeforeShield));
+		// Without the guard up, left mouse is the sword's.
+		Tap(Attack);
+		return 0.3f;
+	} });
+	Steps.Add({ FString(), [this, PlayingMontage]()
+	{
+		Check(PlayingMontage() == TEXT("AM_1HM_Slash01"), FString::Printf(TEXT("the guard down, left mouse swings the sword (%s)"), *PlayingMontage()));
+		return 1.3f;
+	} });
+	Steps.Add({ FString(), [this, Equipment]()
+	{
+		Equipment->RequestSheathe();
+		return 1.6f;
+	} });
+	Steps.Add({ FString(), [this, Equipment, Inventory]()
+	{
+		Equipment->UnequipToInventory(EVaesenEquipmentSlot::OffHand, Inventory);
+		if (UClass* Class = LoadTestClass(*Path(Weapons, TEXT("BP_Weapon_Buckler"))))
+		{
+			Inventory->RemoveItemsOfClass(Class, 1);
+		}
+		return 0.3f;
+	} });
 }

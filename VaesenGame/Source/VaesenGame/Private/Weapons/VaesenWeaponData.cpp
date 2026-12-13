@@ -112,7 +112,7 @@ void UVaesenWeaponCategoryDefaults::SetBuiltInDefaults()
 	// The sword pack's guard is a block to the right (the body turns side-on): one-handed weapons guard procedurally too,
 	// facing ahead, the blade raised in front of the chest.
 	for (const EVaesenWeaponCategory OneHanded : { EVaesenWeaponCategory::OneHandedSword, EVaesenWeaponCategory::Dagger, EVaesenWeaponCategory::OneHandedAxe,
-		EVaesenWeaponCategory::Club, EVaesenWeaponCategory::Warhammer, EVaesenWeaponCategory::Improvised })
+		EVaesenWeaponCategory::Club, EVaesenWeaponCategory::Warhammer, EVaesenWeaponCategory::Improvised, EVaesenWeaponCategory::Shield })
 	{
 		Categories.FindOrAdd(OneHanded).bProceduralGuard = true;
 	}

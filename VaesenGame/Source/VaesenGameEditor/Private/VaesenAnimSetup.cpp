@@ -2435,6 +2435,15 @@ namespace VaesenAnimSetup
 			Fists->Montages.Attack = Fists->LightAttack.Montage;
 		}
 
+		// The shield's bash (left mouse from behind it): the same left thrust, the shield on the arm; a montage of its
+		// own (the shield's sound), its hit window where the left hand is fastest.
+		if (FVaesenCategoryDefaults* Shields = Defaults->Categories.Find(EVaesenWeaponCategory::Shield); Shields && RetargetSwordAnim(TEXT("1HM_Stab01_Mirrored")))
+		{
+			const FSwing Bash[] = { { TEXT("1HM_Stab01_Mirrored"), nullptr, TEXT("hand_l") } };
+			MakeCombo(Bash, false, Shields->LightAttack, 1.2f, TEXT("_Bash"));
+			Shields->Montages.Attack = Shields->LightAttack.Montage;
+		}
+
 		// The left-hip sheath: the hilt at the left hip by the standing body's own layout (beside the left hip joint, a
 		// little out and forward), on the pelvis so it rides the hips; turned as the draw holds the sword when it takes
 		// it (so the hang lifts it to meet the hand), measured in the body's frame (the draw twists the hips: measured on
