@@ -663,6 +663,13 @@ namespace VaesenSoundSetup
 				{ EVaesenWeaponSound::Sheath, OurCue(TEXT("SC_Sword_Sheath")) },
 				{ EVaesenWeaponSound::SwingLight, DaggerSwing }, { EVaesenWeaponSound::SwingHeavy, DaggerSwing },
 				{ EVaesenWeaponSound::Block, OurCue(TEXT("SC_Sword_Block")) }, { EVaesenWeaponSound::Parry, OurCue(TEXT("SC_Sword_Parry")) } }) },
+			// The warhammer: the club's whoosh and the big one, steel on a guard. The chair leg: all the club's.
+			{ EVaesenWeaponCategory::Warhammer, SoundSet(TEXT("DA_WeaponSounds_Warhammer"), {
+				{ EVaesenWeaponSound::Draw, Unslung }, { EVaesenWeaponSound::Sheath, Unslung },
+				{ EVaesenWeaponSound::SwingLight, OurCue(TEXT("SC_Bow_Swing")) }, { EVaesenWeaponSound::SwingHeavy, OurCue(TEXT("SC_Sword_SwingHeavy")) },
+				{ EVaesenWeaponSound::Block, OurCue(TEXT("SC_Sword_Block")) }, { EVaesenWeaponSound::Parry, OurCue(TEXT("SC_Sword_Parry")) },
+				{ EVaesenWeaponSound::DropLand, OurCue(TEXT("SC_WeaponDrop")) } }) },
+			{ EVaesenWeaponCategory::Improvised, LoadAt<UVaesenWeaponSoundSet>(FString(Folder) / TEXT("DA_WeaponSounds_Club")) },
 		};
 		for (const TPair<EVaesenWeaponCategory, UVaesenWeaponSoundSet*>& Kind : OneHanded)
 		{

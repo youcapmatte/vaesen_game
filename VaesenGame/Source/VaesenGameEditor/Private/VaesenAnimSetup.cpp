@@ -2356,7 +2356,7 @@ namespace VaesenAnimSetup
 			const TObjectPtr<UAnimMontage> Guard = Sword.Montages.Block;
 			const TArray<TObjectPtr<UAnimMontage>> Recoils = Sword.Montages.BlockImpacts;
 			for (const EVaesenWeaponCategory Borrower : { EVaesenWeaponCategory::Dagger, EVaesenWeaponCategory::OneHandedAxe, EVaesenWeaponCategory::Club,
-				EVaesenWeaponCategory::Improvised })
+				EVaesenWeaponCategory::Warhammer, EVaesenWeaponCategory::Improvised })
 			{
 				// Found, not added: adding could move the map's entries under Sword, used below.
 				FVaesenCategoryDefaults* Entry = Defaults->Categories.Find(Borrower);
@@ -2374,9 +2374,20 @@ namespace VaesenAnimSetup
 		// overhead, 04 a level backhand; its stabs: 01 straight, 02 down from overhead, 03 low.
 		//  - The hand axe chops: down across, then level; heavy, the overhead chop, slower.
 		//  - The club swings level, forehand then backhand; heavy, the overhead blow, slower still.
+		//  - The warhammer swings as the axe does, heavier and slower; the chair leg as the club, a little quicker.
 		//  - The dagger thrusts (its short blade doesn't reach with the slashes): quick, straight then low; heavy, the
 		//    stab down from overhead. Its light attack pierces, then (the built-in numbers have it slashing).
 		{
+			// The grey-box warhammer strikes with the top of its haft too, not only the head at its very end: the swings
+			// step in close, and the head alone passes behind whoever stands there. (Only over the first guess.)
+			if (UStaticMesh* Hammer = LoadAt<UStaticMesh>(TEXT("/Game/Vaesen/Combat/GreyBox/SM_GB_Warhammer")))
+			{
+				const UStaticMeshSocket* Start = Hammer->FindSocket(TEXT("TraceStart"));
+				if (Start && Start->RelativeLocation.Equals(FVector(48.0, 0.0, 0.0), 0.1))
+				{
+					SetMeshSocket(Hammer, TEXT("TraceStart"), FTransform(FVector(22.0, 0.0, 0.0)), true);
+				}
+			}
 			const FSwing AxeLight[] = { { TEXT("1HM_Slash02"), TEXT("1HM_Slash02_Blocked") }, { TEXT("1HM_Slash01"), TEXT("1HM_Slash01_Blocked") } };
 			const FSwing ClubLight[] = { { TEXT("1HM_Slash01"), TEXT("1HM_Slash01_Blocked") }, { TEXT("1HM_Slash04"), TEXT("1HM_Slash04_Blocked") } };
 			const FSwing Overhead[] = { { TEXT("1HM_Slash03"), TEXT("1HM_Slash03_Blocked") } };
@@ -2386,6 +2397,8 @@ namespace VaesenAnimSetup
 			struct FOneHanded { EVaesenWeaponCategory Category; TArrayView<const FSwing> Light; float LightRate; const TCHAR* LightSuffix; TArrayView<const FSwing> Heavy; float HeavyRate; const TCHAR* HeavySuffix; };
 			for (const FOneHanded& Kind : { FOneHanded{ EVaesenWeaponCategory::OneHandedAxe, AxeLight, 1.0f, TEXT(""), Overhead, 0.85f, TEXT("_Heavy") },
 					 FOneHanded{ EVaesenWeaponCategory::Club, ClubLight, 0.95f, TEXT(""), Overhead, 0.8f, TEXT("_Heavy") },
+					 FOneHanded{ EVaesenWeaponCategory::Warhammer, AxeLight, 0.85f, TEXT(""), Overhead, 0.75f, TEXT("_Heavy") },
+					 FOneHanded{ EVaesenWeaponCategory::Improvised, ClubLight, 1.05f, TEXT(""), Overhead, 0.9f, TEXT("_Heavy") },
 					 FOneHanded{ EVaesenWeaponCategory::Dagger, Thrusts, 1.3f, TEXT("_Quick"), StabDown, 1.0f, TEXT("") } })
 			{
 				// Found, not added (as above).

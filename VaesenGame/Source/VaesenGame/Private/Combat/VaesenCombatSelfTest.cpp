@@ -1631,6 +1631,10 @@ void UVaesenCombatSelfTest::BuildSteps()
 			TEXT("AM_1HM_Slash02"), TEXT("AM_1HM_Slash03_Heavy"), 1.0f, 0.85f, 100.0f, TEXT("18a_AxeChop"), TEXT("18b_AxeOverhead") },
 		{ TEXT("Club attacks"), TEXT("BP_Weapon_Club"), EVaesenWeaponCategory::Club, EVaesenEquipmentSlot::MainHand,
 			TEXT("AM_1HM_Slash01"), TEXT("AM_1HM_Slash03_Heavy"), 0.95f, 0.8f, 100.0f, TEXT("18c_ClubSwing"), TEXT("18d_ClubOverhead") },
+		{ TEXT("Warhammer attacks"), TEXT("BP_Weapon_Warhammer"), EVaesenWeaponCategory::Warhammer, EVaesenEquipmentSlot::MainHand,
+			TEXT("AM_1HM_Slash02"), TEXT("AM_1HM_Slash03_Heavy"), 0.85f, 0.75f, 120.0f, TEXT("18g_WarhammerSwing"), TEXT("18h_WarhammerOverhead") },
+		{ TEXT("Chair leg attacks"), TEXT("BP_Weapon_ChairLeg"), EVaesenWeaponCategory::Improvised, EVaesenEquipmentSlot::MainHand,
+			TEXT("AM_1HM_Slash01"), TEXT("AM_1HM_Slash03_Heavy"), 1.05f, 0.9f, 100.0f, TEXT("18i_ChairLegSwing"), TEXT("18j_ChairLegOverhead") },
 		{ TEXT("Dagger attacks"), TEXT("BP_Weapon_Dagger"), EVaesenWeaponCategory::Dagger, EVaesenEquipmentSlot::Sidearm,
 			TEXT("AM_1HM_Stab01_Quick"), TEXT("AM_1HM_Stab02"), 1.3f, 1.0f, 100.0f, TEXT("18e_DaggerThrust"), TEXT("18f_DaggerStabDown") },
 	};
