@@ -58,14 +58,12 @@ bool UVaesenGA_MeleeAttack::ResolveAttack(const FGameplayAbilityActorInfo* Actor
 		{
 			OutAttack.Montage = Unarmed.Montages.Attack;
 		}
-		return true;
 	}
-	if (Weapon->IsBroken())
+	else if (Weapon->IsBroken())
 	{
 		return false;
 	}
-
-	if (const UVaesenMeleeWeaponItem* Melee = Cast<UVaesenMeleeWeaponItem>(Weapon))
+	else if (const UVaesenMeleeWeaponItem* Melee = Cast<UVaesenMeleeWeaponItem>(Weapon))
 	{
 		if (!Melee->GetAttack(bHeavy, OutAttack))
 		{
@@ -81,12 +79,12 @@ bool UVaesenGA_MeleeAttack::ResolveAttack(const FGameplayAbilityActorInfo* Actor
 		}
 		OutAttack = Weapon->GetCategoryDefaults().LightAttack;
 	}
-	if (!OutAttack.Montage)
+	if (Weapon && !OutAttack.Montage)
 	{
 		OutAttack.Montage = Weapon->GetMontage(&FVaesenWeaponMontages::Attack);
 	}
 
-	// Further into a combo: that swing's montage instead.
+	// Further into a combo (bare hands too: a jab, then a cross): that swing's montage instead.
 	const int32 Step = GetNextComboStep();
 	if (Step > 0 && OutAttack.ComboSteps.IsValidIndex(Step - 1) && OutAttack.ComboSteps[Step - 1].Montage)
 	{

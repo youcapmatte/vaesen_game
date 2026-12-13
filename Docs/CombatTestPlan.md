@@ -279,6 +279,10 @@ They stand and guard as the sword does, and attack with the same pack's swings (
 
 The dagger's short blade doesn't reach with the slashes, so it only thrusts. The warhammer now guards as the others do (the sword's stance; a procedural guard), and the grey-box one strikes with the top of its haft as well as its head (`TraceStart` moved down it: the swings step in close). Sounds (`DA_WeaponSounds_HandAxe`, `_Club`, `_Warhammer`, `_Dagger`): the sword's whooshes for the axe, a plain whoosh for the club and the chair leg with wood on a guard, the same whoosh with steel on a guard for the warhammer, a higher whoosh and a small blade drawn for the dagger. In the self-test: `18a` to `18j`.
 
+### 0.7i Bare hands
+
+Punches, with the sword pack's thrusts until there are fist animations (a thrust without a sword is a punch): **left mouse** jabs with the left (`1HM_Stab01_Mirrored`, the pack's left-handed copy), and again within the combo's window crosses with the right (`1HM_Stab01`), both at 1.4; **Shift + left mouse** is a hook (`1HM_Slash01`, at 1.15). They step in as the sword's swings do. Each punch reaches 90 cm straight ahead as its hit window opens (4 blunt, the hook 7). A plain whoosh as the fist goes out (`DA_WeaponSounds_Fists`); the blow's sound is the impact table's. Still no guard with bare hands. In the self-test: `19a` to `19c`.
+
 ### 0.8 How weapons are held (sockets), and the Weapon Fit rig
 
 Every weapon is held by sockets on its mesh. The rule is the same for every weapon: **X toward the muzzle, Z up**.

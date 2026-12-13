@@ -787,16 +787,64 @@ void UVaesenCombatSelfTest::BuildSteps()
 	} });
 
 	// --- Bare hands, then the sword: stamina, block and parry ---
-	Steps.Add({ TEXT("Punch"), [this, Tap, Attack]()
+	// The punches step in (root motion): back to where he stood afterwards, as the steps after expect.
+	const TSharedRef<FTransform> PunchedFrom = MakeShared<FTransform>();
+	const TSharedRef<float> BeforePunch = MakeShared<float>(0.0f);
+	const auto Punching = [this]()
+	{
+		const UAnimInstance* Anim = Fighter->GetMesh()->GetAnimInstance();
+		const UAnimMontage* Montage = Anim ? Anim->GetCurrentActiveMontage() : nullptr;
+		return Montage ? Montage->GetName() : FString(TEXT("none"));
+	};
+	Steps.Add({ TEXT("Punch"), [this, Tap, Attack, PunchedFrom]()
 	{
 		ResetAll();
+		*PunchedFrom = Fighter->GetActorTransform();
 		Target->SetActorLocation(Origin + FVector(110.0, 0.0, -10.0));
 		Tap(Attack);
+		return 0.2f;
+	} });
+	Steps.Add({ FString(), [this, Punching]()
+	{
+		Check(Punching() == TEXT("AM_1HM_Stab01_Mirrored_Fist"), FString::Printf(TEXT("left mouse, bare hands: a jab with the left (%s)"), *Punching()));
+		Shot(TEXT("19a_Jab"));
+		return 0.55f;
+	} });
+	// Again within the combo's window: the cross, with the right.
+	Steps.Add({ FString(), [this, Tap, Attack, BeforePunch]()
+	{
+		Check(DummyDamage(Target) > 0.0f, FString::Printf(TEXT("the jab landed (%.0f)"), DummyDamage(Target)));
+		*BeforePunch = DummyDamage(Target);
+		Tap(Attack);
+		return 0.2f;
+	} });
+	Steps.Add({ FString(), [this, Punching]()
+	{
+		Check(Punching() == TEXT("AM_1HM_Stab01_Fist"), FString::Printf(TEXT("and again: a cross with the right (%s)"), *Punching()));
+		Shot(TEXT("19b_Cross"));
+		return 0.9f;
+	} });
+	Steps.Add({ FString(), [this, Heavy, BeforePunch]()
+	{
+		Check(DummyDamage(Target) > *BeforePunch, FString::Printf(TEXT("the cross landed (%.0f)"), DummyDamage(Target) - *BeforePunch));
+		*BeforePunch = DummyDamage(Target);
+		Fighter->GetVaesenAbilitySystem()->ResetVitals();
+		Press(Heavy);
+		return 0.3f;
+	} });
+	Steps.Add({ FString(), [this, Heavy, Punching]()
+	{
+		Check(Punching() == TEXT("AM_1HM_Slash01_Fist"), FString::Printf(TEXT("Shift + left mouse, bare hands: a hook (%s)"), *Punching()));
+		Shot(TEXT("19c_Hook"));
+		Release(Heavy);
 		return 1.0f;
 	} });
-	Steps.Add({ FString(), [this, ASC, AimOrBlock]()
+	Steps.Add({ FString(), [this, ASC, AimOrBlock, PunchedFrom, BeforePunch]()
 	{
-		Check(DummyDamage(Target) > 0.0f, FString::Printf(TEXT("punch landed (%.0f)"), DummyDamage(Target)));
+		Check(DummyDamage(Target) > *BeforePunch, FString::Printf(TEXT("the hook landed (%.0f)"), DummyDamage(Target) - *BeforePunch));
+		Fighter->SetActorTransform(*PunchedFrom);
+		Fighter->GetCharacterMovement()->StopMovementImmediately();
+		Target->GetVaesenAbilitySystem()->ResetVitals();
 		// Parrying needs a weapon that can and the guard animation for it: the sword has one (the other one-handed weapons
 		// borrow it); bare hands (no guard yet) and guns don't.
 		Press(AimOrBlock);

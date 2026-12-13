@@ -1915,14 +1915,14 @@ namespace VaesenAnimSetup
 	}
 
 	/** An attack's montage (made once): the hit window where the sword hand moves fastest, the whoosh as it opens. */
-	UAnimMontage* MakeSwingMontage(const TCHAR* Anim, bool bHeavy, float* OutWindowEnd = nullptr, float* OutWindowStart = nullptr, const TCHAR* Suffix = TEXT(""))
+	UAnimMontage* MakeSwingMontage(const TCHAR* Anim, bool bHeavy, float* OutWindowEnd = nullptr, float* OutWindowStart = nullptr, const TCHAR* Suffix = TEXT(""), FName Hand = TEXT("hand_r"))
 	{
 		UAnimSequence* Sequence = SwordAnim(Anim);
 		if (!Sequence)
 		{
 			return nullptr;
 		}
-		const FSwingTiming Timing = MeasureSwing(Sequence);
+		const FSwingTiming Timing = MeasureSwing(Sequence, Hand);
 		// A little either side of the fastest stretch: the blade is dangerous a moment before and after its peak.
 		const float Start = FMath::Max(Timing.WindowStart - 0.06f, 0.0f);
 		const float End = FMath::Min(Timing.WindowEnd + 0.06f, Timing.Length);
@@ -2156,7 +2156,8 @@ namespace VaesenAnimSetup
 		}
 
 		// Attacks: light = the four slashes in turn, heavy = the three stabs in turn.
-		struct FSwing { const TCHAR* Anim; const TCHAR* Blocked; };
+		// (Hand: the one that strikes, for where its hit window falls: the left in a mirrored animation.)
+		struct FSwing { const TCHAR* Anim; const TCHAR* Blocked; const TCHAR* Hand = TEXT("hand_r"); };
 		const auto MakeCombo = [](TArrayView<const FSwing> Swings, bool bHeavy, FVaesenMeleeAttack& Attack, float Rate = 1.0f, const TCHAR* Suffix = TEXT(""))
 		{
 			float Recovery = 0.0f, FirstStart = 0.0f, FirstEnd = 0.0f;
@@ -2164,7 +2165,7 @@ namespace VaesenAnimSetup
 			for (int32 Index = 0; Index < Swings.Num(); ++Index)
 			{
 				float WindowStart = 0.0f, WindowEnd = 0.0f;
-				UAnimMontage* Swing = MakeSwingMontage(Swings[Index].Anim, bHeavy, &WindowEnd, &WindowStart, Suffix);
+				UAnimMontage* Swing = MakeSwingMontage(Swings[Index].Anim, bHeavy, &WindowEnd, &WindowStart, Suffix, Swings[Index].Hand);
 				UAnimMontage* Bounce = Swings[Index].Blocked
 					? MakeMontage(FString(SwordFolder) / (FString(TEXT("AM_")) + Swings[Index].Blocked), SwordAnim(Swings[Index].Blocked), FAnimSlotGroup::DefaultSlotName, 0.08f, 0.3f) : nullptr;
 				if (Bounce)
@@ -2419,6 +2420,19 @@ namespace VaesenAnimSetup
 					}
 				}
 			}
+		}
+
+		// Bare hands, with the same pack until there are fist animations: its thrusts without a sword are punches. A jab
+		// with the left (the straight thrust, mirrored: the pack's left-handed copy, brought over for this), then a
+		// cross with the right, quick; heavy, the level swing as a hook. Montages of their own (_Fist): a fist's sound.
+		if (FVaesenCategoryDefaults* Fists = Defaults->Categories.Find(EVaesenWeaponCategory::Unarmed); Fists && RetargetSwordAnim(TEXT("1HM_Stab01_Mirrored")))
+		{
+			const FSwing Punches[] = { { TEXT("1HM_Stab01_Mirrored"), nullptr, TEXT("hand_l") }, { TEXT("1HM_Stab01"), nullptr } };
+			const FSwing Hook[] = { { TEXT("1HM_Slash01"), nullptr } };
+			MakeCombo(Punches, false, Fists->LightAttack, 1.4f, TEXT("_Fist"));
+			MakeCombo(Hook, true, Fists->HeavyAttack, 1.15f, TEXT("_Fist"));
+			Fists->bHasHeavyAttack = true;
+			Fists->Montages.Attack = Fists->LightAttack.Montage;
 		}
 
 		// The left-hip sheath: the hilt at the left hip by the standing body's own layout (beside the left hip joint, a
