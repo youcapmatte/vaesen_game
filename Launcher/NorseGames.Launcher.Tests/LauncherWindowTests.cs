@@ -164,6 +164,24 @@ public class LauncherWindowTests
     }
 
     [AvaloniaFact]
+    public async Task A_coming_game_shows_its_own_logo_and_icon()
+    {
+        using var vaesen = new TestGame();
+        using var valhalla = new TestGame(new GameDefinition
+            { Id = "valhalla", Name = "Valhalla", Tagline = "Earn your place in Odin's hall", HostPath = "games/valhalla", ComingSoon = true });
+        var (window, launcher) = Open(vaesen, valhalla);
+        await launcher.RefreshAsync();
+        var list = window.FindControl<ListBox>("GameList")!;
+        list.SelectedIndex = 1;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(GameState.ComingSoon, launcher.SelectedGame!.State);
+        Assert.NotNull(launcher.SelectedGame.Icon);
+        Assert.True(window.FindControl<Image>("GameLogo")!.IsVisible);
+        Screenshot(window, "7-coming-game");
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Opens_on_the_game_that_was_shown_last_and_remembers_the_next_choice()
     {
         using var vaesen = new TestGame();
