@@ -366,8 +366,8 @@ Not done yet:
 - The download site names the file `NorseLauncher-<version>-<runtime>`. Launchers before 0.7.3 do not know themselves by
   that name and would not install: do not offer an older one there again.
 - The launcher's icon is the gold N (`Assets\norse.ico`, made by `Art/icon.py` from `Art/icon.png`); the V is Vaesen's.
-- Game and shop pictures are built in (`Assets/Games/{game id}.png`, `Assets/Products/{product id}.png`; `Art/crop.py` cuts the
-  shop's from the paintings in `Art/Products`, `Art/draw.py` draws Valhalla's icon): a new game or product shows its first letter until the catalog can point to art on the host.
+- Game and shop pictures are built in (`Assets/Games/{game id}.png` with `-logo.png` and `-background.jpg` beside it, `Assets/Products/{product id}.png`; `Art/crop.py` cuts the
+  shop's from the paintings in `Art/Products`): a new game or product shows its first letter until the catalog can point to art on the host.
 - A game with `"comingSoon": true` in the catalog is shown with its shop and has nothing to install (launcher 0.5.0 and later;
   older ones say they could not check it for updates). Valhalla is one: a name and pictures, not a game.
 
