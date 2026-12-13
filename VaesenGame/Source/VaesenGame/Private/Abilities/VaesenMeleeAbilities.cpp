@@ -141,11 +141,12 @@ void UVaesenGA_MeleeAttack::ActivateAbility(const FGameplayAbilitySpecHandle Han
 	LastSwingOverTime = -1.0;
 
 	UAnimMontage* Montage = Attack.Montage;
-	float Length = PlayAbilityMontage(Montage, 1.0f, Attack.MontageSection);
+	const float Rate = FMath::Max(Attack.PlayRate, 0.1f);
+	float Length = PlayAbilityMontage(Montage, Rate, Attack.MontageSection);
 	if (Montage && Length > 0.0f && Attack.MontageSection != NAME_None)
 	{
 		const int32 Section = Montage->GetSectionIndex(Attack.MontageSection);
-		Length = Section != INDEX_NONE ? Montage->GetSectionLength(Section) : Length;
+		Length = Section != INDEX_NONE ? Montage->GetSectionLength(Section) / Rate : Length;
 	}
 
 	AVaesenBaseCharacter* Character = GetVaesenCharacter(ActorInfo);
@@ -177,7 +178,7 @@ void UVaesenGA_MeleeAttack::ActivateAbility(const FGameplayAbilitySpecHandle Han
 	}
 
 	// Over at its recovery time (the follow-through plays out, or the next swing cuts it short), else at the end.
-	const float SwingLength = Length > 0.0f && Attack.RecoveryTime > 0.0f ? FMath::Min(Length, Attack.RecoveryTime) : Length;
+	const float SwingLength = Length > 0.0f && Attack.RecoveryTime > 0.0f ? FMath::Min(Length, Attack.RecoveryTime / Rate) : Length;
 	const float Duration = (SwingLength > 0.0f ? SwingLength : Attack.Duration) + Attack.Cooldown;
 	GetTimers().SetTimer(StepTimer, this, &UVaesenGA_MeleeAttack::FinishAttack, FMath::Max(Duration, 0.05f), false);
 }

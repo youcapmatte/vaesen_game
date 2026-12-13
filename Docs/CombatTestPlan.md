@@ -265,6 +265,18 @@ The string and the bolt are the weapon actor's own parts, placed by sockets on t
 
 Its sounds (`DA_WeaponSounds_Crossbow`, `-run=VaesenSoundSetup`): the bow's twang pitched down as it shoots (heard no further than its handling: it's no gunshot), the string hauled back, the latch's click as it catches (also the trigger on an empty rail), the bolt striking wood. In the self-test: `17a` to `17e`.
 
+### 0.7h Hand axe, club and dagger (the sword pack's swings)
+
+They stand and guard as the sword does, and attack with the same pack's swings (it's made for any one-handed weapon), each its own choice and pace (**Play Rate** on the attack: `DA_WeaponCategoryDefaults` → category → Light/Heavy Attack; its hit window and recovery go with it):
+
+| Weapon | Left mouse | Shift + left mouse |
+| --- | --- | --- |
+| Hand axe | a chop down across (`1HM_Slash02`), then level (`Slash01`) | the overhead chop (`Slash03`), at 0.85 |
+| Club | level, forehand (`Slash01`) then backhand (`Slash04`), at 0.95 | the overhead blow (`Slash03`), at 0.8 |
+| Dagger | quick thrusts, straight (`Stab01`) then low (`Stab03`), at 1.3; piercing | the stab down from overhead (`Stab02`) |
+
+The dagger's short blade doesn't reach with the slashes, so it only thrusts. Sounds (`DA_WeaponSounds_HandAxe`, `_Club`, `_Dagger`): the sword's whooshes for the axe, a plain whoosh for the club with wood on a guard, a higher whoosh and a small blade drawn for the dagger. In the self-test: `18a` to `18f`.
+
 ### 0.8 How weapons are held (sockets), and the Weapon Fit rig
 
 Every weapon is held by sockets on its mesh. The rule is the same for every weapon: **X toward the muzzle, Z up**.

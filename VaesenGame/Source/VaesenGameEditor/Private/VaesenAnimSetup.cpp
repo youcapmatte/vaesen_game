@@ -59,6 +59,7 @@
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Characters/VaesenPlayerCharacter.h"
+#include "Combat/VaesenGameplayTags.h"
 #include "EdGraphSchema_K2.h"
 #include "Factories/AnimBlueprintFactory.h"
 #include "Factories/AnimMontageFactory.h"
@@ -1914,7 +1915,7 @@ namespace VaesenAnimSetup
 	}
 
 	/** An attack's montage (made once): the hit window where the sword hand moves fastest, the whoosh as it opens. */
-	UAnimMontage* MakeSwingMontage(const TCHAR* Anim, bool bHeavy, float* OutWindowEnd = nullptr, float* OutWindowStart = nullptr)
+	UAnimMontage* MakeSwingMontage(const TCHAR* Anim, bool bHeavy, float* OutWindowEnd = nullptr, float* OutWindowStart = nullptr, const TCHAR* Suffix = TEXT(""))
 	{
 		UAnimSequence* Sequence = SwordAnim(Anim);
 		if (!Sequence)
@@ -1933,7 +1934,8 @@ namespace VaesenAnimSetup
 		{
 			*OutWindowStart = Start;
 		}
-		const FString Path = FString(SwordFolder) / (FString(TEXT("AM_")) + Anim);
+		// (Suffix: the same swing as another montage, say a slash as a heavy attack, with the heavy swing's sound and grunt.)
+		const FString Path = FString(SwordFolder) / (FString(TEXT("AM_")) + Anim + Suffix);
 		const bool bNew = !Exists(Path);
 		// Full body: the hips and legs step into the swing (it reaches as far as the pack means it to).
 		UAnimMontage* Montage = MakeMontage(Path, Sequence, FAnimSlotGroup::DefaultSlotName, 0.1f, 0.3f);
@@ -2155,14 +2157,14 @@ namespace VaesenAnimSetup
 
 		// Attacks: light = the four slashes in turn, heavy = the three stabs in turn.
 		struct FSwing { const TCHAR* Anim; const TCHAR* Blocked; };
-		const auto MakeCombo = [](TArrayView<const FSwing> Swings, bool bHeavy, FVaesenMeleeAttack& Attack)
+		const auto MakeCombo = [](TArrayView<const FSwing> Swings, bool bHeavy, FVaesenMeleeAttack& Attack, float Rate = 1.0f, const TCHAR* Suffix = TEXT(""))
 		{
 			float Recovery = 0.0f, FirstStart = 0.0f, FirstEnd = 0.0f;
 			Attack.ComboSteps.Reset();
 			for (int32 Index = 0; Index < Swings.Num(); ++Index)
 			{
 				float WindowStart = 0.0f, WindowEnd = 0.0f;
-				UAnimMontage* Swing = MakeSwingMontage(Swings[Index].Anim, bHeavy, &WindowEnd, &WindowStart);
+				UAnimMontage* Swing = MakeSwingMontage(Swings[Index].Anim, bHeavy, &WindowEnd, &WindowStart, Suffix);
 				UAnimMontage* Bounce = Swings[Index].Blocked
 					? MakeMontage(FString(SwordFolder) / (FString(TEXT("AM_")) + Swings[Index].Blocked), SwordAnim(Swings[Index].Blocked), FAnimSlotGroup::DefaultSlotName, 0.08f, 0.3f) : nullptr;
 				if (Bounce)
@@ -2190,6 +2192,7 @@ namespace VaesenAnimSetup
 			Attack.ComboWindow = 0.6f;
 			Attack.HitWindowStart = FirstStart;
 			Attack.HitWindowEnd = FirstEnd;
+			Attack.PlayRate = Rate;
 		};
 
 		FVaesenCategoryDefaults& Sword = Defaults->Categories.FindOrAdd(EVaesenWeaponCategory::OneHandedSword);
@@ -2362,6 +2365,45 @@ namespace VaesenAnimSetup
 					Entry->AnimLayer = Layer;
 					Entry->Montages.Block = Guard;
 					Entry->Montages.BlockImpacts = Recoils;
+				}
+			}
+		}
+
+		// Their attacks too, from the same pack (it's made for any one-handed weapon: it ships an axe and a hammer),
+		// chosen and paced to suit each. Its slashes: 01 level across, 02 down across from the shoulder, 03 down from
+		// overhead, 04 a level backhand; its stabs: 01 straight, 02 down from overhead, 03 low.
+		//  - The hand axe chops: down across, then level; heavy, the overhead chop, slower.
+		//  - The club swings level, forehand then backhand; heavy, the overhead blow, slower still.
+		//  - The dagger thrusts (its short blade doesn't reach with the slashes): quick, straight then low; heavy, the
+		//    stab down from overhead. Its light attack pierces, then (the built-in numbers have it slashing).
+		{
+			const FSwing AxeLight[] = { { TEXT("1HM_Slash02"), TEXT("1HM_Slash02_Blocked") }, { TEXT("1HM_Slash01"), TEXT("1HM_Slash01_Blocked") } };
+			const FSwing ClubLight[] = { { TEXT("1HM_Slash01"), TEXT("1HM_Slash01_Blocked") }, { TEXT("1HM_Slash04"), TEXT("1HM_Slash04_Blocked") } };
+			const FSwing Overhead[] = { { TEXT("1HM_Slash03"), TEXT("1HM_Slash03_Blocked") } };
+			const FSwing Thrusts[] = { { TEXT("1HM_Stab01"), nullptr }, { TEXT("1HM_Stab03"), nullptr } };
+			const FSwing StabDown[] = { { TEXT("1HM_Stab02"), nullptr } };
+			// (The suffixes: the sword's own montages of these swings carry the other weight's sound.)
+			struct FOneHanded { EVaesenWeaponCategory Category; TArrayView<const FSwing> Light; float LightRate; const TCHAR* LightSuffix; TArrayView<const FSwing> Heavy; float HeavyRate; const TCHAR* HeavySuffix; };
+			for (const FOneHanded& Kind : { FOneHanded{ EVaesenWeaponCategory::OneHandedAxe, AxeLight, 1.0f, TEXT(""), Overhead, 0.85f, TEXT("_Heavy") },
+					 FOneHanded{ EVaesenWeaponCategory::Club, ClubLight, 0.95f, TEXT(""), Overhead, 0.8f, TEXT("_Heavy") },
+					 FOneHanded{ EVaesenWeaponCategory::Dagger, Thrusts, 1.3f, TEXT("_Quick"), StabDown, 1.0f, TEXT("") } })
+			{
+				// Found, not added (as above).
+				FVaesenCategoryDefaults* Entry = Defaults->Categories.Find(Kind.Category);
+				if (!Entry)
+				{
+					continue;
+				}
+				MakeCombo(Kind.Light, false, Entry->LightAttack, Kind.LightRate, Kind.LightSuffix);
+				MakeCombo(Kind.Heavy, true, Entry->HeavyAttack, Kind.HeavyRate, Kind.HeavySuffix);
+				Entry->bHasHeavyAttack = true;
+				Entry->Montages.Attack = Entry->LightAttack.Montage;
+				if (Kind.Category == EVaesenWeaponCategory::Dagger)
+				{
+					for (FVaesenDamageEntry& Damage : Entry->LightAttack.Damage.Entries)
+					{
+						Damage.DamageType = VaesenTags::Damage_Piercing;
+					}
 				}
 			}
 		}

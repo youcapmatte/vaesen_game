@@ -639,6 +639,41 @@ namespace VaesenSoundSetup
 			Save(Defaults);
 		}
 
+		// The other one-handed weapons, which swing with the sword's animations: each its own set (what's the same as the
+		// sword's is the sword's cue).
+		//  - The hand axe: the sword's swings and its ring on a guard (steel); off the back like a slung gun (no scabbard).
+		//  - The club: a plain whoosh, the big one for its overhead blow; wood on a guard.
+		//  - The dagger: a small blade out of its sheath; the sword's light whoosh, higher (a short, quick blade).
+		const auto OurCue = [](const TCHAR* Name) { return LoadAt<USoundBase>(FString(Folder) / Name); };
+		USoundBase* WoodOnGuard = RandomTakes(TEXT("SC_Club_Block"), Snappy(Takes(Weapons, TEXT("Impact_WoodenSword_Parry"), 3)));
+		USoundBase* DaggerSwing = RandomTakes(TEXT("SC_Dagger_Swing"), Takes(Blades, TEXT("Whoosh_Standard_Sword"), 3), 1.25f);
+		const TPair<EVaesenWeaponCategory, UVaesenWeaponSoundSet*> OneHanded[] = {
+			{ EVaesenWeaponCategory::OneHandedAxe, SoundSet(TEXT("DA_WeaponSounds_HandAxe"), {
+				{ EVaesenWeaponSound::Draw, Unslung }, { EVaesenWeaponSound::Sheath, Unslung },
+				{ EVaesenWeaponSound::SwingLight, OurCue(TEXT("SC_Sword_SwingLight")) }, { EVaesenWeaponSound::SwingHeavy, OurCue(TEXT("SC_Sword_SwingHeavy")) },
+				{ EVaesenWeaponSound::Block, OurCue(TEXT("SC_Sword_Block")) }, { EVaesenWeaponSound::Parry, OurCue(TEXT("SC_Sword_Parry")) },
+				{ EVaesenWeaponSound::DropLand, OurCue(TEXT("SC_WeaponDrop")) } }) },
+			{ EVaesenWeaponCategory::Club, SoundSet(TEXT("DA_WeaponSounds_Club"), {
+				{ EVaesenWeaponSound::Draw, Unslung }, { EVaesenWeaponSound::Sheath, Unslung },
+				{ EVaesenWeaponSound::SwingLight, OurCue(TEXT("SC_Bow_Swing")) }, { EVaesenWeaponSound::SwingHeavy, OurCue(TEXT("SC_Sword_SwingHeavy")) },
+				{ EVaesenWeaponSound::Block, WoodOnGuard }, { EVaesenWeaponSound::Parry, WoodOnGuard },
+				{ EVaesenWeaponSound::DropLand, OurCue(TEXT("SC_WeaponDrop")) } }) },
+			{ EVaesenWeaponCategory::Dagger, SoundSet(TEXT("DA_WeaponSounds_Dagger"), {
+				{ EVaesenWeaponSound::Draw, RandomTakes(TEXT("SC_Dagger_Draw"), Quickest(Takes(Blades, TEXT("Take_Out_Small_Blade"), 3))) },
+				{ EVaesenWeaponSound::Sheath, OurCue(TEXT("SC_Sword_Sheath")) },
+				{ EVaesenWeaponSound::SwingLight, DaggerSwing }, { EVaesenWeaponSound::SwingHeavy, DaggerSwing },
+				{ EVaesenWeaponSound::Block, OurCue(TEXT("SC_Sword_Block")) }, { EVaesenWeaponSound::Parry, OurCue(TEXT("SC_Sword_Parry")) } }) },
+		};
+		for (const TPair<EVaesenWeaponCategory, UVaesenWeaponSoundSet*>& Kind : OneHanded)
+		{
+			FVaesenCategoryDefaults* Category = Defaults->Categories.Find(Kind.Key);
+			if (Category && Kind.Value && Category->Sounds != Kind.Value)
+			{
+				Category->Sounds = Kind.Value;
+				Save(Defaults);
+			}
+		}
+
 		// The impact table, by hand (blades, clubs, fists): what the blow lands on. Flesh is also each type's
 		// any-surface row (a body with no material of its own). Shots keep their own rows.
 		UVaesenImpactEffects* Table = Defaults->ImpactEffects;

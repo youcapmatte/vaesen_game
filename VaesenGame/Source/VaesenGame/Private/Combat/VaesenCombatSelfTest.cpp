@@ -1619,4 +1619,91 @@ void UVaesenCombatSelfTest::BuildSteps()
 		Equipment->RequestSheathe();
 		return 1.0f;
 	} });
+
+	// --- Hand axe, club, dagger: the sword pack's swings, each its own choice and pace ---
+	struct FOneHanded
+	{
+		const TCHAR* Title; const TCHAR* Item; EVaesenWeaponCategory Category; EVaesenEquipmentSlot Slot;
+		const TCHAR* Light; const TCHAR* Heavy; float LightRate; float HeavyRate; float Distance; const TCHAR* LightShot; const TCHAR* HeavyShot;
+	};
+	static const FOneHanded OneHanded[] = {
+		{ TEXT("Hand axe attacks"), TEXT("BP_Weapon_HandAxe"), EVaesenWeaponCategory::OneHandedAxe, EVaesenEquipmentSlot::MainHand,
+			TEXT("AM_1HM_Slash02"), TEXT("AM_1HM_Slash03_Heavy"), 1.0f, 0.85f, 100.0f, TEXT("18a_AxeChop"), TEXT("18b_AxeOverhead") },
+		{ TEXT("Club attacks"), TEXT("BP_Weapon_Club"), EVaesenWeaponCategory::Club, EVaesenEquipmentSlot::MainHand,
+			TEXT("AM_1HM_Slash01"), TEXT("AM_1HM_Slash03_Heavy"), 0.95f, 0.8f, 100.0f, TEXT("18c_ClubSwing"), TEXT("18d_ClubOverhead") },
+		{ TEXT("Dagger attacks"), TEXT("BP_Weapon_Dagger"), EVaesenWeaponCategory::Dagger, EVaesenEquipmentSlot::Sidearm,
+			TEXT("AM_1HM_Stab01_Quick"), TEXT("AM_1HM_Stab02"), 1.3f, 1.0f, 100.0f, TEXT("18e_DaggerThrust"), TEXT("18f_DaggerStabDown") },
+	};
+	const TSharedRef<float> BeforeSwing = MakeShared<float>(0.0f);
+	for (const FOneHanded& Kind : OneHanded)
+	{
+		const FOneHanded* K = &Kind;
+		Steps.Add({ Kind.Title, [this, K, Equipment, Inventory, Tap, Holster]()
+		{
+			ResetAll();
+			// The dagger is a sidearm: drawn when the main hand has nothing.
+			if (K->Slot == EVaesenEquipmentSlot::Sidearm)
+			{
+				Equipment->UnequipToInventory(EVaesenEquipmentSlot::MainHand, Inventory);
+			}
+			Check(GiveAndEquip(*Path(Weapons, K->Item)), FString::Printf(TEXT("%s equipped"), K->Item));
+			Tap(Holster);
+			return 2.0f;
+		} });
+		Steps.Add({ FString(), [this, K, Equipment, Tap, Attack, BeforeSwing]()
+		{
+			const UVaesenMeleeWeaponItem* Weapon = Cast<UVaesenMeleeWeaponItem>(Equipment->GetDrawnWeapon());
+			Check(Weapon && Weapon->Category == K->Category, FString::Printf(TEXT("%s drawn (%s)"), K->Item, *GetNameSafe(Weapon)));
+			FVaesenMeleeAttack Light, HeavyAttack;
+			const bool bAttacks = Weapon && Weapon->GetAttack(false, Light) && Weapon->GetAttack(true, HeavyAttack);
+			Check(bAttacks && FMath::IsNearlyEqual(Light.PlayRate, K->LightRate, 0.01f) && FMath::IsNearlyEqual(HeavyAttack.PlayRate, K->HeavyRate, 0.01f),
+				FString::Printf(TEXT("its own pace: light at %.2f, heavy at %.2f of the sword's"), Light.PlayRate, HeavyAttack.PlayRate));
+			Check(Weapon && Weapon->GetSound(EVaesenWeaponSound::SwingLight) && Weapon->GetSound(EVaesenWeaponSound::SwingHeavy) && Weapon->GetSound(EVaesenWeaponSound::Block),
+				TEXT("it has its sounds: the swings, a blow on its guard"));
+			Target->SetActorLocation(Fighter->GetActorLocation() + Fighter->GetActorForwardVector() * K->Distance + FVector(0.0, 0.0, -10.0));
+			Target->GetVaesenAbilitySystem()->ResetVitals();
+			*BeforeSwing = DummyDamage(Target);
+			Tap(Attack);
+			return 0.3f / K->LightRate;
+		} });
+		Steps.Add({ FString(), [this, K, PlayingMontage]()
+		{
+			Check(PlayingMontage() == K->Light, FString::Printf(TEXT("left mouse: %s (%s)"), K->Light, *PlayingMontage()));
+			Shot(K->LightShot);
+			return 1.3f;
+		} });
+		Steps.Add({ FString(), [this, K, Heavy, BeforeSwing]()
+		{
+			Check(DummyDamage(Target) > *BeforeSwing, FString::Printf(TEXT("the light attack hits the dummy (%.0f)"), DummyDamage(Target) - *BeforeSwing));
+			Target->SetActorLocation(Fighter->GetActorLocation() + Fighter->GetActorForwardVector() * K->Distance + FVector(0.0, 0.0, -10.0));
+			Target->GetVaesenAbilitySystem()->ResetVitals();
+			Fighter->GetVaesenAbilitySystem()->ResetVitals();
+			*BeforeSwing = DummyDamage(Target);
+			Press(Heavy);
+			return 0.35f / K->HeavyRate;
+		} });
+		Steps.Add({ FString(), [this, K, Heavy, PlayingMontage]()
+		{
+			Check(PlayingMontage() == K->Heavy, FString::Printf(TEXT("Shift + left mouse: %s (%s)"), K->Heavy, *PlayingMontage()));
+			Shot(K->HeavyShot);
+			Release(Heavy);
+			return 1.5f;
+		} });
+		Steps.Add({ FString(), [this, K, Equipment, Inventory, BeforeSwing]()
+		{
+			Check(DummyDamage(Target) > *BeforeSwing, FString::Printf(TEXT("the heavy attack hits the dummy (%.0f)"), DummyDamage(Target) - *BeforeSwing));
+			Equipment->RequestSheathe();
+			return 1.6f;
+		} });
+		Steps.Add({ FString(), [this, K, Equipment, Inventory]()
+		{
+			// Put away, and out of the bag (G would throw it first).
+			Equipment->UnequipToInventory(K->Slot, Inventory);
+			if (UClass* Class = LoadTestClass(*Path(Weapons, K->Item)))
+			{
+				Inventory->RemoveItemsOfClass(Class, 1);
+			}
+			return 0.3f;
+		} });
+	}
 }

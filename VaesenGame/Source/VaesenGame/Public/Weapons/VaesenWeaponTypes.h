@@ -289,6 +289,10 @@ struct FVaesenMeleeAttack
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Attack")
 	bool bCanBeBlocked = true;
 
+	/** How fast its montages play (a dagger's are quicker, a heavy chop's slower); its hit window and recovery go with it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Attack", meta = (ClampMin = "0.1"))
+	float PlayRate = 1.0f;
+
 	/** Durability the weapon loses per hit. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Attack", meta = (ClampMin = "0"))
 	float DurabilityCostPerHit = 0.5f;
