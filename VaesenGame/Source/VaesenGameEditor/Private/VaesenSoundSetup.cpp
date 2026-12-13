@@ -280,7 +280,7 @@ namespace VaesenSoundSetup
 	}
 
 	/** A weapon's sound set (made once, or refilled when rebuilding). */
-	UVaesenWeaponSoundSet* SoundSet(const FString& Name, const TMap<EVaesenWeaponSound, USoundBase*>& Sounds)
+	UVaesenWeaponSoundSet* SoundSet(const FString& Name, const TMap<EVaesenWeaponSound, USoundBase*>& Sounds, const TMap<EVaesenWeaponSound, float>& StartTimes = {})
 	{
 		const FString Path = FString(Folder) / Name;
 		UVaesenWeaponSoundSet* Set = LoadAt<UVaesenWeaponSoundSet>(Path);
@@ -302,6 +302,7 @@ namespace VaesenSoundSetup
 				Set->Sounds.Add(Entry.Key, Entry.Value);
 			}
 		}
+		Set->StartTimes = StartTimes;
 		// The pack's own falloffs: a shot is heard out to 300 m, handling out to 25 m.
 		// (Without WeaponVerse1, each sound's own.)
 		Set->GunshotAttenuation = LoadAt<USoundAttenuation>(FString(Pack) / TEXT("Attenuations/Field/300M_Field"));
@@ -584,13 +585,23 @@ namespace VaesenSoundSetup
 		// back as the arrow is nocked and drawn, its twang as it's let go, the arrow striking home in wood, and a swing
 		// for the strike with it.
 		USoundBase* Unslung = PackAsset<USoundBase>(TEXT("Draws/Dry/SR/Cue/SRM98_Draw_Cue"));
+		// Its recording from where it's heard (its quiet lead-in skipped), and the pull from a little before the takes peak
+		// (they build up over 0.3 to 0.5 s; the one that takes 0.8 s is left out): the sounds land with the hands.
+		float UnslungOnset = 0.0f, UnslungPeak = 0.0f;
+		MeasureOnset(LoadAt<USoundWave>(FString(Pack) / TEXT("Draws/Dry/SR/Audio/SRM98_Draw")), UnslungOnset, UnslungPeak);
+		UE_LOG(LogVaesenSoundSetup, Display, TEXT("Bow off the back: SRM98_Draw heard from %.2f s, peaks at %.2f s"), UnslungOnset, UnslungPeak);
+		const float PullLead = 0.25f;
+		TArray<FString> Pulls = Takes(Weapons, TEXT("Bow_Pull_Back"), 5);
+		Pulls.RemoveAt(1);
 		UVaesenWeaponSoundSet* BowSounds = SoundSet(TEXT("DA_WeaponSounds_Bow"), {
 			{ EVaesenWeaponSound::Draw, Unslung },
 			{ EVaesenWeaponSound::Sheath, Unslung },
-			{ EVaesenWeaponSound::BowNock, RandomTakes(TEXT("SC_Bow_Draw"), Takes(Weapons, TEXT("Bow_Pull_Back"), 5)) },
+			{ EVaesenWeaponSound::BowNock, RandomTakes(TEXT("SC_Bow_Draw"), Pulls) },
 			{ EVaesenWeaponSound::BowRelease, RandomTakes(TEXT("SC_Bow_Release"), Snappy(Takes(Weapons, TEXT("MagicalBow_Shoot"), 5))) },
 			{ EVaesenWeaponSound::ArrowStick, RandomTakes(TEXT("SC_Arrow_Stick"), Snappy(Takes(Weapons, TEXT("Arrow_Hit_Wood"), 5))) },
 			{ EVaesenWeaponSound::SwingLight, RandomTakes(TEXT("SC_Bow_Swing"), Takes(Weapons, TEXT("Whoosh"), 7)) },
+		}, {
+			{ EVaesenWeaponSound::Draw, UnslungOnset }, { EVaesenWeaponSound::Sheath, UnslungOnset }, { EVaesenWeaponSound::BowNock, PullLead },
 		});
 		FVaesenCategoryDefaults& BowCategory = Defaults->Categories.FindOrAdd(EVaesenWeaponCategory::Bow);
 		if (BowSounds && BowCategory.Sounds != BowSounds)

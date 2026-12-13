@@ -272,7 +272,7 @@ void AVaesenWeaponActor::PlayWeaponSound(EVaesenWeaponSound Sound) const
 	const UVaesenWeaponSoundSet* Set = WeaponItem->GetSoundSetFor(Sound);
 	USoundAttenuation* Attenuation = Set ? (UVaesenWeaponSoundSet::IsGunshot(Sound) ? Set->GunshotAttenuation : Set->ShortRangeAttenuation).Get() : nullptr;
 	UGameplayStatics::SpawnSoundAttached(Played, Root, NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, true,
-		1.0f, 1.0f, 0.0f, Attenuation, Set ? Set->Concurrency.Get() : nullptr);
+		1.0f, 1.0f, Set ? Set->GetStartTime(Sound) : 0.0f, Attenuation, Set ? Set->Concurrency.Get() : nullptr);
 }
 
 void AVaesenWeaponActor::MulticastPlaySound_Implementation(EVaesenWeaponSound Sound)

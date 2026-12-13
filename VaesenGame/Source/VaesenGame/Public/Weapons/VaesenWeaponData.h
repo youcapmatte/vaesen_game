@@ -37,6 +37,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sounds")
 	TObjectPtr<USoundConcurrency> Concurrency;
 
+	/** Seconds skipped at the start of a slot's sound: a recording with a quiet lead-in, or one that builds up slowly. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sounds")
+	TMap<EVaesenWeaponSound, float> StartTimes;
+
+	float GetStartTime(EVaesenWeaponSound Slot) const
+	{
+		const float* Found = StartTimes.Find(Slot);
+		return Found ? FMath::Max(*Found, 0.0f) : 0.0f;
+	}
+
 	USoundBase* GetSound(EVaesenWeaponSound Slot) const
 	{
 		const TObjectPtr<USoundBase>* Found = Sounds.Find(Slot);
