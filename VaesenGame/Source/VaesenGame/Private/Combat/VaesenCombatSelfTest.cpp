@@ -599,7 +599,7 @@ void UVaesenCombatSelfTest::BuildSteps()
 	} });
 
 	// --- Krag: magazine reload, projectile, automatic bolt cycle ---
-	Steps.Add({ TEXT("Krag-JÃƒÆ’Ã‚Â¸rgensen"), [this, Equipment, Inventory, Holster, Tap]()
+	Steps.Add({ TEXT("Krag-Jørgensen"), [this, Equipment, Inventory, Holster, Tap]()
 	{
 		ResetAll();
 		Check(GiveAndEquip(*Path(Weapons, TEXT("BP_Weapon_KragRifle"))), TEXT("rifle equipped (main hand)"));
@@ -1512,6 +1512,110 @@ void UVaesenCombatSelfTest::BuildSteps()
 		const float Across = Bow ? FVector::DotProduct(Bow->GetActorRightVector(), -Fighter->GetActorRightVector()) : 0.0f;
 		Check(Across > 0.6f, FString::Printf(TEXT("the bow held across the chest (limbs %.2f to his left)"), Across));
 		Release(RangedGuard);
+		Equipment->RequestSheathe();
+		return 1.0f;
+	} });
+
+	// --- Crossbow ---
+	// Its string's two halves and the bolt on the rail (the weapon actor's own parts).
+	const auto CrossbowPart = [Equipment](const TCHAR* Name) -> const UStaticMeshComponent*
+	{
+		const AVaesenWeaponActor* Crossbow = Equipment->GetDrawnWeapon() ? Equipment->GetDrawnWeapon()->GetWeaponActor() : nullptr;
+		for (UActorComponent* Component : Crossbow ? Crossbow->GetComponents().Array() : TArray<UActorComponent*>())
+		{
+			if (Component->GetFName() == Name)
+			{
+				return Cast<UStaticMeshComponent>(Component);
+			}
+		}
+		return nullptr;
+	};
+	// How far along the stock the string's held: its halves' middle (at rest about 26 cm ahead of the latch, spanned about 13).
+	const auto StringAt = [CrossbowPart]()
+	{
+		const UStaticMeshComponent* Half = CrossbowPart(TEXT("StringLeft"));
+		return Half && Half->IsVisible() ? static_cast<float>(Half->GetRelativeLocation().X) : -100.0f;
+	};
+	Steps.Add({ TEXT("Crossbow"), [this, Inventory, Tap, Holster]()
+	{
+		ResetAll();
+		Target->SetActorLocation(Origin + FVector(500.0, 0.0, -10.0));
+		Check(GiveAndEquip(*Path(Weapons, TEXT("BP_Weapon_Crossbow"))), TEXT("crossbow equipped"));
+		if (UClass* Bolts = LoadTestClass(*Path(Ammo, TEXT("BP_Ammo_CrossbowBolt"))))
+		{
+			Inventory->TryAddItemOfClass(Bolts, 3);
+		}
+		Tap(Holster);
+		return 1.4f;
+	} });
+	Steps.Add({ FString(), [this, Equipment, Tap, Attack, Reload, CrossbowPart, StringAt]()
+	{
+		const UVaesenRangedWeaponItem* Crossbow = Cast<UVaesenRangedWeaponItem>(Equipment->GetDrawnWeapon());
+		Check(Crossbow && Crossbow->Category == EVaesenWeaponCategory::Crossbow && Crossbow->GetLoadedRounds() == 0, TEXT("H drew the crossbow, not loaded"));
+		const UStaticMeshComponent* Bolt = CrossbowPart(TEXT("LoadedBolt"));
+		Check(Bolt && Bolt->bHiddenInGame && StringAt() > 20.0f, FString::Printf(TEXT("not loaded: no bolt on the rail, the string at rest (%.0f cm ahead of the latch)"), StringAt()));
+		Check(Crossbow && Crossbow->GetSound(EVaesenWeaponSound::Fire) && Crossbow->GetSound(EVaesenWeaponSound::ReloadOpen) && Crossbow->GetSound(EVaesenWeaponSound::ReloadInsert),
+			TEXT("the crossbow has its sounds: the string hauled back, the latch, the shot"));
+		Shot(TEXT("17a_CrossbowUnloaded"), nullptr, 0.0f, true);
+		// Fired empty: nothing. Then loaded (R).
+		Tap(Attack);
+		Tap(Reload);
+		return Crossbow ? Crossbow->ReloadTime * 0.45f : 0.1f;
+	} });
+	Steps.Add({ FString(), [this, Equipment, ASC, StringAt]()
+	{
+		const UVaesenRangedWeaponItem* Crossbow = Cast<UVaesenRangedWeaponItem>(Equipment->GetDrawnWeapon());
+		Check(ASC->HasMatchingGameplayTag(VaesenTags::State_Reloading) && StringAt() < 22.0f && StringAt() > 14.0f,
+			FString::Printf(TEXT("loading: the string on its way back (%.0f cm ahead of the latch)"), StringAt()));
+		// The left hand hauls it (the string doesn't move by itself).
+		const AVaesenRangedWeaponActor* Actor = Crossbow ? Cast<AVaesenRangedWeaponActor>(Crossbow->GetWeaponActor()) : nullptr;
+		FTransform Haul;
+		const bool bHauled = Actor && Actor->GetStringHaul(Haul);
+		const float HandOff = bHauled ? static_cast<float>(FVector::Dist(Haul.GetLocation(), Fighter->GetMesh()->GetSocketLocation(TEXT("hand_l")))) : -1.0f;
+		Check(bHauled && HandOff < 14.0f, FString::Printf(TEXT("the left hand hauls the string back (the hand %.0f cm from where it's held)"), HandOff));
+		Shot(TEXT("17b_CrossbowSpanning"), nullptr, 0.0f, true);
+		return Crossbow ? Crossbow->ReloadTime * 0.55f + 0.4f : 0.1f;
+	} });
+	const TSharedRef<float> BeforeBolt = MakeShared<float>(0.0f);
+	Steps.Add({ FString(), [this, Equipment, AimOrBlock, CrossbowPart, StringAt, FaceTarget]()
+	{
+		const UVaesenRangedWeaponItem* Crossbow = Cast<UVaesenRangedWeaponItem>(Equipment->GetDrawnWeapon());
+		const UStaticMeshComponent* Bolt = CrossbowPart(TEXT("LoadedBolt"));
+		Check(Crossbow && Crossbow->GetLoadedRounds() == 1, FString::Printf(TEXT("loaded after %.1f s"), Crossbow ? Crossbow->ReloadTime : 0.0f));
+		// The bolt along the stock, its point ahead.
+		const AVaesenWeaponActor* Actor = Crossbow ? Crossbow->GetWeaponActor() : nullptr;
+		const float Along = Bolt && Actor ? static_cast<float>(FVector::DotProduct(Bolt->GetComponentTransform().GetUnitAxis(EAxis::Y), Actor->GetActorForwardVector())) : 0.0f;
+		Check(Bolt && !Bolt->bHiddenInGame && Along > 0.95f && StringAt() < 14.0f,
+			FString::Printf(TEXT("loaded: the bolt on the rail (%.2f along the stock), the string held at the latch (%.0f cm ahead of it)"), Along, StringAt()));
+		Shot(TEXT("17c_CrossbowLoaded"), nullptr, 0.0f, true);
+		FaceTarget();
+		Press(AimOrBlock);
+		return 0.8f;
+	} });
+	Steps.Add({ FString(), [this]() { Shot(TEXT("17d_CrossbowAimed")); return 0.1f; } });
+	Steps.Add({ FString(), [this, Tap, Attack, BeforeBolt, FaceTarget]()
+	{
+		Target->GetVaesenAbilitySystem()->ResetVitals();
+		*BeforeBolt = DummyDamage(Target);
+		FaceTarget();
+		// It shoots as the trigger's pressed (a bow shoots as the string's let go).
+		Press(Attack);
+		return 0.1f;
+	} });
+	Steps.Add({ FString(), [this, Equipment, Attack, CrossbowPart, StringAt]()
+	{
+		const UVaesenRangedWeaponItem* Crossbow = Cast<UVaesenRangedWeaponItem>(Equipment->GetDrawnWeapon());
+		const UStaticMeshComponent* Bolt = CrossbowPart(TEXT("LoadedBolt"));
+		Check(Crossbow && Crossbow->GetLoadedRounds() == 0 && Bolt && Bolt->bHiddenInGame && StringAt() > 20.0f,
+			FString::Printf(TEXT("the trigger pressed: shot at once, the bolt gone from the rail, the string at rest (%.0f cm)"), StringAt()));
+		Release(Attack);
+		return 0.9f;
+	} });
+	Steps.Add({ FString(), [this, Equipment, AimOrBlock, BeforeBolt]()
+	{
+		Check(DummyDamage(Target) > *BeforeBolt, FString::Printf(TEXT("the bolt hits the dummy (%.0f)"), DummyDamage(Target) - *BeforeBolt));
+		Shot(TEXT("17e_CrossbowShot"), nullptr, 0.0f, true);
+		Release(AimOrBlock);
 		Equipment->RequestSheathe();
 		return 1.0f;
 	} });

@@ -41,6 +41,8 @@ struct FVaesenShoulderAimInput
 	FTransform LeftHandInWeapon;
 	bool bLeftHand = false;
 	bool bLeftHandTurns = false;
+	/** How much of the left hand's hold is applied (below 1: eased from the animation's arm). */
+	float LeftHandWeight = 1.0f;
 
 	/** The shoulder pocket on clavicle_r (the skeleton's ShoulderPocket socket); without it, next to upperarm_r. */
 	FTransform PocketOnClavicle;

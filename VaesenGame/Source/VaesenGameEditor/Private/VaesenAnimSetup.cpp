@@ -3817,6 +3817,77 @@ namespace VaesenAnimSetup
 			Save(Weapon);
 		}
 	}
+	/**
+	 * The crossbow (held, aimed and loaded as the rifle is, until it has animations of its own): on the grey-box mesh,
+	 * where its string runs (the ends of the prod, held at rest just behind it or spanned at the latch) and where the
+	 * bolt's point lies on the rail; and the bolt itself, the bow pack's arrow cut short.
+	 */
+	void BuildCrossbow()
+	{
+		const double BoltLength = 34.0;
+		const FVector Latch(0.0, 0.0, 1.2);
+		if (UStaticMesh* Mesh = LoadAt<UStaticMesh>(TEXT("/Game/Vaesen/Combat/GreyBox/SM_GB_Crossbow")))
+		{
+			SetMeshSocket(Mesh, TEXT("StringLeft"), FTransform(FVector(26.5, -29.5, 1.2)), false);
+			SetMeshSocket(Mesh, TEXT("StringRight"), FTransform(FVector(26.5, 29.5, 1.2)), false);
+			SetMeshSocket(Mesh, TEXT("StringRest"), FTransform(FVector(26.5, 0.0, 1.2)), false);
+			SetMeshSocket(Mesh, TEXT("StringSpanned"), FTransform(Latch), false);
+			// (BoltPoint, not Bolt: that's a rifle's bolt handle, which the right hand works.)
+			SetMeshSocket(Mesh, TEXT("BoltPoint"), FTransform(Latch + FVector(BoltLength, 0.0, 0.3)), false);
+			if (UStaticMeshSocket* Old = Mesh->FindSocket(TEXT("Bolt")))
+			{
+				Mesh->RemoveSocket(Old);
+				Save(Mesh);
+			}
+		}
+		// Loading it: the rifle's reload from empty, with the crossbow's sounds where its string moves (the weapon actor
+		// draws the string back from 15% to 60% of the reload: hauled from the start of that, the latch catching at its end).
+		UVaesenWeaponCategoryDefaults* Defaults = LoadObject<UVaesenWeaponCategoryDefaults>(nullptr, TEXT("/Game/Vaesen/Combat/DA_WeaponCategoryDefaults.DA_WeaponCategoryDefaults"));
+		UAnimMontage* Reload = MakeMontage(FString(RifleFolder) / TEXT("AM_Crossbow_Reload"), RifleAnim(TEXT("AS_Rifle_ReloadEmpty")), UpperBodySlot, 0.2f, 0.25f);
+		if (Reload && Defaults)
+		{
+			const float Length = Reload->GetPlayLength();
+			SetSoundNotify(Reload, EVaesenWeaponSound::ReloadOpen, Length * 0.15f);
+			SetSoundNotify(Reload, EVaesenWeaponSound::ReloadInsert, Length * 0.6f);
+			Save(Reload);
+			FVaesenCategoryDefaults& Crossbow = Defaults->Categories.FindOrAdd(EVaesenWeaponCategory::Crossbow);
+			Crossbow.Montages.Reload = Reload;
+			Crossbow.Montages.ReloadEmpty = Reload;
+			Save(Defaults);
+		}
+		const FString OurMeshes = TEXT("/Game/Vaesen/ThirdParty/GhostSamurai_Bundle/GhostSamurai_Bundle_UE5/Weapon/Mesh/Bow");
+		UStaticMesh* ArrowMesh = LoadAt<UStaticMesh>(OurMeshes / TEXT("SM_Arrow_01"));
+		ArrowMesh = ArrowMesh ? ArrowMesh : LoadAt<UStaticMesh>(FString(BowPackFolder) / TEXT("Weapon/Mesh/Bow/SM_Arrow_01"));
+		UBlueprint* BoltItem = LoadAt<UBlueprint>(TEXT("/Game/Vaesen/Blueprints/Items/Ammo/BP_Ammo_CrossbowBolt"));
+		UVaesenAmmoItem* Bolts = BoltItem ? Cast<UVaesenAmmoItem>(BoltItem->GeneratedClass->GetDefaultObject()) : nullptr;
+		if (!Bolts || !ArrowMesh)
+		{
+			return;
+		}
+		// The arrow lies along its Y from the nock: shortened along it only (as thick as it was), turned along the
+		// projectile's X with its point at the front.
+		const double Length = ArrowMesh->GetBoundingBox().Max.Y;
+		const FVector Scale(1.0, BoltLength / FMath::Max(Length, 1.0), 1.0);
+		const FTransform Offset(FRotator(0.0, -90.0, 0.0), FVector(-BoltLength, 0.0, 0.0));
+		if (Bolts->ProjectileMesh == ArrowMesh && Bolts->ProjectileScale.Equals(Scale, 0.001) && Bolts->ProjectileMeshOffset.Equals(Offset, 0.01) && Bolts->StreakMaterial)
+		{
+			return;
+		}
+		Bolts->ProjectileMesh = ArrowMesh;
+		Bolts->ProjectileScale = Scale;
+		Bolts->ProjectileMeshOffset = Offset;
+		Bolts->PickupMesh = ArrowMesh;
+		Bolts->PickupScale = Scale;
+		Bolts->StreakMaterial = MakeStreakMaterial();
+		Bolts->StreakLength = 250.0f;
+		Bolts->StreakWidth = 1.0f;
+		Bolts->StreakBehind = BoltLength;
+		FBlueprintEditorUtils::MarkBlueprintAsModified(BoltItem);
+		FKismetEditorUtilities::CompileBlueprint(BoltItem);
+		Save(BoltItem);
+		UE_LOG(LogVaesenAnimSetup, Display, TEXT("Crossbow bolt: the pack's arrow (%.0f cm) cut to %.0f cm"), Length, BoltLength);
+	}
+
 }
 
 UVaesenAnimSetupCommandlet::UVaesenAnimSetupCommandlet()
@@ -3868,5 +3939,6 @@ int32 UVaesenAnimSetupCommandlet::Main(const FString& Params)
 	VaesenAnimSetup::BuildSword();
 	VaesenAnimSetup::BuildPistol();
 	VaesenAnimSetup::BuildBow();
+	VaesenAnimSetup::BuildCrossbow();
 	return 0;
 }

@@ -246,6 +246,10 @@ private:
 	/** When the bolt cycle in progress began (-1: none). */
 	double CycleStartTime = -1.0;
 
+	/** The left hand hauling a crossbow's string (0..1), and where on it (the weapon's space), kept while it eases off. */
+	float StringHaulWeight = 0.0f;
+	FTransform StringHaulInWeapon;
+
 	float TriggerPulse = 0.0f;
 
 	/** Weapon whose sheath grip the drawing hand reaches for (the draw / sheath in progress). */

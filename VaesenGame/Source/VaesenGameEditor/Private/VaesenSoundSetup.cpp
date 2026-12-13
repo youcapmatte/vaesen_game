@@ -222,7 +222,7 @@ namespace VaesenSoundSetup
 	}
 
 	/** One of several takes at random. */
-	USoundCue* RandomTakes(const FString& Name, const TArray<FString>& Waves)
+	USoundCue* RandomTakes(const FString& Name, const TArray<FString>& Waves, float Centre = 1.0f)
 	{
 		USoundCue* Existing;
 		USoundCue* Cue = OpenCue(Name, Existing);
@@ -244,7 +244,7 @@ namespace VaesenSoundSetup
 		{
 			return nullptr;
 		}
-		return Finish(Cue, Vary(Cue, Random));
+		return Finish(Cue, Vary(Cue, Random, 0.03f, Centre));
 	}
 
 	/**
@@ -607,6 +607,35 @@ namespace VaesenSoundSetup
 		if (BowSounds && BowCategory.Sounds != BowSounds)
 		{
 			BowCategory.Sounds = BowSounds;
+			Save(Defaults);
+		}
+
+		// The crossbow: the bow's twang, deeper (a short, stiff prod); the string hauled back as it's spanned (the bow's
+		// slowest pull), the latch catching it (the revolver's click, also the trigger on an empty rail); slung like the
+		// bow. Its shot carries no further than its handling does (it's no gunshot).
+		USoundBase* Latch = LoadAt<USoundBase>(FString(Folder) / TEXT("SC_Revolver_Click"));
+		UVaesenWeaponSoundSet* CrossbowSounds = SoundSet(TEXT("DA_WeaponSounds_Crossbow"), {
+			{ EVaesenWeaponSound::Draw, Unslung },
+			{ EVaesenWeaponSound::Sheath, Unslung },
+			{ EVaesenWeaponSound::Fire, RandomTakes(TEXT("SC_Crossbow_Fire"), Snappy(Takes(Weapons, TEXT("MagicalBow_Shoot"), 5)), 0.8f) },
+			{ EVaesenWeaponSound::ReloadOpen, RandomTakes(TEXT("SC_Crossbow_Span"), { Takes(Weapons, TEXT("Bow_Pull_Back"), 5)[1] }, 0.85f) },
+			{ EVaesenWeaponSound::ReloadInsert, Latch },
+			{ EVaesenWeaponSound::DryFire, Latch },
+			{ EVaesenWeaponSound::ArrowStick, LoadAt<USoundBase>(FString(Folder) / TEXT("SC_Arrow_Stick")) },
+			{ EVaesenWeaponSound::DropLand, LoadAt<USoundBase>(FString(Folder) / TEXT("SC_WeaponDrop")) },
+			{ EVaesenWeaponSound::SwingLight, LoadAt<USoundBase>(FString(Folder) / TEXT("SC_Bow_Swing")) },
+		}, {
+			{ EVaesenWeaponSound::ReloadOpen, 0.1f },
+		});
+		if (CrossbowSounds && CrossbowSounds->ShortRangeAttenuation && CrossbowSounds->GunshotAttenuation != CrossbowSounds->ShortRangeAttenuation)
+		{
+			CrossbowSounds->GunshotAttenuation = CrossbowSounds->ShortRangeAttenuation;
+			Save(CrossbowSounds);
+		}
+		FVaesenCategoryDefaults& CrossbowCategory = Defaults->Categories.FindOrAdd(EVaesenWeaponCategory::Crossbow);
+		if (CrossbowSounds && CrossbowCategory.Sounds != CrossbowSounds)
+		{
+			CrossbowCategory.Sounds = CrossbowSounds;
 			Save(Defaults);
 		}
 

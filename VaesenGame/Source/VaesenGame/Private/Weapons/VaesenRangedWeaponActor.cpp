@@ -19,6 +19,7 @@
 #include "Items/VaesenRangedWeaponItem.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
+#include "UObject/ConstructorHelpers.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "Particles/ParticleSystem.h"
@@ -35,6 +36,20 @@ namespace VaesenRanged
 
 	/** The lowest an arrow leaves, below the eyes: about where the string is anchored at the jaw. */
 	constexpr float BowAnchorBelowEyes = 20.0f;
+
+	// A crossbow mesh's sockets: the ends of the prod, where the string's held at rest and spanned, the bolt's point.
+	const FName StringLeft(TEXT("StringLeft"));
+	const FName StringRight(TEXT("StringRight"));
+	const FName StringRest(TEXT("StringRest"));
+	const FName StringSpanned(TEXT("StringSpanned"));
+	const FName Bolt(TEXT("BoltPoint"));
+	constexpr float StringRadius = 0.2f;
+	// Through a reload: the string drawn back over this share of it, the bolt laid on the rail from here.
+	constexpr float SpanFrom = 0.15f;
+	constexpr float SpanTo = 0.6f;
+	constexpr float BoltLaidAt = 0.8f;
+	// The hand that hauls the string is on it this share of the reload before it starts back.
+	constexpr float HaulReach = 0.07f;
 
 	void SpawnEffectAttached(UFXSystemAsset* Effect, USceneComponent* AttachTo, FName Socket, float Scale)
 	{
@@ -75,11 +90,51 @@ AVaesenRangedWeaponActor::AVaesenRangedWeaponActor()
 	StringBow->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	StringBow->SetGenerateOverlapEvents(false);
 	StringBow->SetVisibility(false);
+
+	// A crossbow's string (two thin rods) and the bolt on its rail: placed once the mesh is known (ApplyWeaponMesh).
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Rod(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		StringHalves[Index] = CreateDefaultSubobject<UStaticMeshComponent>(Index == 0 ? TEXT("StringLeft") : TEXT("StringRight"));
+		StringHalves[Index]->SetupAttachment(GetRootComponent());
+		StringHalves[Index]->SetStaticMesh(Rod.Object);
+		StringHalves[Index]->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		StringHalves[Index]->SetGenerateOverlapEvents(false);
+		StringHalves[Index]->SetVisibility(false);
+	}
+	LoadedBolt = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LoadedBolt"));
+	LoadedBolt->SetupAttachment(GetRootComponent());
+	LoadedBolt->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	LoadedBolt->SetGenerateOverlapEvents(false);
+	LoadedBolt->SetHiddenInGame(true);
 }
 
 void AVaesenRangedWeaponActor::ApplyWeaponMesh()
 {
 	Super::ApplyWeaponMesh();
+	// A crossbow: its string and the bolt on the rail, where the mesh's sockets say.
+	UMeshComponent* Body = GetWeaponMesh();
+	bHasCrossbowString = Body && GetNetMode() != NM_DedicatedServer;
+	for (const FName Socket : { VaesenRanged::StringLeft, VaesenRanged::StringRight, VaesenRanged::StringRest, VaesenRanged::StringSpanned, VaesenRanged::Bolt })
+	{
+		bHasCrossbowString = bHasCrossbowString && Body->DoesSocketExist(Socket);
+	}
+	for (UStaticMeshComponent* Half : StringHalves)
+	{
+		Half->SetVisibility(bHasCrossbowString);
+		if (bHasCrossbowString)
+		{
+			Half->AttachToComponent(Body, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+			Half->SetMaterial(0, Body->GetMaterial(0));
+		}
+	}
+	LoadedBolt->SetHiddenInGame(true);
+	if (bHasCrossbowString)
+	{
+		LoadedBolt->AttachToComponent(Body, FAttachmentTransformRules::SnapToTargetNotIncludingScale, VaesenRanged::Bolt);
+		UpdateCrossbow(0.0f, true);
+	}
+
 	// A bow whose string draws: shown in place of the mesh (which stays, hidden, for its sockets), its bow bone at the
 	// grip (the actor's origin).
 	const UVaesenRangedWeaponItem* Item = GetRangedItem();
@@ -122,12 +177,77 @@ void AVaesenRangedWeaponActor::UpdateString(bool bInHandNow)
 	StringBow->SetBoneLocationByName(TEXT("String"), StringRest + BowBoneRef.TransformVectorNoScale(Pull), EBoneSpaces::ComponentSpace);
 }
 
+void AVaesenRangedWeaponActor::UpdateCrossbow(float DeltaSeconds, bool bSnap)
+{
+	const UVaesenRangedWeaponItem* Item = GetRangedItem();
+	const UMeshComponent* Body = GetWeaponMesh();
+	if (!bHasCrossbowString || !Item || !Body)
+	{
+		return;
+	}
+	// Loaded: spanned, the bolt on the rail. Reloading: the string drawn back through the first part of it, the bolt
+	// laid in near its end. Shot (or let down): at rest at once.
+	const bool bLoaded = Item->GetLoadedRounds() > 0;
+	const AVaesenBaseCharacter* Character = GetOwningCharacter();
+	const UAbilitySystemComponent* ASC = Character ? Character->GetAbilitySystemComponent() : nullptr;
+	const bool bReloading = !bLoaded && IsInHand() && ASC && ASC->HasMatchingGameplayTag(VaesenTags::State_Reloading);
+	const double Now = GetWorld()->GetTimeSeconds();
+	ReloadSeenTime = bReloading ? (ReloadSeenTime < 0.0 ? Now : ReloadSeenTime) : -1.0;
+	const float Progress = bReloading ? FMath::Clamp(static_cast<float>(Now - ReloadSeenTime) / FMath::Max(Item->ReloadTime, 0.1f), 0.0f, 1.0f) : 0.0f;
+	ReloadProgress = Progress;
+	const float Target = bLoaded ? 1.0f : FMath::GetMappedRangeValueClamped(FVector2f(VaesenRanged::SpanFrom, VaesenRanged::SpanTo), FVector2f(0.0f, 1.0f), Progress);
+	SpanAlpha = bSnap || Target < SpanAlpha ? Target : FMath::FInterpTo(SpanAlpha, Target, DeltaSeconds, 20.0f);
+
+	// Each half from its end of the prod to where the string's held (the mesh's own space).
+	const FVector Held = FMath::Lerp(Body->GetSocketTransform(VaesenRanged::StringRest, RTS_Component).GetLocation(),
+		Body->GetSocketTransform(VaesenRanged::StringSpanned, RTS_Component).GetLocation(), SpanAlpha);
+	const FName Ends[2] = { VaesenRanged::StringLeft, VaesenRanged::StringRight };
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		const FVector End = Body->GetSocketTransform(Ends[Index], RTS_Component).GetLocation();
+		const FVector Along = Held - End;
+		// The engine's cylinder: 100 long (its Z), 50 round.
+		StringHalves[Index]->SetRelativeTransform(FTransform(FRotationMatrix::MakeFromZ(Along).ToQuat(), (Held + End) * 0.5,
+			FVector(VaesenRanged::StringRadius / 50.0, VaesenRanged::StringRadius / 50.0, Along.Size() / 100.0)));
+	}
+
+	const TSubclassOf<UVaesenAmmoItem> AmmoClass = Item->GetLoadedAmmo() ? Item->GetLoadedAmmo() : Item->AcceptedAmmo;
+	const UVaesenAmmoItem* Ammo = AmmoClass ? AmmoClass->GetDefaultObject<UVaesenAmmoItem>() : nullptr;
+	const bool bBolt = Ammo && Ammo->ProjectileMesh && (bLoaded || Progress >= VaesenRanged::BoltLaidAt);
+	if (bBolt)
+	{
+		if (LoadedBolt->GetStaticMesh() != Ammo->ProjectileMesh)
+		{
+			LoadedBolt->SetStaticMesh(Ammo->ProjectileMesh);
+		}
+		// As it flies: its point at the socket, along the socket's X.
+		FTransform Offset = Ammo->ProjectileMeshOffset;
+		Offset.SetScale3D(Ammo->ProjectileScale);
+		LoadedBolt->SetRelativeTransform(Offset);
+	}
+	LoadedBolt->SetHiddenInGame(!bBolt);
+}
+
+bool AVaesenRangedWeaponActor::GetStringHaul(FTransform& OutHold) const
+{
+	const UMeshComponent* Body = GetWeaponMesh();
+	// From a moment before the string starts back (the hand reaches for it) until the latch has it.
+	if (!bHasCrossbowString || !Body || ReloadSeenTime < 0.0 || ReloadProgress < VaesenRanged::SpanFrom - VaesenRanged::HaulReach || ReloadProgress > VaesenRanged::SpanTo)
+	{
+		return false;
+	}
+	const FVector Held = FMath::Lerp(Body->GetSocketLocation(VaesenRanged::StringRest), Body->GetSocketLocation(VaesenRanged::StringSpanned), SpanAlpha);
+	// Over the top of the stock: the palm down on the string (a left palm on a fore-grip faces up: rolled over).
+	OutHold = FTransform(Body->GetComponentQuat() * FRotator(0.0, 0.0, 180.0).Quaternion(), Held);
+	return true;
+}
+
 bool AVaesenRangedWeaponActor::WantsTick() const
 {
 	// A bow in the hand: its arrow follows the drawing hand (not on a dedicated server: it's only seen); and until a
 	// shown arrow is hidden again.
 	const UVaesenRangedWeaponItem* Item = GetRangedItem();
-	return Super::WantsTick() || (IsInHand() && Item && (Item->NockedArrowMesh || Item->StringBowMesh) && GetNetMode() != NM_DedicatedServer)
+	return Super::WantsTick() || (IsInHand() && Item && (Item->NockedArrowMesh || Item->StringBowMesh || bHasCrossbowString) && GetNetMode() != NM_DedicatedServer)
 		|| (NockedArrow && !NockedArrow->bHiddenInGame);
 }
 
@@ -136,6 +256,7 @@ void AVaesenRangedWeaponActor::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	UpdateNockedArrow();
 	UpdateString(IsInHand());
+	UpdateCrossbow(DeltaSeconds, false);
 }
 
 void AVaesenRangedWeaponActor::UpdateNockedArrow()

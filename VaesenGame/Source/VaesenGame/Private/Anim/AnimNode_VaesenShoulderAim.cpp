@@ -339,7 +339,15 @@ void FAnimNode_VaesenShoulderAim::EvaluateSkeletalControl_AnyThread(FComponentSp
 	// The left hand on LeftGrip.
 	if (Input.bLeftHand)
 	{
+		const FTransform FreeUpper = UpperL, FreeLower = LowerL, FreeHand = HandLeft;
 		SolveArm(UpperL, LowerL, HandLeft, Input.LeftHandInWeapon * Weapon, Input.bLeftHandTurns);
+		if (Input.LeftHandWeight < 1.0f)
+		{
+			const float Free = 1.0f - FMath::Clamp(Input.LeftHandWeight, 0.0f, 1.0f);
+			UpperL.BlendWith(FreeUpper, Free);
+			LowerL.BlendWith(FreeLower, Free);
+			HandLeft.BlendWith(FreeHand, Free);
+		}
 		Emit(UpperArmL, UpperL);
 		Emit(LowerArmL, LowerL);
 		Emit(HandL, HandLeft);

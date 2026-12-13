@@ -64,6 +64,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Weapon")
 	float GetDrawAlpha() const { return DrawAlpha / 255.0f; }
 
+	/** A crossbow being loaded: where the hand hauling its string back holds it (world; its X along the stock, the palm down on the string), while it does. */
+	bool GetStringHaul(FTransform& OutHold) const;
+
 	// --- Server ---
 
 	/** Fires along the aim (from the player's eyes). DrawStrength scales bows. Returns whether a shot left the barrel. */
@@ -127,6 +130,17 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Weapon")
 	TObjectPtr<UPoseableMeshComponent> StringBow;
 
+	/**
+	 * A crossbow's string, in two halves (from the mesh's StringLeft and StringRight sockets to where it's held: StringRest,
+	 * or StringSpanned at the latch), and the bolt on the rail (the ammo's projectile mesh at the Bolt socket) once loaded.
+	 * Only on a mesh with those sockets. Cosmetic.
+	 */
+	UPROPERTY(VisibleAnywhere, Category = "Weapon")
+	TObjectPtr<UStaticMeshComponent> StringHalves[2];
+
+	UPROPERTY(VisibleAnywhere, Category = "Weapon")
+	TObjectPtr<UStaticMeshComponent> LoadedBolt;
+
 	virtual void ApplyWeaponMesh() override;
 
 private:
@@ -159,6 +173,20 @@ private:
 	/** The string bow's bow bone and its String at rest (component space of the bow mesh, its reference pose). */
 	FTransform BowBoneRef;
 	FVector StringRest = FVector::ZeroVector;
+
+	/** The crossbow's string and bolt, by what's loaded and how far a reload has come (bSnap: at once, no easing). */
+	void UpdateCrossbow(float DeltaSeconds, bool bSnap);
+
+	bool bHasCrossbowString = false;
+
+	/** 0 at rest, 1 spanned (held at the latch). */
+	float SpanAlpha = 0.0f;
+
+	/** When the reload under way was first seen (for the string drawn back through it), or negative. */
+	double ReloadSeenTime = -1.0;
+
+	/** How far the reload under way has come (0..1), for the hand on the string. */
+	float ReloadProgress = 0.0f;
 
 	/** A bow's arrow has just been loosed: the one in the hand stays hidden until the animation hides it too. */
 	bool bArrowLoosed = false;

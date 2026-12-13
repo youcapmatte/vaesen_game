@@ -160,16 +160,35 @@ void UVaesenAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	const bool bLeftGrip = Held.IsValid() && Held.GetLocalSocketTransform(TEXT("LeftGrip"), LeftGrip);
 	const bool bLeftPlace = bLeftGrip || (Held.IsValid() && Held.GetLocalSocket(TEXT("LeftHandIK"), LeftHandIKOnly));
 	// A pistol takes the left hand too while aimed (a two-handed hold), where it has a LeftGrip. A bow is in the left hand.
-	const bool bLeftHolds = (bTwoHanded || (bOneHandedGun && bShoulderAim)) && bInHand && bHandsFree && bLeftPlace && !(Weapon && Weapon->IsHeldInLeftHand());
+	const bool bLeftOnGrip = (bTwoHanded || (bOneHandedGun && bShoulderAim)) && bInHand && bHandsFree && bLeftPlace && !(Weapon && Weapon->IsHeldInLeftHand());
+	// A crossbow being loaded: the left hand hauls its string back to the latch instead (eased onto it and off again:
+	// the reload's own motion has the hand before and after, fetching the bolt).
+	FTransform StringHaul;
+	const bool bHauling = Ranged && bInHand && Held.IsValid() && Ranged->GetStringHaul(StringHaul);
+	StringHaulWeight = FMath::FInterpTo(StringHaulWeight, bHauling ? 1.0f : 0.0f, DeltaSeconds, 10.0f);
+	if (bHauling)
+	{
+		StringHaulInWeapon = StringHaul.GetRelativeTransform(Held.Grip->GetComponentTransform());
+		StringHaulInWeapon.SetScale3D(FVector::OneVector);
+	}
+	const bool bLeftHauls = !bLeftOnGrip && bInHand && Held.IsValid() && StringHaulWeight > 0.01f;
+	const bool bLeftHolds = bLeftOnGrip || bLeftHauls;
 	FTransform HandInWeapon;
 	if (bLeftHolds)
 	{
-		if (!bLeftGrip)
+		if (bLeftHauls)
 		{
-			LeftGrip = FTransform(LeftHandIKOnly);
+			LeftGrip = StringHaulInWeapon;
 		}
-		LeftGrip.AddToTranslation(Held.Hold->LeftHandOffset);
-		const USkeletalMeshSocket* Palm = bLeftGrip ? Body->GetSocketByName(LeftHandGripSocket) : nullptr;
+		else
+		{
+			if (!bLeftGrip)
+			{
+				LeftGrip = FTransform(LeftHandIKOnly);
+			}
+			LeftGrip.AddToTranslation(Held.Hold->LeftHandOffset);
+		}
+		const USkeletalMeshSocket* Palm = bLeftGrip || bLeftHauls ? Body->GetSocketByName(LeftHandGripSocket) : nullptr;
 		// The hand bone, in the weapon's space: the palm socket put on the grip.
 		HandInWeapon = Palm ? Palm->GetSocketLocalTransform().Inverse() * LeftGrip : LeftGrip;
 		const FTransform LeftHand = HandInWeapon * Held.Grip->GetComponentTransform();
@@ -221,7 +240,8 @@ void UVaesenAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	In.GripOnWeaponBone = In.bHeld ? Held.Hold->InHand * Weapon->GetCategoryDefaults().InHand : FTransform::Identity;
 	In.bShoulder = bShoulderAim || (In.bShoulder && AimIKAlpha > 0.0f);
 	In.bLeftHand = bLeftHolds;
-	In.bLeftHandTurns = bLeftGrip;
+	In.bLeftHandTurns = bLeftGrip || bLeftHauls;
+	In.LeftHandWeight = bLeftHauls ? StringHaulWeight : 1.0f;
 	In.LeftHandInWeapon = HandInWeapon;
 	In.Kick = RecoilKick;
 
@@ -260,9 +280,9 @@ void UVaesenAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	// A bow: the left fist round it, the right hand free (the drawing hand, its fingers as the animation has them).
 	const bool bLeftFist = bInHand && Weapon && Weapon->IsHeldInLeftHand();
 	RightFingerGrip = GripPose && bInHand && bHandsFree && !bWorksBolt && !bLeftFist ? 1.0f : 0.0f;
-	LeftFingerGrip = GripPose && (bLeftHolds || bLeftFist) ? 1.0f : 0.0f;
+	LeftFingerGrip = GripPose && (bLeftOnGrip || bLeftFist) ? 1.0f : 0.0f;
 	// (The Shoulder Aim node holds the left hand on the weapon.)
-	LeftHandIKAlpha = bLeftHolds ? 1.0f : 0.0f;
+	LeftHandIKAlpha = bLeftOnGrip ? 1.0f : 0.0f;
 	LeftHandRotationAlpha = bLeftGrip ? LeftHandIKAlpha : 0.0f;
 	RecoilKick = KickAt(static_cast<float>(Now - ShotTime), Held.Hold ? Held.Hold->RecoilRecovery : 0.35f);
 	ShoulderAimInput.Kick = RecoilKick;

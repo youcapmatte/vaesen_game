@@ -257,6 +257,14 @@ Not nocked, he stands, walks, runs and jumps with the plain mannequin locomotion
 
 Not yet: a quiver on the back (the hand reaches over the shoulder for the arrow), the pack's crouched shots, and sounds. Test: draw the bow (H), walk and run, nock and hold (left mouse), aim up and down, walk while nocked (strafes, slow, no jump), let go (the arrow flies, the string snaps back), guard (Ctrl + right mouse), put it away (H).
 
+### 0.7g The crossbow
+
+Held, aimed and guarded as the rifle is (the rifle pack's stance and shoulder aim), until it has animations of its own. **R** loads it (3.5 s, `AM_Crossbow_Reload`: the rifle's reload from empty): the left hand goes to the string and hauls it back to the latch (15% to 60% of the reload; the hand is put on the string by IK and eased off again), then fetches the bolt, which lies on the rail from 80%. Loaded, the string stays spanned and the bolt on the rail, also slung on the back. **Left mouse shoots as it's pressed** (a bow shoots as the string's let go); the string snaps back to rest and the rail is empty. Right mouse aims as with a rifle.
+
+The string and the bolt are the weapon actor's own parts, placed by sockets on the crossbow mesh (any mesh with them gets a string): `StringLeft` and `StringRight` (the ends of the prod), `StringRest` and `StringSpanned` (where the string's middle is held), `BoltPoint` (where the bolt's point lies, X along the rail). The bolt is the bow pack's arrow cut to 34 cm (`BP_Ammo_CrossbowBolt`; it flies at 70 m/s with the arrow's streak, sticks and can be picked up again).
+
+Its sounds (`DA_WeaponSounds_Crossbow`, `-run=VaesenSoundSetup`): the bow's twang pitched down as it shoots (heard no further than its handling: it's no gunshot), the string hauled back, the latch's click as it catches (also the trigger on an empty rail), the bolt striking wood. In the self-test: `17a` to `17e`.
+
 ### 0.8 How weapons are held (sockets), and the Weapon Fit rig
 
 Every weapon is held by sockets on its mesh. The rule is the same for every weapon: **X toward the muzzle, Z up**.
@@ -492,7 +500,7 @@ Use `BP_TrainingDummy_Attacker`. It swings every 3 s: the club rises for 0.7 s, 
 | 6.6 | Strafe and run while drawing | — | Legs move, upper body holds the draw (spec test 35) | Needs assets (upper-body layering) |
 | 6.7 | Hold drawn until stamina 0 | — | Arrow let down | Now |
 | 6.8 | Other client watching a draw | — | Bow's `DrawAlpha` follows (Blueprint `OnDrawAlphaChanged` bends the string) | Needs assets |
-| 6.9 | Crossbow, 5 bolts | R, fire | Long reload (3.5 s), then fires at once; bolt sticks | Now |
+| 6.9 | Crossbow, 5 bolts | R, fire | Long reload (3.5 s): the left hand hauls the string back, then the bolt lies on the rail. Fires at once on the press; the string snaps to rest; bolt sticks | Now |
 | 6.10 | Bow, no arrows | LMB | Nothing | Now |
 | 6.11 | HUD with the bow | — | `- / 10` (arrows carried) | Now |
 
