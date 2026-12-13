@@ -416,6 +416,11 @@ namespace VaesenSoundSetup
 		// smoothbore) pitched down, deeper and slower, like black powder.
 		Assign(TEXT("BP_Weapon_MuzzleLoader"), SoundSet(TEXT("DA_WeaponSounds_MuzzleLoader"), {
 			{ EVaesenWeaponSound::Fire, DistanceShot(TEXT("SC_MuzzleLoader_Fire"), TEXT("SG"), TEXT("SGR870"), 0.86f) },
+			// Loading it: the ball set in the muzzle (a click), the ramrod driven home (a rifle's bolt drawn, deeper), the lock cocked.
+			{ EVaesenWeaponSound::ReloadInsert, RevolverClick },
+			{ EVaesenWeaponSound::Ramrod, RandomTakes(TEXT("SC_MuzzleLoader_Ramrod"), { TEXT("Bolts/BoltBack/Dry/SR/Audio/SRKAR98_BoltBack") }, 0.8f) },
+			{ EVaesenWeaponSound::HammerCock, RevolverCock },
+			{ EVaesenWeaponSound::DryFire, RevolverClick },
 			{ EVaesenWeaponSound::Draw, RifleDraw },
 			{ EVaesenWeaponSound::Sheath, RifleDraw },
 			{ EVaesenWeaponSound::DropLand, Drop },

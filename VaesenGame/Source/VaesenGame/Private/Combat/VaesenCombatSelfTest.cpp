@@ -1758,4 +1758,120 @@ void UVaesenCombatSelfTest::BuildSteps()
 			return 0.3f;
 		} });
 	}
+
+	// --- The muzzle-loading musket: stood on its butt to load, powder, ball and ramrod ---
+	// Where its butt, its muzzle and the hands are while it's loaded (the butt and muzzle above the floor under him).
+	const auto MusketPose = [this](float& OutButtUp, float& OutMuzzleUp, float& OutLeftOff, float& OutRightOff)
+	{
+		FVector Stock, Barrel;
+		if (!RiflePose(Stock, Barrel))
+		{
+			return false;
+		}
+		const UVaesenWeaponItem* Musket = Fighter->GetEquipment()->GetDrawnWeapon();
+		FTransform Muzzle;
+		Musket->GetWeaponActor()->GetSocketTransform(TEXT("Muzzle"), Muzzle);
+		const float Floor = static_cast<float>(Fighter->GetMesh()->GetComponentLocation().Z);
+		OutButtUp = static_cast<float>(Stock.Z) - Floor;
+		OutMuzzleUp = static_cast<float>(Muzzle.GetLocation().Z) - Floor;
+		OutLeftOff = static_cast<float>(FVector::Dist(Fighter->GetMesh()->GetSocketLocation(TEXT("hand_l")), Muzzle.GetLocation() - Barrel * 22.0));
+		OutRightOff = static_cast<float>(FMath::PointDistToLine(Fighter->GetMesh()->GetSocketLocation(TEXT("hand_r")), Barrel, Muzzle.GetLocation()));
+		return true;
+	};
+	const auto RamrodShown = [Equipment]()
+	{
+		const AVaesenWeaponActor* Musket = Equipment->GetDrawnWeapon() ? Equipment->GetDrawnWeapon()->GetWeaponActor() : nullptr;
+		for (UActorComponent* Component : Musket ? Musket->GetComponents().Array() : TArray<UActorComponent*>())
+		{
+			if (Component->GetFName() == TEXT("Ramrod"))
+			{
+				const UStaticMeshComponent* Rod = Cast<UStaticMeshComponent>(Component);
+				return Rod && !Rod->bHiddenInGame;
+			}
+		}
+		return false;
+	};
+	Steps.Add({ TEXT("Musket"), [this, Inventory, Tap, Holster]()
+	{
+		ResetAll();
+		Target->SetActorLocation(Origin + FVector(500.0, 0.0, -10.0));
+		Check(GiveAndEquip(*Path(Weapons, TEXT("BP_Weapon_MuzzleLoader"))), TEXT("musket equipped"));
+		if (UClass* Powder = LoadTestClass(*Path(Ammo, TEXT("BP_Ammo_PowderAndBall"))))
+		{
+			Inventory->TryAddItemOfClass(Powder, 3);
+		}
+		Tap(Holster);
+		return 1.6f;
+	} });
+	Steps.Add({ FString(), [this, Equipment, Tap, Reload, MusketPose]()
+	{
+		const UVaesenRangedWeaponItem* Musket = Cast<UVaesenRangedWeaponItem>(Equipment->GetDrawnWeapon());
+		Check(Musket && Musket->ReloadStyle == EVaesenReloadStyle::MuzzleLoading && Musket->GetLoadedRounds() == 0, TEXT("H drew the musket, not loaded"));
+		Check(Musket && Musket->GetSound(EVaesenWeaponSound::Fire) && Musket->GetSound(EVaesenWeaponSound::Ramrod) && Musket->GetSound(EVaesenWeaponSound::HammerCock),
+			TEXT("the musket has its sounds: the shot, the ramrod, the lock cocked"));
+		float ButtUp = 0.0f, MuzzleUp = 0.0f, LeftOff = 0.0f, RightOff = 0.0f;
+		const bool bCarried = MusketPose(ButtUp, MuzzleUp, LeftOff, RightOff);
+		Check(bCarried && ButtUp > 60.0f, FString::Printf(TEXT("carried, its butt is up off the floor (%.0f cm)"), ButtUp));
+		Tap(Reload);
+		// To where the powder is poured.
+		return Musket ? Musket->ReloadTime * 0.19f : 0.1f;
+	} });
+	Steps.Add({ FString(), [this, Equipment, ASC, MusketPose, RamrodShown]()
+	{
+		const UVaesenRangedWeaponItem* Musket = Cast<UVaesenRangedWeaponItem>(Equipment->GetDrawnWeapon());
+		float ButtUp = 0.0f, MuzzleUp = 0.0f, LeftOff = 0.0f, RightOff = 0.0f;
+		const bool bPose = MusketPose(ButtUp, MuzzleUp, LeftOff, RightOff);
+		Check(ASC->HasMatchingGameplayTag(VaesenTags::State_Reloading) && bPose && ButtUp < 12.0f && MuzzleUp > 115.0f && MuzzleUp < 165.0f,
+			FString::Printf(TEXT("loading: the musket stands on its butt (%.0f cm off the floor), its muzzle in front of the chest (%.0f cm up)"), ButtUp, MuzzleUp));
+		Check(bPose && LeftOff < 16.0f && RightOff < 16.0f && !RamrodShown(),
+			FString::Printf(TEXT("the left hand holds the barrel (%.0f cm off), the right pours the powder at the muzzle (%.0f cm from the bore)"), LeftOff, RightOff));
+		Shot(TEXT("20a_MusketPowder"), nullptr, 0.0f, true);
+		// To the top of a ramrod stroke.
+		return Musket ? Musket->ReloadTime * 0.42f : 0.1f;
+	} });
+	Steps.Add({ FString(), [this, MusketPose, RamrodShown]()
+	{
+		float ButtUp = 0.0f, MuzzleUp = 0.0f, LeftOff = 0.0f, RightOff = 0.0f;
+		const bool bPose = MusketPose(ButtUp, MuzzleUp, LeftOff, RightOff);
+		const float HandUp = static_cast<float>(Fighter->GetMesh()->GetSocketLocation(TEXT("hand_r")).Z - Fighter->GetMesh()->GetComponentLocation().Z);
+		Check(bPose && RamrodShown() && RightOff < 16.0f && HandUp > MuzzleUp,
+			FString::Printf(TEXT("ramming: the ramrod in the right hand above the muzzle (the hand %.0f cm up, the muzzle %.0f; %.0f cm from the bore)"), HandUp, MuzzleUp, RightOff));
+		Shot(TEXT("20b_MusketRamrod"), nullptr, 0.0f, true);
+		return 0.1f;
+	} });
+	Steps.Add({ FString(), [this, Equipment]()
+	{
+		const UVaesenRangedWeaponItem* Musket = Cast<UVaesenRangedWeaponItem>(Equipment->GetDrawnWeapon());
+		Shot(TEXT("20c_MusketRamrodSide"));
+		return Musket ? Musket->ReloadTime * 0.39f + 0.9f : 0.1f;
+	} });
+	const TSharedRef<float> BeforeBall = MakeShared<float>(0.0f);
+	Steps.Add({ FString(), [this, Equipment, AimOrBlock, MusketPose, RamrodShown, FaceTarget]()
+	{
+		const UVaesenRangedWeaponItem* Musket = Cast<UVaesenRangedWeaponItem>(Equipment->GetDrawnWeapon());
+		float ButtUp = 0.0f, MuzzleUp = 0.0f, LeftOff = 0.0f, RightOff = 0.0f;
+		const bool bPose = MusketPose(ButtUp, MuzzleUp, LeftOff, RightOff);
+		Check(Musket && Musket->GetLoadedRounds() == 1 && bPose && ButtUp > 60.0f && !RamrodShown(),
+			FString::Printf(TEXT("loaded after %.0f s, and back in both hands (its butt %.0f cm up), the ramrod put away"), Musket ? Musket->ReloadTime : 0.0f, ButtUp));
+		FaceTarget();
+		Press(AimOrBlock);
+		return 0.8f;
+	} });
+	Steps.Add({ FString(), [this]() { Shot(TEXT("20d_MusketAimed")); return 0.1f; } });
+	Steps.Add({ FString(), [this, Attack, BeforeBall, FaceTarget]()
+	{
+		Target->GetVaesenAbilitySystem()->ResetVitals();
+		*BeforeBall = DummyDamage(Target);
+		FaceTarget();
+		Press(Attack);
+		return 0.5f;
+	} });
+	Steps.Add({ FString(), [this, Equipment, Attack, AimOrBlock, BeforeBall]()
+	{
+		Check(DummyDamage(Target) > *BeforeBall, FString::Printf(TEXT("the ball hits the dummy (%.0f)"), DummyDamage(Target) - *BeforeBall));
+		Release(Attack);
+		Release(AimOrBlock);
+		Equipment->RequestSheathe();
+		return 1.2f;
+	} });
 }

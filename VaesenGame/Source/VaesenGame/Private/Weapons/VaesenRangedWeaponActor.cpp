@@ -51,6 +51,12 @@ namespace VaesenRanged
 	// The hand that hauls the string is on it this share of the reload before it starts back.
 	constexpr float HaulReach = 0.07f;
 
+	// A muzzle-loader's ramrod: in the hand from here to here of the reload; how long and thick it is.
+	constexpr float RamrodTaken = 0.44f;
+	constexpr float RamrodBack = 0.88f;
+	constexpr float RamrodLength = 85.0f;
+	constexpr float RamrodRadius = 0.35f;
+
 	void SpawnEffectAttached(UFXSystemAsset* Effect, USceneComponent* AttachTo, FName Socket, float Scale)
 	{
 		if (UNiagaraSystem* Niagara = Cast<UNiagaraSystem>(Effect))
@@ -107,6 +113,13 @@ AVaesenRangedWeaponActor::AVaesenRangedWeaponActor()
 	LoadedBolt->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	LoadedBolt->SetGenerateOverlapEvents(false);
 	LoadedBolt->SetHiddenInGame(true);
+
+	Ramrod = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Ramrod"));
+	Ramrod->SetupAttachment(GetRootComponent());
+	Ramrod->SetStaticMesh(Rod.Object);
+	Ramrod->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Ramrod->SetGenerateOverlapEvents(false);
+	Ramrod->SetHiddenInGame(true);
 }
 
 void AVaesenRangedWeaponActor::ApplyWeaponMesh()
@@ -114,6 +127,13 @@ void AVaesenRangedWeaponActor::ApplyWeaponMesh()
 	Super::ApplyWeaponMesh();
 	// A crossbow: its string and the bolt on the rail, where the mesh's sockets say.
 	UMeshComponent* Body = GetWeaponMesh();
+	// A muzzle-loader's ramrod rides on the mesh too.
+	Ramrod->SetHiddenInGame(true);
+	if (Body)
+	{
+		Ramrod->AttachToComponent(Body, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+		Ramrod->SetMaterial(0, Body->GetMaterial(0));
+	}
 	bHasCrossbowString = Body && GetNetMode() != NM_DedicatedServer;
 	for (const FName Socket : { VaesenRanged::StringLeft, VaesenRanged::StringRight, VaesenRanged::StringRest, VaesenRanged::StringSpanned, VaesenRanged::Bolt })
 	{
@@ -188,13 +208,8 @@ void AVaesenRangedWeaponActor::UpdateCrossbow(float DeltaSeconds, bool bSnap)
 	// Loaded: spanned, the bolt on the rail. Reloading: the string drawn back through the first part of it, the bolt
 	// laid in near its end. Shot (or let down): at rest at once.
 	const bool bLoaded = Item->GetLoadedRounds() > 0;
-	const AVaesenBaseCharacter* Character = GetOwningCharacter();
-	const UAbilitySystemComponent* ASC = Character ? Character->GetAbilitySystemComponent() : nullptr;
-	const bool bReloading = !bLoaded && IsInHand() && ASC && ASC->HasMatchingGameplayTag(VaesenTags::State_Reloading);
-	const double Now = GetWorld()->GetTimeSeconds();
-	ReloadSeenTime = bReloading ? (ReloadSeenTime < 0.0 ? Now : ReloadSeenTime) : -1.0;
-	const float Progress = bReloading ? FMath::Clamp(static_cast<float>(Now - ReloadSeenTime) / FMath::Max(Item->ReloadTime, 0.1f), 0.0f, 1.0f) : 0.0f;
-	ReloadProgress = Progress;
+	const bool bReloading = !bLoaded && ReloadSeenTime >= 0.0;
+	const float Progress = bReloading ? ReloadProgress : 0.0f;
 	const float Target = bLoaded ? 1.0f : FMath::GetMappedRangeValueClamped(FVector2f(VaesenRanged::SpanFrom, VaesenRanged::SpanTo), FVector2f(0.0f, 1.0f), Progress);
 	SpanAlpha = bSnap || Target < SpanAlpha ? Target : FMath::FInterpTo(SpanAlpha, Target, DeltaSeconds, 20.0f);
 
@@ -242,12 +257,105 @@ bool AVaesenRangedWeaponActor::GetStringHaul(FTransform& OutHold) const
 	return true;
 }
 
+void AVaesenRangedWeaponActor::UpdateReloadProgress()
+{
+	const UVaesenRangedWeaponItem* Item = GetRangedItem();
+	const AVaesenBaseCharacter* Character = GetOwningCharacter();
+	const UAbilitySystemComponent* ASC = Character ? Character->GetAbilitySystemComponent() : nullptr;
+	const bool bReloading = Item && IsInHand() && ASC && ASC->HasMatchingGameplayTag(VaesenTags::State_Reloading);
+	const double Now = GetWorld()->GetTimeSeconds();
+	ReloadSeenTime = bReloading ? (ReloadSeenTime < 0.0 ? Now : ReloadSeenTime) : -1.0;
+	ReloadProgress = bReloading ? FMath::Clamp(static_cast<float>(Now - ReloadSeenTime) / FMath::Max(Item->ReloadTime, 0.1f), 0.0f, 1.0f) : 0.0f;
+}
+
+bool AVaesenRangedWeaponActor::GetMuzzleLoading(float& OutProgress) const
+{
+	const UVaesenRangedWeaponItem* Item = GetRangedItem();
+	OutProgress = ReloadProgress;
+	return Item && Item->ReloadStyle == EVaesenReloadStyle::MuzzleLoading && ReloadSeenTime >= 0.0;
+}
+
+void AVaesenRangedWeaponActor::GetLoadingHand(float Progress, float& OutPastMuzzle, float& OutAtBelt, bool& bOutRamrod)
+{
+	// When (the share of the reload), where along the barrel from the muzzle (cm), and how much at the pouch instead.
+	struct FKey { float At; float PastMuzzle; float AtBelt; };
+	static const FKey Keys[] = {
+		{ 0.00f, -70.0f, 0.0f },
+		{ 0.08f, 0.0f, 1.0f },    // to the pouch: a cartridge of powder
+		{ 0.15f, 4.0f, 0.0f },    // poured down the muzzle
+		{ 0.22f, 4.0f, 0.0f },
+		{ 0.28f, 0.0f, 1.0f },    // to the pouch again: the ball
+		{ 0.34f, 4.0f, 0.0f },    // set in the muzzle
+		{ 0.38f, 4.0f, 0.0f },
+		{ VaesenRanged::RamrodTaken, -35.0f, 0.0f },   // the ramrod, from under the barrel
+		{ 0.50f, 30.0f, 0.0f },   // drawn clear of the muzzle
+		{ 0.56f, 8.0f, 0.0f },    // and three strokes
+		{ 0.61f, 26.0f, 0.0f },
+		{ 0.66f, 8.0f, 0.0f },
+		{ 0.71f, 26.0f, 0.0f },
+		{ 0.76f, 8.0f, 0.0f },
+		{ 0.82f, 30.0f, 0.0f },   // out again
+		{ VaesenRanged::RamrodBack, -35.0f, 0.0f },    // and back under the barrel
+		{ 1.00f, -70.0f, 0.0f },
+	};
+	Progress = FMath::Clamp(Progress, 0.0f, 1.0f);
+	int32 Next = 1;
+	while (Next < UE_ARRAY_COUNT(Keys) - 1 && Keys[Next].At < Progress)
+	{
+		++Next;
+	}
+	const FKey& From = Keys[Next - 1];
+	const FKey& To = Keys[Next];
+	const float Alpha = FMath::SmoothStep(0.0f, 1.0f, (Progress - From.At) / FMath::Max(To.At - From.At, 0.001f));
+	OutPastMuzzle = FMath::Lerp(From.PastMuzzle, To.PastMuzzle, Alpha);
+	OutAtBelt = FMath::Lerp(From.AtBelt, To.AtBelt, Alpha);
+	bOutRamrod = Progress >= VaesenRanged::RamrodTaken && Progress <= VaesenRanged::RamrodBack;
+}
+
+void AVaesenRangedWeaponActor::UpdateRamrod()
+{
+	const UMeshComponent* Body = GetWeaponMesh();
+	float Progress = 0.0f, PastMuzzle = 0.0f, AtBelt = 0.0f;
+	bool bRamrod = false;
+	const bool bLoading = GetMuzzleLoading(Progress) && Body && Body->DoesSocketExist(VaesenRanged::Muzzle);
+	if (bLoading)
+	{
+		GetLoadingHand(Progress, PastMuzzle, AtBelt, bRamrod);
+		// Its sounds, as the loading comes to them: the powder down, the ball set in, each stroke of the ramrod as it
+		// goes home, the lock cocked as it's brought up again.
+		static const TPair<float, EVaesenWeaponSound> Moments[] = {
+			{ 0.15f, EVaesenWeaponSound::ReloadOpen }, { 0.34f, EVaesenWeaponSound::ReloadInsert }, { 0.555f, EVaesenWeaponSound::Ramrod },
+			{ 0.655f, EVaesenWeaponSound::Ramrod }, { 0.755f, EVaesenWeaponSound::Ramrod }, { 0.94f, EVaesenWeaponSound::HammerCock } };
+		for (const TPair<float, EVaesenWeaponSound>& Moment : Moments)
+		{
+			if (LastLoadProgress < Moment.Key && Progress >= Moment.Key)
+			{
+				PlayWeaponSound(Moment.Value);
+			}
+		}
+	}
+	LastLoadProgress = bLoading ? Progress : 0.0f;
+	Ramrod->SetHiddenInGame(!bRamrod);
+	if (!bRamrod)
+	{
+		return;
+	}
+	// Along the bore from the hand at its top, as long as it is, but never out through the breech.
+	const FTransform Muzzle = Body->GetSocketTransform(VaesenRanged::Muzzle, RTS_Component);
+	const FVector Along = Muzzle.GetUnitAxis(EAxis::X);
+	const float Bottom = FMath::Max(PastMuzzle - VaesenRanged::RamrodLength, -VaesenRanged::RamrodLength);
+	const float Length = FMath::Max(PastMuzzle - Bottom, 1.0f);
+	Ramrod->SetRelativeTransform(FTransform(FRotationMatrix::MakeFromZ(Along).ToQuat(), Muzzle.GetLocation() + Along * (Bottom + Length * 0.5f),
+		FVector(VaesenRanged::RamrodRadius / 50.0, VaesenRanged::RamrodRadius / 50.0, Length / 100.0)));
+}
+
 bool AVaesenRangedWeaponActor::WantsTick() const
 {
 	// A bow in the hand: its arrow follows the drawing hand (not on a dedicated server: it's only seen); and until a
 	// shown arrow is hidden again.
 	const UVaesenRangedWeaponItem* Item = GetRangedItem();
-	return Super::WantsTick() || (IsInHand() && Item && (Item->NockedArrowMesh || Item->StringBowMesh || bHasCrossbowString) && GetNetMode() != NM_DedicatedServer)
+	return Super::WantsTick() || (IsInHand() && Item && (Item->NockedArrowMesh || Item->StringBowMesh || bHasCrossbowString || Item->ReloadStyle == EVaesenReloadStyle::MuzzleLoading)
+			&& GetNetMode() != NM_DedicatedServer)
 		|| (NockedArrow && !NockedArrow->bHiddenInGame);
 }
 
@@ -256,7 +364,9 @@ void AVaesenRangedWeaponActor::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	UpdateNockedArrow();
 	UpdateString(IsInHand());
+	UpdateReloadProgress();
 	UpdateCrossbow(DeltaSeconds, false);
+	UpdateRamrod();
 }
 
 void AVaesenRangedWeaponActor::UpdateNockedArrow()

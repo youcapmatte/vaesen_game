@@ -44,6 +44,14 @@ struct FVaesenShoulderAimInput
 	/** How much of the left hand's hold is applied (below 1: eased from the animation's arm). */
 	float LeftHandWeight = 1.0f;
 
+	/**
+	 * Loading a muzzle-loader (LoadBlend 0..1): the weapon is out of the right hand and stands where LoadWeapon says (the
+	 * mesh's space), held by the left hand (bLeftHand, as ever); the right hand goes to LoadRightHand (the mesh's space).
+	 */
+	float LoadBlend = 0.0f;
+	FTransform LoadWeapon;
+	FVector LoadRightHand = FVector::ZeroVector;
+
 	/** The shoulder pocket on clavicle_r (the skeleton's ShoulderPocket socket); without it, next to upperarm_r. */
 	FTransform PocketOnClavicle;
 	bool bHasPocketSocket = false;

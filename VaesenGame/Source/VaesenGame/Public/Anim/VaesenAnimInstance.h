@@ -250,6 +250,9 @@ private:
 	float StringHaulWeight = 0.0f;
 	FTransform StringHaulInWeapon;
 
+	/** A muzzle-loader being loaded: how far it's stood in front of him for it (0..1; the Shoulder Aim node's LoadBlend). */
+	float MuzzleLoadBlend = 0.0f;
+
 	float TriggerPulse = 0.0f;
 
 	/** Weapon whose sheath grip the drawing hand reaches for (the draw / sheath in progress). */

@@ -67,6 +67,20 @@ public:
 	/** A crossbow being loaded: where the hand hauling its string back holds it (world; its X along the stock, the palm down on the string), while it does. */
 	bool GetStringHaul(FTransform& OutHold) const;
 
+	/**
+	 * A muzzle-loader being loaded (stood on its butt in front of him, the left hand on the barrel): how far through the
+	 * reload it is (0..1), while it is. The right hand does the loading: see GetLoadingHand.
+	 */
+	bool GetMuzzleLoading(float& OutProgress) const;
+
+	/**
+	 * Loading a muzzle-loader, at Progress of the reload: where the loading hand is along the barrel (cm past the
+	 * muzzle; negative: back along it), how much of the way it is to the pouch at the belt instead (0..1), and whether
+	 * it has the ramrod. Powder, then the ball (each fetched from the pouch), the ramrod drawn, three strokes, the
+	 * ramrod back.
+	 */
+	static void GetLoadingHand(float Progress, float& OutPastMuzzle, float& OutAtBelt, bool& bOutRamrod);
+
 	// --- Server ---
 
 	/** Fires along the aim (from the player's eyes). DrawStrength scales bows. Returns whether a shot left the barrel. */
@@ -141,6 +155,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Weapon")
 	TObjectPtr<UStaticMeshComponent> LoadedBolt;
 
+	/** A muzzle-loader's ramrod, in the loading hand and down the barrel while it's rammed (a thin rod along the Muzzle socket's X). Cosmetic. */
+	UPROPERTY(VisibleAnywhere, Category = "Weapon")
+	TObjectPtr<UStaticMeshComponent> Ramrod;
+
 	virtual void ApplyWeaponMesh() override;
 
 private:
@@ -177,6 +195,12 @@ private:
 	/** The crossbow's string and bolt, by what's loaded and how far a reload has come (bSnap: at once, no easing). */
 	void UpdateCrossbow(float DeltaSeconds, bool bSnap);
 
+	/** How far the reload under way has come (ReloadProgress), from when it was first seen. */
+	void UpdateReloadProgress();
+
+	/** The ramrod, shown in the hand and the barrel while a muzzle-loader is rammed. */
+	void UpdateRamrod();
+
 	bool bHasCrossbowString = false;
 
 	/** 0 at rest, 1 spanned (held at the latch). */
@@ -187,6 +211,9 @@ private:
 
 	/** How far the reload under way has come (0..1), for the hand on the string. */
 	float ReloadProgress = 0.0f;
+
+	/** The reload's progress last frame (for a muzzle-loader's sounds as the loading passes them). */
+	float LastLoadProgress = 0.0f;
 
 	/** A bow's arrow has just been loosed: the one in the hand stays hidden until the animation hides it too. */
 	bool bArrowLoosed = false;

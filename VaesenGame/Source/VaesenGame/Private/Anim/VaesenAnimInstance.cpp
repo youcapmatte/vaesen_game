@@ -165,11 +165,26 @@ void UVaesenAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	// the reload's own motion has the hand before and after, fetching the bolt).
 	FTransform StringHaul;
 	const bool bHauling = Ranged && bInHand && Held.IsValid() && Ranged->GetStringHaul(StringHaul);
-	StringHaulWeight = FMath::FInterpTo(StringHaulWeight, bHauling ? 1.0f : 0.0f, DeltaSeconds, 10.0f);
+	// A muzzle-loader being loaded: stood on its butt in front of him (below, with the Shoulder Aim node's input), the
+	// left hand holding it by the barrel under the muzzle; the same easing onto it and off.
+	float LoadProgress = 0.0f;
+	const bool bMuzzleLoading = Ranged && bInHand && Held.IsValid() && Ranged->GetMuzzleLoading(LoadProgress) && LoadProgress > 0.02f && LoadProgress < 0.93f;
+	FVector StockInWeapon(-40.0, 0.0, 0.0);
+	FTransform MuzzleInWeapon(FVector(100.0, 0.0, 0.0));
+	FVector BarrelAxis = FVector::XAxisVector;
+	StringHaulWeight = FMath::FInterpTo(StringHaulWeight, bHauling || bMuzzleLoading ? 1.0f : 0.0f, DeltaSeconds, 10.0f);
 	if (bHauling)
 	{
 		StringHaulInWeapon = StringHaul.GetRelativeTransform(Held.Grip->GetComponentTransform());
 		StringHaulInWeapon.SetScale3D(FVector::OneVector);
+	}
+	else if (bMuzzleLoading)
+	{
+		Held.GetLocalSocket(TEXT("Stock"), StockInWeapon, StockInWeapon);
+		Held.GetLocalSocketTransform(TEXT("Muzzle"), MuzzleInWeapon);
+		BarrelAxis = (MuzzleInWeapon.GetLocation() - StockInWeapon).GetSafeNormal();
+		// A hand's breadth and more under the muzzle, on his side of the barrel (under the wood, as it's held to shoot).
+		StringHaulInWeapon = FTransform(LeftGrip.GetRotation(), MuzzleInWeapon.GetLocation() - BarrelAxis * 22.0 + FVector(0.0, -1.0, -5.0));
 	}
 	const bool bLeftHauls = !bLeftOnGrip && bInHand && Held.IsValid() && StringHaulWeight > 0.01f;
 	const bool bLeftHolds = bLeftOnGrip || bLeftHauls;
@@ -242,6 +257,24 @@ void UVaesenAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	In.bLeftHand = bLeftHolds;
 	In.bLeftHandTurns = bLeftGrip || bLeftHauls;
 	In.LeftHandWeight = bLeftHauls ? StringHaulWeight : 1.0f;
+	// Loading a muzzle-loader: it stands on its butt by his left foot, leaning away from him, the muzzle out in front of his
+	// chest; the right hand goes between the muzzle (powder, ball, the ramrod's strokes) and the pouch at his belt.
+	// In the mesh's space: Manny faces +Y, his right is -X, the floor is at 0.
+	MuzzleLoadBlend = FMath::FInterpTo(MuzzleLoadBlend, bMuzzleLoading ? 1.0f : 0.0f, DeltaSeconds, 5.0f);
+	In.LoadBlend = bInHand ? MuzzleLoadBlend : 0.0f;
+	if (bMuzzleLoading)
+	{
+		const FVector Butt(14.0, 12.0, 2.0);
+		const FVector Leaning = (FVector(8.0, 42.0, 136.0) - Butt).GetSafeNormal();
+		const FQuat Turn = FRotationMatrix::MakeFromXZ(Leaning, FVector::YAxisVector).ToQuat() * FRotationMatrix::MakeFromXZ(BarrelAxis, FVector::ZAxisVector).ToQuat().Inverse();
+		In.LoadWeapon = FTransform(Turn, Butt - Turn.RotateVector(StockInWeapon));
+		float PastMuzzle = 0.0f, AtBelt = 0.0f;
+		bool bRamrod = false;
+		AVaesenRangedWeaponActor::GetLoadingHand(LoadProgress, PastMuzzle, AtBelt, bRamrod);
+		// Beside the bore, a little to his right of it.
+		const FVector OnBarrel = In.LoadWeapon.TransformPosition(MuzzleInWeapon.GetLocation() + BarrelAxis * PastMuzzle) + FVector(-5.0, -2.0, 0.0);
+		In.LoadRightHand = FMath::Lerp(OnBarrel, FVector(-24.0, 4.0, 98.0), AtBelt);
+	}
 	In.LeftHandInWeapon = HandInWeapon;
 	In.Kick = RecoilKick;
 

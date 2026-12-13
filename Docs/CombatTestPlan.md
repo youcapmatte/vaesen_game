@@ -283,6 +283,12 @@ The dagger's short blade doesn't reach with the slashes, so it only thrusts. The
 
 Punches, with the sword pack's thrusts until there are fist animations (a thrust without a sword is a punch): **left mouse** jabs with the left (`1HM_Stab01_Mirrored`, the pack's left-handed copy), and again within the combo's window crosses with the right (`1HM_Stab01`), both at 1.4; **Shift + left mouse** is a hook (`1HM_Slash01`, at 1.15). They step in as the sword's swings do. Each punch reaches 90 cm straight ahead as its hit window opens (4 blunt, the hook 7). A plain whoosh as the fist goes out (`DA_WeaponSounds_Fists`); the blow's sound is the impact table's. Still no guard with bare hands. In the self-test: `19a` to `19c`.
 
+### 0.7j The muzzle-loading musket
+
+Held, aimed and shot as the rifle. **R** loads it (7 s, can't be interrupted), and it's loaded the way a musket is: he stands it on its butt by his left foot, leaning away from him with the muzzle out in front of his chest, the left hand holding the barrel under the muzzle. The right hand does the work: to the pouch at his belt and to the muzzle with the powder, to the pouch again and to the muzzle with the ball, then it draws the ramrod from under the barrel, rams three strokes, and puts it back. Then the musket comes up into both hands again and the lock is cocked.
+
+It's procedural (no animation of its own yet): the Shoulder Aim node stands the weapon where the anim instance says (**Load Blend**, `LoadWeapon`, `LoadRightHand`), off the right hand, and solves both arms to it; where the loading hand is through the reload is `AVaesenRangedWeaponActor::GetLoadingHand` (a table of moments: change it there). The ramrod is the weapon actor's own part, shown in the hand and down the bore while it's rammed (along the mesh's `Muzzle` socket). The rifle's reload montage still plays under it (the body's sway). Sounds (`DA_WeaponSounds_MuzzleLoader`), played as the loading comes to them: a click as the ball is set in, the ramrod going home on each stroke, the lock cocked; nothing yet for the powder. In the self-test: `20a` to `20d`.
+
 ### 0.8 How weapons are held (sockets), and the Weapon Fit rig
 
 Every weapon is held by sockets on its mesh. The rule is the same for every weapon: **X toward the muzzle, Z up**.

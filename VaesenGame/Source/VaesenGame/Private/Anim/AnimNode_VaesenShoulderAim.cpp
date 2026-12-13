@@ -309,6 +309,15 @@ void FAnimNode_VaesenShoulderAim::EvaluateSkeletalControl_AnyThread(FComponentSp
 		Weapon = Mix(Weapon, Guarded);
 	}
 
+	// Loading a muzzle-loader: the weapon out of the right hand, stood where the loading has it.
+	const float Load = Blend > 0.0f || Guard > 0.0f || Input.bCycling ? 0.0f : FMath::Clamp(Input.LoadBlend, 0.0f, 1.0f);
+	if (Load > 0.0f)
+	{
+		FTransform Stood;
+		Stood.Blend(Weapon, Input.LoadWeapon, Load);
+		Weapon = Stood;
+	}
+
 	// The weapon on its bone.
 	Emit(WeaponBone, Input.GripOnWeaponBone.Inverse() * Weapon);
 
@@ -325,7 +334,14 @@ void FAnimNode_VaesenShoulderAim::EvaluateSkeletalControl_AnyThread(FComponentSp
 	{
 		SolveArm(Upper, Lower, Hand, PalmOnWeapon * Weapon);
 	}
-	if (Blend > 0.0f || Guard > 0.0f || Input.bCycling)
+	else if (Load > 0.0f)
+	{
+		// Off the grip, to where the loading has it (the muzzle, the pouch); the hand keeps the turn the arm gives it.
+		FTransform Target = Hand;
+		Target.SetLocation(FMath::Lerp(Hand.GetLocation(), Input.LoadRightHand, Load));
+		SolveArm(Upper, Lower, Hand, Target, false);
+	}
+	if (Blend > 0.0f || Guard > 0.0f || Load > 0.0f || Input.bCycling)
 	{
 		Emit(UpperArmR, Upper);
 		Emit(LowerArmR, Lower);
