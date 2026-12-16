@@ -74,6 +74,29 @@ class Holding:
     quest: bool = False
 
 
+@dataclass(frozen=True)
+class Activity:
+    """
+    What an NPC with a routine is doing, as the game server reports it (Docs/NPC-Affordances.md, sections 3 and 4).
+    The server owns these facts: the NPC is never told it did something it didn't.
+    """
+
+    now: str = ""
+    walking: bool = False
+    # Put down for a conversation.
+    paused: bool = False
+    next: str = ""
+    # The piles around it: (name, how many, room for how many).
+    around: tuple[tuple[str, int, int], ...] = ()
+    # What it did lately, oldest first: (when, on the mind's clock; what, "took a book from the pile"). None only as
+    # read from a report that left it out.
+    record: tuple[tuple[float, str], ...] | None = ()
+
+
+# How many kinds of thing done one "while you were away" names, the most frequent first.
+AWAY_KINDS = 6
+
+
 @dataclass
 class Request:
     """Something the NPC asked for and someone agreed to do."""
@@ -105,6 +128,8 @@ class Mind:
     seen: dict[str, float] = field(default_factory=dict)
     # For an NPC of a case: what it knows and may say now, from the mystery engine.
     pack: Pack | None = None
+    # For an NPC with a routine: what it is doing. None: the game server doesn't say.
+    activity: Activity | None = None
 
     def is_addressed(self, speaker_id: str, text: str, *, looking: bool, alone: bool) -> bool:
         """Whether a line was said to the NPC. Cheap signals only; Claude can still decline with [silent]."""
@@ -145,12 +170,44 @@ class Mind:
         self.partner_id = None
         self.partner_until = 0.0
 
+    def last_talk_with(self, speaker_id: str) -> float | None:
+        """When this person last spoke to the NPC, or the NPC to anyone after that: when their talk was last alive."""
+        for index in range(len(self.lines) - 1, -1, -1):
+            line = self.lines[index]
+            if line.speaker_id == speaker_id and line.addressed:
+                later = [other.at for other in self.lines[index:] if other.speaker_id is None and other.kind == "say"]
+                return max([line.at, *later])
+        return None
+
     def spoke_with(self, speaker_id: str) -> bool:
         return any(line.speaker_id == speaker_id and line.addressed for line in self.lines)
 
     def note(self, text: str) -> None:
         """Something only the NPC knows: what came of an attempt on it, what it did, who walked up."""
         self.lines.append(Line("", "", text, at=self.now(), kind="note"))
+        del self.lines[:-MAX_LINES * 2]
+
+    def done_since(self, name: str, since: float | None) -> str | None:
+        """
+        What the NPC has done since someone was last near it (`since`, on the mind's clock; None: they never were),
+        in words, from the game server's record. None if nothing was done. Made by code, not by a model: no AI call,
+        and nothing in it that didn't happen.
+        """
+        if self.activity is None:
+            return None
+        done = [(at, what) for at, what in self.activity.record or () if since is None or at > since]
+        if not done:
+            return None
+        counts: dict[str, int] = {}
+        for _, what in done:
+            counts[what] = counts.get(what, 0) + 1
+        kinds = sorted(counts, key=lambda what: -counts[what])[:AWAY_KINDS]
+        things = "; ".join(what + (f" ({counts[what]} times)" if counts[what] > 1 else "") for what in kinds)
+        if since is None:
+            minutes = max(1, round((self.now() - done[0][0]) / 60))
+            return f"Before {name} came near you, over the last {minutes} min, you had: {things}."
+        minutes = max(1, round((self.now() - since) / 60))
+        return f"Since {name} was last near you, about {minutes} min ago, you have: {things}. Time has passed; you may show it."
 
     def add_request(self, what: str, who: str, name: str) -> Request:
         request = Request(what.strip(), who, name, self.now())
@@ -181,6 +238,20 @@ class Mind:
         for request in self.open_requests():
             minutes = max(0, round((self.now() - request.at) / 60))
             parts.append(f"{request.name} agreed {minutes} min ago to: {request.what}. You don't know whether it's done.")
+        if self.activity is not None:
+            activity = self.activity
+            if activity.now and activity.paused:
+                parts.append(
+                    f"Your work at the moment: {activity.now}. You have stopped it to talk and will go back to it when the "
+                    "talk is over. If you, being who you are, would rather get on with it, you may say so and [leave]."
+                )
+            elif activity.now:
+                parts.append(f"Your work at the moment: {activity.now}" + (" (on your way to it)" if activity.walking else "") + ".")
+            if activity.next:
+                parts.append(f"After that: {activity.next}.")
+            if activity.around:
+                piles = "; ".join(f"{name}: {count} of {capacity}" for name, count, capacity in activity.around)
+                parts.append(f"Around you now: {piles}.")
         return " ".join(parts)
 
     # ---- What it hears and says

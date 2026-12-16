@@ -330,130 +330,8 @@ const UVaesenNpcBehaviourSubsystem::FStretch* UVaesenNpcBehaviourSubsystem::Find
 void UVaesenNpcBehaviourSubsystem::ReadMap()
 {
 	bMapRead = true;
-	Markers.Reset();
-	Nodes.Reset();
-	Links.Reset();
-	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
-	{
-		FName Place, Way, At;
-		TArray<FName> To;
-		for (const FName& Tag : It->Tags)
-		{
-			const FString Text = Tag.ToString();
-			if (Text.StartsWith(TEXT("place:")))
-			{
-				Place = Tag;
-			}
-			else if (Text.StartsWith(TEXT("way:")))
-			{
-				Way = FName(*Text.RightChop(4));
-			}
-			else if (Text.StartsWith(TEXT("to:")))
-			{
-				To.Add(FName(*Text.RightChop(3)));
-			}
-			else if (Text.StartsWith(TEXT("at:")))
-			{
-				At = FName(*Text.RightChop(3));
-			}
-		}
-
-		if (!Way.IsNone())
-		{
-			Nodes.Add(Way, It->GetActorLocation());
-			Links.Add(Way, To);
-		}
-
-		if (!Place.IsNone())
-		{
-			FMarker& Marker = Markers.Add(Place);
-			Marker.Location = It->GetActorLocation();
-			Marker.Yaw = It->GetActorRotation().Yaw;
-			Marker.Node = At;
-		}
-	}
-
-	UE_LOG(LogVaesenNpcBehaviour, Log, TEXT("The map has %d places and %d waypoints."), Markers.Num(), Nodes.Num());
-}
-
-FName UVaesenNpcBehaviourSubsystem::NearestNode(const FVector& Location) const
-{
-	FName Best;
-	double BestDistance = TNumericLimits<double>::Max();
-	for (const TPair<FName, FVector>& Node : Nodes)
-	{
-		const double Distance = FVector::DistSquared2D(Node.Value, Location);
-		if (Distance < BestDistance)
-		{
-			BestDistance = Distance;
-			Best = Node.Key;
-		}
-	}
-
-	return Best;
-}
-
-TArray<FVector> UVaesenNpcBehaviourSubsystem::FindWay(FName From, FName To) const
-{
-	// The shortest way over the waypoints (Dijkstra; a village has a few dozen of them).
-	TArray<FVector> Way;
-	if (!Nodes.Contains(From) || !Nodes.Contains(To))
-	{
-		return Way;
-	}
-
-	TMap<FName, double> Cost;
-	TMap<FName, FName> Before;
-	TSet<FName> Done;
-	Cost.Add(From, 0.0);
-	while (true)
-	{
-		FName Current;
-		double CurrentCost = TNumericLimits<double>::Max();
-		for (const TPair<FName, double>& Known : Cost)
-		{
-			if (!Done.Contains(Known.Key) && Known.Value < CurrentCost)
-			{
-				Current = Known.Key;
-				CurrentCost = Known.Value;
-			}
-		}
-
-		if (Current.IsNone() || Current == To)
-		{
-			break;
-		}
-
-		Done.Add(Current);
-		for (const FName& Next : Links.FindRef(Current))
-		{
-			if (const FVector* const At = Nodes.Find(Next))
-			{
-				const double Through = CurrentCost + FVector::Dist2D(Nodes[Current], *At);
-				if (!Cost.Contains(Next) || Through < Cost[Next])
-				{
-					Cost.Add(Next, Through);
-					Before.Add(Next, Current);
-				}
-			}
-		}
-	}
-
-	if (From != To && !Before.Contains(To))
-	{
-		return Way;
-	}
-
-	for (FName Step = To; ; Step = Before[Step])
-	{
-		Way.Insert(Nodes[Step], 0);
-		if (Step == From)
-		{
-			break;
-		}
-	}
-
-	return Way;
+	Paths.Read(*GetWorld());
+	UE_LOG(LogVaesenNpcBehaviour, Log, TEXT("The map has %d places and %d waypoints."), Paths.NumMarkers(), Paths.NumNodes());
 }
 
 bool UVaesenNpcBehaviourSubsystem::FindPlace(const FStretch& Stretch, const FString& NpcId, FName& OutTag, FVector& OutSpot, float& OutYaw, FName& OutNode)
@@ -467,7 +345,7 @@ bool UVaesenNpcBehaviourSubsystem::FindPlace(const FStretch& Stretch, const FStr
 	for (const FString& Id : { Stretch.AffordanceId, Stretch.PlaceId })
 	{
 		const FName Tag(*(TEXT("place:") + Id));
-		if (const FMarker* const Marker = Id.IsEmpty() ? nullptr : Markers.Find(Tag))
+		if (const FVaesenNpcMarker* const Marker = Id.IsEmpty() ? nullptr : Paths.FindMarker(Tag))
 		{
 			// Each NPC has its own spot beside the marker, so two people sent to one place don't stand in each other.
 			const uint32 Hash = GetTypeHash(NpcId);
@@ -497,17 +375,7 @@ void UVaesenNpcBehaviourSubsystem::Walk(float DeltaTime)
 			continue;
 		}
 
-		FVector To = Task.Route[0] - Npc->GetActorLocation();
-		To.Z = 0.0;
-		// The last point is the spot itself; the ones before it only need passing.
-		if (To.Size() <= (Task.Route.Num() == 1 ? 40.0 : 70.0))
-		{
-			Task.Route.RemoveAt(0);
-			continue;
-		}
-
-		// Its movement component turns it to where it goes, as fast as someone walking can.
-		Npc->AddMovementInput(To.GetSafeNormal(), 1.0f);
+		FVaesenNpcPaths::Follow(*Npc, Task.Route);
 	}
 }
 
@@ -585,8 +453,8 @@ void UVaesenNpcBehaviourSubsystem::Think()
 		if (Task.Target != Tag)
 		{
 			// From where it is: by the waypoint its last place is entered from, or the nearest one the first time.
-			const FName From = Task.Node.IsNone() ? NearestNode(Npc.GetActorLocation()) : Task.Node;
-			Task.Route = FindWay(From, Node);
+			const FName From = Task.Node.IsNone() ? Paths.NearestNode(Npc.GetActorLocation()) : Task.Node;
+			Task.Route = Paths.FindWay(From, Node);
 			Task.Route.Add(Spot);
 			Task.Target = Tag;
 			Task.Node = Node;
@@ -667,7 +535,7 @@ FString UVaesenNpcBehaviourSubsystem::PlaceAt(const FVector& Location) const
 	double NearestDistance = PlaceRadius;
 	for (const FString& PlaceId : PlaceIds)
 	{
-		if (const FMarker* const Marker = Markers.Find(FName(*(TEXT("place:") + PlaceId))))
+		if (const FVaesenNpcMarker* const Marker = Paths.FindMarker(FName(*(TEXT("place:") + PlaceId))))
 		{
 			const double Distance = FVector::Dist2D(Marker->Location, Location);
 			if (Distance < NearestDistance)
@@ -795,8 +663,8 @@ void UVaesenNpcBehaviourSubsystem::LookForClues()
 		for (const FClue& Clue : Clues)
 		{
 			// At the spot where the map has it, at the place otherwise.
-			const FMarker* Marker = Clue.AffordanceId.IsEmpty() ? nullptr : Markers.Find(FName(*(TEXT("place:") + Clue.AffordanceId)));
-			Marker = Marker ? Marker : Markers.Find(FName(*(TEXT("place:") + Clue.PlaceId)));
+			const FVaesenNpcMarker* Marker = Clue.AffordanceId.IsEmpty() ? nullptr : Paths.FindMarker(FName(*(TEXT("place:") + Clue.AffordanceId)));
+			Marker = Marker ? Marker : Paths.FindMarker(FName(*(TEXT("place:") + Clue.PlaceId)));
 			if (!Marker)
 			{
 				continue;
@@ -1084,8 +952,8 @@ void UVaesenNpcBehaviourSubsystem::DoDeed(AVaesenPlayerController& Player, const
 
 void UVaesenNpcBehaviourSubsystem::BringTo(const TArray<FString>& CastIds, const FString& PlaceId, const FString& AffordanceId)
 {
-	const FMarker* Marker = AffordanceId.IsEmpty() ? nullptr : Markers.Find(FName(*(TEXT("place:") + AffordanceId)));
-	Marker = Marker ? Marker : Markers.Find(FName(*(TEXT("place:") + PlaceId)));
+	const FVaesenNpcMarker* Marker = AffordanceId.IsEmpty() ? nullptr : Paths.FindMarker(FName(*(TEXT("place:") + AffordanceId)));
+	Marker = Marker ? Marker : Paths.FindMarker(FName(*(TEXT("place:") + PlaceId)));
 	if (!Marker)
 	{
 		return;

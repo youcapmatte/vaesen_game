@@ -4,7 +4,7 @@
 #include "DrawDebugHelpers.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
-#include "GameFramework/Controller.h"
+#include "GameFramework/PlayerController.h"
 #include "Interaction/VaesenInteractionComponent.h"
 #include "TimerManager.h"
 
@@ -30,7 +30,10 @@ void UVaesenInteractorComponent::TickComponent(float DeltaTime, ELevelTick TickT
 		return;
 	}
 
-	if (Character->IsLocallyControlled())
+	// Players only. NPCs have the same body, and on a listen server or in standalone their AI controllers are local too:
+	// the host would see the card of whatever an NPC stands at.
+	const APlayerController* const Player = Cast<APlayerController>(Character->GetController());
+	if (Player && Player->IsLocalController())
 	{
 		const float Now = GetWorld()->GetTimeSeconds();
 		if (Now - InteractionData.LastInteractionCheckTime >= CheckInterval)

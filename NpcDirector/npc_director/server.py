@@ -23,6 +23,12 @@ What an NPC does, besides speak (Docs/NPC-Dialogue-Requirements.md, Parts 6 and 
   "why": "too far away" } ]. A refusal is never shown to players; the NPC covers for it when it next speaks.
 - The answer may carry "notices": [ { "n": ..., "to": "character-...", "text": "His hand tightens on the broom." } ]:
   what one player noticed about the NPC and the others did not. For that player alone.
+- A report may say what an NPC with a routine is doing (Docs/NPC-Affordances.md): "activity": { "now": "putting a
+  book in the bookcase", "walking": false, "paused": false, "next": "taking a returned book from the pile", "around":
+  [ { "name": "Returned books", "count": 3, "capacity": 12 } ], "record": [ { "t": 790.2, "done": "took a returned book
+  from the pile" } ] }. "paused": put down for a conversation. "record" (on the clock of "now") is what it did lately,
+  oldest first; it may be left out, and is sent while someone hears the NPC. None of it starts an AI call: it is read
+  when the NPC speaks anyway.
 - A listener may carry "abilities": { "empathy": 4, "manipulation": 2 }, the character's abilities as the rule set
   names them (rules.py). Left out, the character is an average person.
 
@@ -53,7 +59,7 @@ from npc_director.claude import NpcModel, Triage
 from npc_director.config import Config
 from npc_director.instance import Instance
 from npc_director.knowledge import for_room
-from npc_director.mind import Holding
+from npc_director.mind import Activity, Holding
 from npc_director.npc import Listener
 from npc_director.persona import load_persona
 
@@ -133,6 +139,7 @@ class Director:
                 str(npc["id"]): [(int(result["n"]), bool(result.get("done", False)), str(result.get("why", ""))) for result in npc.get("results", [])]
                 for npc in body.get("npcs", [])
             }
+            activities = {str(npc["id"]): _activity(npc["activity"]) for npc in body.get("npcs", []) if npc.get("activity") is not None}
             server_now = float(body["now"]) if "now" in body else None
             gaze = {str(player["identity"]): [_gaze_sample(sample) for sample in player.get("gaze", [])] for player in body.get("players", [])}
         except (ValueError, KeyError, TypeError, AttributeError):
@@ -150,6 +157,9 @@ class Director:
         for npc_id, listeners in reported:
             session = instance.npcs.get(npc_id) if instance else None
             if session:
+                # Before earshot: whoever has just arrived is told about against the latest record.
+                if npc_id in activities:
+                    session.take_activity(activities[npc_id], server_now)
                 arrivals[npc_id] = session.update_earshot(listeners)
                 if npc_id in holds:
                     session.take_holdings(holds[npc_id])
@@ -171,7 +181,7 @@ class Director:
             # Not in the room yet. It joins once someone is near; until then there's nothing to hear.
             key = (room, npc_id)
             if listeners and key not in self._starting:
-                self._starting[key] = asyncio.create_task(self._start(key, listeners, holds.get(npc_id)))
+                self._starting[key] = asyncio.create_task(self._start(key, listeners, holds.get(npc_id), activities.get(npc_id), server_now))
             answer.append({"id": npc_id, "state": "idle", "mood": "neutral", "attending": None})
 
         if instance:
@@ -180,7 +190,14 @@ class Director:
                 instance.take_gaze(server_now, gaze)
         return web.json_response({"npcs": answer})
 
-    async def _start(self, key: tuple[str, str], listeners: list[Listener], holds: list[Holding] | None = None) -> None:
+    async def _start(
+        self,
+        key: tuple[str, str],
+        listeners: list[Listener],
+        holds: list[Holding] | None = None,
+        activity: Activity | None = None,
+        server_now: float | None = None,
+    ) -> None:
         room, npc_id = key
         try:
             persona = load_persona(self._config.npcs_folder, npc_id)
@@ -199,6 +216,9 @@ class Director:
             session = await instance.add(persona)
             if holds is not None:
                 session.take_holdings(holds)
+            if activity is not None:
+                # The clock has moved on while it joined: near enough for minutes.
+                session.take_activity(activity, server_now)
             # Whoever was near when it joined has just arrived, as far as the NPC is concerned.
             instance.take_earshot({npc_id: session.update_earshot(listeners)})
         except Exception:
@@ -230,6 +250,19 @@ def _listener(heard: dict) -> Listener:
 
 def _holding(thing: dict) -> Holding:
     return Holding(id=str(thing["id"]), name=str(thing.get("name") or thing["id"]), count=int(thing.get("count", 1)), quest=bool(thing.get("quest", False)))
+
+
+def _activity(activity: dict) -> Activity:
+    """The record is None when it is left out: the NPC keeps the one it had."""
+    record = activity.get("record")
+    return Activity(
+        now=str(activity.get("now") or ""),
+        walking=bool(activity.get("walking", False)),
+        paused=bool(activity.get("paused", False)),
+        next=str(activity.get("next") or ""),
+        around=tuple((str(pile["name"]), int(pile.get("count", 0)), int(pile.get("capacity", 0))) for pile in activity.get("around") or ()),
+        record=None if record is None else tuple((float(entry["t"]), str(entry["done"])) for entry in record),
+    )
 
 
 def _gaze_sample(sample: dict) -> tuple[float, tuple[tuple[str, float], ...]]:

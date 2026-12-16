@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Interfaces/IHttpRequest.h"
+#include "Npc/VaesenNpcPaths.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "VaesenNpcBehaviourSubsystem.generated.h"
 
@@ -205,14 +206,6 @@ private:
 		bool bSeen = false;
 	};
 
-	/** A marker in the map: where it is, which way it faces, and the waypoint it is entered from. */
-	struct FMarker
-	{
-		FVector Location = FVector::ZeroVector;
-		float Yaw = 0.0f;
-		FName Node;
-	};
-
 	bool IsServer() const;
 	const FVaesenNpcCase* FindCase() const;
 	/** Whose run of the case this instance plays: its guild's, or the case's own SocietyId where it is nobody's. */
@@ -228,9 +221,6 @@ private:
 	const FStretch* FindStretch(const FString& NpcId, double Minute, const FString& Weekday) const;
 	bool FindPlace(const FStretch& Stretch, const FString& NpcId, FName& OutTag, FVector& OutSpot, float& OutYaw, FName& OutNode);
 	void ReadMap();
-	/** The waypoints to pass from one to another, both included; empty when there is no way. */
-	TArray<FVector> FindWay(FName From, FName To) const;
-	FName NearestNode(const FVector& Location) const;
 	void Walk(float DeltaTime);
 	void LookForClues();
 	/** The place of the level a point is at, or an empty string where it is at none. */
@@ -249,9 +239,7 @@ private:
 	/** "<player>/<channel>" to how that player's looking for that clue stands. */
 	TMap<FString, FLook> Looks;
 	bool bMapRead = false;
-	TMap<FName, FMarker> Markers;
-	TMap<FName, FVector> Nodes;
-	TMap<FName, TArray<FName>> Links;
+	FVaesenNpcPaths Paths;
 	TMap<FString, FTask> Tasks;
 
 	bool bHaveClock = false;

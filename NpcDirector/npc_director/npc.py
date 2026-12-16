@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import dataclasses
 import json
 import logging
 import random
@@ -32,7 +33,7 @@ from npc_director.attempts import Assessment, Attempts
 from npc_director.claude import MemoryWriter, NpcModel, RevealCheck
 from npc_director.config import Config
 from npc_director.knowledge import Knowledge, PlayState, trust_from_attitude
-from npc_director.mind import REFUSE_SECONDS, Holding, Mind, ReplyParser, SentenceBuffer
+from npc_director.mind import CONVERSATION_SECONDS, REFUSE_SECONDS, Activity, Holding, Mind, ReplyParser, SentenceBuffer
 from npc_director.persona import Persona
 from npc_director.rules import Modifiers, RuleSet, VaesenRules
 
@@ -195,13 +196,22 @@ class NpcSession:
 
     @property
     def attending(self) -> str | None:
-        """Whom the NPC is turned to: whoever is speaking to it or last did, while they're still near."""
+        """
+        Whom the NPC is turned to: whoever is speaking to it or last did, while they're still near and the talk is
+        alive. The game pauses the NPC's work for as long as this is someone (Docs/NPC-Affordances.md, step 3), so a
+        talk that has gone quiet for CONVERSATION_SECONDS is over, even with them still standing there.
+        """
         if self._turned and time.monotonic() <= self._turned[1] and self._turned[0] in self._listeners:
             return self._turned[0]
         if self._left:
             return None
         speaker = self.mind.last_addressed_by()
-        return speaker if speaker in self._listeners else None
+        if speaker not in self._listeners:
+            return None
+        last = self.mind.last_talk_with(speaker)
+        if self.replying or (last is not None and self.mind.now() - last <= CONVERSATION_SECONDS):
+            return speaker
+        return None
 
     async def start(self) -> None:
         token = (
@@ -330,6 +340,25 @@ class NpcSession:
     def take_holdings(self, holds: list[Holding]) -> None:
         """What the NPC has with it, as the game server sees it."""
         self.mind.holds = tuple(holds)
+
+    def take_activity(self, activity: Activity, server_now: float | None) -> None:
+        """
+        What the NPC is doing, as the game server sees it. Its record is on the server's clock (`server_now` is that
+        clock now) and is put on the mind's. A report without a record keeps the last one: the server only sends it
+        while someone can hear the NPC.
+        """
+        offset = self.mind.now() - server_now if server_now is not None else 0.0
+        if activity.record is None:
+            record = self.mind.activity.record if self.mind.activity else ()
+        else:
+            record = tuple((at + offset, what) for at, what in activity.record)
+        self.mind.activity = dataclasses.replace(activity, record=record)
+
+    def note_time_away(self, identity: str, name: str, away: float | None) -> None:
+        """Someone has come back (or for the first time): the NPC is told what it did meanwhile. No AI call."""
+        done = self.mind.done_since(name, None if away is None else self.mind.now() - away)
+        if done:
+            self.mind.note(done)
 
     def take_results(self, results: list[tuple[int, bool, str]]) -> None:
         """What became of the things the NPC did: the game server carried each out, or refused it and says why."""
@@ -633,6 +662,11 @@ class NpcSession:
                     logger.warning("No word on whether %s's line was an attempt (%s)", name, type(error).__name__)
                 if assessed is not None:
                     self._take_assessment(to, name, text, assessed)
+            if not self._listeners:
+                # Nobody can hear it any more, so nothing is said and nothing is paid for (Docs/NPC-Affordances.md,
+                # section 4). The line is remembered all the same.
+                logger.info("%s doesn't answer %s: nobody is in earshot now", self.persona.name, name)
+                return
             self.state = "thinking"
             if not await self.take_pack(to):
                 # An NPC of a case says only what the engine has given it. With nothing given, it says nothing.

@@ -15,6 +15,7 @@
 #include "Inventory/VaesenInventoryComponent.h"
 #include "Items/VaesenItem.h"
 #include "Misc/CommandLine.h"
+#include "Npc/VaesenNpcRoutineSubsystem.h"
 #include "Online/VaesenGameLiftSubsystem.h"
 #include "Player/VaesenPlayerController.h"
 #include "Player/VaesenPlayerState.h"
@@ -436,6 +437,14 @@ void UVaesenNpcSubsystem::SendReport()
 		Entry->SetStringField(TEXT("id"), Npc->GetNpcId());
 		Entry->SetArrayField(TEXT("hears"), Hears);
 		Entry->SetArrayField(TEXT("holds"), VaesenNpc::Holdings(*Npc));
+
+		// What it is doing, for an NPC with a routine. What it did lately only while someone can hear it: that is
+		// when the director may need it, and the report stays small otherwise.
+		const UVaesenNpcRoutineSubsystem* const Routines = World->GetSubsystem<UVaesenNpcRoutineSubsystem>();
+		if (const TSharedPtr<FJsonObject> Activity = Routines ? Routines->Activity(Npc->GetNpcId(), !Hears.IsEmpty()) : nullptr)
+		{
+			Entry->SetObjectField(TEXT("activity"), Activity);
+		}
 
 		// What became of what the NPC did since the last report.
 		TArray<FActionResult> Done;

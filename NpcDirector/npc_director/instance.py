@@ -192,6 +192,8 @@ class Instance:
             name = self._name_of(identity)
             openings = []
             for session, away in sessions:
+                # What it did while they were away, so that the time shows (Docs/NPC-Affordances.md, section 4).
+                session.note_time_away(identity, name, away)
                 opening = session.opening(identity, name, away)
                 if opening:
                     kind, chance, told = opening
