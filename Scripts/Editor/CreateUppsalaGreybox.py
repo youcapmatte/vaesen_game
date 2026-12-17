@@ -1,8 +1,10 @@
 """Builds L_Uppsala, the grey-box of Uppsala in the 1880s, from what Scripts/Uppsala/BuildUppsalaData.py worked out:
 the terrain as a landscape, the ground coloured by what it is (street, yard, field, park, water), the houses as meshes
 that can be walked into where they have a doorway, doors, a name over every place that is something, a lamp in every
-house that can be entered, Castle Gyllencreutz outside the town with the way to the guild's own castle in its gate,
-and where players arrive.
+house that can be entered, and Castle Gyllencreutz, where players arrive.
+
+The castle is a level of its own (L_Gyllencreutz, CreateGyllencreutzGreybox.py), put into this one: build that first. Each
+guild has its own copy of the whole, town and castle.
 
 The map is a World Partition map, four kilometres across: the middle of the map is the origin, X is north, Y is east.
 
@@ -386,7 +388,7 @@ def build():
     ground.set_folder_path("Uppsala/Ground")
     ground.set_actor_label("Ground")
 
-    # ------------------------------------------------------------------ Houses, bridges, water, the castle
+    # ------------------------------------------------------------------ Houses, bridges, water
     meshes = {}
     for entry in town["meshes"]:
         mesh = library.create_static_mesh_from_file(os.path.join(DATA, entry["file"]), f"{ASSETS}/Meshes/SM_Uppsala_{entry['name']}", looks[entry.get("look")], entry["collide"])
@@ -398,6 +400,9 @@ def build():
         actor = spawn(unreal.StaticMeshActor, entry["location"], folder="Town", label=f"Uppsala {entry['name']}")
         component = actor.static_mesh_component
         component.set_static_mesh(mesh)
+        # The whole town is 20 MB of meshes and is seen from the castle's tower: it is always there. What stands in it
+        # (doors, lamps, names, animals, sounds) is loaded near the player.
+        actor.set_editor_property("is_spatially_loaded", False)
         if not entry["collide"]:
             component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
         if entry.get("hidden"):
@@ -408,9 +413,6 @@ def build():
             actor.set_folder_path("Uppsala/Life")
             if not entry["name"].startswith("crowns_"):
                 component.set_cast_shadow(False)
-            if entry["name"].split("_")[0] not in ("crowns", "windows", "cloth"):
-                # One mesh for the whole town (smoke, birds, mist...): always there.
-                actor.set_editor_property("is_spatially_loaded", False)
 
     # ------------------------------------------------------------------ Doors
     door_class = unreal.load_class(None, "/Script/VaesenGame.VaesenDoor")
@@ -484,21 +486,18 @@ def build():
         spinner.static_mesh_component.set_static_mesh(meshes[entry["mesh"]])
         spinner.set_editor_property("rate", float(entry["rate"]))
 
-    # ------------------------------------------------------------------ Travel and arrival
-    travel_class = unreal.load_class(None, "/Script/VaesenGame.VaesenTravelPoint")
-    for entry in town["travel"]:
-        travel = spawn(travel_class, entry["location"], folder="Travel", label=f"Travel to {entry['displayName']}")
-        travel.set_editor_property("world_id", entry["worldId"])
-        travel.set_editor_property("display_name", entry["displayName"])
-        travel.set_editor_property("radius", float(entry["radius"]))
-        travel.set_editor_property("board_seconds", float(entry["seconds"]))
-        if entry.get("enterBoxCm"):     # a place next door, walked into: see AVaesenTravelPoint::bQuick
-            travel.set_editor_property("enter_box", unreal.Vector2D(*entry["enterBoxCm"]))
-            travel.set_editor_property("quick", True)
-            travel.set_editor_property("keep_place", True)
-            travel.set_editor_property("place_offset", unreal.Vector(*entry["placeOffsetCm"]))
-            travel.set_editor_property("preload_map", unreal.SoftObjectPath(entry["map"] + "." + entry["map"].rsplit("/", 1)[1]))
-            travel.set_editor_property("is_spatially_loaded", False)
+    # ------------------------------------------------------------------ The castle, where players arrive
+    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    castle = library.place_level(world, town["hub"]["level"], unreal.Vector(*town["hub"]["location"]))
+    if castle is None:
+        raise RuntimeError("Could not put the castle into the town (see the log)")
+    castle.tags = [TAG]
+    castle.set_folder_path("Uppsala/Castle")
+    castle.set_actor_label("Castle Gyllencreutz")
+    start = spawn(unreal.PlayerStart, town["hub"]["arrival"], folder="Castle", label="Arrival in the hall")
+    start.set_editor_property("is_spatially_loaded", False)
+
+    # ------------------------------------------------------------------ Animals and carriages
     animal_class = unreal.load_class(None, "/Script/VaesenGame.VaesenAnimal")
     kinds = {name: getattr(unreal.VaesenAnimalKind, name.upper()) for name in ("cat", "dog", "hen", "pigeon", "rat", "horse", "cow", "sheep")}
     for index, entry in enumerate(town["animals"]):
@@ -509,10 +508,6 @@ def build():
     stand_class = unreal.load_class(None, "/Script/VaesenGame.VaesenCarriageStand")
     for entry in town["carriageStands"]:
         spawn(stand_class, entry["location"], yaw=entry["yaw"], folder="Carriages", label=f"Carriage stand {entry['name']}")
-    for index, entry in enumerate(town["playerStarts"]):
-        start = spawn(unreal.PlayerStart, entry["location"], yaw=entry["yaw"], folder="Arrival", label=f"Arrival {index + 1}")
-        if entry.get("tag"):
-            start.set_editor_property("player_start_tag", entry["tag"])
 
     build_light()
 

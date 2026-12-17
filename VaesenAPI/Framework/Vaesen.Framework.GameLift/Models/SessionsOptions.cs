@@ -45,7 +45,7 @@ public sealed class WorldDefinition
     /// <summary><see cref="WorldKinds.Shared"/> (default), <see cref="WorldKinds.GuildHub"/> or <see cref="WorldKinds.GuildCase"/>.</summary>
     public string Kind { get; set; } = WorldKinds.Shared;
 
-    /// <summary>Unreal map the server loads for this world, e.g. "/Game/Vaesen/Maps/L_Gyllencreutz".</summary>
+    /// <summary>Unreal map the server loads for this world, e.g. "/Game/Vaesen/Maps/L_Uppsala".</summary>
     public string Map { get; set; } = "";
 
     public int MaxPlayers { get; set; } = 50;
@@ -83,7 +83,7 @@ public static class WorldKinds
     /// <summary>One game session for everyone (e.g. a town).</summary>
     public const string Shared = "Shared";
 
-    /// <summary>One game session per guild: its base (Gyllencreutz).</summary>
+    /// <summary>One game session per guild: its base (Castle Gyllencreutz, with Uppsala round it).</summary>
     public const string GuildHub = "GuildHub";
 
     /// <summary>One game session per guild: the level of a mystery the guild plays (Gruvbo). Its run is the guild's.</summary>

@@ -48,7 +48,8 @@ void AVaesenDoor::BeginPlay()
 	{
 		InteractionComponent->InteractableName = DoorName;
 	}
-	InteractionComponent->OnInteract.AddDynamic(this, &AVaesenDoor::OnUsed);
+	// Once only: where the map is loaded in parts, this runs again when the player comes back.
+	InteractionComponent->OnInteract.AddUniqueDynamic(this, &AVaesenDoor::OnUsed);
 
 	// As it was saved in the map: already there, without a swing.
 	Swing = bOpen ? 1.0f : 0.0f;

@@ -5,6 +5,7 @@
 #include "Dom/JsonObject.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "TimerManager.h"
 #include "EngineUtils.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/GameStateBase.h"
@@ -180,7 +181,9 @@ void UVaesenNpcSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	Super::OnWorldBeginPlay(InWorld);
 	if (IsServer())
 	{
-		SpawnDevNpcs();
+		// Once the game mode has the whole map loaded (AVaesenGameModeBase::StartPlay), which is after this: their places
+		// may be in a level inside the map.
+		InWorld.GetTimerManager().SetTimerForNextTick(this, &UVaesenNpcSubsystem::SpawnDevNpcs);
 	}
 }
 

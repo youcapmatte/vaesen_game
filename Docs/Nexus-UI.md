@@ -126,7 +126,7 @@ logging in. The text boxes are `UNexusEditableTextBox`. The old `WBP_Login` is s
 takes pictures to `Saved/NexusUI`. With the editor's game mode, off-screen:
 
 ```
-UnrealEditor-Cmd.exe VaesenGame.uproject /Game/Vaesen/Maps/L_Gyllencreutz -game -RenderOffscreen -windowed
+UnrealEditor-Cmd.exe VaesenGame.uproject /Game/Vaesen/Maps/L_Uppsala -game -RenderOffscreen -windowed
   -ResX=1920 -ResY=1080 -ForceRes -ExecCmds="r.SetRes 1920x1080w,Vaesen.UI.TestMenu quit"
 ```
 

@@ -39,7 +39,8 @@ void AVaesenLootContainer::BeginPlay()
 	}
 	Super::BeginPlay();
 
-	InteractionComponent->OnInteract.AddDynamic(this, &AVaesenLootContainer::OnSearched);
+	// Once only: where the map is loaded in parts, this runs again when the player comes back.
+	InteractionComponent->OnInteract.AddUniqueDynamic(this, &AVaesenLootContainer::OnSearched);
 }
 
 void AVaesenLootContainer::OnSearched(AVaesenPlayerCharacter* Searcher)

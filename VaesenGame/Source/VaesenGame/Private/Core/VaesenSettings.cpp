@@ -49,7 +49,7 @@ UVaesenSettings::UVaesenSettings()
 	Auth0Connection = TEXT("Username-Password-Authentication");
 	LoginMap = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Vaesen/Maps/L_Login.L_Login")));
 	CharacterSelectMap = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Vaesen/Maps/L_CharacterSelect.L_CharacterSelect")));
-	GuildHubMap = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Vaesen/Maps/L_Gyllencreutz.L_Gyllencreutz")));
+	GuildHubMap = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Vaesen/Maps/L_Uppsala.L_Uppsala")));
 
 	LoadingTips = {
 		NSLOCTEXT("VaesenTips", "Tip1", "Vaesen are bound by old rules. Learn a creature's weakness before you face it."),

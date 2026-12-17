@@ -1,16 +1,16 @@
 # Uppsala
 
-`L_Uppsala` is a grey-box of Uppsala in the 1880s, four kilometres across, built by script from map data. It is the shared town: one copy per about 80 players (world `uppsala` in `Sessions:Worlds`).
+`L_Uppsala` is a grey-box of Uppsala in the 1880s, five kilometres across, built by script from map data, with Castle Gyllencreutz standing in it. It is each guild's own world: one server runs the castle and the town round it for one guild (world `gyllencreutz`, kind `GuildHub`, in `Sessions:Worlds`). Players arrive in the castle's hall and walk or ride out of the gate into town.
 
-Written 7 December 2026. The data, the code and the scripts are done and compile; **the map itself has not been generated yet and nothing of it has been seen in the editor or played**. See "Not verified".
+Until 17 December 2026 the castle and the town were two maps on two servers, the town shared by everyone. When the game stopped being an MMO that split had no purpose left, and they became one. Mysteries are still maps of their own, travelled to by carriage.
 
 ## Building it
 
 ```
 python -I Scripts\Uppsala\FetchUppsalaData.py     once: fetches the map data (about 18 MB, not kept in git)
 Scripts\BuildEditor.bat
-Scripts\CreateUppsalaGreybox.bat                  with the editor closed
-Scripts\CreateGyllencreutzGreybox.bat             after it, also with the editor closed: puts the town round the guild's castle
+Scripts\CreateGyllencreutzGreybox.bat             with the editor closed: the castle's level
+Scripts\CreateUppsalaGreybox.bat                  after it, also with the editor closed: the town, with the castle put into it
 ```
 
 `CreateUppsalaGreybox.bat` runs two steps:
@@ -18,7 +18,7 @@ Scripts\CreateGyllencreutzGreybox.bat             after it, also with the editor
 1. `Scripts/Uppsala/BuildUppsalaData.py` (plain Python, a few seconds) works the town out and writes it to `VaesenGame/Data/Uppsala/build/`, with `preview.png`: the town from above, to look at without the editor.
 2. `Scripts/Editor/CreateUppsalaGreybox.py` (headless editor) builds the map from that. Re-running replaces everything it made (tag `greybox-uppsala`) and leaves what was added by hand.
 
-`python -I Scripts\Uppsala\RenderMeshes.py out.png 250 20 130 334 -1314 castle` draws meshes from the air (here the castle), also without the editor.
+`python -I Scripts\Uppsala\RenderMeshes.py out.png 250 20 130 334 -1314 town` draws meshes from the air, also without the editor (not the castle, which is a level of its own).
 
 ## What is in it
 
@@ -35,7 +35,7 @@ Scripts\CreateGyllencreutzGreybox.bat             after it, also with the editor
 | Farms | 10 around the town, each a house that can be entered, a barn and a shed. |
 | Chimneys and smoke | 668 chimneys; 369 of them smoke, and so do the castle's. All the smoke is one mesh of ribbons that its material (`M_UppsalaSmoke`) turns to the eye, sways and fades: no particles, nothing on the server. |
 | Birds | 18 flocks (about 530 birds) over the churches, Castle Gyllencreutz, the town and the fields. One mesh; its material (`M_UppsalaBirds`) flies each flock in a circle and beats the wings. |
-| Castle Gyllencreutz | West of the Botanical Garden, gate to the south. The same castle as `L_Gyllencreutz`: its shape is taken from `CreateGyllencreutzGreybox.py` (`castle_shape.py`). Going in through the gate travels to the guild's own castle. |
+| Castle Gyllencreutz | West of the Botanical Garden, gate to the south: the level `L_Gyllencreutz`, put into the town. See "The castle in the town". |
 
 What the town of the 1880s was is in `Scripts/Uppsala/uppsala_1880.json`: its outline, the landmarks, the bridges, the trades, the farms, where the castle stands. Change it there and build again.
 
@@ -56,25 +56,36 @@ What the town of the 1880s was is in `Scripts/Uppsala/uppsala_1880.json`: its ou
 |---|---|
 | `AVaesenDoor` (`World/VaesenDoor.h`) | Opened and shut by interacting; "Locked" when locked. The server decides; untouched doors cost it nothing. |
 | `AVaesenPlaceLabel` (`World/VaesenPlaceLabel.h`) | A name over a place, shown within its range; the second line from half of that. Clients only. |
-| `AVaesenTravelPoint` in the castle gate | World `gyllencreutz`, 0.4 s: running through the gate travels. |
+| `AVaesenTravelPoint` by the carriage inside the castle's fence | Standing there for four seconds travels to Gruvbo. |
 | `AVaesenCarriageStand` (`World/VaesenCarriage.h`) | Outside the castle fence, on Stora torget and at the station. Interacting brings a carriage of the player's own; taking another sends the old one away. |
 | `AVaesenCarriage` | Interact with the driver's box to drive: the player possesses the carriage (forward goes, the view steers while it rolls, left and right turn the view, jump steps down and gives the character back). Interact with the cab to sit inside (four seats; passengers keep their character). Up to 13 m/s, a horse's gallop. Left empty for ten minutes it goes. |
-| `AVaesenAnimal` (`World/VaesenAnimal.h`) | Cats and dogs about the streets, and a dog, cats and hens on every farm. Each has a temperament from its seed (bold, friendly, curious, lively) and remembers players: calm company wins its trust, running at it loses it. Shy ones run, friendly ones come over; a carriage at speed scatters them. The server decides; nobody can touch or harm them. Not shown in the scenery round the guild's castle. |
+| `AVaesenAnimal` (`World/VaesenAnimal.h`) | Cats and dogs about the streets, and a dog, cats and hens on every farm. Each has a temperament from its seed (bold, friendly, curious, lively) and remembers players: calm company wins its trust, running at it loses it. Shy ones run, friendly ones come over; a carriage at speed scatters them. The server decides; nobody can touch or harm them. |
 | `UVaesenGreyboxLibrary` (editor) | Makes a static mesh from a `.vmsh` file and a texture from raw pixels. |
 
-Everyone arrives on the road outside the castle gate: the only way into town is out of the castle.
+Everyone arrives in the castle's hall.
 
-## The town seen from the castle
+## The castle in the town
 
-`L_Gyllencreutz` is the guild's own copy of the castle, on another server than the town. So that the town is still there to look at, from the grounds and from the tower, `CreateGyllencreutzGreybox.py` puts a copy of it round the fence:
+`L_Gyllencreutz` is still a level of its own, so the castle can be opened and worked on by itself. `CreateUppsalaGreybox.py` puts it into `L_Uppsala` as an embedded level instance: when the game is cooked its actors become the town's own.
 
-- The ground is the town's landscape (`height_hub.r16`: the same heights, with the top of the hill open for the dungeon), moved so that the castle's place in the town is the middle of the level. The castle must face the same way in both, which is why `gateBearing` has to be 180.
-- The smoke and the birds are there too, the castle's own among them.
-- The town's houses, bridges and water are the same meshes as in `L_Uppsala`, without collision. No doors, labels, lights or people: nobody is seen walking in it.
-- A travel point with `LeaveBox` covers everything more than 1.5 m outside the fence: through the gate or over the fence, half a second later one is on the way to the town itself.
-- The carriage for Gruvbo stands inside the fence, east of the gate (it used to wait outside).
+- **Only for working on it.** The castle level's ground, sun, sky, fog and player start are marked "main world only". They are there when the level is opened by itself, and are left out in the town, which has its own.
+- **The ground.** The town's landscape is level inside the castle's fence, with the top of the hill left open: the castle has a slab there, and the dungeon under it.
+- **What is loaded.** The server has everything. A client always has the houses, trees and windows of the whole town (20 MB of meshes) and the castle's walls, floors and stairs, so the town is seen from the tower, the castle from the town, and nobody falls through a floor that is not there yet. Doors, lamps, names, animals, sounds, and the castle's dungeon, lamps and signs are loaded within about 250 m of the player.
+- **Starting twice.** On a client, what is loaded near the player is put away when they leave and its `BeginPlay` runs again when they come back. Bind events there with `AddUniqueDynamic`, or the game stops for seconds in Development builds (the pickup in the hall did).
+- **Start-up.** The castle is loaded a moment after the map. The server waits for it before anyone is let in (`AVaesenGameModeBase::StartPlay`), and the castle's people are placed after that.
+- **After a change to the castle** by hand or by script, build the town again if the hill, the fence or where players arrive has moved. Other changes are picked up when the game is cooked.
 
-Without the town's data or assets the script builds the castle in rolling land of its own, as before.
+`Vaesen.GuildWorld.Test 30` in a client's console (not in Shipping) walks the player from the hall down the stairs, out of the gate and along the road, logs each stop, takes pictures of it and of the views to `Saved/GuildWorld`, and looks from far away and from the hall twice. Wait a minute between runs on one server: a client that was killed leaves its character standing in the road until it times out. It ends with PASSED or FAILED in the log.
+
+**Measured on 17 December 2026** (Linux Development server in Docker, held to 2 CPUs of an i7-9700K, nobody connected):
+
+| Server | Memory (RSS) | Of one core |
+| --- | --- | --- |
+| The castle alone, 0.10.0 | 445 MB | 5% |
+| The town alone, 0.10.0 | 443 MB | 4% |
+| The two as one | 448 MB | 6-7% |
+
+Most of the memory is the engine, so one server for both costs what one of them did. Animals far from every player do not think (`AVaesenAnimal::Think`).
 
 ## What makes it alive
 
@@ -84,11 +95,11 @@ All of it is the same for every player, and none of it costs the server anything
 - **Trades.** Smithies ring with hammering by day and glow with the forge; inns have a lantern over the door, voices inside of an evening and horses tied up outside; the cathedral's organ is heard at service hours.
 - **Things that move.** A train comes through the station every 11 minutes and stops a minute; a steamboat comes up to the harbour and goes back; the mill's wheel turns; boats rock at their moorings; flags, washing, shop signs and 3,085 trees move with the wind.
 - **Animals.** Cats, dogs and hens in the yards, pigeons on the squares, rats on the quays, ducks and swans on the river, horses, cattle and sheep at pasture (`AVaesenAnimal`).
-- **Weather.** Rain (snow with `bWinter`), fog and wind come and go, the same for everyone. The server sends one number for it (`AVaesenGameState::GetWeatherTime`). The castle and the town go by real time (UTC), so they always have the same weather, also after a restart. A map a mystery is played in (one with a line in `Cases`, `DefaultGame.ini`) has its own, from the name of its game session. `Vaesen.Weather.Falling 1` in the console makes it rain on your own machine, `-1` gives the weather back.
+- **Weather.** Rain (snow with `bWinter`), fog and wind come and go, the same for everyone. The server sends one number for it (`AVaesenGameState::GetWeatherTime`). The guild's world goes by real time (UTC), so every guild has the same weather, also after a restart. A map a mystery is played in (one with a line in `Cases`, `DefaultGame.ini`) has its own, from the name of its game session. `Vaesen.Weather.Falling 1` in the console makes it rain on your own machine, `-1` gives the weather back.
 - **Roofs.** Rain and snow are sheets round the camera, so they know nothing of houses. While either falls the ambience traces down on to every 25 cm square within 16 m of the camera and keeps the heights in a small texture; their materials leave out what is below. It works for anything that does not move and blocks Visibility. `Scripts/RemakeWeather.bat` makes just those two materials again.
 - **What should not be there.** Some nights, in the small hours: lights over the meadows, and a fiddle by the weir.
 
-The time of day is the real one. Every server has a region (`ServerRegion` in `DefaultGame.ini`, always Europe for now; `-ServerRegion=` on a server's command line), and every map without a mystery keeps that region's time, so the castle and the town always agree:
+The time of day is the real one. Every server has a region (`ServerRegion` in `DefaultGame.ini`, always Europe for now; `-ServerRegion=` on a server's command line), and every map without a mystery keeps that region's time, so it is the same hour for every guild:
 
 | Region | Time | Summer time |
 |---|---|---|
@@ -103,8 +114,6 @@ What to find to replace the stand-ins is in [Uppsala-Assets.md](Uppsala-Assets.m
 
 ## Not built yet
 
-- The town round the castle is the whole town at full detail in every guild's castle server. A cut-down copy (near part only, or one merged far mesh) would save memory there.
-- One Uppsala for everyone: the API opens a single `uppsala` session. Several copies, and putting a player with their guild, is to come.
 - The landscape is one actor. It can be split for streaming in the editor (Landscape mode > Manage).
 - NPCs, fences, street furniture, weathervanes.
 - The inns' voices, the organ and Näcken's fiddle are silent until there are recordings (`tavern`, `organ`, `fiddle`).
@@ -112,23 +121,10 @@ What to find to replace the stand-ins is in [Uppsala-Assets.md](Uppsala-Assets.m
 
 ## Not verified
 
-- Both maps were generated headless on 2026-12-07 without errors (`L_Uppsala`: 1,176 actors; `L_Gyllencreutz` with the town round it). `L_Uppsala` has been opened in the editor and photographed (`Scripts/Editor/PhotographLevel.py`, pictures in `VaesenGame/Saved/Photos`): the town, castle, river, trees, lamps and windows are there, and all materials compile. Nothing has been played, and the castle's own level has not been looked at.
-- How the castle's hill meets the town's land, and the view from the tower, are unseen.
+- The castle's hill, the path, the gate and the road have been walked by the test above, also with a packaged Windows client on a packaged Linux server; nobody has played it.
 - Every material that moves or lights something (`look_material` in `CreateUppsalaGreybox.py`: smoke, flocks, sway, windows, lamps, mist, rain, snow) is built by script and has never been seen (shaders compile when the map is first opened, and may then report errors): expect to tune speeds, sizes and brightness.
 - The ambience, bells, train, steamboat, lamps and weather compile but have never run. The stand-in sounds have not been heard in the game.
 - Carriages compile but have never been driven: possessing and giving back the character, seating, stepping down, how it steers and how it looks on other players' screens are all untried. Riders stand at their seats (no sitting animation; `IsSeated` on the character is for the animation Blueprint). The carriage's blocks stop nobody, only its capsule does, so its ends can pass through walls.
 - Animals compile but have never been seen: how their temperaments feel, and how well they keep out of walls and the river, are untried. They walk straight lines and know no paths.
-- Doors, labels and leaving the castle's grounds compile but have not been seen in play.
-- Server memory and tick time with the map loaded are unmeasured; the 80 players a copy is a guess until they are.
-
-## Walking between the castle and the town
-
-The castle's grounds (L_Gyllencreutz) and the town (L_Uppsala) are two maps on two servers, but the same ground: the castle level shows the town round it, unturned. Going from one to the other is made to look like walking on:
-
-- **Preloading.** Out of doors in the castle's grounds, the game loads L_Uppsala in the background. Within 150 m of the castle in the town, it loads L_Gyllencreutz. (`UVaesenLoadingScreenSubsystem::PreloadMap`.)
-- **Crossing.** 1.5 m outside the fence in the castle level, or 0.5 m inside it in the town, the picture dips to black and comes back: no line of text, no loading screen (`TravelToServerQuick`). After 4 seconds, or when the other world's server had to be started first, it is the loading screen proper.
-- **Arriving.** The player arrives where they were, facing as they did. The client sends the place (`?Arrive=X,Y,Z,Yaw`), and the server takes it only within 25 m of one of its travel points' boxes, and puts the player on the ground there (`AVaesenGameModeBase::RestartPlayer`).
-
-The travel points are set up by the two map scripts (`bQuick`, `bKeepPlace`, `PlaceOffset`, `PreloadMap`, and `EnterBox` for the town's side). The hour and the weather are the same on both sides. Not done: the API is asked for the server only at the crossing, because asking reserves a place that lapses after a minute.
-
-Never played: compiled and the maps regenerated, no more.
+- Doors and labels compile but have not been seen in play.
+- The server's load with a whole guild in town (players, carriages, animals awake) is unmeasured.

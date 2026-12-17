@@ -77,7 +77,7 @@ public sealed class EnterWorldTests : IAsyncLifetime
         var join = (await response.ReadResultAsync<JoinWorldResponse>()).Result!;
         Assert.Equal("gyllencreutz", join.WorldId);
         Assert.Equal(HubSession, join.Instance);
-        Assert.Equal("/Game/Vaesen/Maps/L_Gyllencreutz", join.Map);
+        Assert.Equal("/Game/Vaesen/Maps/L_Uppsala", join.Map);
         Assert.Equal($"10.0.0.5:7777?PlayerSessionId=psess-{_character.Id}", join.ConnectUrl);
 
         var location = (await GetCharacterAsync()).LastLocation!;
@@ -98,6 +98,21 @@ public sealed class EnterWorldTests : IAsyncLifetime
         await _factory.CreatePlayerClient($"dev|{other.Id}").PostAsJsonAsync(Enter, new { characterId = otherCharacter.Id });
 
         Assert.Equal([HubSession, $"gyllencreutz-{otherGuild.Id}"], _factory.GameLift.CreatedSessionNames);
+    }
+
+    [Fact]
+    public async Task Enter_LastInTheSharedTownOfBefore_GoesToTheGuildsOwnWorld()
+    {
+        // Uppsala was a world of its own, shared by everyone, until it became part of each guild's: a character last seen
+        // there goes home, even while an old server still runs it.
+        _factory.GameLift.Activate("uppsala");
+        _factory.GameLift.Activate(HubSession);
+        await SetLocationAsync(new CharacterLocation { WorldId = "uppsala", SessionName = "uppsala", EnteredAt = DateTime.UtcNow });
+
+        var join = (await (await EnterAsync()).ReadResultAsync<JoinWorldResponse>()).Result!;
+
+        Assert.Equal(HubSession, join.Instance);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.PostAsJsonAsync("/api/sessions/worlds/uppsala/travel", new { characterId = _character.Id })).StatusCode);
     }
 
     [Fact]

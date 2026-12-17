@@ -654,7 +654,7 @@ class Town:
         self.extra_meshes = []
         self.smoke, self.birds = Mesh("smoke", collide=False), Mesh("birds", collide=False)
         self.smoke.look, self.birds.look = "smoke", "birds"
-        self.doors, self.labels, self.lights, self.travel, self.starts = [], [], [], [], []
+        self.doors, self.labels, self.lights = [], [], []
         self.stands = []          # where carriages are had (AVaesenCarriageStand)
         self.animals = []         # cats, dogs and hens (AVaesenAnimal)
         # For town_life.py: what was built where.
@@ -1440,15 +1440,15 @@ class Town:
             self.count("farms")
 
     def build_castle(self):
-        """Castle Gyllencreutz outside the town: the castle of L_Gyllencreutz (see castle_shape.py) on its hill, behind
-        its fence. Going in through the gate travels to the guild's own castle."""
+        """The ground Castle Gyllencreutz stands on, its smoke and its birds, and the road out of its gate. The castle
+        itself is the level L_Gyllencreutz, which CreateUppsalaGreybox.py puts here; castle_shape.py tells its shape."""
         site = ERA["castleGyllencreutz"]
         at = project(*site["at"])
-        # On a point of the landscape's grid, so that the same heights serve the guild's own castle level.
+        # On a point of the landscape's grid, so that the opening in the hill fits the castle's slab.
         at = (round(at[0] / GRID_M) * GRID_M, round(at[1] / GRID_M) * GRID_M)
         shape = load_castle_shape()
         if site["gateBearing"] % 360 != 180:
-            raise RuntimeError("The castle's gate must face south (gateBearing 180): L_Gyllencreutz shows the town around it unturned")
+            raise RuntimeError("The castle's gate must face south (gateBearing 180): L_Gyllencreutz is put into the town unturned")
         turn = math.radians(site["gateBearing"] + 180.0)       # the castle's own gate faces south
         cos, sin = math.cos(turn), math.sin(turn)
         def world(x, y):
@@ -1473,28 +1473,7 @@ class Town:
                 weight = 1.0 - t * t * (3.0 - 2.0 * t)
                 row[ei] = row[ei] * (1.0 - weight) + target * weight
 
-        solid, trim, stops = Mesh("castle", at), Mesh("castle_trim", at, collide=False), Mesh("castle_stops", at)
-        stops.hidden = True
-        sides = 16
-        circle = [(0.5 * math.cos(i * 2 * math.pi / sides), 0.5 * math.sin(i * 2 * math.pi / sides)) for i in range(sides)]
-        for block in shape.blocks:
-            mesh = stops if block.hidden else solid if block.collide else trim
-            linear = shape.colours.get(block.look, (0.3, 0.3, 0.3))
-            colour = tuple(min(255, int(round(255.0 * (c ** (1.0 / 2.2))))) for c in linear)
-            def put(x, y, z, block=block):
-                px, py, pz = block.point(x, y, z)
-                n, e = world(px, py)
-                return n, e, level + pz
-            if block.kind == "cube":
-                ring = ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5))
-                mesh.solid([put(x, y, -0.5) for x, y in ring], [put(x, y, 0.5) for x, y in ring], colour, with_bottom=True)
-            elif block.kind == "cylinder":
-                mesh.solid([put(x, y, -0.5) for x, y in circle], [put(x, y, 0.5) for x, y in circle], colour, with_bottom=True)
-            elif block.kind == "cone":
-                mesh.cone([put(x, y, -0.5) for x, y in circle], put(0.0, 0.0, 0.5), colour)
-        self.extra_meshes += [solid, trim, stops]
-        # Smoke from the castle's chimneys and birds round its roofs. The guild's own castle level shows the town's
-        # smoke and birds too, so these are seen there as well.
+        # Smoke from the castle's chimneys and birds round its roofs.
         stacks, roof = {}, level
         for block in shape.blocks:
             px, py, pz = block.point(0.0, 0.0, 0.5)
@@ -1509,12 +1488,10 @@ class Town:
         self.peaks.append((at, roof, "Castle Gyllencreutz"))
         self.count("castle blocks", len(shape.blocks))
 
-        # For L_Gyllencreutz: the same land with that level's castle in the middle of it. The top of the hill is left
-        # open there (the dungeon is under it), as CreateGyllencreutzGreybox.py has it.
+        # The top of the hill is left open: the castle has a slab there, and the dungeon under it.
         g = shape.globals
         self.hub = {"at": at, "level": level, "base": shape.base,
-                    "pit": (g["XA"], g["XB"], g["YH"], g["HILL"] - 0.08, -0.6),
-                    "fence": [south, west, north, east]}
+                    "arrival": g["ARRIVAL"], "pit": (g["XA"], g["XB"], g["YH"], g["HILL"] - 0.08, -0.6)}
 
         fence = [world(south, west), world(north, west), world(north, east), world(south, east)]
         # No house within 30 m of the fence, nor on the way out of the gate.
@@ -1523,19 +1500,7 @@ class Town:
         self.canvas.fill(fence, C_PARK)
         self.preview.append((fence, (120, 60, 140)))
         gate = world(south, 0.0)
-        # Inside the fence is the guild's own castle level, which has this town round it: walked into, with the player
-        # arriving where they were (the same place in that level is this one plus the hub's origin).
-        middle = world((south + north) / 2.0, (west + east) / 2.0)
-        self.travel.append({"location": self.ue(middle[0], middle[1], level + 1.0), "worldId": site["worldId"], "displayName": site["title"],
-                            "radius": 270, "seconds": 0.0,
-                            "enterBoxCm": [((north - south) / 2.0 - 0.5) * 100.0, ((east - west) / 2.0 - 0.5) * 100.0],
-                            "placeOffsetCm": self.ue(-at[0], -at[1], shape.base - level),
-                            "map": "/Game/Vaesen/Maps/L_Gyllencreutz"})
         self.label(gate, level + 11.0, site["title"], site["subtitle"], 500)
-        facing = self.bearing((-cos, -sin))        # out of the gate, away from the castle
-        for i in range(8):          # arriving from the castle: on the road outside the gate, facing away from it
-            spot = world(south - 11.0 - 3.0 * (i // 4), (i % 4 - 1.5) * 2.5)
-            self.starts.append({"location": self.ue(spot[0], spot[1], self.terrain.at(*spot) + 1.1), "yaw": round(facing, 1)})
         # The castle's carriages: outside the fence east of the gate, in a row along it.
         self.stand(world(south - 6.0, 11.0), self.bearing((-sin, cos)), site["title"])
         outside = world(south - 20.0, 0.0)
@@ -1560,7 +1525,6 @@ class Town:
         for name in os.listdir(OUT):
             if name.startswith("mesh_"):
                 os.remove(os.path.join(OUT, name))
-        self.terrain.write(os.path.join(OUT, "height.r16"))
         self.canvas.write_engine(os.path.join(OUT, "ground.bgra"))
         self.write_noise(os.path.join(OUT, "smoke_noise.bgra"))
 
@@ -1575,24 +1539,18 @@ class Town:
             mesh.write(OUT)
             meshes.append({"name": mesh.name, "file": f"mesh_{mesh.name}.vmsh", "collide": mesh.collide, "place": mesh.name != "door" and mesh.place, "hidden": mesh.hidden, "look": mesh.look,
                            "location": self.ue(mesh.origin[0], mesh.origin[1], 0.0), "triangles": mesh.count // 3})
-        # The heights again for L_Gyllencreutz, with the hill's top opened.
+        # The heights, with the top of the castle's hill opened.
         at, level = self.hub["at"], self.hub["level"]
         xa, xb, yh, rim, deep = self.hub["pit"]
-        kept = {}
         for ni in range(int((at[0] + xa + HALF) / GRID_M), int((at[0] + xb + HALF) / GRID_M) + 1):
             x = -HALF + ni * GRID_M - at[0]
             for ei in range(int((at[1] - yh + HALF) / GRID_M), int((at[1] + yh + HALF) / GRID_M) + 1):
                 y = -HALF + ei * GRID_M - at[1]
-                kept[(ni, ei)] = self.terrain.rows[ni][ei]
                 self.terrain.rows[ni][ei] = level + (deep if xa < x < xb and -yh < y < yh else rim)
-        self.terrain.write(os.path.join(OUT, "height_hub.r16"))
-        for (ni, ei), value in kept.items():
-            self.terrain.rows[ni][ei] = value
-        hub = {"heightFile": "height_hub.r16",
-               # Where this map's origin is in L_Gyllencreutz, whose own origin is the castle and whose road is at height 0.
-               "originCm": self.ue(-at[0], -at[1], self.hub["base"] - level),
-               "fenceCm": [v * 100.0 for v in self.hub["fence"]],
-               "leaveOut": ["castle", "castle_trim", "castle_stops"]}
+        self.terrain.write(os.path.join(OUT, "height.r16"))
+        # Where the middle of L_Gyllencreutz, with its road at height 0, goes in this map.
+        hub = {"level": "/Game/Vaesen/Maps/L_Gyllencreutz", "location": self.ue(at[0], at[1], level - self.hub["base"])}
+        hub["arrival"] = [a + b * 100.0 for a, b in zip(hub["location"], self.hub["arrival"])]
 
         town = {
             "hub": hub,
@@ -1601,7 +1559,7 @@ class Town:
             "noise": {"file": "smoke_noise.bgra", "size": NOISE}, "looks": self.looks,
             "lamps": self.lamps, "sounds": self.sounds, "movers": self.movers, "spinners": self.spinners, "flames": self.flames,
             "meshes": meshes, "doorMesh": "door", "doors": self.doors, "labels": self.labels, "lights": self.lights,
-            "travel": self.travel, "playerStarts": self.starts, "carriageStands": self.stands, "animals": self.animals,
+            "carriageStands": self.stands, "animals": self.animals,
         }
         with open(os.path.join(OUT, "town.json"), "w", encoding="utf-8") as f:
             json.dump(town, f, ensure_ascii=False, separators=(",", ":"))
@@ -1616,7 +1574,7 @@ class Town:
 
         triangles = sum(m["triangles"] for m in meshes)
         print(f"wrote {len(meshes)} meshes ({triangles} triangles), {len(self.doors)} doors, {len(self.labels)} labels, "
-              f"{len(self.lights)} lights, {len(self.starts)} starts to {OUT}")
+              f"{len(self.lights)} lights to {OUT}")
         for what in sorted(self.stats):
             print(f"  {what}: {self.stats[what]}")
 

@@ -30,7 +30,7 @@ if not exist "%UE_EDITOR%" (
     exit /b 1
 )
 
-start "Vaesen hub :7777" "%UE_EDITOR%" "%UPROJECT%" /Game/Vaesen/Maps/L_Gyllencreutz -server -port=7777 -NoGameLift -VoiceRoom=gyllencreutz-%GUILD% -log
+start "Vaesen hub :7777" "%UE_EDITOR%" "%UPROJECT%" /Game/Vaesen/Maps/L_Uppsala -server -port=7777 -NoGameLift -VoiceRoom=gyllencreutz-%GUILD% -log
 start "Vaesen Gruvbo :7780" "%UE_EDITOR%" "%UPROJECT%" %GRUVBO% -server -port=7780 -NoGameLift -VoiceRoom=gruvbo-%GUILD% -log
 
 rem The world's clock is left paused at the Society's arrival between sessions; starting the servers starts time.

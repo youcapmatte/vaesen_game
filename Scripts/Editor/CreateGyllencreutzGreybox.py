@@ -17,11 +17,13 @@ fence and on the road, rolling land with low rises beyond, higher towards the ed
 hand afterwards, but running this again makes it anew. The editor can't make a landscape from a script, so that goes
 through UVaesenLandscapeLibrary (the VaesenGameEditor module).
 
-Round the castle lies Uppsala. When the town has been built (Scripts/CreateUppsalaGreybox.bat), its land, houses, river,
-bridges, chimney smoke and birds are put round the fence as they are in L_Uppsala, where this castle stands in the same
-place: the town is seen from the grounds and from the tower. It is only to look at. Whoever leaves the grounds, through the gate or any
-other way, travels to the town itself (AVaesenTravelPoint, world "uppsala"). Without the town's data the grounds are
-rolling land of their own, as before, and nothing leads to the town.
+The castle is a level of its own so that it can be worked on by itself, but it is played in Uppsala: the town's script
+(CreateUppsalaGreybox.py) puts this level into L_Uppsala, and the town's land takes the place of this one's. What is only
+for working on it here (the ground, the lights, the sky) is marked "main world only", which keeps it out of the town. The
+town's map must be built again for it to notice a change here that moves the ground or the fence, or adds an actor.
+
+In the town the walls, floors and stairs are always loaded, so the castle is seen from afar and nobody falls through it;
+the dungeon, the lamps and the signs come and go with the player (WHEN_NEAR).
 
 What is in the map already (the lights, the sky, the old floor) is left as it is. The player start is moved into the
 great hall, facing the fire, and the pickup that lay by it goes onto the hall's table. The carriage waits inside the
@@ -37,7 +39,6 @@ Run via Scripts/CreateGyllencreutzGreybox.bat (editor commandlet), or in the edi
 All measures are metres; X is north, Y is east; the road is at height 0.
 """
 import array
-import json
 import math
 import os
 import random
@@ -55,6 +56,8 @@ XA, XB, YH, RUN = -24.0, 30.0, 24.0, 14.0
 # Floor levels: the dungeon, the cellar (the top of the hill), the hall, the bedchambers, the study, the lookout.
 DUNGEON, CELLAR, HALL, CHAMBERS, STUDY, LOOKOUT = 0.0, HILL, 7.4, 12.6, 17.0, 21.6
 EAVES = 21.4
+# Where players arrive: in the hall, facing the fire. The town's map reads it from here.
+ARRIVAL = (-1.0, 0.0, HALL + 0.95)
 # Low rises in the grounds: (x, y, half-width north-south, half-width east-west, height).
 HILLOCKS = ((10, -66, 26, 20, 4.0), (-30, 62, 24, 19, 3.5), (78, 62, 28, 24, 5.0), (78, -40, 26, 21, 4.5), (-72, -30, 20, 16, 2.5), (-70, 34, 19, 15, 2.5))
 # The fence round the foot of the hill, and the road outside its gate: the ground is level there.
@@ -65,8 +68,8 @@ ROAD = (-60.0, -40.0)
 GROUND_PARTS = 8
 BASE = 0.03
 
-# The town round the castle: what Scripts/Uppsala/BuildUppsalaData.py worked out, and the assets CreateUppsalaGreybox.py made.
-UPPSALA_ASSETS = "/Game/Vaesen/Maps/Uppsala"
+# What is loaded only near the player, where this level lies in a World Partition map.
+WHEN_NEAR = {"Dungeon", "Light", "Signs"}
 # Where the carriage for Gruvbo waits: inside the fence, along it, east of the gate.
 CARRIAGE = (-38.75, 14.0)
 
@@ -157,164 +160,15 @@ def landscape(look):
     ground.tags = [TAG]
     ground.set_folder_path("Castle/Grounds")
     ground.set_actor_label("Grounds")
+    ground.set_editor_property("is_main_world_only", True)
     return ground
-
-
-def uppsala():
-    """The town as it was last built, or None when it has not been (then the castle stands in land of its own)."""
-    folder = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Data", "Uppsala", "build")
-    path = os.path.join(folder, "town.json")
-    if not os.path.exists(path):
-        unreal.log_warning("GREYBOX no town data (Scripts/Uppsala/BuildUppsalaData.py): the castle stands in land of its own")
-        return None
-    with open(path, encoding="utf-8") as file:
-        town = json.load(file)
-    town["folder"] = folder
-    missing = [m["name"] for m in town["meshes"] if m["place"] and not unreal.EditorAssetLibrary.does_asset_exist(f"{UPPSALA_ASSETS}/Meshes/SM_Uppsala_{m['name']}")]
-    if missing or not unreal.EditorAssetLibrary.does_asset_exist(f"{UPPSALA_ASSETS}/T_UppsalaGround"):
-        unreal.log_warning("GREYBOX the town's assets are not made yet (Scripts/CreateUppsalaGreybox.bat): the castle stands in land of its own")
-        return None
-    return town
-
-
-def town_ground(town):
-    """The town's land as this level's ground: the same landscape as L_Uppsala, moved so that the castle's place in the
-    town is this level's middle, and with the top of the hill left open for the dungeon."""
-    hub, size, origin = town["hub"], town["sizeCm"], town["hub"]["originCm"]
-    name, path = "M_UppsalaGroundFromCastle", f"{UPPSALA_ASSETS}/M_UppsalaGroundFromCastle"
-    editing = unreal.MaterialEditingLibrary
-    if unreal.EditorAssetLibrary.does_asset_exist(path):
-        look = unreal.load_asset(path)
-        editing.delete_all_material_expressions(look)
-    else:
-        look = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, UPPSALA_ASSETS, unreal.Material, unreal.MaterialFactoryNew())
-    # One picture of the whole town, laid on by where a point is in the world.
-    where = editing.create_material_expression(look, unreal.MaterialExpressionWorldPosition, -1100, 0)
-    flat = editing.create_material_expression(look, unreal.MaterialExpressionComponentMask, -900, 0)
-    for channel, on in (("r", True), ("g", True), ("b", False), ("a", False)):
-        flat.set_editor_property(channel, on)
-    scaled = editing.create_material_expression(look, unreal.MaterialExpressionMultiply, -700, 0)
-    scaled.set_editor_property("const_b", 1.0 / size)
-    shift = editing.create_material_expression(look, unreal.MaterialExpressionConstant2Vector, -700, 200)
-    shift.set_editor_property("r", 0.5 - origin[0] / size)
-    shift.set_editor_property("g", 0.5 - origin[1] / size)
-    moved = editing.create_material_expression(look, unreal.MaterialExpressionAdd, -520, 0)
-    sample = editing.create_material_expression(look, unreal.MaterialExpressionTextureSample, -340, 0)
-    sample.set_editor_property("texture", unreal.load_asset(f"{UPPSALA_ASSETS}/T_UppsalaGround"))
-    editing.connect_material_expressions(where, "", flat, "")
-    editing.connect_material_expressions(flat, "", scaled, "A")
-    editing.connect_material_expressions(scaled, "", moved, "A")
-    editing.connect_material_expressions(shift, "", moved, "B")
-    editing.connect_material_expressions(moved, "", sample, "UVs")
-    editing.connect_material_property(sample, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
-    rough = editing.create_material_expression(look, unreal.MaterialExpressionConstant, -340, 250)
-    rough.set_editor_property("r", 0.95)
-    editing.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
-    editing.recompile_material(look)
-    unreal.EditorAssetLibrary.save_asset(path)
-
-    height = town["height"]
-    corner, spacing = -size / 2.0, height["spacingCm"]
-    ground = unreal.VaesenLandscapeLibrary.create_landscape_from_heights(
-        os.path.join(town["folder"], hub["heightFile"]), (height["size"] - 1) // 63,
-        unreal.Vector(origin[0] + corner, origin[1] + corner, origin[2]), unreal.Vector(spacing, spacing, 100.0), look)
-    if ground is None:
-        raise RuntimeError("Could not make the town's landscape (see the log)")
-    ground.tags = [TAG]
-    ground.set_folder_path("Castle/Grounds")
-    ground.set_actor_label("Grounds and Uppsala")
-    return ground
-
-
-def town_around(town):
-    """The town's houses, bridges and water, to be seen from the castle: nothing of it stops anyone or can be used."""
-    hub = town["hub"]
-    origin = hub["originCm"]
-    for entry in town["meshes"]:
-        if not entry["place"] or entry.get("hidden") or entry["name"] in hub["leaveOut"]:
-            continue
-        at = entry["location"]
-        actor = actors.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(at[0] + origin[0], at[1] + origin[1], at[2] + origin[2]), unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0))
-        actor.tags = [TAG]
-        actor.set_folder_path("Castle/Uppsala")
-        actor.set_actor_label(f"Uppsala {entry['name']}")
-        component = actor.static_mesh_component
-        component.set_static_mesh(unreal.load_asset(f"{UPPSALA_ASSETS}/Meshes/SM_Uppsala_{entry['name']}"))
-        component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
-        if entry.get("look"):       # smoke, birds, tree crowns, lit windows...: what their materials move and light
-            component.set_editor_property("bounds_scale", 1.5)
-            if not entry["name"].startswith("crowns_"):
-                component.set_cast_shadow(False)
-
-    # The hour and the weather here are the town's: the same lamps and windows lit, the same rain, the same bells
-    # heard over the fields, and the train seen coming in.
-    moved = lambda at: unreal.Vector(at[0] + origin[0], at[1] + origin[1], at[2] + origin[2])
-    def asset(path):
-        return unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
-    def sound(name):
-        return asset(f"/Game/Vaesen/Audio/Uppsala/{name}") or asset(f"{UPPSALA_ASSETS}/Sounds/{name}")
-    def put(kind, at, label):
-        actor = actors.spawn_actor_from_class(unreal.load_class(None, f"/Script/VaesenGame.{kind}"), moved(at), unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0))
-        actor.tags = [TAG]
-        actor.set_folder_path("Castle/Uppsala life")
-        actor.set_actor_label(label)
-        return actor
-    collection = asset(f"{UPPSALA_ASSETS}/MPC_UppsalaTown")
-    if collection is None:
-        unreal.log_warning("GREYBOX the town has no parameter collection: run Scripts/CreateUppsalaGreybox.bat again")
-        collection_made = False
-    else:
-        collection_made = True
-    if collection_made:
-        ambience = put("VaesenTownAmbience", (-origin[0], -origin[1], -origin[2]), "Ambience")
-        ambience.set_editor_property("collection", collection)
-        ambience.set_editor_property("lamp_places", [moved(at) for at in town["lamps"]])
-        ambience.set_editor_property("rain_mesh", asset(f"{UPPSALA_ASSETS}/Meshes/SM_Uppsala_rain"))
-        ambience.set_editor_property("snow_mesh", asset(f"{UPPSALA_ASSETS}/Meshes/SM_Uppsala_snow"))
-        ambience.set_editor_property("rain_sound", sound("rain"))
-        ambience.set_editor_property("wind_sound", sound("wind"))
-        modes = {"strike": unreal.VaesenSoundMode.STRIKE, "ring": unreal.VaesenSoundMode.RING}
-        for entry in town["sounds"]:
-            if entry["mode"] not in modes:      # only the bells carry this far
-                continue
-            spot = put("VaesenSoundSpot", entry["location"], f"Sound {entry['sound']}")
-            spot.set_editor_property("sound", sound(entry["sound"]))
-            spot.set_editor_property("mode", modes[entry["mode"]])
-            spot.set_editor_property("hours", entry["hours"])
-            spot.set_editor_property("from_hour", float(entry["between"][0]))
-            spot.set_editor_property("to_hour", float(entry["between"][1]))
-            spot.set_editor_property("radius", float(entry["radiusCm"]))
-            spot.set_editor_property("volume", float(entry["volume"]))
-        kinds = {"train": unreal.VaesenMoverKind.TRAIN, "steamboat": unreal.VaesenMoverKind.STEAMBOAT}
-        for entry in town["movers"]:
-            mover = put("VaesenPathMover", entry["path"][0], entry["kind"].capitalize())
-            mover.set_editor_property("kind", kinds[entry["kind"]])
-            mover.set_editor_property("path", [moved(at) for at in entry["path"]])
-            mover.set_editor_property("stop_at", float(entry["stopAtCm"]))
-            mover.set_editor_property("speed", float(entry["speedCms"]))
-            mover.set_editor_property("stop_seconds", float(entry["stopSeconds"]))
-            mover.set_editor_property("period", float(entry["periodSeconds"]))
-            mover.set_editor_property("returns", entry["returns"])
-            mover.set_editor_property("sound", sound(entry["sound"]))
-    # Leaving the grounds is going to town: outside the fence, whichever way one got there.
-    south, west, north, east = (value / 100.0 for value in hub["fenceCm"])
-    leave = spawn(unreal.load_class(None, "/Script/VaesenGame.VaesenTravelPoint"), (south + north) / 2, (west + east) / 2, 1.0, folder="Grounds", label="Travel to Uppsala")
-    leave.set_editor_property("world_id", "uppsala")
-    leave.set_editor_property("display_name", "Uppsala")
-    leave.set_editor_property("board_seconds", 0.5)
-    leave.set_editor_property("leave_box", unreal.Vector2D(((north - south) / 2 + 1.5) * 100.0, ((east - west) / 2 + 1.5) * 100.0))
-    # The town outside is the same ground as L_Uppsala's: a dip to black, and the player walks on where they were.
-    origin = hub["originCm"]
-    leave.set_editor_property("quick", True)
-    leave.set_editor_property("keep_place", True)
-    leave.set_editor_property("place_offset", unreal.Vector(-origin[0], -origin[1], -origin[2]))
-    leave.set_editor_property("preload_map", unreal.SoftObjectPath("/Game/Vaesen/Maps/L_Uppsala.L_Uppsala"))
 
 
 def spawn(kind, x, y, z, yaw=0.0, pitch=0.0, roll=0.0, folder="", label=""):
     actor = actors.spawn_actor_from_class(kind, unreal.Vector(x * 100.0, y * 100.0, z * 100.0), unreal.Rotator(roll=roll, pitch=pitch, yaw=yaw))
     actor.tags = [TAG]
     actor.set_folder_path(f"Castle/{folder}" if folder else "Castle")
+    actor.set_editor_property("is_spatially_loaded", folder in WHEN_NEAR)
     if label:
         actor.set_actor_label(label)
     return actor
@@ -440,7 +294,7 @@ def tower(x, y, width, height, cap, looks, folder, round_=True, lean=(0.0, 0.0),
 
 def lamp(x, y, z, strength=2500.0, reach=1600.0):
     # A lamp throws no shadows, so it is kept weak and short of reach, or it lights the yard through the walls.
-    strength, reach = strength * 0.1, reach * 0.6
+    strength, reach = strength * 0.05, reach * 0.6
     light = spawn(unreal.PointLight, x, y, z, folder="Light", label="Lamp")
     component = light.light_component
     component.set_mobility(unreal.ComponentMobility.MOVABLE)
@@ -473,12 +327,7 @@ def build():
     stone, plaster = looks["stone"], looks["plaster"]
 
     # ------------------------------------------------------------------ The grounds and the hill
-    town = uppsala()
-    if town:
-        town_ground(town)
-        town_around(town)
-    else:
-        landscape(looks["ground"])
+    landscape(looks["ground"])
     # The top of the hill is a slab, not landscape: the dungeon is under it, and the stair tower's shaft goes down
     # through it. The dungeon's floor is another.
     shaft = (10.25, -2.95, 17.75, 2.95)
@@ -798,11 +647,11 @@ def build():
     block(CYLINDER, stand[0], stand[1], ground_height(*stand) + 0.06, (5.0, 5.0, 0.04), looks["path"], folder="Carriage", label="Where to stand", collide=False)
 
     # Dead trees about the place: on the slopes of the hill, on the hillocks and along the road, never on the path or
-    # by the carriage. With the town round the castle they keep inside the fence: beyond it is the town's land.
+    # by the carriage. They keep inside the fence: beyond it is the town's land.
     dice = random.Random(1872)
     planted = 0
     while planted < 34:
-        x, y = (dice.uniform(fence[0] + 2, fence[2] - 2), dice.uniform(fence[1] + 2, fence[3] - 2)) if town else (dice.uniform(-85, 60), dice.uniform(-72, 72))
+        x, y = (dice.uniform(fence[0] + 2, fence[2] - 2), dice.uniform(fence[1] + 2, fence[3] - 2))
         on_top = XA - 1 < x < XB + 1 and -YH - 1 < y < YH + 1
         if (on_top and not (x < -15 and abs(y) > 11)) or (x < XA and abs(y) < 5) or (x < -33 and 6 < y < 22) or min(abs(x - fence[0]), abs(x - fence[2])) < 1.5 or min(abs(y - fence[1]), abs(y - fence[3])) < 1.5:
             continue
@@ -832,12 +681,24 @@ def build():
     # What the map had already: the player arrives in the hall, facing the fire, and the pickup lies on the table.
     for actor in actors.get_all_level_actors():
         if isinstance(actor, unreal.PlayerStart):
-            actor.set_actor_location_and_rotation(unreal.Vector(-100.0, 0.0, (HALL + 0.95) * 100.0), unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0), False, False)
+            actor.set_actor_location_and_rotation(unreal.Vector(*[v * 100.0 for v in ARRIVAL]), unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0), False, False)
+            # The town has one of its own in the same place: it must be there before this level is.
+            actor.set_editor_property("is_main_world_only", True)
         elif actor.get_actor_label() == "BP_Pickup":
             actor.set_actor_location(unreal.Vector(650.0, 340.0, (HALL + 0.95) * 100.0), False, False)
+        elif TAG not in [str(tag) for tag in actor.tags]:
+            # The lights, the sky, the old floor: the town has its own.
+            actor.set_editor_property("is_main_world_only", True)
+            unreal.log(f"GREYBOX main world only: {actor.get_actor_label()} ({actor.get_class().get_name()})")
 
+    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    library = unreal.VaesenGreyboxLibrary
+    if not library.keep_actors_in_own_files(world):
+        raise RuntimeError(f"Could not give the actors of {MAP} files of their own")
     if not level_editor.save_current_level():
         raise RuntimeError(f"Could not save {MAP}")
+    unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
+    library.delete_leftover_actor_files(world)
     unreal.EditorAssetLibrary.save_directory(LOOKS)
 
 

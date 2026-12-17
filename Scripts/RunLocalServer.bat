@@ -10,7 +10,7 @@ call "%~dp0Config.bat" || exit /b 1
 set "PORT=%~1"
 if "%PORT%"=="" set "PORT=7777"
 set "MAP=%~2"
-if "%MAP%"=="" set "MAP=/Game/Vaesen/Maps/L_Gyllencreutz"
+if "%MAP%"=="" set "MAP=/Game/Vaesen/Maps/L_Uppsala"
 set "CONFIG=%~3"
 if "%CONFIG%"=="" set "CONFIG=Development"
 

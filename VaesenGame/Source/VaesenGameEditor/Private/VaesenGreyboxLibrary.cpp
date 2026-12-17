@@ -1,8 +1,12 @@
 #include "VaesenGreyboxLibrary.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
+#include "Engine/Level.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
+#include "Engine/World.h"
+#include "HAL/FileManager.h"
+#include "LevelInstance/LevelInstanceActor.h"
 #include "MaterialEditingLibrary.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionCollectionParameter.h"
@@ -209,4 +213,75 @@ UMaterialExpression* UVaesenGreyboxLibrary::AddCollectionParameter(UMaterial* Ma
 		Node->ParameterId = Collection->GetParameterId(Name);
 	}
 	return Node;
+}
+
+bool UVaesenGreyboxLibrary::KeepActorsInOwnFiles(UWorld* World)
+{
+	if (!World || !World->PersistentLevel || World->IsPartitionedWorld())
+	{
+		return false;
+	}
+	World->PersistentLevel->ConvertAllActorsToPackaging(true);
+	World->PersistentLevel->MarkPackageDirty();
+	return World->PersistentLevel->IsUsingExternalActors();
+}
+
+int32 UVaesenGreyboxLibrary::DeleteLeftoverActorFiles(UWorld* World)
+{
+	if (!World || !World->PersistentLevel || World->IsPartitionedWorld() || !World->PersistentLevel->IsUsingExternalActors())
+	{
+		return 0;
+	}
+
+	TSet<FString> Kept;
+	for (const AActor* const Actor : World->PersistentLevel->Actors)
+	{
+		if (const UPackage* const Package = IsValid(Actor) ? Actor->GetExternalPackage() : nullptr)
+		{
+			Kept.Add(FPaths::ConvertRelativePathToFull(FPackageName::LongPackageNameToFilename(Package->GetName(), FPackageName::GetAssetPackageExtension())));
+		}
+	}
+
+	const FString Folder = FPaths::ConvertRelativePathToFull(FPackageName::LongPackageNameToFilename(ULevel::GetExternalActorsPath(World->GetOutermost()->GetName())));
+	TArray<FString> Files;
+	IFileManager::Get().FindFilesRecursive(Files, *Folder, TEXT("*.uasset"), true, false);
+	int32 Deleted = 0;
+	for (const FString& File : Files)
+	{
+		const FString Full = FPaths::ConvertRelativePathToFull(File);
+		if (!Kept.Contains(Full) && IFileManager::Get().Delete(*Full))
+		{
+			++Deleted;
+		}
+	}
+	UE_LOG(LogVaesenGreybox, Display, TEXT("%s: %d actor files, %d leftovers deleted"), *World->GetName(), Files.Num() - Deleted, Deleted);
+	return Deleted;
+}
+
+AActor* UVaesenGreyboxLibrary::PlaceLevel(UWorld* World, const FString& LevelPath, const FVector& Location)
+{
+	if (!World || !World->IsPartitionedWorld())
+	{
+		UE_LOG(LogVaesenGreybox, Error, TEXT("A level can only be placed in a World Partition map."));
+		return nullptr;
+	}
+
+	// The level is set before the actor is finished, so that it is loaded once and at its place.
+	const FTransform Place(Location);
+	ALevelInstance* const Placed = World->SpawnActorDeferred<ALevelInstance>(ALevelInstance::StaticClass(), Place);
+	const TSoftObjectPtr<UWorld> Level(FSoftObjectPath(LevelPath + TEXT(".") + FPackageName::GetShortName(LevelPath)));
+	if (!Placed || !Placed->SetWorldAsset(Level))
+	{
+		UE_LOG(LogVaesenGreybox, Error, TEXT("%s cannot be placed in %s."), *LevelPath, *World->GetName());
+		if (Placed)
+		{
+			Placed->Destroy();
+		}
+		return nullptr;
+	}
+	Placed->SetDesiredRuntimeBehavior(ELevelInstanceRuntimeBehavior::Partitioned);
+	// Each actor in it says for itself whether it streams; that only holds if this one may.
+	Placed->SetIsSpatiallyLoaded(true);
+	Placed->FinishSpawning(Place);
+	return Placed;
 }

@@ -16,6 +16,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
+#include "World/VaesenCastlePlace.h"
 #include "World/VaesenTownLife.h"
 #include "World/VaesenWorldTime.h"
 
@@ -30,7 +31,7 @@ namespace VaesenWeatherTest
 		FRotator Rotation;
 	};
 
-	// In L_Gyllencreutz (CreateGyllencreutzGreybox.py): the hall's floor is at 7.4 m, the forecourt at 4 m.
+	// From the middle of the castle (CreateGyllencreutzGreybox.py): the hall's floor is at 7.4 m, the forecourt at 4 m.
 	const FView Views[] = {
 		{ TEXT("hall_to_door"), FVector(450.0, 250.0, 930.0), FRotator(-6.0, 195.0, 0.0) },
 		{ TEXT("hall_corner"), FVector(-100.0, 0.0, 930.0), FRotator(-15.0, 45.0, 0.0) },
@@ -40,6 +41,13 @@ namespace VaesenWeatherTest
 	};
 
 	constexpr float LookFor = 5.0f;
+
+	FVector CastleAt(const UWorld& World)
+	{
+		FVector Middle = FVector::ZeroVector;
+		VaesenCastlePlace::Find(World, Middle);
+		return Middle;
+	}
 }
 
 static FAutoConsoleCommandWithWorldAndArgs GVaesenWeatherTestCommand(
@@ -94,7 +102,7 @@ static FAutoConsoleCommandWithWorldAndArgs GVaesenWeatherTestCommand(
 					Run->Camera = World->SpawnActor<ACameraActor>();
 					Run->Camera->GetCameraComponent()->bConstrainAspectRatio = false;
 				}
-				Run->Camera->SetActorLocationAndRotation(Views[Run->View].Location, Views[Run->View].Rotation);
+				Run->Camera->SetActorLocationAndRotation(CastleAt(*World) + Views[Run->View].Location, Views[Run->View].Rotation);
 				Player->SetViewTarget(Run->Camera.Get());
 			}
 			else if (!Run->bShot && Run->Clock > LookFor * 0.7f)

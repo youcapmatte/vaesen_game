@@ -496,10 +496,9 @@
     ]
   },
   "castleGyllencreutz": {
-    "note": "Not a real place: the society's headquarters in the game. The castle of L_Gyllencreutz is built here, and L_Gyllencreutz shows this town around it, so the two must stand the same way: the gate faces south (180), as in that level. The place is moved to the nearest point of the landscape's grid.",
+    "note": "Not a real place: the society's headquarters in the game. The level L_Gyllencreutz is put here, unturned: the gate faces south (180), as in that level. The place is moved to the nearest point of the landscape's grid.",
     "at": [59.8603, 17.6212],
     "gateBearing": 180,
-    "worldId": "gyllencreutz",
     "title": "Castle Gyllencreutz",
     "subtitle": "Headquarters of the Society"
   },

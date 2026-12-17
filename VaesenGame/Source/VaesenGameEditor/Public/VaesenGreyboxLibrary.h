@@ -10,6 +10,8 @@ class UMaterialInterface;
 class UMaterialParameterCollection;
 class UStaticMesh;
 class UTexture2D;
+class UWorld;
+class AActor;
 
 /**
  * Makes assets out of what a script worked out, for grey-box maps too big to be built from stretched cubes
@@ -47,4 +49,22 @@ public:
 	/** Adds a node to Material that reads the scalar called Name from Collection. */
 	UFUNCTION(BlueprintCallable, Category = "Vaesen|Greybox")
 	static UMaterialExpression* AddCollectionParameter(UMaterial* Material, UMaterialParameterCollection* Collection, FName Name, int32 X, int32 Y);
+
+	/**
+	 * Keeps every actor of the open level in a file of its own (__ExternalActors__), as a level must that is to be put
+	 * inside a World Partition map. Safe to call again.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Vaesen|Greybox")
+	static bool KeepActorsInOwnFiles(UWorld* World);
+
+	/**
+	 * Deletes the files of actors that are no longer in the open level: a headless rebuild leaves them behind, and
+	 * they would come back as copies. Only for a level that is loaded whole (not World Partition). Returns how many.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Vaesen|Greybox")
+	static int32 DeleteLeftoverActorFiles(UWorld* World);
+
+	/** Puts a level into the open World Partition map, its actors streamed and cooked as that map's own. Null if it can't be. */
+	UFUNCTION(BlueprintCallable, Category = "Vaesen|Greybox")
+	static AActor* PlaceLevel(UWorld* World, const FString& LevelPath, const FVector& Location);
 };

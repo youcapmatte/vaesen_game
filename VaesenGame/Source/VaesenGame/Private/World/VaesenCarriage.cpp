@@ -229,8 +229,9 @@ void AVaesenCarriage::BeginPlay()
 {
 	Super::BeginPlay();
 	GetCharacterMovement()->MaxWalkSpeed = TopSpeed;
-	DriveInteraction->OnInteract.AddDynamic(this, &AVaesenCarriage::OnDriveUsed);
-	RideInteraction->OnInteract.AddDynamic(this, &AVaesenCarriage::OnRideUsed);
+	// Once only: where the map is loaded in parts, this runs again when the player comes back.
+	DriveInteraction->OnInteract.AddUniqueDynamic(this, &AVaesenCarriage::OnDriveUsed);
+	RideInteraction->OnInteract.AddUniqueDynamic(this, &AVaesenCarriage::OnRideUsed);
 	EmptySince = GetWorld()->GetTimeSeconds();
 }
 
@@ -505,7 +506,8 @@ AVaesenCarriageStand::AVaesenCarriageStand()
 void AVaesenCarriageStand::BeginPlay()
 {
 	Super::BeginPlay();
-	InteractionComponent->OnInteract.AddDynamic(this, &AVaesenCarriageStand::OnUsed);
+	// Once only: where the map is loaded in parts, this runs again when the player comes back.
+	InteractionComponent->OnInteract.AddUniqueDynamic(this, &AVaesenCarriageStand::OnUsed);
 }
 
 void AVaesenCarriageStand::OnUsed(AVaesenPlayerCharacter* Character)

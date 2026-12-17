@@ -134,7 +134,8 @@ void AVaesenPickup::BeginPlay()
 {
 	Super::BeginPlay();
 
-	InteractionComponent->OnInteract.AddDynamic(this, &AVaesenPickup::OnTakePickup);
+	// Once only: where the map is loaded in parts, this runs again when the player comes back.
+	InteractionComponent->OnInteract.AddUniqueDynamic(this, &AVaesenPickup::OnTakePickup);
 
 	if (HasAuthority() && !Item && ItemTemplate)
 	{
