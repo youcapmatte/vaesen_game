@@ -170,7 +170,7 @@ public sealed class MysteryGenerator(
 
                     if (personalities is not null)
                     {
-                        await PeoplePersonalities.GiveAsync(personalities, world.SocietyId, built.Result.People, _ => PersonalityDetails.Light, rosterLog, caseAttempt, cancellationToken);
+                        await PeoplePersonalities.GiveAsync(personalities, world.SocietyId, built.Result.People, _ => PersonalityDetails.Light, rosterLog, caseAttempt, cancellationToken: cancellationToken);
                     }
 
                     newRosters[brief.LevelId] = built.Result;
@@ -187,11 +187,13 @@ public sealed class MysteryGenerator(
                 $"{draft.Vaesen.Name} at {draft.Level.Name}, {new InWorldDate(brief.Year, brief.Month)}, focus {brief.Focus}{(brief.HiddenHand ? ", with a hidden hand" : "")}{(brief.ReturnVisit ? ", a return visit" : "")}."));
 
             var outcome = await RunStepsAsync(draft, caseAttempt, progress, cancellationToken);
+            List<CastMember> reworded = [];
             if (outcome.Success && personalities is not null)
             {
                 // Last, when the cast no longer changes. It cannot fail the case.
                 progress?.Report(new GenerationProgress(caseAttempt, PersonalityService.StepName, "Giving the people their personalities."));
-                await PeoplePersonalities.GiveAsync(personalities, draft.Packet, caseWorld, pack, draft.Log, caseAttempt, cancellationToken);
+                var met = await InOpenCasesAsync(request.History, cancellationToken);
+                reworded = await PeoplePersonalities.GiveAsync(personalities, draft.Packet, caseWorld, pack, draft.Log, caseAttempt, met, cancellationToken);
             }
 
             log.AddRange(draft.Log);
@@ -218,7 +220,7 @@ public sealed class MysteryGenerator(
                     if (world is not null && request.KeepRoster)
                     {
                         var roster = newRosters.TryGetValue(brief.LevelId, out var made) ? made : ((LevelRoster, List<CharacterInstance>)?)null;
-                        var kept = await worlds.RecordRosterAsync(world.SocietyId, brief.LevelId, draft.Packet.MysteryId, roster, cancellationToken);
+                        var kept = await worlds.RecordRosterAsync(world.SocietyId, brief.LevelId, draft.Packet.MysteryId, roster, reworded, cancellationToken);
                         if (!kept.Success)
                         {
                             logger.LogWarning("The roster of {LevelId} was not kept: {Error}", brief.LevelId, kept.ErrorMessage);
@@ -294,6 +296,22 @@ public sealed class MysteryGenerator(
         }
 
         return ret.Ok(pack);
+    }
+
+    /// <summary>
+    /// Everyone in a case that is queued or in play. The world only notes who was in a case when it closes, and the
+    /// players may have met these already.
+    /// </summary>
+    private async Task<HashSet<string>> InOpenCasesAsync(SocietyHistory history, CancellationToken ct)
+    {
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var open in history.Mysteries.Where(m => !m.Finished))
+        {
+            var stored = await cases.GetAsync(history.SocietyId, open.MysteryId, ct);
+            ids.UnionWith((stored.Result?.Packet.Cast ?? []).Select(c => c.CharacterId));
+        }
+
+        return ids;
     }
 
     /// <summary>

@@ -77,6 +77,7 @@ To add one, add its id and definition in `PersonalityPresets.cs`. The generator'
 
 - **Mystery generator:** when it casts the people, the model may name one or two presets for a part that needs them. When the case has passed, everyone in it gets a personality. Someone the Society already knows keeps theirs. Contradicting presets are eased, the last one first.
 - **A place's people and a new Society's world:** made with them.
+- **A resident a mystery turns on** (importance `significant`) who only has the small model's words is worded again by the creative one: the same numbers, from their everyday life and not from the case, and the world keeps the new words. Not if they were in an earlier case, finished, queued or in play: whom the players may have met does not change.
 - **NPC prompt:** the section "Your nature", in `Knowledge/ContextCompiler.cs`.
 - **Older characters:** those with five scores and no facets get facets from their scores and id, the same every time. Case people from before this have none until they are generated again.
 
@@ -88,10 +89,9 @@ A personality says how someone talks, never what they may tell; the disclosure r
 
 - The schedules and the walking behaviour do not read personalities, nor does the director's `forwardness`, which is still set by hand in `NpcDirector/npcs/*.json`.
 - NPCs without a case (the housekeeper, the caretaker) still speak from their own file.
-- Someone a place already has (a miller, a wise man) keeps the small model's words even when a mystery turns on them; only the people cast for the case get the creative model.
 
 ## Tried on a real mystery
 
 "The Iron in the Falls" (2026-12-24, seed 1224, 11 people, $4.64 in all, of which about $0.23 for personalities, most of it once for the Society's new world). The generator asked for two presets: nervous for a smith's journeyman with something to hide, proud for a young doctor.
 
-The leak eval was run with and without personalities on the same case, so that they could be told apart: 10 of 94 runs leaked with them and 10 of 94 without; after the fix described in `NPC-Knowledge.md`, 5 and 4. One pass each, so small differences are chance. No sign that a personality makes anyone tell more.
+The leak eval was run with and without personalities on the same case, so that they could be told apart: 10 of 94 runs leaked with them and 10 of 94 without; after the fix described in `NPC-Knowledge.md`, 5 and 4. One pass each, so small differences are chance. No sign that a personality makes anyone tell more. With the five central residents worded again by the creative model ($0.13, 63 seconds): 5 of 94.

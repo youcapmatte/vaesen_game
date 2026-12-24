@@ -16,7 +16,7 @@ public static class PeoplePersonalities
         List<GenerationLogEntry>? log = null, int caseAttempt = 0, CancellationToken cancellationToken = default)
     {
         var without = people.Where(p => p.PersonalitySheet is null).ToList();
-        var made = await service.CreateManyAsync(without.Select(p => For(p, detail(p), societyId)).ToList(), log, caseAttempt, cancellationToken).ConfigureAwait(false);
+        var made = await service.CreateManyAsync(without.Select(p => For(p, detail(p), societyId)).ToList(), log, caseAttempt, cancellationToken: cancellationToken).ConfigureAwait(false);
         foreach (var person in without)
         {
             if (made.Success && made.Result!.TryGetValue(person.Id, out var sheet))
@@ -29,12 +29,18 @@ public static class PeoplePersonalities
 
     /// <summary>
     /// Personalities for a finished case's cast. Someone the Society's world already knows keeps theirs; the people the
-    /// case turns on are worded by the creative model, the residents by the small one.
+    /// case turns on are worded by the creative model, the residents by the small one. Someone who already lives in the
+    /// world in the small model's words, and whom a case now turns on, is worded again by the creative one: the same
+    /// person, from their everyday life and not from the case, since the words stay with them. Not if they were in an
+    /// earlier case (<paramref name="met"/>): whom the players know does not change.
     /// </summary>
-    public static async Task GiveAsync(
-        IPersonalityService service, CasePacket packet, SocietyWorld? world, ContentPack pack, List<GenerationLogEntry>? log = null, int caseAttempt = 0, CancellationToken cancellationToken = default)
+    /// <returns>Those worded again, for the world to keep.</returns>
+    public static async Task<List<CastMember>> GiveAsync(
+        IPersonalityService service, CasePacket packet, SocietyWorld? world, ContentPack pack, List<GenerationLogEntry>? log = null, int caseAttempt = 0,
+        IReadOnlySet<string>? met = null, CancellationToken cancellationToken = default)
     {
         var requests = new List<PersonalityRequest>();
+        var reword = new Dictionary<string, PersonalitySheet>(StringComparer.Ordinal);
         foreach (var member in packet.Cast)
         {
             var person = world?.Find(member.CharacterId);
@@ -42,6 +48,13 @@ public static class PeoplePersonalities
             if ((person?.PersonalitySheet ?? definition?.PersonalitySheet) is { } own)
             {
                 member.PersonalitySheet = own;
+                if (person is not null && member.Importance == CastImportance.Significant && own.Detail == PersonalityDetails.Light
+                    && person.MysteryIds.Count == 0 && met?.Contains(person.Id) != true)
+                {
+                    reword[person.Id] = own;
+                    requests.Add(For(person, PersonalityDetails.Full, packet.SocietyId));
+                }
+
                 continue;
             }
 
@@ -64,11 +77,23 @@ public static class PeoplePersonalities
             }));
         }
 
-        var made = await service.CreateManyAsync(requests, log, caseAttempt, cancellationToken).ConfigureAwait(false);
+        var made = await service.CreateManyAsync(requests, log, caseAttempt, reword, cancellationToken).ConfigureAwait(false);
         foreach (var member in packet.Cast.Where(c => c.PersonalitySheet is null))
         {
             member.PersonalitySheet = made.Result?.GetValueOrDefault(member.CharacterId);
         }
+
+        var again = new List<CastMember>();
+        foreach (var member in packet.Cast.Where(c => reword.ContainsKey(c.CharacterId)))
+        {
+            if (made.Result?.GetValueOrDefault(member.CharacterId) is { Detail: PersonalityDetails.Full } sheet)
+            {
+                member.PersonalitySheet = sheet;
+                again.Add(member);
+            }
+        }
+
+        return again;
     }
 
     /// <summary>

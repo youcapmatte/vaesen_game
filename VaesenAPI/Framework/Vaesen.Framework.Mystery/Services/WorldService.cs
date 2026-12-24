@@ -46,7 +46,8 @@ public interface IWorldService
     /// records that the case used it. The only thing an unplayed case writes to the world.
     /// </summary>
     Task<ResultBase<SocietyWorld>> RecordRosterAsync(
-        string societyId, string levelId, string mysteryId, (LevelRoster Roster, List<CharacterInstance> People)? newRoster, CancellationToken cancellationToken = default);
+        string societyId, string levelId, string mysteryId, (LevelRoster Roster, List<CharacterInstance> People)? newRoster,
+        IReadOnlyList<CastMember>? reworded = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// A case deleted without being played: a roster no other case has drawn on goes too, with its people, so lab
@@ -191,7 +192,8 @@ public sealed class WorldService(
     }
 
     public async Task<ResultBase<SocietyWorld>> RecordRosterAsync(
-        string societyId, string levelId, string mysteryId, (LevelRoster Roster, List<CharacterInstance> People)? newRoster, CancellationToken cancellationToken = default)
+        string societyId, string levelId, string mysteryId, (LevelRoster Roster, List<CharacterInstance> People)? newRoster,
+        IReadOnlyList<CastMember>? reworded = null, CancellationToken cancellationToken = default)
     {
         var ret = new ResultBase<SocietyWorld>();
         var loaded = await worlds.GetAsync(societyId, cancellationToken);
@@ -206,7 +208,7 @@ public sealed class WorldService(
         {
             if (newRoster is not { } made)
             {
-                return ret.Ok(world);
+                return Reword(world, reworded) ? await worlds.SaveAsync(world, cancellationToken) : ret.Ok(world);
             }
 
             roster = made.Roster;
@@ -221,7 +223,24 @@ public sealed class WorldService(
             roster.MysteryIds.Add(mysteryId);
         }
 
+        Reword(world, reworded);
         return await worlds.SaveAsync(world, cancellationToken);
+    }
+
+    /// <summary>People of the world a case had worded again, so the next case shows them in the same words.</summary>
+    private static bool Reword(SocietyWorld world, IReadOnlyList<CastMember>? reworded)
+    {
+        var changed = false;
+        foreach (var member in reworded ?? [])
+        {
+            if (world.Find(member.CharacterId) is { } person && member.PersonalitySheet is { } sheet)
+            {
+                person.PersonalitySheet = sheet;
+                changed = true;
+            }
+        }
+
+        return changed;
     }
 
     public async Task<ResultBase<bool>> DiscardRosterAsync(string societyId, string mysteryId, CancellationToken cancellationToken = default)

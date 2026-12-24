@@ -65,7 +65,8 @@ public interface IPersonalityService
     /// <paramref name="log"/>.
     /// </summary>
     Task<ResultBase<Dictionary<string, PersonalitySheet>>> CreateManyAsync(
-        IReadOnlyList<PersonalityRequest> requests, List<GenerationLogEntry>? log = null, int caseAttempt = 0, CancellationToken cancellationToken = default);
+        IReadOnlyList<PersonalityRequest> requests, List<GenerationLogEntry>? log = null, int caseAttempt = 0,
+        IReadOnlyDictionary<string, PersonalitySheet>? reword = null, CancellationToken cancellationToken = default);
 }
 
 public sealed partial class PersonalityService(
@@ -85,12 +86,13 @@ public sealed partial class PersonalityService(
             request.Id = "person";
         }
 
-        var made = await CreateManyAsync([request], null, 0, cancellationToken).ConfigureAwait(false);
+        var made = await CreateManyAsync([request], cancellationToken: cancellationToken).ConfigureAwait(false);
         return made.Success ? ret.Ok(made.Result!.Values.Single()) : ret.Fail(made.ErrorMessage, made.ErrorCode);
     }
 
     public async Task<ResultBase<Dictionary<string, PersonalitySheet>>> CreateManyAsync(
-        IReadOnlyList<PersonalityRequest> requests, List<GenerationLogEntry>? log = null, int caseAttempt = 0, CancellationToken cancellationToken = default)
+        IReadOnlyList<PersonalityRequest> requests, List<GenerationLogEntry>? log = null, int caseAttempt = 0,
+        IReadOnlyDictionary<string, PersonalitySheet>? reword = null, CancellationToken cancellationToken = default)
     {
         var ret = new ResultBase<Dictionary<string, PersonalitySheet>>();
         var sheets = new Dictionary<string, PersonalitySheet>(StringComparer.Ordinal);
@@ -99,6 +101,13 @@ public sealed partial class PersonalityService(
             if (!PersonalityDetails.All.Contains(request.Detail))
             {
                 return ret.Fail($"Unknown detail '{request.Detail}'. There are: {string.Join(", ", PersonalityDetails.All)}.", ErrorCodes.Invalid);
+            }
+
+            if (reword?.GetValueOrDefault(request.Id) is { } same)
+            {
+                // The same person in better words: a copy, so that a model that fails leaves them as they were.
+                sheets[request.Id] = JsonConvert.DeserializeObject<PersonalitySheet>(JsonConvert.SerializeObject(same))!;
+                continue;
             }
 
             var rolled = PersonalityRoller.Roll(request);

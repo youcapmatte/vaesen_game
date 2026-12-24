@@ -300,6 +300,80 @@ public sealed class PersonalityTests
             Assert.Equal(JsonConvert.SerializeObject(world.Find(c.CharacterId)!.PersonalitySheet), JsonConvert.SerializeObject(c.PersonalitySheet)));
     }
 
+    private static SocietyWorld Village(params string[] ids) => new()
+    {
+        SocietyId = "society-test",
+        Characters = ids.Select((id, i) =>
+        {
+            var sheet = Roll(i);
+            sheet.Detail = PersonalityDetails.Light;
+            return new CharacterInstance { Id = id, Name = "Name " + id, Background = "everyday life of " + id, PersonalitySheet = sheet, Personality = sheet.Traits };
+        }).ToList(),
+    };
+
+    private static CasePacket CaseWith(SocietyWorld world, params string[] significant) => new()
+    {
+        SocietyId = world.SocietyId,
+        Cast = world.Characters.Select(c => new CastMember
+        {
+            CharacterId = c.Id, Name = c.Name, PlotRole = "the hidden culprit",
+            Importance = significant.Contains(c.Id) ? CastImportance.Significant : CastImportance.Resident,
+        }).ToList(),
+    };
+
+    [Fact]
+    public async Task A_resident_a_case_turns_on_is_worded_again_unless_the_players_have_met_them()
+    {
+        var world = Village("key", "minor", "played", "queued");
+        world.Find("played")!.MysteryIds.Add("mystery-old");
+        var before = world.Characters.ToDictionary(c => c.Id, c => JsonConvert.SerializeObject(c.PersonalitySheet));
+        var packet = CaseWith(world, "key", "played", "queued");
+        var model = new WordModel();
+
+        var again = await PeoplePersonalities.GiveAsync(Service(model), packet, world, ContentTests.LoadPack(), met: new HashSet<string> { "queued" });
+
+        Assert.Equal(["key"], again.Select(c => c.CharacterId));
+        var request = Assert.Single(model.Requests);
+        Assert.Equal(new MysteryOptions().CreativeModel, request.Model);
+        // The words stay with them after this case, so nothing of it goes in.
+        Assert.Contains("everyday life of key", request.Instruction, StringComparison.Ordinal);
+        Assert.DoesNotContain("the hidden culprit", request.Instruction, StringComparison.Ordinal);
+
+        var old = world.Find("key")!.PersonalitySheet!;
+        var now = packet.FindCast("key")!.PersonalitySheet!;
+        Assert.Equal("temperament of key", now.Temperament);
+        Assert.Equal(PersonalityDetails.Full, now.Detail);
+        Assert.Equal(old.Facets, now.Facets);
+        Assert.Equal(old.Seed, now.Seed);
+        Assert.Equal(old.Exception?.Facet, now.Exception?.Facet);
+        Assert.Equal(before["key"], JsonConvert.SerializeObject(old));
+        Assert.All(new[] { "minor", "played", "queued" }, id => Assert.Equal(before[id], JsonConvert.SerializeObject(packet.FindCast(id)!.PersonalitySheet)));
+
+        // A model that is down leaves them as they were.
+        var other = CaseWith(world, "key");
+        Assert.Empty(await PeoplePersonalities.GiveAsync(Service(new WordModel { Down = true }), other, world, ContentTests.LoadPack()));
+        Assert.Equal(before["key"], JsonConvert.SerializeObject(other.FindCast("key")!.PersonalitySheet));
+    }
+
+    [Fact]
+    public async Task The_world_keeps_the_new_words()
+    {
+        var options = Microsoft.Extensions.Options.Options.Create(new MysteryOptions { WorldPath = Path.Combine(Path.GetTempPath(), "vaesen-tests", Guid.NewGuid().ToString("N")) });
+        var store = new FileWorldStore(options);
+        var worlds = new WorldService(store, new FileCasePacketStore(options), new FileContentStore(options), new WordModel(), options, NullLogger<WorldService>.Instance);
+        var world = Village("key", "minor");
+        Assert.True((await store.SaveAsync(world)).Success);
+        var packet = CaseWith(world, "key");
+        var again = await PeoplePersonalities.GiveAsync(Service(new WordModel()), packet, world, ContentTests.LoadPack());
+
+        Assert.True((await worlds.RecordRosterAsync("society-test", "level-x", "mystery-1", null, again)).Success);
+
+        var kept = (await worlds.GetAsync("society-test")).Result!;
+        Assert.Equal("temperament of key", kept.Find("key")!.PersonalitySheet!.Temperament);
+        Assert.Equal(PersonalityDetails.Light, kept.Find("minor")!.PersonalitySheet!.Detail);
+        Directory.Delete(options.Value.WorldPath, recursive: true);
+    }
+
     [Fact]
     public void The_cast_schema_offers_the_presets_as_the_items_of_a_list()
     {
