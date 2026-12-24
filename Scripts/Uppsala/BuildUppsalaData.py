@@ -1404,6 +1404,52 @@ class Town:
             poly = [(p[0] + away[0] / d * by, p[1] + away[1] / d * by) for p in poly]
         return None
 
+    def small_houses(self, candidates):
+        """Small houses along the streets round the castle, wherever the map of today has bare ground: whoever steps out
+        of the gate is to stand in a town (castleGyllencreutz.quarterMeters in uppsala_1880.json)."""
+        at, reach = self.hub["at"], ERA["castleGyllencreutz"]["quarterMeters"]
+        n0, n1, e0, e1 = self.castle_ground
+        rails = [p for pts, _, colour in self.ways if colour == C_RAIL for p in every(pts, 5.0) if math.dist(p, at) < reach + 60.0]
+        # Nor in front of the gate.
+        front = [(n0 - 30.0, at[1] - 9.0), (n0, at[1] - 9.0), (n0, at[1] + 9.0), (n0 - 30.0, at[1] + 9.0)]
+        taken = [poly for _, poly, c, _, _ in candidates if math.dist(c, at) < reach + 150.0] + [front]
+        taken = [(poly, every(poly + poly[:1], 2.0)) for poly in taken]
+        inner = [(n0 + 9.0, e0 + 3.0), (n1 - 3.0, e0 + 3.0), (n1 - 3.0, e1 - 3.0), (n0 + 9.0, e1 - 3.0)]
+        out = []
+        for pts, width, colour in self.ways:
+            if colour == C_RAIL:
+                continue
+            for a, b in zip(pts, pts[1:]):
+                long = math.dist(a, b)
+                if long < 14.0:
+                    continue
+                along = ((b[0] - a[0]) / long, (b[1] - a[1]) / long)
+                for side in (1.0, -1.0):
+                    out_of = (-along[1] * side, along[0] * side)
+                    done = 5.0
+                    while done < long - 12.0:
+                        seed = stable(("small house", round(a[0] + along[0] * done), round(a[1] + along[1] * done), side))
+                        half, deep = 5.5 + seed % 5 * 0.8, 3.8 + (seed >> 4) % 3 * 0.5
+                        off = width / 2.0 + 1.8 + deep
+                        c = (a[0] + along[0] * (done + half) + out_of[0] * off, a[1] + along[1] * (done + half) + out_of[1] * off)
+                        rect = Rect(c, along, half, deep)
+                        poly = rect.corners()
+                        edge = every(poly + poly[:1], 2.0)
+                        wide = Rect(c, along, half + 0.4, deep + 0.4).corners()
+                        free = (math.dist(c, at) < reach and self.in_town(c) and not any(inside(p, inner) for p in edge)
+                                and not any(inside(p, ring) for ring, *_ in self.green for p in poly)
+                                and not any(math.dist(p, q) < 14.0 for p in poly for q in rails)
+                                and all((self.nearest_road(p, 8.0) or (9.0,))[0] > 4.0 for p in edge)
+                                and not any(any(inside(p, wide) for p in other_edge) or any(inside(p, other) for p in edge) for other, other_edge in taken))
+                        if not free:
+                            done += 4.0
+                            continue
+                        taken.append((poly, edge))
+                        out.append((f"small/{round(c[0])}/{round(c[1])}", poly, c, abs(area2(poly)) / 2.0, None))
+                        done += 2.0 * half + (0.8 if seed >> 9 & 1 else 5.0)       # now and then a way in to the yard
+        self.count("small houses round the castle", len(out))
+        return out
+
     def apart(self, candidates):
         """Houses of the outer town that the bending pushed into a neighbour are moved clear of it, or left out."""
         grid, out = {}, []
@@ -1571,7 +1617,8 @@ class Town:
                         continue
                     c = centroid(poly)
                 n0, n1, e0, e1 = self.castle_ground
-                if n0 <= c[0] <= n1 and e0 <= c[1] <= e1:
+                box = [(n0, e0), (n1, e0), (n1, e1), (n0, e1)]
+                if any(n0 <= p[0] <= n1 and e0 <= p[1] <= e1 for p in every(poly + poly[:1], 3.0)) or any(inside(p, poly) for p in box):
                     self.count("houses left out of the castle's grounds")
                     continue
                 if any(n0 <= c[0] <= n1 and e0 <= c[1] <= e1 and inside(c, ring) for ring, n0, n1, e0, e1 in self.green):
@@ -1579,6 +1626,7 @@ class Town:
                     continue
             candidates.append((key, poly, c, abs(area2(poly)) / 2.0, mark))
         candidates = self.apart(candidates)
+        candidates += self.small_houses(candidates)
         missing = set(landmarks) - {c[0] for c in candidates}
         for key in sorted(missing):
             print(f"  landmark not in the map data: {key} {landmarks[key]['title']}")
@@ -1760,6 +1808,44 @@ class Town:
             self.label(at, self.terrain.at(*at) + 9.0, farm["title"], "Farm", 250)
             self.count("farms")
 
+    def end_roads_at(self, box):
+        """Takes away the parts of all streets and roads that are inside a box (n0, n1, e0, e1)."""
+        n0, n1, e0, e1 = box
+        def outside(points):
+            """The pieces of a line that are outside the box."""
+            pieces, piece = [], []
+            for a, b in zip(points, points[1:]):
+                lo, hi = 0.0, 1.0
+                for p, d, low, high in ((a[0], b[0] - a[0], n0, n1), (a[1], b[1] - a[1], e0, e1)):
+                    if abs(d) < 1e-9:
+                        if not low < p < high:
+                            hi = -1.0
+                    else:
+                        t = sorted(((low - p) / d, (high - p) / d))
+                        lo, hi = max(lo, t[0]), min(hi, t[1])
+                piece = piece or [a]
+                if lo >= hi:
+                    piece.append(b)
+                    continue
+                def at(t):
+                    return a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+                if lo > 0.0:
+                    piece.append(at(lo))
+                if len(piece) > 1:
+                    pieces.append(piece)
+                piece = [at(hi), b] if hi < 1.0 else []
+            if len(piece) > 1:
+                pieces.append(piece)
+            return pieces
+        self.ways = [(part, width, colour) for pts, width, colour in self.ways for part in ([pts] if colour == C_RAIL else outside(pts))]
+        gone = {seg for segs in self.segments.values() for seg in segs if outside(list(seg)) != [list(seg)]}
+        for segs in self.segments.values():
+            segs -= gone
+        for seg in gone:
+            for part in outside(list(seg)):
+                self.add_segments(part)
+        self.corners = [c for c in self.corners if not (n0 < c[0][0] < n1 and e0 < c[0][1] < e1)]
+
     def build_castle(self):
         """The ground Castle Gyllencreutz stands on, its smoke and its birds, and the road out of its gate. The castle
         itself is the level L_Gyllencreutz, which CreateUppsalaGreybox.py puts here; castle_shape.py tells its shape."""
@@ -1815,8 +1901,17 @@ class Town:
                     "arrival": g["ARRIVAL"], "pit": (g["XA"], g["XB"], g["YH"], g["HILL"] - 0.08, -0.6)}
 
         fence = [world(south, west), world(north, west), world(north, east), world(south, east)]
-        # No house within 30 m of the fence, nor on the way out of the gate.
-        self.castle_ground = (at[0] + south - 60.0, at[0] + north + 30.0, at[1] + west - 30.0, at[1] + east + 30.0)
+        # The castle has a small open place in the town: the streets end at a lane round its fence, and no house stands
+        # on it. South of the gate there is room for the carriages.
+        self.castle_ground = (at[0] + south - 27.0, at[0] + north + 13.0, at[1] + west - 13.0, at[1] + east + 13.0)
+        n0, n1, e0, e1 = lane = (at[0] + south - 15.0, at[0] + north + 8.0, at[1] + west - 8.0, at[1] + east + 8.0)
+        self.end_roads_at(lane)
+        road = self.nearest_road(world(south - 20.0, 0.0), 1200.0)
+        g0, g1, h0, h1 = self.castle_ground
+        self.canvas.fill([(g0, h0), (g1, h0), (g1, h1), (g0, h1)], C_TOWN)
+        ring = [(n0, e0), (n1, e0), (n1, e1), (n0, e1), (n0, e0)]
+        self.ways.append((ring, 5.0, C_STREET))
+        self.add_segments(ring)
         self.register(fence)
         self.canvas.fill(fence, C_PARK)
         self.preview.append((fence, (120, 60, 140)))
@@ -1825,9 +1920,7 @@ class Town:
         # The castle's carriages: outside the fence east of the gate, in a row along it.
         self.stand(world(south - 6.0, 11.0), self.bearing((-sin, cos)), site["title"])
         outside = world(south - 20.0, 0.0)
-        road = self.nearest_road(outside, 1200.0)
         way = [world(south + 14.0, 0.0), outside] + ([road[1]] if road else [])
-        self.canvas.line(way, 5.0, C_ROAD)
         self.ways.append((way, 5.0, C_ROAD))
         self.add_segments(way[1:])
 

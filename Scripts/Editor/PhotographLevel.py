@@ -17,8 +17,9 @@ OUT = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.proje
 VIEWS = {
     "L_Uppsala": [
         ("whole_town", (-90000, -210000, 110000), 50.0, -32.0),
-        ("castle_gate", (110500, -108500, 2400), 45.0, -6.0),
-        ("castle_to_town", (114000, -105000, 5600), 98.0, -8.0),
+        ("castle_gate", (42500, 32500, 3600), 40.0, -14.0),
+        ("castle_to_town", (52500, 42500, 4800), 313.0, -10.0),
+        ("out_of_the_castle_gate", (50700, 40000, 1130), 180.0, 0.0),
         ("cathedral_hill", (80000, -62000, 9000), 52.0, -14.0),
         ("centre_street", (87700, -18900, 1570), 45.0, 0.0),
         ("outer_town_west", (60000, -150000, 9000), 35.0, -14.0),

@@ -35,14 +35,14 @@ Scripts\CreateUppsalaGreybox.bat                  after it, also with the editor
 | Farms | 10 around the town, each a house that can be entered, a barn and a shed. |
 | Chimneys and smoke | 668 chimneys; 369 of them smoke, and so do the castle's. All the smoke is one mesh of ribbons that its material (`M_UppsalaSmoke`) turns to the eye, sways and fades: no particles, nothing on the server. |
 | Birds | 18 flocks (about 530 birds) over the churches, Castle Gyllencreutz, the town and the fields. One mesh; its material (`M_UppsalaBirds`) flies each flock in a circle and beats the wings. |
-| Castle Gyllencreutz | West of the Botanical Garden, gate to the south: the level `L_Gyllencreutz`, put into the town. See "The castle in the town". |
+| Castle Gyllencreutz | In the south-eastern part of the old town, between the river and the railway, gate to the south: the level `L_Gyllencreutz`, put into the town. See "The castle in the town". |
 
 What the town of the 1880s was is in `Scripts/Uppsala/uppsala_1880.json`: its outline, the landmarks, the bridges, the trades, the farms, where the castle stands. Change it there and build again.
 
 ## Not as it was
 
 - **The town is bigger than it was.** The Uppsala of the 1880s ended at `townBoundary` (about 0.8 km from Stora torget). On Mattias's wish (2026-12-07) an outer town stands beyond it: today's houses and streets, houses of a house's size only, every one out to 1,250 m from the centre and thinning to none at 2,050 m (`outerTown` in `uppsala_1880.json`). Its streets are dirt roads. The map grew from 4 to 5.04 km a side for it (the same 2017 landscape points, 2.5 m apart).
-- **Castle Gyllencreutz** is invented, and stands at the western edge of the old town, north of the old cemetery, about 700 m from the cathedral.
+- **Castle Gyllencreutz** is invented. It stands inside the town but off its middle, about 630 m from Stora torget and 2-3 minutes on foot (before 24 December 2026 it stood west of the town, more than 5 minutes away). Today's streets end at a lane round its fence (`end_roads_at`), and 61 small houses that are on no map fill the bare ground in the quarter round it (`small_houses`, `quarterMeters`).
 - South of the Sävja's mouth the map data has the Fyris only as a line: it is drawn 30 m wide there.
 
 - **Roads.** The straight streets and square crossings of the centre are right: the town was laid out so in 1643, and its main streets ran on as straight country roads. The outer town is today's suburbs, so its roads and the houses along them are bent together by one soft field of shifts (`bend_outer_town`, `outerTown.bend`); dead-straight stretches over 150 m went from 37% of its roads to 1%, square corners from 55% to 28%. Roundabouts and second carriageways are undone (`undo_motor_traffic`), and all roads have worn edges and cut corners.

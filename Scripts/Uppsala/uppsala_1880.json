@@ -503,8 +503,9 @@
     ]
   },
   "castleGyllencreutz": {
-    "note": "Not a real place: the society's headquarters in the game. The level L_Gyllencreutz is put here, unturned: the gate faces south (180), as in that level. The place is moved to the nearest point of the landscape's grid.",
-    "at": [59.8603, 17.6212],
+    "note": "Not a real place: the society's headquarters in the game. In the town but not in the middle of it: about 630 m from Stora torget, 2-3 minutes on foot, with streets and houses all round, so that players step out into the life of the town. The level L_Gyllencreutz is put here, unturned: the gate faces south (180), as in that level. The place is moved to the nearest point of the landscape's grid.",
+    "at": [59.85464, 17.64715],
+    "quarterMeters": 230.0,
     "gateBearing": 180,
     "title": "Castle Gyllencreutz",
     "subtitle": "Headquarters of the Society"
