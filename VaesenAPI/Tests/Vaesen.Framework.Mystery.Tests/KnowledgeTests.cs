@@ -64,6 +64,25 @@ public sealed class KnowledgeTests
     }
 
     [Fact]
+    public void What_someone_is_to_a_person_does_not_tell_what_that_person_keeps_back()
+    {
+        var packet = ValidatorTests.SampleCase();
+        var ties = packet.FindCast(Miller)!.Relationships;
+        ties.Find(r => r.CharacterId == "npc-case-miller-wife")!.Nature = "his wife, who saw that he left no offering at the race this season";
+        ties.Find(r => r.CharacterId == Manager)!.Nature = "knows he left no offering at the race this season";
+
+        var onArrival = Compile(Miller, packet: packet);
+        // Everything out: other facts of the case share words with this one.
+        var caught = Compile(Miller, s => s.KnownFactIds.UnionWith(packet.Facts.Select(f => f.Id)), packet);
+
+        Assert.DoesNotContain("left no offering", onArrival.Text, StringComparison.Ordinal);
+        Assert.Contains("Signe Holm. What they are to you: his wife. You are fond of Signe.", onArrival.Dynamic, StringComparison.Ordinal);
+        Assert.Contains("Hugo Wester. You dislike Hugo.", onArrival.Dynamic, StringComparison.Ordinal);
+        Assert.Contains(onArrival.Warnings, w => w.Contains("Signe Holm", StringComparison.Ordinal));
+        Assert.Contains("his wife, who saw that he left no offering", caught.Dynamic, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_case_that_does_not_say_which_prose_is_safe_gets_none_of_its_secrets_while_anything_is_withheld()
     {
         var packet = ValidatorTests.SampleCase();

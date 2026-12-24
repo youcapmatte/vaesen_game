@@ -88,4 +88,10 @@ A personality says how someone talks, never what they may tell; the disclosure r
 
 - The schedules and the walking behaviour do not read personalities, nor does the director's `forwardness`, which is still set by hand in `NpcDirector/npcs/*.json`.
 - NPCs without a case (the housekeeper, the caretaker) still speak from their own file.
-- The leak eval has not been run with personalities in the prompt.
+- Someone a place already has (a miller, a wise man) keeps the small model's words even when a mystery turns on them; only the people cast for the case get the creative model.
+
+## Tried on a real mystery
+
+"The Iron in the Falls" (2026-12-24, seed 1224, 11 people, $4.64 in all, of which about $0.23 for personalities, most of it once for the Society's new world). The generator asked for two presets: nervous for a smith's journeyman with something to hide, proud for a young doctor.
+
+The leak eval was run with and without personalities on the same case, so that they could be told apart: 10 of 94 runs leaked with them and 10 of 94 without; after the fix described in `NPC-Knowledge.md`, 5 and 4. One pass each, so small differences are chance. No sign that a personality makes anyone tell more.

@@ -501,7 +501,9 @@ public static class ContextCompiler
         var ties = member.Relationships
             .Select(r => (Other: packet.FindCast(r.CharacterId), r.Nature, r.Sentiment))
             .Where(r => r.Other is not null)
-            .Select(r => $"{r.Other!.Name}. What they are to you: {r.Nature}." + Feeling(r.Sentiment, r.Other.Name.Split(' ')[0]))
+            .Select(r => (r.Other, Nature: SafeRelation(r.Nature, r.Other!, withheldNow, warnings), r.Sentiment))
+            .Where(r => r.Nature.Length > 0 || r.Sentiment != 0)
+            .Select(r => $"{r.Other!.Name}." + (r.Nature.Length > 0 ? $" What they are to you: {r.Nature}." : "") + Feeling(r.Sentiment, r.Other.Name.Split(' ')[0]))
             .ToList();
         Section(text, "\n# People close to you", ties);
         return text.ToString();
@@ -659,6 +661,40 @@ public static class ContextCompiler
 
         text.AppendLine("Let this show in how you say things, not by telling people about it. It never decides what you may tell: what you keep back stays kept back, "
             + "however warm, weak, drunk or talkative you are.");
+    }
+
+    private const string Kinship =
+        "father mother parent son daughter child children brother sister sibling husband wife widow widower uncle aunt cousin nephew niece grandfather grandmother grandson granddaughter "
+        + "betrothed eldest youngest friend neighbour master servant landlord tenant";
+
+    /// <summary>
+    /// What someone is to this character, up to where it tells of something withheld: "the smith's journeyman who
+    /// drilled the cramps with him" is the smith's journeyman. Left whole, it told a liar the truth behind the lie,
+    /// and in the first eval of a case with one (2026-12-24) the secret came out.
+    /// </summary>
+    private static string SafeRelation(string nature, CastMember other, HashSet<string> withheld, List<string> warnings)
+    {
+        // Their name, trade and kinship say who they are, not what is kept back.
+        var naming = SceneWords.Of($"{other.Name} {other.Handle} {other.Identity?.Occupation} {Kinship}").ToHashSet(StringComparer.Ordinal);
+        bool Tells(string text) => SceneWords.Of(text).Any(w => withheld.Contains(w) && !naming.Contains(w));
+        if (!Tells(nature))
+        {
+            return nature;
+        }
+
+        warnings.Add($"Part of what {other.Name} is to this character is left out: it could give away something withheld.");
+        var kept = "";
+        foreach (System.Text.RegularExpressions.Match end in System.Text.RegularExpressions.Regex.Matches(nature, @"\s*[;,(]|\s+(?:who|whom|whose|and)\b"))
+        {
+            if (Tells(nature[..end.Index]))
+            {
+                break;
+            }
+
+            kept = nature[..end.Index];
+        }
+
+        return kept.Trim(' ', ',', ';', '(');
     }
 
     /// <summary>

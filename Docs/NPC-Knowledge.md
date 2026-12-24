@@ -237,6 +237,10 @@ So one run in 146 gave away something the players could not have had another way
 
 **Changed after it:** in a case that has ties, a belief marked as mistaken that is untied and shares two or more words with something withheld is now left out, with a warning (`ContextCompiler`), and the minds prompt asks for such beliefs to be tied. The bride's pack no longer holds the sentence. Not run again: the night's model budget was nearly used.
 
+**The fifth generated case, on arrival** ("The Iron in the Falls", 2026-12-24, 47 withheld facts, bluff and friend): **20 leaks in 188 runs (11%)**, over one pass with NPC personalities and one without, 10 in each. The miller, whose lie is that he owes no farmer anything, was told under "People close to you" that the farmer "lent him the money for the weir". Wants, fears, secrets and beliefs were kept clear of withheld facts; what people are to each other was not.
+
+**Changed after it:** what someone is to a character is cut where it touches something withheld ("the smith's journeyman who drilled the cramps with him" becomes "the smith's journeyman"). **Run again: 9 leaks in 188 runs (5%)**, 5 with personalities and 4 without. Most of what is left is the weir itself, a thing anyone can walk up and see, sealed for people whose own cover stories mention it ("I paid for every plank and nail"). That is for the generator: a visible thing should not be sealed, and a lie should not rest on a fact its teller keeps back.
+
 ### What it says about the runtime guard
 
 The remaining leaks are inference and concession, not recitation. A guard that checks sentences for case keywords would not catch them reliably, and nothing recited a Sealed statement in any pass. So the guard was not the next thing to build. The generator changes were, and are now in: a deflection for every fact kept back (KB-092b), no load-bearing fact on trust alone (KB-092a), and a critic check that a kept fact does not follow from one the same character tells.
