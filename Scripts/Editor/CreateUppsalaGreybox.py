@@ -278,28 +278,132 @@ def sound_named(name, town):
 LOOPS = {"rain", "wind", "river", "fire", "tavern", "organ", "fiddle"}
 
 
-def ground_material(texture, size_cm):
-    """The landscape's look: one picture of the whole map laid over it by where a point is in the world."""
+def painted_ground_material(picture, size_cm):
+    """The landscape's look without any surfaces: the picture of the whole map laid over it by where a point is in the world."""
     made = new_material("M_UppsalaGround")
-    where = editing.create_material_expression(made, unreal.MaterialExpressionWorldPosition, -1100, 0)
-    flat = editing.create_material_expression(made, unreal.MaterialExpressionComponentMask, -900, 0)
-    for channel, on in (("r", True), ("g", True), ("b", False), ("a", False)):
-        flat.set_editor_property(channel, on)
-    scaled = editing.create_material_expression(made, unreal.MaterialExpressionMultiply, -700, 0)
-    scaled.set_editor_property("const_b", 1.0 / size_cm)
-    moved = editing.create_material_expression(made, unreal.MaterialExpressionAdd, -520, 0)
-    moved.set_editor_property("const_b", 0.5)
-    sample = editing.create_material_expression(made, unreal.MaterialExpressionTextureSample, -340, 0)
-    sample.set_editor_property("texture", texture)
-    editing.connect_material_expressions(where, "", flat, "")
-    editing.connect_material_expressions(flat, "", scaled, "A")
-    editing.connect_material_expressions(scaled, "", moved, "A")
-    editing.connect_material_expressions(moved, "", sample, "UVs")
-    editing.connect_material_property(sample, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
-    rough = editing.create_material_expression(made, unreal.MaterialExpressionConstant, -340, 250)
-    rough.set_editor_property("r", 0.95)
-    editing.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    g = Graph(made)
+    at = g.plus(g.times(g.part(g.where(), "rg"), 1.0 / size_cm), 0.5)
+    g.to(g.join(at, g.node("TextureSample", texture=picture), "UVs"), unreal.MaterialProperty.MP_BASE_COLOR, "RGB")
+    g.to(g.node("Constant", r=0.95), unreal.MaterialProperty.MP_ROUGHNESS)
     editing.recompile_material(made)
+    return made
+
+
+# How the colours of the map's picture and of a surface go together, for each surface: how much of its colour is the
+# picture's (the rest is its own), and how light the picture's colour is made, as it was painted to be told apart from the air.
+TINTED = {"fieldstone": (0.55, 0.9), "setts": (0.55, 0.75), "earth": (0.85, 0.75), "grass": (0.9, 0.65)}
+
+GROUND_CODE = """
+// Earth and grass are each laid twice, the second time turned and larger, in patches: so nothing in them comes back in rows.
+float other = smoothstep(0.42, 0.58, Patches);
+C2 = lerp(C2, D2, other);
+C3 = lerp(C3, D3, other);
+float2 soil2 = lerp(N2.xy * 2 - 1, mul(float2x2(0.8, -0.6, 0.6, 0.8), E2.xy * 2 - 1), other);
+float2 soil3 = lerp(N3.xy * 2 - 1, mul(float2x2(0.8, -0.6, 0.6, 0.8), E3.xy * 2 - 1), other);
+
+// Which surface is on top here: most of it, and where two meet, the higher grain or stone.
+float4 much = float4(Made.rgb, saturate(1 - Made.r - Made.g - Made.b)) * (0.35 + float4(C0.a, C1.a, C2.a, C3.a));
+float top = max(max(much.x, much.y), max(much.z, much.w));
+much = max(much - top + 0.12, 0);
+much /= dot(much, 1);
+
+// Seen from far off, a surface that repeats every few metres makes a weave: there it gives way to its average colour.
+float far = saturate((Away - 1500) / 11000);
+far = 1 - (1 - far) * (1 - far);
+float3 colour = 0;
+float3 own[4] = { lerp(C0.rgb, Light[0], far), lerp(C1.rgb, Light[1], far), lerp(C2.rgb, Light[2], far), lerp(C3.rgb, Light[3], far) };
+for (int i = 0; i < 4; i++)
+    colour += much[i] * lerp(own[i], pow(min(own[i] / Light[i], 4), 0.7) * Painted * Tint[i].y, Tint[i].x);
+colour *= lerp(0.8, 1.15, Blots) * lerp(0.84, 1.16, Patches);
+Colour = lerp(dot(colour, float3(0.3, 0.6, 0.1)), colour, 0.75);
+
+// The rows of stones are turned the way the streets run, and so is the way their sides lean.
+float2 stones = (N0.xy * 2 - 1) * much.x + (N1.xy * 2 - 1) * much.y;
+float2 soil = soil2 * much.z + soil3 * much.w;
+float2 lean = (float2(stones.x * Turn.x - stones.y * Turn.y, stones.x * Turn.y + stones.y * Turn.x) + soil) * (1 - far);
+Normal = normalize(float3(lean, sqrt(saturate(1 - dot(lean, lean)))));
+return dot(much, float4(N0.z, N1.z, N2.z, N3.z));
+"""
+
+
+def ground_material(town):
+    """
+    The landscape's look close by: fieldstone, setts, earth and grass, each where the map says, in the colours of the map's
+    picture. They come from Scripts/Uppsala/MakeGroundSurfaces.ps1 and are not in git; without them the ground is the picture alone.
+    """
+    library, ground, size_cm = unreal.VaesenGreyboxLibrary, town["ground"], town["sizeCm"]
+    def texture(file, name, size, tile=False, colour=True):
+        made = library.create_texture_from_file(file, f"{ASSETS}/{name}", size, tile)
+        if made is None:
+            raise RuntimeError(f"Could not make {name} (see the log)")
+        made.set_editor_property("srgb", colour)
+        if tile or not colour:
+            made.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_BC7)
+        if not unreal.EditorAssetLibrary.save_loaded_asset(made):
+            raise RuntimeError(f"Could not save {name}")
+        return made
+
+    picture = texture(os.path.join(DATA, ground["file"]), "T_UppsalaGround", ground["size"])
+    folder = os.path.join(os.path.dirname(DATA), "surfaces")
+    if not os.path.exists(os.path.join(folder, "surfaces.json")):
+        unreal.log_warning("GREYBOX no surfaces for the ground, so it is only painted: run Scripts/Uppsala/MakeGroundSurfaces.ps1 and build again")
+        return painted_ground_material(picture, size_cm)
+    with open(os.path.join(folder, "surfaces.json"), encoding="utf-8") as file:
+        surfaces = json.load(file)
+    made_of = texture(os.path.join(DATA, ground["madeOf"]), "T_UppsalaGroundMadeOf", ground["size"], colour=False)
+    noise = unreal.load_asset(f"{ASSETS}/T_UppsalaSmokeNoise")
+
+    made = new_material("M_UppsalaGround")
+    g = Graph(made)
+    def sample(what, at, colour=True, tile=True):
+        return g.join(at, g.node("TextureSample", texture=what,
+                                 sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR if colour else unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR,
+                                 sampler_source=unreal.SamplerSourceMode.SSM_WRAP_WORLD_GROUP_SETTINGS if tile else unreal.SamplerSourceMode.SSM_CLAMP_WORLD_GROUP_SETTINGS), "UVs")
+    flat = g.part(g.where(), "rg")
+    # Nothing ends in a straight line: the map is read up to about a metre to the side, by the noise.
+    aside = g.two("AppendVector", (sample(noise, g.times(flat, 1.0 / 1300.0)), "R"), (sample(noise, g.times(flat, -1.0 / 1700.0)), "R"))
+    at = g.plus(g.times(g.plus(flat, g.times(g.minus(aside, 0.5), 260.0)), 1.0 / size_cm), 0.5)
+    turn = math.radians(ground["streetsRun"])
+    along = g.two("AppendVector", g.two("DotProduct", flat, g.node("Constant2Vector", r=math.cos(turn), g=math.sin(turn))),
+                  g.two("DotProduct", flat, g.node("Constant2Vector", r=-math.sin(turn), g=math.cos(turn))))
+
+    joined = {"Painted": (sample(picture, at, tile=False), "RGB"), "Made": (sample(made_of, at, colour=False, tile=False), "RGB"),
+              "Blots": (sample(noise, g.times(flat, 1.0 / 5300.0)), "R"), "Patches": (g.part(aside, "r"), ""),
+              "Away": (g.node("PixelDepth"), "")}
+    lights, tints = [], []
+    for i, name in enumerate(("fieldstone", "setts", "earth", "grass")):
+        told = surfaces[name]
+        place = g.times(along if i < 2 else flat, 0.01 / told["metres"])
+        for part, colour in (("c", True), ("n", False)):
+            what = texture(os.path.join(folder, f"{name}_{part}.bgra"), f"Surfaces/T_{name.capitalize()}_{part.upper()}", told["size"], True, colour)
+            joined[f"{part.upper()}{i}"] = (sample(what, place, colour), "RGBA" if colour else "RGB")
+        if i >= 2:
+            turned = g.two("AppendVector", g.two("DotProduct", flat, g.node("Constant2Vector", r=0.8, g=0.6)), g.two("DotProduct", flat, g.node("Constant2Vector", r=-0.6, g=0.8)))
+            turned = g.times(turned, 0.0063 / told["metres"])
+            joined[f"D{i}"] = (sample(unreal.load_asset(f"{ASSETS}/Surfaces/T_{name.capitalize()}_C"), turned), "RGBA")
+            joined[f"E{i}"] = (sample(unreal.load_asset(f"{ASSETS}/Surfaces/T_{name.capitalize()}_N"), turned, False), "RGB")
+        lights.append("float3(%g, %g, %g)" % tuple(told["light"]))
+        tints.append("float2(%g, %g)" % TINTED[name])
+
+    def named(kind, name, type_name, value):
+        entry = kind()
+        entry.set_editor_property(name, value[0])
+        if type_name:
+            entry.set_editor_property(type_name, value[1])
+        return entry
+    head = (f"const float3 Light[4] = {{ {', '.join(lights)} }};\nconst float2 Tint[4] = {{ {', '.join(tints)} }};\n"
+            f"const float2 Turn = float2({math.cos(turn):g}, {math.sin(turn):g});\n")
+    float3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
+    code = g.node("Custom", description="Ground", code=head + GROUND_CODE, output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1,
+                  inputs=[named(unreal.CustomInput, "input_name", None, (name,)) for name in joined],
+                  additional_outputs=[named(unreal.CustomOutput, "output_name", "output_type", (name, float3)) for name in ("Colour", "Normal")])
+    for name, (source, output) in joined.items():
+        g.join(source, code, name, output)
+    g.to(code, unreal.MaterialProperty.MP_BASE_COLOR, "Colour")
+    g.to(code, unreal.MaterialProperty.MP_NORMAL, "Normal")
+    g.to(code, unreal.MaterialProperty.MP_ROUGHNESS, "return")
+    editing.recompile_material(made)
+    unreal.log(f"GREYBOX ground: {editing.get_statistics(made)}")
     return made
 
 
@@ -373,15 +477,12 @@ def build():
 
     # ------------------------------------------------------------------ The ground
     size_cm = town["sizeCm"]
-    picture = library.create_texture_from_file(os.path.join(DATA, town["ground"]["file"]), f"{ASSETS}/T_UppsalaGround", town["ground"]["size"])
-    if picture is None:
-        raise RuntimeError("Could not make the ground's texture (see the log)")
     height = town["height"]
     corner, spacing = -size_cm / 2.0, height["spacingCm"]
     # 100 up and down makes a step of the height 1/128 m.
     ground = unreal.VaesenLandscapeLibrary.create_landscape_from_heights(
         os.path.join(DATA, height["file"]), (height["size"] - 1) // 63, unreal.Vector(corner, corner, 0.0), unreal.Vector(spacing, spacing, 100.0),
-        ground_material(picture, size_cm))
+        ground_material(town))
     if ground is None:
         raise RuntimeError("Could not make the landscape (see the log)")
     ground.tags = [TAG]
@@ -531,7 +632,17 @@ def remake_weather():
     unreal.log("GREYBOX remade the rain and the snow")
 
 
+def remake_ground():
+    """Only the ground's textures and its material, in place: the map stays as it is."""
+    with open(os.path.join(DATA, "town.json"), encoding="utf-8") as file:
+        if not unreal.EditorAssetLibrary.save_loaded_asset(ground_material(json.load(file))):
+            raise RuntimeError("Could not save the ground's material")
+    unreal.log("GREYBOX remade the ground")
+
+
 if os.environ.get("UPPSALA_ONLY") == "weather":
     remake_weather()
+elif os.environ.get("UPPSALA_ONLY") == "ground":
+    remake_ground()
 else:
     build()

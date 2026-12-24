@@ -4,7 +4,7 @@ sitting at it. Run with the editor's window up (it needs a viewport to draw):
     UnrealEditor.exe VaesenGame.uproject /Game/Vaesen/Maps/L_Uppsala -ExecutePythonScript=Scripts/Editor/PhotographLevel.py
 
 The pictures go to VaesenGame/Saved/Photos/<map>_<n>_<name>.png, and done.txt beside them when the last is taken. The
-editor is left open. In a World Partition map everything is loaded first.
+editor is left open. PHOTO_VIEWS=ground takes only the views whose names begin so. In a World Partition map everything is loaded first.
 """
 import os
 import time
@@ -26,6 +26,14 @@ VIEWS = {
         ("town_from_north_east", (190000, 110000, 35000), 222.0, -22.0),
         ("river_and_bridges", (69673, -827, 6500), 335.0, -18.0),
         ("castle_hill", (64673, 7173, 5000), 215.0, -5.0),
+        # The ground, from the height of the eyes.
+        ("ground_square", (98135, -4608, 1498), 305.0, -14.0),
+        ("ground_street", (173707, -31645, 880), 274.0, -14.0),
+        ("ground_road_and_field", (190262, 70975, 1195), 273.0, -14.0),
+        ("ground_park_and_street", (10030, -24428, 2904), 97.0, -14.0),
+        ("ground_forest_road", (-49519, 50788, 2061), 191.0, -14.0),
+        ("ground_from_above", (41000, 26000, 11000), 45.0, -28.0),
+        ("ground_at_the_feet", (98135, -4608, 1498), 305.0, -55.0),
     ],
     "L_Gyllencreutz": [
         ("castle_from_outside_gate", (-7000, 0, 600), 0.0, 4.0),
@@ -47,7 +55,7 @@ def tick(_):
     if world is None:
         return
     name = world.get_name()
-    views = VIEWS.get(name, [])
+    views = [view for view in VIEWS.get(name, []) if view[0].startswith(os.environ.get("PHOTO_VIEWS", ""))]
     if not state["loaded"] and now - state["began"] > 8.0:
         state["loaded"] = True
         os.makedirs(OUT, exist_ok=True)
@@ -72,6 +80,14 @@ def tick(_):
         capture.set_editor_property("capture_on_movement", False)
         capture.set_editor_property("always_persist_rendering_state", True)
         capture.set_editor_property("fov_angle", 80.0)
+        # A capture leaves out the light that comes back from sky and walls unless it is told to have it.
+        light = capture.get_editor_property("post_process_settings")
+        light.set_editor_property("override_dynamic_global_illumination_method", True)
+        light.set_editor_property("dynamic_global_illumination_method", unreal.DynamicGlobalIlluminationMethod.LUMEN)
+        light.set_editor_property("override_auto_exposure_bias", True)
+        light.set_editor_property("auto_exposure_bias", float(os.environ.get("PHOTO_BRIGHTER", "0")) + light.get_editor_property("auto_exposure_bias"))
+        capture.set_editor_property("post_process_settings", light)
+        capture.set_editor_property("post_process_blend_weight", 1.0)
         state["camera"] = camera
         if views:
             camera.set_actor_location_and_rotation(unreal.Vector(*views[0][1]), unreal.Rotator(roll=0.0, pitch=views[0][3], yaw=views[0][2]), False, False)

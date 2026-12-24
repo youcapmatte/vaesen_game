@@ -82,6 +82,11 @@ VaesenGame/Content/HorseAnimsetPro/
 # Uppsala map data: fetched (Scripts/Uppsala/FetchUppsalaData.py) and worked out (BuildUppsalaData.py), not kept
 VaesenGame/Data/Uppsala/raw/
 VaesenGame/Data/Uppsala/build/
+
+# The surfaces of Uppsala's ground, made from Fab packs that may be used in the game but not handed on
+# (Scripts/Uppsala/MakeGroundSurfaces.ps1)
+VaesenGame/Data/Uppsala/surfaces/
+VaesenGame/Content/Vaesen/Maps/Uppsala/Surfaces/
 /build-editor.log
 
 # Python caches

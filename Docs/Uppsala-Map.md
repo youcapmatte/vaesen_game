@@ -8,6 +8,7 @@ Until 17 December 2026 the castle and the town were two maps on two servers, the
 
 ```
 python -I Scripts\Uppsala\FetchUppsalaData.py     once: fetches the map data (about 18 MB, not kept in git)
+Scripts\Uppsala\MakeGroundSurfaces.ps1             once: the ground's surfaces, from two Fab packs (not kept in git)
 Scripts\BuildEditor.bat
 Scripts\CreateGyllencreutzGreybox.bat             with the editor closed: the castle's level
 Scripts\CreateUppsalaGreybox.bat                  after it, also with the editor closed: the town, with the castle put into it
@@ -26,7 +27,7 @@ Scripts\CreateUppsalaGreybox.bat                  after it, also with the editor
 |---|---|
 | Terrain | A landscape, 2.5 m between points, from a 30 m satellite terrain model with roofs and trees filtered out. Castle hill, the ridge and the river valley are there; small rises are not. See "How true the terrain is". |
 | River | Fyrisån in its bed of today, at three levels with the two weirs between them. A water surface without collision. |
-| Ground | One picture of the whole map on the landscape: streets, squares, yards, parks, graveyards, fields, forest, railway. |
+| Ground | Fieldstone in the streets, squared setts on the squares, earth on roads and yards, grass in parks and fields. Where each goes and in what colour comes from two pictures of the whole map. See "The ground". |
 | Streets | Inside the town of 1880 today's streets, which are the straight grid of 1643. Outside it dirt roads: the streets of today bent into tracks (see "Not as it was"). |
 | Bridges | Haglunds bro, Jernbron, Dombron, Nybron, Västgötaspången, Islandsbron. Later bridges are left out. |
 | Landmarks | 35 buildings that stood then and stand now (cathedral, castle, Gustavianum, University Hall, Carolina Rediviva, the station of 1866, student nations...), each on its real outline, plus the asylum at Ulleråker and the Akademiska hospital as plain blocks. |
@@ -61,6 +62,22 @@ The terrain model sees roofs and treetops, so it reads too high, and not equally
 - Castle hill is some 43 m high here, and probably some metres too high: part of the castle's own building is in it.
 - The model does not know the river. Its levels are given (`riverLevels`), and the ground within 150 m is eased down to it (`BANK_M`, `BANK_SLOPE`, `BANK_RISE`).
 - It is today's ground, not that of the 1880s.
+
+## The ground
+
+`M_UppsalaGround` is made by `ground_material` in `CreateUppsalaGreybox.py`. It reads two pictures of the map, 1.2 m a pixel, that `BuildUppsalaData.py` paints: `ground.bgra`, the colours, and `ground_made_of.bgra`, how much fieldstone, setts and earth there is (the rest is grass; the table is `MADE_OF`). The material does the rest itself:
+
+- Edges wander by up to about a metre, and where two surfaces meet the higher stones and grains show through, so no road ends in a line.
+- The rows of stones follow the grid of the old town (`streetsRun`, worked out from the streets). In a street that runs another way they lie askew.
+- Earth and grass are laid twice, turned and at two sizes, and every surface gives way to its average colour from 15 m on: otherwise it repeats in rows, and makes a weave from the air.
+
+After changing a colour, `MADE_OF` or the material, run `BuildUppsalaData.py` (if it was that) and `Scripts\RemakeGround.bat`: half a minute, and the map is not touched. `TINTED` says how much of each surface's colour is the map's, and how light.
+
+**The surfaces are not in git.** The repository is public, and the packs' licence lets the game use them, not the repository hand them on. A checkout without them has holes in its ground: before packaging from a new worktree run `MakeGroundSurfaces.ps1` and `RemakeGround.bat`, or copy `Content/Vaesen/Maps/Uppsala/Surfaces` from one that has them. A town built without them gets the painted picture alone, and the log says so.
+
+Cost, measured on 24 December 2026 by drawing one view at 1920 x 1080 with the old ground and the new in turn (RTX 2080): 8.6 ms against 8.5 ms, which is within what the measurement wavers.
+
+Still missing: kerbs, gutters and wheel tracks; ground that is wet from rain or white from snow; grass that stands up. The path from the castle's gate is still a plain grey-box slab, as it belongs to the castle's level.
 
 ## In the game
 

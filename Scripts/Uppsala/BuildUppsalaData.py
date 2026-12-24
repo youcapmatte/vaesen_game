@@ -525,6 +525,15 @@ class Terrain:
 
 # ---------------------------------------------------------------- the ground texture
 
+# What the ground is made of where it is painted in each colour: how much fieldstone, setts and earth, 0 to 1. What is
+# left of 1 is grass. Where two meet, the material lets the higher grains and stones of either show through.
+MADE_OF = {
+    C_STREET: (1.0, 0.0, 0.0), C_SQUARE: (0.0, 1.0, 0.0), C_ROAD: (0.0, 0.0, 1.0), C_TOWN: (0.0, 0.0, 0.72), C_RAIL: (0.0, 0.0, 1.0),
+    C_WATER: (0.0, 0.0, 1.0), C_FIELD: (0.0, 0.0, 0.35), C_FOREST: (0.0, 0.0, 0.45), C_CEMETERY: (0.0, 0.0, 0.12), C_PARK: (0.0, 0.0, 0.0),
+    C_MEADOW: (0.0, 0.0, 0.0),
+}
+
+
 class Canvas:
     """The ground from above, north up: 4 bytes a pixel (r, g, b, 255)."""
 
@@ -561,6 +570,14 @@ class Canvas:
                 row[0::4] = self.buf[e * 4 + 2::stride][::-1]
                 row[3::4] = b"\xff" * TEX
                 f.write(row)
+
+    def made_of(self):
+        """The same map with what the ground is made of in place of its colours: fieldstone in red, setts in green, earth in blue."""
+        inside = {struct.unpack("=I", bytes(colour) + b"\xff")[0]: struct.unpack("=I", bytes(round(255 * part) for part in parts) + b"\xff")[0]
+                  for colour, parts in MADE_OF.items()}
+        made = Canvas.__new__(Canvas)
+        made.buf = bytearray(array.array("I", map(inside.__getitem__, memoryview(self.buf).cast("I"))).tobytes())
+        return made
 
     def write_preview(self, path):
         half = TEX // 2
@@ -1924,6 +1941,16 @@ class Town:
         self.ways.append((way, 5.0, C_ROAD))
         self.add_segments(way[1:])
 
+    def streets_run(self):
+        """Which way most of the paved streets run, in degrees from north, 0 to 90 (the grid's other streets cross it): the rows of stones follow it."""
+        x = y = 0.0
+        for pts, _, colour in self.ways:
+            if colour == C_STREET:
+                for a, b in zip(pts, pts[1:]):
+                    turn = 4.0 * math.atan2(b[1] - a[1], b[0] - a[0])
+                    x, y = x + math.dist(a, b) * math.cos(turn), y + math.dist(a, b) * math.sin(turn)
+        return round(math.degrees(math.atan2(y, x)) / 4.0 % 90.0, 1)
+
     def build_areas(self):
         for area in ERA["areas"]:
             at = project(*area["at"])
@@ -1940,6 +1967,7 @@ class Town:
             if name.startswith("mesh_"):
                 os.remove(os.path.join(OUT, name))
         self.canvas.write_engine(os.path.join(OUT, "ground.bgra"))
+        self.canvas.made_of().write_engine(os.path.join(OUT, "ground_made_of.bgra"))
         self.write_noise(os.path.join(OUT, "smoke_noise.bgra"))
 
         door = Mesh("door")
@@ -1969,7 +1997,7 @@ class Town:
         town = {
             "hub": hub,
             "sizeCm": SIZE * 100, "height": {"file": "height.r16", "size": GRID, "spacingCm": GRID_M * 100},
-            "ground": {"file": "ground.bgra", "size": TEX},
+            "ground": {"file": "ground.bgra", "size": TEX, "madeOf": "ground_made_of.bgra", "streetsRun": self.streets_run()},
             "noise": {"file": "smoke_noise.bgra", "size": NOISE}, "looks": self.looks,
             "lamps": self.lamps, "sounds": self.sounds, "movers": self.movers, "spinners": self.spinners, "flames": self.flames,
             "meshes": meshes, "doorMesh": "door", "doors": self.doors, "labels": self.labels, "lights": self.lights,
