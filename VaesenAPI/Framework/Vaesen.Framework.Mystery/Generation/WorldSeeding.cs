@@ -158,6 +158,7 @@ public sealed class WorldSeeder(IMysteryModel model, MysteryOptions options)
         Home = c.Identity.Home,
         Identity = c.Identity,
         Personality = c.Personality,
+        PersonalitySheet = c.PersonalitySheet,
         Drives = c.Drives,
         Voice = c.Voice,
         Background = c.Background,

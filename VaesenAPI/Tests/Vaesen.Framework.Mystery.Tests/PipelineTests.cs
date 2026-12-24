@@ -258,6 +258,9 @@ public sealed class PipelineTests
 
         public List<string> Models { get; } = [];
 
+        /// <summary>The personality presets the humans answer asks for, by character id.</summary>
+        public Dictionary<string, List<string>> PresetsFor { get; } = [];
+
         /// <summary>The first critic objects with targets in two steps and a warning; the second leaves one warning to apply.</summary>
         public bool TargetedCritic { get; set; }
 
@@ -292,7 +295,7 @@ public sealed class PipelineTests
             Contexts.Add(request.Context);
             Assert.False(string.IsNullOrWhiteSpace(request.System));
             // The re-check sees only the items it is asked about (fixes 5, section 4), not the case.
-            if (request.Step is not (WorldSeeder.StepName or RosterBuilder.StepName or FixVerifier.StepName or NoveltyCheck.StepName))
+            if (request.Step is not (WorldSeeder.StepName or RosterBuilder.StepName or FixVerifier.StepName or NoveltyCheck.StepName or Personalities.PersonalityService.StepName))
             {
                 Assert.Contains("# The assignment", request.Context, StringComparison.Ordinal);
             }
@@ -309,7 +312,12 @@ public sealed class PipelineTests
                         Id = e.Id, Description = e.Description, When = e.When, PlaceId = e.PlaceId, Register = e.Register, Opening = e.Opening,
                     }).ToList(),
                 },
-                "humans" => new HumansOutput { Cast = sample.Cast.Where(c => c.Importance == CastImportance.Significant).Select(Draft).ToList() },
+                "humans" => new HumansOutput { Cast = sample.Cast.Where(c => c.Importance == CastImportance.Significant).Select(c =>
+                {
+                    var draft = Draft(c);
+                    draft.PersonalityPresets = PresetsFor.GetValueOrDefault(c.CharacterId) ?? [];
+                    return draft;
+                }).ToList() },
                 "residents" => new ResidentsOutput { Residents = sample.Cast.Where(c => c.Importance == CastImportance.Resident).Select(Draft).ToList() },
                 "facts" => Facts(request.Instruction),
                 "minds" => Minds(),
@@ -328,6 +336,7 @@ public sealed class PipelineTests
                 "critic" => Critic(),
                 FixVerifier.StepName => Verify(request.Instruction),
                 NoveltyCheck.StepName => new PlotSignatureOutput { Provocation = PlotProvocations.HarmToItsPlace, Bond = PlotBonds.None, Victim = PlotVictims.Worker, Cure = PlotCures.Restore, OneLine = "A water spirit drowns the men who dammed its race." },
+                Personalities.PersonalityService.StepName => PersonalityTests.Words(request.Instruction),
                 _ => throw new InvalidOperationException(request.Step),
             };
 

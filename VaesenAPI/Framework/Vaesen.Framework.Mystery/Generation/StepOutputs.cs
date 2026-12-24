@@ -179,6 +179,11 @@ public sealed class CastDraft
     [JsonProperty("voiceNotes")]
     public string VoiceNotes { get; set; } = "";
 
+    /// <summary>None, one or two kinds of person that suit their part; the engine makes the personality.</summary>
+    [OneOf(typeof(Personalities.PersonalityPresets))]
+    [JsonProperty("personalityPresets")]
+    public List<string> PersonalityPresets { get; set; } = [];
+
     [JsonProperty("relationships")]
     public List<CastRelationship> Relationships { get; set; } = [];
 }

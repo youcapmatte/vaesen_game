@@ -8,6 +8,7 @@ It is a framework library like the others here: Nexus Table registers it now (`A
 Models/        Canon (Setting, AffordanceVocabulary, VaesenDefinition, PlaceTemplate, LevelDefinition,
                ConflictArchetype, CharacterDefinition), the CasePacket (spec 8), AssignmentBrief, CoherenceIssue
 Content/       ContentLoader, ContentValidator, and the content packs themselves: Content/vaesen/
+Personalities/ IPersonalityService: a personality for anyone who needs one (Docs/NPC-Personalities.md)
 Generation/    Assignment (deterministic), the typed steps (conflict -> escalation -> humans -> facts -> minds -> arc -> hook -> critic),
                the step output types, PromptBuilder and the prompt templates (Prompts/*.md)
 Validation/    FactGraph and CaseValidator: the structural checks in C#

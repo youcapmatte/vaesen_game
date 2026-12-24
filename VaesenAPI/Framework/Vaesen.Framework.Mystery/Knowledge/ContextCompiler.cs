@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Vaesen.Framework.Mystery.Models;
+using Vaesen.Framework.Mystery.Personalities;
 using Vaesen.Framework.Mystery.Validation;
 
 namespace Vaesen.Framework.Mystery.Knowledge;
@@ -118,8 +119,15 @@ public static class ContextCompiler
             }
         }
 
+        var sheet = member.PersonalitySheet ?? instance?.PersonalitySheet ?? definition?.PersonalitySheet
+            ?? PeoplePersonalities.FromScores(member.CharacterId, instance?.Personality ?? definition?.Personality);
+        if (sheet is not null)
+        {
+            Nature(text, sheet, everWithheld, warnings);
+        }
+
         var voice = instance?.Voice ?? definition?.Voice;
-        if (member.VoiceNotes is { Length: > 0 } || voice is not null)
+        if (member.VoiceNotes is { Length: > 0 } || voice is not null || sheet is not null)
         {
             text.AppendLine().AppendLine("# How you speak");
             Line(text, "", member.VoiceNotes);
@@ -127,6 +135,19 @@ public static class ContextCompiler
             foreach (var mannerism in voice?.Mannerisms ?? [])
             {
                 text.AppendLine("- " + mannerism);
+            }
+
+            // Ready-made words do not speak over a voice someone wrote for them.
+            var written = member.VoiceNotes is { Length: > 0 } || voice is { Register.Length: > 0, Register: not "plain speech" };
+            Line(text, "", sheet is null || (written && sheet.Detail == PersonalityDetails.Basic) ? null : Safe(sheet.Speech, everWithheld, warnings, "speech"));
+            var samples = (voice?.SampleLines ?? []).Concat(sheet?.SampleLines ?? []).Where(l => Safe(l, everWithheld, warnings, "sample line") is not null).ToList();
+            if (samples.Count > 0)
+            {
+                text.AppendLine("You sound like this. These show your manner only: nothing in them has happened, and you do not repeat them.");
+                foreach (var line in samples)
+                {
+                    text.AppendLine($"- \"{line}\"");
+                }
             }
         }
 
@@ -609,6 +630,56 @@ public static class ContextCompiler
             .Where(k => k is { Length: > 0 })
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
+
+    /// <summary>Who they are by nature. It decides how they say a thing, and never what they may tell.</summary>
+    private static void Nature(StringBuilder text, PersonalitySheet sheet, HashSet<string> everWithheld, List<string> warnings)
+    {
+        string? Kept(string? line, string what) => Safe(line, everWithheld, warnings, what);
+
+        text.AppendLine().AppendLine("# Your nature");
+        Line(text, "", Kept(sheet.Temperament, "temperament"));
+
+        // The ready-made phrases say what the scores are, whatever a model made of them.
+        if (sheet.Detail != PersonalityDetails.Basic)
+        {
+            foreach (var trait in PersonalityWords.Nature(sheet, 4))
+            {
+                text.AppendLine("- " + trait);
+            }
+        }
+
+        Line(text, "", Kept(sheet.UnderPressure, "underPressure"));
+        Line(text, "", Kept(sheet.WinsOver, "winsOver"));
+        Line(text, "", Kept(sheet.ShutsDown, "shutsDown"));
+        Line(text, "When you lie or dodge: ", Kept(sheet.Lying, "lying"));
+        foreach (var more in sheet.Habits.Concat(sheet.Quirks).Append(sheet.Exception?.Text ?? ""))
+        {
+            Line(text, "- ", Kept(more, "quirk"));
+        }
+
+        text.AppendLine("Let this show in how you say things, not by telling people about it. It never decides what you may tell: what you keep back stays kept back, "
+            + "however warm, weak, drunk or talkative you are.");
+    }
+
+    /// <summary>
+    /// A line of someone's nature, or null when it shares two words or more with what they may have to keep back: a
+    /// model that knew their part in the story may have let some of it through.
+    /// </summary>
+    private static string? Safe(string? line, HashSet<string> everWithheld, List<string> warnings, string what)
+    {
+        if (line is not { Length: > 0 })
+        {
+            return null;
+        }
+
+        if (SceneWords.Of(line).Count(everWithheld.Contains) < 2)
+        {
+            return line;
+        }
+
+        warnings.Add($"A line of their nature is left out ({what}): it could give away something this character may have to keep back.");
+        return null;
+    }
 
     private static string Sentence(params string?[] parts) => string.Join(", ", parts.Where(p => p is { Length: > 0 }));
 

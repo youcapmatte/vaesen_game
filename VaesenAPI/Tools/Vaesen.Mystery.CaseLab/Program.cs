@@ -7,6 +7,7 @@ using Vaesen.Framework.Mystery.Data;
 using Vaesen.Framework.Mystery.Generation;
 using Vaesen.Framework.Mystery.Knowledge;
 using Vaesen.Framework.Mystery.Models;
+using Vaesen.Framework.Mystery.Personalities;
 using Vaesen.Framework.Mystery.Services;
 using Vaesen.Framework.Mystery.Validation;
 
@@ -28,6 +29,8 @@ return command switch
     "store" => await Store(),
     "leaksheet" => LeakSheet(),
     "schedule" => await Schedule(),
+    "personality" => await Personality(),
+    "presets" => Presets(),
     _ => Help(),
 };
 
@@ -64,6 +67,11 @@ int Help()
                     person's own habits and the case's commitments from the finished case (one
                     call, needs ANTHROPIC_API_KEY). --save writes the schedules into the case file.
                     Without either, shows the schedules the file has. --day prints one day by the hour.
+          personality [--presets a,b] [--role "the bride's father"] [--age N] [--occupation x] [--about "..."]
+                    [--fix trait=4,facet=1] [--detail basic|light|full] [--seed N] [--count 1]
+                    Make personalities and print them as JSON, with what they cost. basic (the default)
+                    makes no model calls; light uses the small model, full the creative one.
+          presets   The kinds of people --presets takes.
           store     <case.json> [--out dir]
                     Put a case file into a case store (--out, default ./cases), where an API reads it:
                     for the game API while developing, --out VaesenAPI/Api/Vaesen.Api/.data/cases.
@@ -430,6 +438,59 @@ async Task<int> List()
         {
             Console.WriteLine($"             open: {issue.Code} at {issue.Location} ({issue.Label ?? "not fixed"}): {issue.Explanation}");
         }
+    }
+
+    return 0;
+}
+
+int Presets()
+{
+    foreach (var preset in PersonalityPresets.Definitions)
+    {
+        Console.WriteLine($"{preset.Id,-14} {preset.Description}");
+    }
+
+    return 0;
+}
+
+async Task<int> Personality()
+{
+    var requests = new List<PersonalityRequest>();
+    for (var i = 0; i < Math.Clamp(args2.GetInt("count") ?? 1, 1, 50); i++)
+    {
+        var request = new PersonalityRequest
+        {
+            Id = $"p{i + 1}",
+            Role = args2.Get("role") ?? "",
+            Age = args2.GetInt("age") ?? 0,
+            Occupation = args2.Get("occupation") ?? "",
+            About = args2.Get("about") ?? "",
+            Presets = (args2.Get("presets") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
+            Detail = args2.Get("detail") ?? PersonalityDetails.Basic,
+            Seed = args2.GetInt("seed") is { } seed ? seed + i : null,
+        };
+        foreach (var part in (args2.Get("fix") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var (id, value) = part.Split('=') is [var name, var number] && int.TryParse(number, out var score) ? (name, score) : (part, 0);
+            request.Fixed[id] = value;
+        }
+
+        requests.Add(request);
+    }
+
+    using var services = Services();
+    var log = new List<GenerationLogEntry>();
+    var made = await services.GetRequiredService<IPersonalityService>().CreateManyAsync(requests, log);
+    if (!made.Success)
+    {
+        Console.Error.WriteLine(made.ErrorMessage);
+        return 1;
+    }
+
+    Console.WriteLine(JsonConvert.SerializeObject(made.Result, Formatting.Indented));
+    foreach (var call in log)
+    {
+        Console.Error.WriteLine(FormattableString.Invariant($"{call.Model ?? "no answer"}: {call.InputTokens} in, {call.OutputTokens} out, ${call.CostUsd:0.0000}, {call.LatencyMs} ms{(call.Error is null ? "" : ", " + call.Error)}"));
     }
 
     return 0;

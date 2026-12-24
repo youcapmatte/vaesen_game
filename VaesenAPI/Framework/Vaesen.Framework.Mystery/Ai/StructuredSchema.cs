@@ -102,7 +102,8 @@ public static class StructuredSchema
         var oneOf = context.PropertyInfo?.AttributeProvider?.GetCustomAttributes(typeof(OneOfAttribute), inherit: true).OfType<OneOfAttribute>().FirstOrDefault();
         if (oneOf is not null && node is JsonObject schema)
         {
-            schema["enum"] = new JsonArray(oneOf.Values.Select(v => (JsonNode)JsonValue.Create(v)!).ToArray());
+            // For a list, its items take the values.
+            (schema["items"] as JsonObject ?? schema)["enum"] = new JsonArray(oneOf.Values.Select(v => (JsonNode)JsonValue.Create(v)!).ToArray());
         }
 
         return node;

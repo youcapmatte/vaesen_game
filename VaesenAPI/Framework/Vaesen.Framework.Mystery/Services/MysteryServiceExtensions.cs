@@ -22,6 +22,7 @@ public static class MysteryServiceExtensions
         services.TryAddSingleton<IWorldStore, FileWorldStore>();
         services.TryAddSingleton<IWorldService, WorldService>();
         services.TryAddSingleton<IMysteryModel, AnthropicMysteryModel>();
+        services.TryAddSingleton<Personalities.IPersonalityService, Personalities.PersonalityService>();
         services.TryAddSingleton<ICoherenceValidator, CaseValidator>();
         services.TryAddSingleton<IMysteryGenerator, MysteryGenerator>();
         services.TryAddSingleton<ContentGenerator>();

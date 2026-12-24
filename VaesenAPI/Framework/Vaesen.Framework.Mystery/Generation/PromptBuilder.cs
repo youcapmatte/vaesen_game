@@ -205,6 +205,7 @@ public static class PromptBuilder
                 c.Identity.Age,
                 c.Identity.Occupation,
                 who = c.Background,
+                temperament = c.PersonalitySheet?.Temperament,
                 status = c.Status == CharacterStatuses.Alive ? null : c.Status,
                 attitudeToSociety = c.Attitude == 0 ? (int?)null : c.Attitude,
                 remembers = c.Memories.Count == 0 ? null : c.Memories.TakeLast(2).Select(m => $"{m.When}: {m.Text}"),

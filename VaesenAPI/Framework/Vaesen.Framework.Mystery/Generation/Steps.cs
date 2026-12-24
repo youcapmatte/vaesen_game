@@ -427,6 +427,7 @@ public sealed class HumansStep(IMysteryModel model, ICoherenceValidator validato
         {
             ["handLine"] = PromptBuilder.HandLineForHumans(draft.Brief),
             ["hookGiverType"] = draft.Pack.Setting.FindHookGiverType(draft.Brief.HookGiverType) is { } giver ? $"{giver.Id}: {giver.Meaning}" : draft.Brief.HookGiverType,
+            ["personalityPresets"] = Personalities.PersonalityPresets.ForPrompt(),
             ["usedNames"] = PromptBuilder.UsedNames(draft.World, draft.Level.Id),
         });
 
@@ -477,6 +478,7 @@ public sealed class HumansStep(IMysteryModel model, ICoherenceValidator validato
             Secrets = c.Secrets,
             Routine = c.Routine,
             VoiceNotes = c.VoiceNotes,
+            PersonalityPresets = c.PersonalityPresets.Count > 0 ? c.PersonalityPresets : null,
             Relationships = c.Relationships,
             Knows = minds.TryGetValue(c.CharacterId, out var mind) ? mind.Knows : [],
             Thinks = mind?.Thinks ?? [],
@@ -547,6 +549,7 @@ public sealed class ResidentsStep(IMysteryModel model, ICoherenceValidator valid
         PromptBuilder.Fill(PromptBuilder.Template("residents"), new Dictionary<string, string>
         {
             ["names"] = string.Join(", ", draft.Packet.Cast.Where(c => c.Importance == CastImportance.Significant).Select(c => c.Name)),
+            ["personalityPresets"] = Personalities.PersonalityPresets.ForPrompt(),
             ["usedNames"] = PromptBuilder.UsedNames(draft.World, draft.Level.Id),
         });
 

@@ -15,6 +15,12 @@ public sealed class CharacterDefinition : ContentRecord
     [JsonProperty("personality")]
     public PersonalityProfile Personality { get; set; } = new();
 
+    /// <summary>Facets and words, once made (<see cref="Personalities.IPersonalityService"/>); null before that.</summary>
+    // Left out of the schema a model writes characters to: the engine makes the sheet.
+    [System.Text.Json.Serialization.JsonIgnore]
+    [JsonProperty("personalitySheet", NullValueHandling = NullValueHandling.Ignore)]
+    public PersonalitySheet? PersonalitySheet { get; set; }
+
     [JsonProperty("drives")]
     public List<Drive> Drives { get; set; } = [];
 

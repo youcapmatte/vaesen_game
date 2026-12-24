@@ -179,6 +179,10 @@ public sealed class CharacterInstance
     [JsonProperty("personality")]
     public PersonalityProfile Personality { get; set; } = new();
 
+    /// <summary>Facets and words, once made (<see cref="Personalities.IPersonalityService"/>); null before that.</summary>
+    [JsonProperty("personalitySheet", NullValueHandling = NullValueHandling.Ignore)]
+    public PersonalitySheet? PersonalitySheet { get; set; }
+
     [JsonProperty("drives")]
     public List<Drive> Drives { get; set; } = [];
 

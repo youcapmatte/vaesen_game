@@ -6,6 +6,7 @@ using Vaesen.Framework.Mystery.Ai;
 using Vaesen.Framework.Mystery.Data;
 using Vaesen.Framework.Mystery.Generation;
 using Vaesen.Framework.Mystery.Models;
+using Vaesen.Framework.Mystery.Personalities;
 using Vaesen.Framework.Mystery.Validation;
 
 namespace Vaesen.Framework.Mystery.Services;
@@ -60,7 +61,8 @@ public sealed class WorldService(
     IContentStore content,
     IMysteryModel model,
     IOptions<MysteryOptions> options,
-    ILogger<WorldService> logger) : IWorldService
+    ILogger<WorldService> logger,
+    IPersonalityService? personalities = null) : IWorldService
 {
     private static readonly SemaphoreSlim SeedGate = new(1, 1);
 
@@ -92,6 +94,17 @@ public sealed class WorldService(
             if (!seeded.Success)
             {
                 return ret.Fail(seeded.ErrorMessage, seeded.ErrorCode);
+            }
+
+            if (personalities is not null)
+            {
+                // The canonical characters' words come with the content; background faces have no story to colour theirs.
+                await PeoplePersonalities.GiveAsync(personalities, history.SocietyId, seeded.Result!.Characters, c => c.Tier switch
+                {
+                    WorldTiers.Canonical => PersonalityDetails.Basic,
+                    WorldTiers.Core => PersonalityDetails.Full,
+                    _ => PersonalityDetails.Light,
+                }, cancellationToken: cancellationToken);
             }
 
             logger.LogInformation("Seeded the world of {SocietyId}: {Count} characters", history.SocietyId, seeded.Result!.Characters.Count);
@@ -273,6 +286,12 @@ public static class WorldWriteBack
             {
                 person.Tier = WorldTiers.Core;
                 changes.Add($"{person.Name} rises from the background into the core cast.");
+            }
+
+            if (person.PersonalitySheet is null && member.PersonalitySheet is { } nature)
+            {
+                person.PersonalitySheet = nature;
+                person.Personality = nature.Traits;
             }
 
             if (!person.MysteryIds.Contains(p.MysteryId))

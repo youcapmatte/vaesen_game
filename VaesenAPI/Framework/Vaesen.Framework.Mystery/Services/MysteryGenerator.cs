@@ -6,6 +6,7 @@ using Vaesen.Framework.Mystery.Content;
 using Vaesen.Framework.Mystery.Data;
 using Vaesen.Framework.Mystery.Generation;
 using Vaesen.Framework.Mystery.Models;
+using Vaesen.Framework.Mystery.Personalities;
 using Vaesen.Framework.Mystery.Validation;
 
 namespace Vaesen.Framework.Mystery.Services;
@@ -76,7 +77,8 @@ public sealed class MysteryGenerator(
     ICoherenceValidator validator,
     IWorldService worlds,
     IOptions<MysteryOptions> options,
-    ILogger<MysteryGenerator> logger) : IMysteryGenerator
+    ILogger<MysteryGenerator> logger,
+    IPersonalityService? personalities = null) : IMysteryGenerator
 {
     public const string GenerationFailed = "generation_failed";
 
@@ -166,6 +168,11 @@ public sealed class MysteryGenerator(
                         break;
                     }
 
+                    if (personalities is not null)
+                    {
+                        await PeoplePersonalities.GiveAsync(personalities, world.SocietyId, built.Result.People, _ => PersonalityDetails.Light, rosterLog, caseAttempt, cancellationToken);
+                    }
+
                     newRosters[brief.LevelId] = built.Result;
                 }
 
@@ -180,6 +187,13 @@ public sealed class MysteryGenerator(
                 $"{draft.Vaesen.Name} at {draft.Level.Name}, {new InWorldDate(brief.Year, brief.Month)}, focus {brief.Focus}{(brief.HiddenHand ? ", with a hidden hand" : "")}{(brief.ReturnVisit ? ", a return visit" : "")}."));
 
             var outcome = await RunStepsAsync(draft, caseAttempt, progress, cancellationToken);
+            if (outcome.Success && personalities is not null)
+            {
+                // Last, when the cast no longer changes. It cannot fail the case.
+                progress?.Report(new GenerationProgress(caseAttempt, PersonalityService.StepName, "Giving the people their personalities."));
+                await PeoplePersonalities.GiveAsync(personalities, draft.Packet, caseWorld, pack, draft.Log, caseAttempt, cancellationToken);
+            }
+
             log.AddRange(draft.Log);
             last = new StoredCase
             {

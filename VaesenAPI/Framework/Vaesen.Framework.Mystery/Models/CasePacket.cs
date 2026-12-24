@@ -534,6 +534,14 @@ public sealed class CastMember
     [JsonProperty("voiceNotes")]
     public string VoiceNotes { get; set; } = "";
 
+    /// <summary>The kind of person the humans step asked for (<see cref="Personalities.PersonalityPresets"/>), if any.</summary>
+    [JsonProperty("personalityPresets", NullValueHandling = NullValueHandling.Ignore)]
+    public List<string>? PersonalityPresets { get; set; }
+
+    /// <summary>Who they are by nature, given once the case has passed. Null in cases from before there were any.</summary>
+    [JsonProperty("personalitySheet", NullValueHandling = NullValueHandling.Ignore)]
+    public PersonalitySheet? PersonalitySheet { get; set; }
+
     /// <summary>Ties to other cast members ("her brother", "owes him money").</summary>
     [JsonProperty("relationships")]
     public List<CastRelationship> Relationships { get; set; } = [];

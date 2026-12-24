@@ -114,6 +114,12 @@ public static class CaseReport
         {
             var who = c.Identity is null ? "" : $"{c.Identity.Age}, {c.Identity.Occupation}. ";
             s.AppendLine(inv, $"- **{c.Name}**{(c.Handle is null ? "" : $", \"{c.Handle}\"")} (`{c.CharacterId}`, {c.InstanceRef}, {c.Importance}, {c.PlotRole}{(c.Keeps is null ? "" : $", keeps {c.Keeps}")}): {who}Wants {string.Join("; ", c.Wants.Drives)}.{(c.Wants.Guilt is null ? "" : $" Guilt: {c.Wants.Guilt}")}");
+            if (c.PersonalitySheet is { } nature)
+            {
+                var kind = nature.Presets.Count == 0 ? "" : $" ({string.Join(", ", nature.Presets)})";
+                s.AppendLine(inv, $"  - by nature{kind}: {nature.Temperament}{(nature.Exception is null ? "" : " " + nature.Exception.Text)}");
+            }
+
             if (c.Knows.Count > 0)
             {
                 s.AppendLine(inv, $"  - knows {string.Join(", ", c.Knows.Select(k => $"{k.FactId} ({k.Source})"))}");
