@@ -87,6 +87,8 @@ VaesenGame/Data/Uppsala/build/
 # (Scripts/Uppsala/MakeGroundSurfaces.ps1)
 VaesenGame/Data/Uppsala/surfaces/
 VaesenGame/Content/Vaesen/Maps/Uppsala/Surfaces/
+# and its trees (Scripts/Uppsala/CopyTrees.ps1)
+VaesenGame/Content/EuropeanAlleys/
 /build-editor.log
 
 # Python caches

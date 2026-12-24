@@ -407,6 +407,45 @@ def ground_material(town):
     return made
 
 
+def tree_mesh(path):
+    """
+    A tree out of a pack, made to be seen from afar. Leaves are cut out of a picture by its alpha, and in the picture's small
+    copies, for the distance, the alpha is averaged away until the tree is hardly there: here it is made to cover as much in
+    them all. (Nanite was tried instead: dearer, and thinner still.)
+    """
+    mesh = unreal.load_asset(path)
+    if mesh is None:
+        raise RuntimeError(f"{path} is missing: run Scripts/Uppsala/CopyTrees.ps1, then build again")
+    registry, leaves = unreal.AssetRegistryHelpers.get_asset_registry(), 0
+    registry.search_all_assets(True)
+    for slot in mesh.get_editor_property("static_materials"):
+        material = slot.material_interface.get_base_material()
+        cut = material.get_editor_property("opacity_mask_clip_value")
+        for name in registry.get_dependencies(material.get_package().get_name(), unreal.AssetRegistryDependencyOptions()) or []:
+            if not str(name).endswith("Atlas_BC"):
+                continue
+            leaves += 1
+            texture = unreal.load_asset(str(name))
+            if texture.get_editor_property("do_scale_mips_for_alpha_coverage"):
+                continue
+            texture.set_editor_property("lod_bias", 0)          # the pack shows a quarter of the picture's size
+            texture.set_editor_property("do_scale_mips_for_alpha_coverage", True)
+            texture.set_editor_property("alpha_coverage_thresholds", unreal.Vector4(0.0, 0.0, 0.0, cut))
+            if not unreal.EditorAssetLibrary.save_loaded_asset(texture):
+                raise RuntimeError(f"Could not save {name}")
+            unreal.log(f"GREYBOX the leaves of {texture.get_name()} keep their cover from afar (cut at {cut:.2f})")
+        # The far version, a picture on a few upright planes, also trims itself where a plane is seen from the side.
+        if material.get_name().endswith("Billboard") and cut > 0.3:
+            material.set_editor_property("opacity_mask_clip_value", 0.2)
+            material.set_editor_property("dither_opacity_mask", False)      # at so low a cut its grain would show round the tree
+            editing.recompile_material(material)
+            if not unreal.EditorAssetLibrary.save_loaded_asset(material):
+                raise RuntimeError(f"Could not save {material.get_path_name()}")
+    if leaves == 0:
+        raise RuntimeError(f"Found no picture of leaves (..Atlas_BC) for {path}")
+    return mesh
+
+
 def spawn(kind, location, yaw=0.0, pitch=0.0, folder="", label=""):
     actor = actors.spawn_actor_from_class(kind, unreal.Vector(location[0], location[1], location[2]), unreal.Rotator(roll=0.0, pitch=pitch, yaw=yaw))
     if actor is None:
@@ -514,6 +553,19 @@ def build():
             actor.set_folder_path("Uppsala/Life")
             if not entry["name"].startswith("crowns_"):
                 component.set_cast_shadow(False)
+
+    # ------------------------------------------------------------------ Trees that have a model
+    for path, places in town["trees"].items():
+        mesh = tree_mesh(path)
+        # They sink a little, so that no root ends in the air on a slope.
+        trees = library.place_many(unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world(), mesh, [
+            unreal.Transform(unreal.Vector(x, y, z - 8.0), unreal.Rotator(roll=0.0, pitch=0.0, yaw=yaw), unreal.Vector(size, size, size)) for x, y, z, yaw, size in places], 6000)
+        if trees is None:
+            raise RuntimeError(f"Could not place {path} (see the log)")
+        trees.tags = [TAG]
+        trees.set_folder_path("Uppsala/Trees")
+        trees.set_actor_label(f"Trees {mesh.get_name()}")
+        trees.set_editor_property("is_spatially_loaded", False)
 
     # ------------------------------------------------------------------ Doors
     door_class = unreal.load_class(None, "/Script/VaesenGame.VaesenDoor")

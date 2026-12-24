@@ -9,6 +9,7 @@ Until 17 December 2026 the castle and the town were two maps on two servers, the
 ```
 python -I Scripts\Uppsala\FetchUppsalaData.py     once: fetches the map data (about 18 MB, not kept in git)
 Scripts\Uppsala\MakeGroundSurfaces.ps1             once: the ground's surfaces, from two Fab packs (not kept in git)
+Scripts\Uppsala\CopyTrees.ps1                      once: the trees, from one of the same packs (not kept in git either)
 Scripts\BuildEditor.bat
 Scripts\CreateGyllencreutzGreybox.bat             with the editor closed: the castle's level
 Scripts\CreateUppsalaGreybox.bat                  after it, also with the editor closed: the town, with the castle put into it
@@ -79,6 +80,19 @@ Cost, measured on 24 December 2026 by drawing one view at 1920 x 1080 with the o
 
 Still missing: kerbs, gutters and wheel tracks; ground that is wet from rain or white from snow; grass that stands up. The path from the castle's gate is still a plain grey-box slab, as it belongs to the castle's level.
 
+## The trees
+
+4,171 trees stand where `build_trees` in `town_life.py` puts them: in woods, parks, graveyards and yards. Each is a conifer or a broadleaf tree, and `trees` in `uppsala_1880.json` says which models a kind may have and how high they are; a tree gets the one nearest its own height. Now there are two, both from European Alleys: a pine and a broadleaf tree. To add one, put its mesh there, let `CopyTrees.ps1` fetch it, and build the map again. A kind with no model on the computer that builds stays a grey-box shape.
+
+- All trees of a model are one actor (`PlaceMany`) and stop nobody. What players walk into is a thin post inside the trunk, in the houses' meshes.
+- `tree_mesh` in `CreateUppsalaGreybox.py` mends the pack's models for seeing them from afar: from about 60 m a tree is a flat picture, which as sold thins out until the tree is hardly there.
+- They cost 4.8 ms a frame in the densest park, measured by hiding and showing them in the editor (24 December 2026; RTX 2080, 1920 x 1080). Before the mending, and with the broadleaf trees only, it was 3.3 ms.
+- Nanite was tried on those same broadleaf trees as sold: 5.2 ms against 3.3 ms, and thinner from afar.
+- The mended far trees are fuller than the near ones, dark, and show a lit strip where their two planes cross. A pack with better far versions would cure it.
+- **They are not in git**, for the same reason as the ground's surfaces, but the map asks for them: before packaging from another checkout run `CopyTrees.ps1` and build the map, or copy `Content/EuropeanAlleys` from one that has them.
+
+Still missing: birch, spruce, lime and elm; autumn colours, which the grey-box trees had; bare trees for winter; avenues.
+
 ## In the game
 
 | | |
@@ -122,7 +136,7 @@ All of it is the same for every player, and none of it costs the server anything
 
 - **The hour.** Bells strike it (the cathedral, the parish churches); the Gunilla bell is rung at 6 and 21. 410 gas lamps light at dusk, with moths round them. 53,505 windows light of an evening and go dark one by one through the night. Chimneys smoke most at breakfast and at supper. Mist lies on the river at dawn. The jackdaws draw in to their towers at dusk, and bats come out.
 - **Trades.** Smithies ring with hammering by day and glow with the forge; inns have a lantern over the door, voices inside of an evening and horses tied up outside; the cathedral's organ is heard at service hours.
-- **Things that move.** A train comes through the station every 11 minutes and stops a minute; a steamboat comes up to the harbour and goes back; the mill's wheel turns; boats rock at their moorings; flags, washing, shop signs and 3,085 trees move with the wind.
+- **Things that move.** A train comes through the station every 11 minutes and stops a minute; a steamboat comes up to the harbour and goes back; the mill's wheel turns; boats rock at their moorings; flags, washing, shop signs and 4,171 trees move with the wind.
 - **Animals.** Cats, dogs and hens in the yards, pigeons on the squares, rats on the quays, ducks and swans on the river, horses, cattle and sheep at pasture (`AVaesenAnimal`).
 - **Weather.** Rain (snow with `bWinter`), fog and wind come and go, the same for everyone. The server sends one number for it (`AVaesenGameState::GetWeatherTime`). The guild's world goes by real time (UTC), so every guild has the same weather, also after a restart. A map a mystery is played in (one with a line in `Cases`, `DefaultGame.ini`) has its own, from the name of its game session. `Vaesen.Weather.Falling 1` in the console makes it rain on your own machine, `-1` gives the weather back.
 - **Roofs.** Rain and snow are sheets round the camera, so they know nothing of houses. While either falls the ambience traces down on to every 25 cm square within 16 m of the camera and keeps the heights in a small texture; their materials leave out what is below. It works for anything that does not move and blocks Visibility. `Scripts/RemakeWeather.bat` makes just those two materials again.

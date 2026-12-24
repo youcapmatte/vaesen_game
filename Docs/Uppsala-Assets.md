@@ -130,7 +130,7 @@ The houses are extruded blocks on the real street plan. Replacing them is the la
 | Landmarks | Blocks | The cathedral (as it was before the 1885 to 1893 restoration, or after: your choice), Uppsala Castle, the Gunilla bell tower, Gustavianum, Carolina Rediviva, Trinity church, the university's new main building (under construction in the 1880s), the central station, the mills by the river, the bridges |
 | Castle Gyllencreutz | Blocks | Its own model or kit, inside and out, when the grey box is approved |
 | Street lamps | 410 | A cast-iron gas street lamp, about 3.5 m |
-| Trees | 3,085 | Birch, lime, elm, oak, spruce and pine, with wind, and a winter state if snow is to be used. A few sizes of each |
+| Trees | 4,171, now a pine and a broadleaf tree from European Alleys | Birch, lime, elm, oak, spruce and pine, with wind, and a winter state if snow is to be used. A few sizes of each |
 | Ground | One painted picture | Tiling materials: cobbles, setts, gravel, packed dirt road, grass, meadow, ploughed field, mud, river bank |
 | Water | A flat coloured surface | A river water material with flow, and foam at the weirs |
 | Street furniture | None | Water pumps, horse troughs, hitching posts, barrels, crates, handcarts, market stalls, benches, quay bollards, gravestones and crosses for the churchyards, milestones, railway signals and track |

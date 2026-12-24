@@ -14,6 +14,7 @@ A corner of these meshes carries numbers in its colour, as the look it is shown 
     flock     see Town.flock in BuildUppsalaData.py
 """
 import math
+import os
 import random
 import struct
 
@@ -118,8 +119,17 @@ class Life:
             tall, wide, bole = dice.uniform(7.0, 12.0), dice.uniform(2.6, 4.4), dice.uniform(2.2, 3.4)
             # October: most leaves still green, many turned.
             colour = dice.choice(((74, 106, 52), (92, 118, 54), (150, 138, 52), (168, 120, 44), (120, 128, 56), (84, 100, 48)))
-        self.post(pt, z, bole + 1.0, 0.16 if spruce else 0.22, (74, 58, 44))
         turn = dice.uniform(0.0, math.pi)
+        T.count("trees")
+        models = self.models["conifer" if spruce else "broadleaf"]
+        if models:
+            # The model whose own height is nearest. The post stays inside its trunk: it is what players walk into.
+            tall *= 1.35
+            path, height = min(models, key=lambda model: abs(model[1] - tall))
+            self.post(pt, z, 2.5, 0.1, (74, 58, 44))
+            T.trees.setdefault(path, []).append(T.ue(pt[0], pt[1], z) + [round(math.degrees(turn) * 2.0, 1), round(tall / height, 3)])
+            return
+        self.post(pt, z, bole + 1.0, 0.16 if spruce else 0.22, (74, 58, 44))
         ring = [(pt[0] + math.cos(turn + i * math.pi / 3) * wide, pt[1] + math.sin(turn + i * math.pi / 3) * wide) for i in range(6)]
         low = z + bole
         waist = low + (0.0 if spruce else (tall - bole) * 0.4)
@@ -131,10 +141,14 @@ class Life:
             self.tri(crowns, (((a[0], a[1], waist), colour + (90,)), ((b[0], b[1], waist), colour + (90,)), (top, colour + (255,))), out)
             under = (pt[0], pt[1], low - (0.0 if spruce else 0.3))
             self.tri(crowns, (((a[0], a[1], waist), dark + (90,)), ((b[0], b[1], waist), dark + (90,)), (under, dark + (0,))), (out[0], out[1], -0.8))
-        T.count("trees")
 
     def build_trees(self):
         T, B, dice = self.T, self.B, self.dice
+        # Models that are on this computer; a kind without any stays a grey-box shape.
+        content = os.path.join(B.ROOT, "VaesenGame", "Content")
+        self.models = {kind: [(model["mesh"], model["meters"]) for model in B.ERA["trees"][kind] if os.path.exists(os.path.join(content, model["mesh"].replace("/Game/", "", 1) + ".uasset"))]
+                       for kind in ("broadleaf", "conifer")}
+        T.trees = {}
         woods = []
         for el in T.osm.elements:
             tags = el.get("tags", {})

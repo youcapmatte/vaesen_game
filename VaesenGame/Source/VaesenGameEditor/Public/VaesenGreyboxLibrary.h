@@ -67,4 +67,11 @@ public:
 	/** Puts a level into the open World Partition map, its actors streamed and cooked as that map's own. Null if it can't be. */
 	UFUNCTION(BlueprintCallable, Category = "Vaesen|Greybox")
 	static AActor* PlaceLevel(UWorld* World, const FString& LevelPath, const FVector& Location);
+
+	/**
+	 * Puts one mesh in many places as a single actor that draws them together: a town's trees. They stop nobody. Beyond
+	 * StillFrom centimetres their materials no longer move them, as nobody would see it. Null if there is nothing to place.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Vaesen|Greybox")
+	static AActor* PlaceMany(UWorld* World, UStaticMesh* Mesh, const TArray<FTransform>& Places, int32 StillFrom);
 };

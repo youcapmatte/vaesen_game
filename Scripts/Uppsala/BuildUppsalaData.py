@@ -2001,7 +2001,7 @@ class Town:
             "noise": {"file": "smoke_noise.bgra", "size": NOISE}, "looks": self.looks,
             "lamps": self.lamps, "sounds": self.sounds, "movers": self.movers, "spinners": self.spinners, "flames": self.flames,
             "meshes": meshes, "doorMesh": "door", "doors": self.doors, "labels": self.labels, "lights": self.lights,
-            "carriageStands": self.stands, "animals": self.animals,
+            "trees": self.trees, "carriageStands": self.stands, "animals": self.animals,
         }
         with open(os.path.join(OUT, "town.json"), "w", encoding="utf-8") as f:
             json.dump(town, f, ensure_ascii=False, separators=(",", ":"))

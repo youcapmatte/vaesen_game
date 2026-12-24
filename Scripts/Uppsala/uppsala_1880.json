@@ -5,6 +5,15 @@
     17.64
   ],
   "sizeMeters": 5040,
+  "trees": {
+    "note": "The models each kind of tree may have, and how high they are. They come from Fab packs and are not in git (CopyTrees.ps1); a kind with none of its models on this computer stays a grey-box shape.",
+    "broadleaf": [
+      { "mesh": "/Game/EuropeanAlleys/Meshes/SM_TreeB", "meters": 10.7 }
+    ],
+    "conifer": [
+      { "mesh": "/Game/EuropeanAlleys/Meshes/SM_TreeA", "meters": 16.2 }
+    ]
+  },
   "townBoundary": {
     "note": "The built-up town around 1880, drawn by hand from what is known of it: Fjardingen west of the river, the grid east of it out to the railway and Vaksala torg, Svartbacken in the north, the harbour and the hospital in the south. Buildings of today inside it stand in for the houses of then; everything outside it is countryside.",
     "polygon": [

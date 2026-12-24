@@ -26,6 +26,10 @@ VIEWS = {
         ("town_from_north_east", (190000, 110000, 35000), 222.0, -22.0),
         ("river_and_bridges", (69673, -827, 6500), 335.0, -18.0),
         ("castle_hill", (64673, 7173, 5000), 215.0, -5.0),
+        # The trees, from the height of the eyes, and the whole town with them.
+        ("trees_wood", (52194, -63580, 3121), 43.0, 4.0),
+        ("trees_by_the_castle", (50700, 40000, 1130), 180.0, 6.0),
+        ("trees_from_the_air", (20000, -70000, 12000), 60.0, -18.0),
         # The ground, from the height of the eyes.
         ("ground_square", (98135, -4608, 1498), 305.0, -14.0),
         ("ground_street", (173707, -31645, 880), 274.0, -14.0),

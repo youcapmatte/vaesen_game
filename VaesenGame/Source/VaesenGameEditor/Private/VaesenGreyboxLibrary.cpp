@@ -1,6 +1,7 @@
 #include "VaesenGreyboxLibrary.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Engine/Level.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
@@ -283,5 +284,26 @@ AActor* UVaesenGreyboxLibrary::PlaceLevel(UWorld* World, const FString& LevelPat
 	// Each actor in it says for itself whether it streams; that only holds if this one may.
 	Placed->SetIsSpatiallyLoaded(true);
 	Placed->FinishSpawning(Place);
+	return Placed;
+}
+
+AActor* UVaesenGreyboxLibrary::PlaceMany(UWorld* World, UStaticMesh* Mesh, const TArray<FTransform>& Places, int32 StillFrom)
+{
+	AActor* const Placed = World && Mesh && Places.Num() > 0 ? World->SpawnActor<AActor>() : nullptr;
+	if (!Placed)
+	{
+		UE_LOG(LogVaesenGreybox, Error, TEXT("Nothing to place, or nowhere to place it."));
+		return nullptr;
+	}
+	UHierarchicalInstancedStaticMeshComponent* const Many = NewObject<UHierarchicalInstancedStaticMeshComponent>(Placed, TEXT("Many"), RF_Transactional);
+	Many->SetMobility(EComponentMobility::Static);
+	Many->SetStaticMesh(Mesh);
+	Many->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Many->WorldPositionOffsetDisableDistance = StillFrom;
+	Placed->SetRootComponent(Many);
+	Placed->AddInstanceComponent(Many);
+	Many->RegisterComponent();
+	Many->AddInstances(Places, /*bShouldReturnIndices*/ false, /*bWorldSpace*/ true);
+	Many->BuildTreeIfOutdated(/*Async*/ false, /*ForceUpdate*/ true);
 	return Placed;
 }
