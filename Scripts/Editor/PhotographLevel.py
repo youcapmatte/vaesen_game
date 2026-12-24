@@ -23,6 +23,8 @@ VIEWS = {
         ("centre_street", (87700, -18900, 1570), 45.0, 0.0),
         ("outer_town_west", (60000, -150000, 9000), 35.0, -14.0),
         ("town_from_north_east", (190000, 110000, 35000), 222.0, -22.0),
+        ("river_and_bridges", (69673, -827, 6500), 335.0, -18.0),
+        ("castle_hill", (64673, 7173, 5000), 215.0, -5.0),
     ],
     "L_Gyllencreutz": [
         ("castle_from_outside_gate", (-7000, 0, 600), 0.0, 4.0),
@@ -89,6 +91,8 @@ def tick(_):
             file.write(f"{len(views)} pictures")
         unreal.log_warning(f"PHOTO done: {len(views)} pictures of {name}")
         unreal.unregister_slate_post_tick_callback(state["handle"])
+        if os.environ.get("PHOTO_QUIT"):        # nobody is sitting at it
+            unreal.SystemLibrary.quit_editor()
         return
     label, place, yaw, pitch = views[state["next"]]
     if not state["shot"]:

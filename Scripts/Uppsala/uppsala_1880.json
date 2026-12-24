@@ -66,7 +66,14 @@
       ]
     ]
   },
-  "outerTown": {"note": "Not as it was: the town of the 1880s ended at townBoundary. So that there is more town to be in, the houses and streets of today stand in for an outer town beyond it: every house (of a house's size) out to fullMeters from townCentre, thinning to none at endMeters, and none within edgeMeters of the map's edge. Its streets are dirt roads.", "fullMeters": 1250, "endMeters": 2050, "edgeMeters": 280, "largestHouse": 1200},
+  "outerTown": {"note": "Not as it was: the town of the 1880s ended at townBoundary. So that there is more town to be in, the houses and streets of today stand in for an outer town beyond it: every house (of a house's size) out to fullMeters from townCentre, thinning to none at endMeters, and none within edgeMeters of the map's edge. Its streets are dirt roads.", "fullMeters": 1250, "endMeters": 2050, "edgeMeters": 280, "bend": {
+      "note": "How the outer town's roads and houses are bent: a wide sweep and a smaller one, each as metres to a side and metres from bend to bend.",
+      "wideMeters": 16.0,
+      "wideLength": 300.0,
+      "smallMeters": 4.0,
+      "smallLength": 120.0
+    },
+    "largestHouse": 1200},
   "townCentre": [
     59.8587,
     17.6388
@@ -1361,8 +1368,15 @@
       17.64169
     ]
   ],
+  "sourceError": {
+    "note": "Metres the terrain model reads too high. Open: Arna airfield (2.8) and Lake Malaren (3.1). Town: the central station, 7 m above the sea, where the model has 14.3; reached where townFrom of the ground within some 150 m is built on. Woods: what woods add on top, fitted over the whole map. The town rests on that one place.",
+    "open": 3.0,
+    "town": 7.0,
+    "townFrom": 0.15,
+    "woods": 6.0
+  },
   "riverLevels": {
-    "note": "Metres above the sea of the river's three reaches, north to south: above Kvarnfallet, between the weirs, and below Islandsfallet (the level of Lake Malaren). Approximate. The terrain is set so that the lowest reach lies at its level.",
+    "note": "Metres above the sea of the river's three reaches, north to south: above Kvarnfallet, between the weirs, and below Islandsfallet (the level of Lake Malaren). Approximate.",
     "levels": [
       4.6,
       2.6,

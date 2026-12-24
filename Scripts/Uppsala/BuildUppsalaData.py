@@ -357,6 +357,35 @@ def thick_line(points, width):
     return polys
 
 
+def worn_line(points, width, wear):
+    """A road's outline as polygons, like thick_line, but trodden and driven by carts: its edges wander by up to `wear`
+    metres, and so does its width. The same place always gets the same edge, so roads that meet fit together."""
+    def edge(p, phase):
+        return wear * (0.6 * math.sin(p[0] / 7.3 + 1.7 * math.sin(p[1] / 11.0) + phase) + 0.4 * math.sin(p[1] / 5.1 + p[0] / 9.7 + 2.0 * phase))
+    line = every(points, 6.0)
+    left, right = [], []
+    for i, p in enumerate(line):
+        a, b = line[max(0, i - 1)], line[min(len(line) - 1, i + 1)]
+        d = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
+        n = (-(b[1] - a[1]) / d, (b[0] - a[0]) / d)
+        r, q = width / 2.0 + edge(p, 0.0), width / 2.0 + edge(p, 2.4)
+        left.append((p[0] + n[0] * r, p[1] + n[1] * r))
+        right.append((p[0] - n[0] * q, p[1] - n[1] * q))
+    polys = [[left[i], left[i + 1], right[i + 1], right[i]] for i in range(len(line) - 1)]
+    r = width / 2.0 - wear * 0.5
+    polys += [[(p[0] + r * math.cos(t * math.pi / 4), p[1] + r * math.sin(t * math.pi / 4)) for t in range(8)] for p in line]
+    return polys
+
+
+def every(points, step):
+    """The same line with a point at least every `step` metres."""
+    out = [points[0]]
+    for a, b in zip(points, points[1:]):
+        parts = max(1, int(math.ceil(math.hypot(b[0] - a[0], b[1] - a[1]) / step)))
+        out += [(a[0] + (b[0] - a[0]) * i / parts, a[1] + (b[1] - a[1]) * i / parts) for i in range(1, parts + 1)]
+    return out
+
+
 # ---------------------------------------------------------------- OpenStreetMap
 
 class Osm:
@@ -403,6 +432,15 @@ class Osm:
 
 # ---------------------------------------------------------------- terrain
 
+ROOF_REACH = 4        # points of the terrain model (9.6 m apart): takes off what is narrower than some 80 m
+BANK_M = 150.0        # how far from the river its banks reach
+BANK_SLOPE = 0.06     # how steep they are at most
+BANK_RISE = 2.0       # and how high above the water they may begin: the bridges must clear it
+
+def smooth(t):
+    t = min(max(t, 0.0), 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
 class Terrain:
     """Heights in metres above the sea at the landscape's vertices; rows go north, columns east."""
 
@@ -423,28 +461,17 @@ class Terrain:
                 line, target, off = rows[r], mosaic[(y - ys[0]) * 256 + r], (x - xs[0]) * 256
                 for c in range(256):
                     target[off + c] = line[c * ch] * 256.0 + line[c * ch + 1] + line[c * ch + 2] / 256.0 - 32768.0
-        # The source is a surface model about 30 m coarse, with houses and trees in it. Take the lowest ground
-        # within some 70 m of every point (that loses the roofs), then smooth what is left.
-        reach = 7
-        for row in mosaic:
-            src = row[:]
-            for c in range(width):
-                row[c] = min(src[max(0, c - reach):c + reach + 1])
-        columns = [array.array("f", (mosaic[r][c] for r in range(height))) for c in range(width)]
-        for c in range(width):
-            src = columns[c]
-            for r in range(height):
-                mosaic[r][c] = min(src[max(0, r - reach):r + reach + 1])
-        for _ in range(4):
-            for row in mosaic:
-                src = row[:]
-                for c in range(2, width - 2):
-                    row[c] = (src[c - 2] + src[c - 1] + src[c] + src[c + 1] + src[c + 2]) / 5.0
-            columns = [array.array("f", (mosaic[r][c] for r in range(height))) for c in range(width)]
-            for c in range(width):
-                src = columns[c]
-                for r in range(2, height - 2):
-                    mosaic[r][c] = (src[r - 2] + src[r - 1] + src[r] + src[r + 1] + src[r + 2]) / 5.0
+        # The source is a surface model about 30 m coarse, with houses and trees in it. Take the lowest ground within
+        # ROOF_REACH points, then the highest of that: what is narrower than that goes (roofs), and hills get their tops
+        # and their width back. Then smooth away the steps this leaves.
+        def turned(grid):
+            return [array.array("f", column) for column in zip(*grid)]
+        def along(grid, pick, reach):
+            return [array.array("f", (pick(row[max(0, c - reach):c + reach + 1]) for c in range(len(row)))) for row in grid]
+        def mean(values):
+            return sum(values) / len(values)
+        for pick, reach in ((min, ROOF_REACH), (max, ROOF_REACH), (mean, 1), (mean, 1), (mean, 1)):
+            mosaic = turned(along(turned(along(mosaic, pick, reach)), pick, reach))
 
         scale = (2 ** zoom) * 256.0
         col_i, col_f = [], []
@@ -513,6 +540,14 @@ class Canvas:
 
     def line(self, points, width, colour):
         for poly in thick_line(points, width):
+            self.fill(poly, colour)
+
+    def road(self, points, width, colour):
+        """A rail is a line; streets and roads have worn edges, dirt roads the most."""
+        if colour == C_RAIL:
+            self.line(points, width, colour)
+            return
+        for poly in worn_line(points, width, 1.3 if colour == C_ROAD else 0.6):
             self.fill(poly, colour)
 
     def write_engine(self, path):
@@ -866,6 +901,46 @@ class Town:
 
     # ---- terrain and water
 
+    def lower_to_ground(self):
+        """Takes off what the terrain model reads too high (sourceError in uppsala_1880.json): most in built-up parts, least
+        on open land, and more under trees."""
+        error, step = ERA["sourceError"], 4         # worked out for every 4 x 4 vertices
+        size = (GRID - 1) // step
+        def cover(test):
+            fine = [bytearray(GRID) for _ in range(GRID)]
+            for el in self.osm.elements:
+                if test(el.get("tags", {})):
+                    for ring in Osm.rings(el):
+                        def emit(y, a, b):
+                            if b > a:
+                                fine[y][a:b] = b"\1" * (b - a)
+                        self.terrain.cells(ring, emit)
+            return [[sum(sum(fine[y * step + i][x * step:x * step + step]) for i in range(step)) / (step * step) for x in range(size)] for y in range(size)]
+        def spread(grid, metres):
+            reach = max(1, int(round(metres / (step * GRID_M))))
+            for _ in range(4):          # twice along each way
+                out = []
+                for row in grid:
+                    total = [0.0]
+                    for v in row:
+                        total.append(total[-1] + v)
+                    out.append([(total[min(size, x + reach + 1)] - total[max(0, x - reach)]) / (min(size, x + reach + 1) - max(0, x - reach)) for x in range(size)])
+                grid = [list(column) for column in zip(*out)]
+            return grid
+        built = spread(cover(lambda tags: "building" in tags), 150.0)
+        woods = spread(cover(lambda tags: tags.get("landuse") == "forest" or tags.get("natural") == "wood"), 20.0)
+        off = [[error["open"] + (error["town"] - error["open"]) * smooth(b / error["townFrom"]) + error["woods"] * w
+                for b, w in zip(*pair)] for pair in zip(built, woods)]
+        for y, row in enumerate(self.terrain.rows):
+            fy = min(max((y + 0.5) / step - 0.5, 0.0), size - 1.001)
+            y0 = int(fy)
+            fy -= y0
+            line = [a + (b - a) * fy for a, b in zip(off[y0], off[y0 + 1])]
+            for x in range(GRID):
+                fx = min(max((x + 0.5) / step - 0.5, 0.0), size - 1.001)
+                x0 = int(fx)
+                row[x] -= line[x0] + (line[x0 + 1] - line[x0]) * (fx - x0)
+
     def build_terrain(self):
         self.terrain.load(os.path.join(RAW, "terrain"))
         lows = [min(r) for r in self.terrain.rows]
@@ -902,32 +977,25 @@ class Town:
                         self.water.append((poly, True))
                         self.count("river drawn from its line, stretches")
 
-        # The river falls at two weirs. Each reach lies at the level the terrain model has for it.
+        # The river falls at two weirs. Its levels are given (riverLevels): the terrain model is too coarse to see it.
         weirs = sorted((project(*w)[0] for w in ERA["weirs"]), reverse=True)
-        samples = [[] for _ in range(len(weirs) + 1)]
         rows = self.terrain.rows
         def reach(n):
             for i, w in enumerate(weirs):
                 if n > w:
                     return i
             return len(weirs)
-        for poly, is_river in self.water:
-            if not is_river:
-                continue
-            def emit(y, a, b):
-                samples[reach(-HALF + y * GRID_M)].extend(rows[y][a:b:3])
-            self.terrain.cells(poly, emit)
         levels = ERA["riverLevels"]["levels"]
-        lowest = sorted(samples[-1])
-        offset = lowest[len(lowest) // 2] - levels[-1]
+        self.lower_to_ground()
         dry = levels[-1] + 0.9          # no ground lies lower than the banks of the lowest reach
         for row in rows:
             for x in range(GRID):
-                row[x] = max(dry, row[x] - offset)
-        print(f"terrain lowered by {offset:.1f} m to put the river's lowest reach at {levels[-1]} m")
+                if row[x] < dry:
+                    row[x] = dry
         self.reach, self.levels = reach, levels
 
         mask = bytearray(GRID * GRID)
+        river = bytearray(GRID * GRID)
         for poly, is_river in self.water:
             if is_river:
                 def emit(y, a, b):
@@ -936,6 +1004,7 @@ class Town:
                     for x in range(a, b):
                         row[x] = bed
                         mask[y * GRID + x] = 1
+                        river[y * GRID + x] = 1
             else:
                 level = self.terrain.over(poly)[0]
                 def emit(y, a, b, level=level):
@@ -944,6 +1013,24 @@ class Town:
                         row[x] = level - 1.0
                         mask[y * GRID + x] = 1
             self.terrain.cells(poly, emit)
+        # Banks: the terrain model does not know the river, so its ground stands too high beside it. Ease it down to the
+        # water: no more than BANK_SLOPE up from the water's edge, fading out BANK_M away.
+        far = bytearray(mask)           # steps from the river, 1 in it
+        ring = [k for k in range(GRID * GRID) if mask[k] and river[k]]
+        for step in range(1, int(BANK_M / GRID_M) + 1):
+            wider = []
+            for k in ring:
+                y, x = divmod(k, GRID)
+                for ny, nx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+                    if 0 <= ny < GRID and 0 <= nx < GRID and not far[ny * GRID + nx]:
+                        far[ny * GRID + nx] = 1
+                        wider.append(ny * GRID + nx)
+                        top = levels[reach(-HALF + ny * GRID_M)] + BANK_RISE + BANK_SLOPE * step * GRID_M
+                        # Fades out over the last half, so that it leaves no edge.
+                        t = max(0.0, 2.0 * step * GRID_M / BANK_M - 1.0)
+                        if rows[ny][nx] > top:
+                            rows[ny][nx] = top + (rows[ny][nx] - top) * t * t * (3.0 - 2.0 * t)
+            ring = wider
         # Quays: the ground beside the water stands clear of it.
         for y in range(3, GRID - 3):
             base = y * GRID
@@ -1001,6 +1088,151 @@ class Town:
                     if d <= reach and (best is None or d < best[0]):
                         best = (d, q)
         return best
+
+    def undo_motor_traffic(self):
+        """Roundabouts become plain meetings of roads, and roads with a carriageway each way become one."""
+        def geo(pt):
+            return {"lat": LAT0 + pt[0] / M_LAT, "lon": LON0 + pt[1] / M_LON}
+        def key(pt):
+            return round(pt[0] * 10), round(pt[1] * 10)
+        ways = [el for el in self.osm.elements if el["type"] == "way" and el.get("tags", {}).get("highway") and len(el.get("geometry", [])) > 1
+                and not el["tags"].get("tunnel")]
+        moved, gone = {}, set()             # points that go elsewhere; ways that go
+        rounds = [el for el in ways if el["tags"].get("junction") in ("roundabout", "circular")]
+        groups = []                         # a roundabout is often drawn in several pieces
+        for el in rounds:
+            pts = Osm.line(el)
+            near = [g for g in groups if any(math.hypot(p[0] - q[0], p[1] - q[1]) < 1.0 for p in pts for q in g)]
+            groups = [g for g in groups if g not in near] + [sum(near, []) + pts]
+            gone.add(el["id"])
+        for group in groups:
+            middle = ((min(p[0] for p in group) + max(p[0] for p in group)) / 2, (min(p[1] for p in group) + max(p[1] for p in group)) / 2)
+            for p in group:
+                moved[key(p)] = middle
+        self.count("roundabouts undone", len(groups))
+
+        def nearest(pt, line):
+            best = None
+            for a, b in zip(line, line[1:]):
+                dn, de = b[0] - a[0], b[1] - a[1]
+                long2 = dn * dn + de * de
+                t = 0.0 if long2 == 0 else min(1.0, max(0.0, ((pt[0] - a[0]) * dn + (pt[1] - a[1]) * de) / long2))
+                q = (a[0] + dn * t, a[1] + de * t)
+                d = math.hypot(pt[0] - q[0], pt[1] - q[1])
+                if best is None or d < best[0]:
+                    best = (d, q)
+            return best
+        kept = {}                           # the name of a road -> its carriageways that stay
+        for el in sorted(ways, key=lambda w: -len(w["geometry"])):
+            tags = el["tags"]
+            if el["id"] in gone or tags.get("oneway") != "yes" or tags.get("bridge") or not tags.get("name"):
+                continue
+            pts = Osm.line(el)
+            twins = kept.setdefault(tags["name"], [])
+            found = [min((nearest(p, line) for line in twins), key=lambda f: f[0]) for p in every(pts, 10.0)] if twins else []
+            if found and max(f[0] for f in found) < 22.0 and min(f[0] for f in found[len(found) // 3:len(found) * 2 // 3 + 1]) > 2.0:
+                gone.add(el["id"])
+                for p in pts:
+                    moved.setdefault(key(p), min((nearest(p, line) for line in twins), key=lambda f: f[0])[1])
+                self.count("second carriageways undone")
+            else:
+                twins.append(pts)
+        for el in ways:
+            if el["id"] in gone:
+                del el["tags"]["highway"]
+                continue
+            pts = Osm.line(el)
+            if any(key(p) in moved for p in pts):
+                el["geometry"] = [geo(moved.get(key(p), p)) for p in pts]
+
+    def bend_outer_town(self):
+        """The outer town is today's suburbs, laid out with a ruler; around 1880 there were only tracks there. So the
+        whole of it, roads and the houses along them, is bent together by one soft field of shifts (outerTown.bend in
+        uppsala_1880.json): what met still meets, and a house still faces its road. The field is nothing in the town of
+        1880, whose straight streets are those of 1643, nor near the river, the railway, the farms and the castles."""
+        step, size = 20.0, int(SIZE / 20.0) + 1
+        far = [[1e9] * size for _ in range(size)]
+        def cell(v):
+            return min(max(int(round((v + HALF) / step)), 0), size - 1)
+        def hold(pt, reach):
+            for n in range(cell(pt[0] - reach), cell(pt[0] + reach) + 1):
+                for e in range(cell(pt[1] - reach), cell(pt[1] + reach) + 1):
+                    far[n][e] = 0.0
+        for n in range(size):
+            for e in range(size):
+                if self.in_town((-HALF + n * step, -HALF + e * step)):
+                    far[n][e] = 0.0
+        for poly, _ in self.water:
+            for p in every(poly + poly[:1], step):
+                if self.in_map(p):
+                    hold(p, 20.0)
+        marks = {b["osm"] for b in ERA["landmarks"]["buildings"]}
+        for key, el in self.osm.by_id.items():
+            tags = el.get("tags", {})
+            if el["type"] == "way" and tags.get("railway") in ("rail", "narrow_gauge"):
+                for p in every(Osm.line(el), step):
+                    if self.in_map(p):
+                        hold(p, 10.0)
+            elif key in marks:
+                for ring in Osm.rings(el):
+                    hold(centroid(ring), 60.0)
+        for at in [f["at"] for f in ERA["farms"]] + [b["at"] for b in ERA["placed"]["buildings"]]:
+            hold(project(*at), 50.0)
+        hold(project(*ERA["castleGyllencreutz"]["at"]), 120.0)
+        # How far every place is from what is held, over and back again.
+        for order in (range(size), range(size - 1, -1, -1)):
+            back = -1 if order.step == 1 else 1
+            for n in order:
+                for e in order:
+                    for dn, de, d in ((back, 0, 20.0), (0, back, 20.0), (back, back, 28.3), (back, -back, 28.3)):
+                        if 0 <= n + dn < size and 0 <= e + de < size and far[n + dn][e + de] + d < far[n][e]:
+                            far[n][e] = far[n + dn][e + de] + d
+        bend = ERA["outerTown"]["bend"]
+        wide, small, long, short = bend["wideMeters"], bend["smallMeters"], bend["wideLength"] / math.tau, bend["smallLength"] / math.tau
+        def shift(pt):
+            x, y = min(max((pt[0] + HALF) / step, 0.0), size - 1.001), min(max((pt[1] + HALF) / step, 0.0), size - 1.001)
+            i, j = int(x), int(y)
+            u, v = x - i, y - j
+            d = (far[i][j] * (1 - v) + far[i][j + 1] * v) * (1 - u) + (far[i + 1][j] * (1 - v) + far[i + 1][j + 1] * v) * u
+            w = smooth(d / 100.0)
+            n, e = pt
+            return (w * (wide * math.sin(e / long + 0.7 * math.sin(n / long / 1.7)) + small * math.sin(e / short + n / short / 2.3 + 1.1)),
+                    w * (wide * math.sin(n / long + 0.7 * math.sin(e / long / 1.9) + 2.0) + small * math.sin(n / short - e / short / 2.1 + 0.4)))
+        self.shift = shift
+        def geo(pt):
+            return {"lat": LAT0 + pt[0] / M_LAT, "lon": LON0 + pt[1] / M_LON}
+        for key, el in self.osm.by_id.items():
+            tags = el.get("tags", {})
+            if tags.get("highway") and el.get("geometry"):
+                if not tags.get("bridge"):
+                    pts = Osm.line(el)
+                    moved = [(p[0] + d[0], p[1] + d[1]) for p in every(pts, 12.0) for d in (shift(p),)]
+                    if any(math.hypot(a[0] - b[0], a[1] - b[1]) > 0.01 for a, b in zip(moved, every(pts, 12.0))):
+                        el["geometry"] = [geo(p) for p in moved]
+            elif "building" in tags and key not in marks:
+                rings = Osm.rings(el)
+                if not rings:
+                    continue
+                c = centroid(max(rings, key=lambda r: abs(area2(r))))
+                dn, de = shift(c)
+                if math.hypot(dn, de) < 0.01:
+                    continue
+                # The house as a whole: moved, and turned as the field turns there.
+                up, down, east, west = shift((c[0] + 8, c[1])), shift((c[0] - 8, c[1])), shift((c[0], c[1] + 8)), shift((c[0], c[1] - 8))
+                turn = ((up[1] - down[1]) - (east[0] - west[0])) / 32.0
+                cos, sin = math.cos(turn), math.sin(turn)
+                def move(points):
+                    out = []
+                    for q in points:
+                        n, e = project(q["lat"], q["lon"])
+                        n, e = n - c[0], e - c[1]
+                        out.append(geo((c[0] + dn + n * cos - e * sin, c[1] + de + n * sin + e * cos)))
+                    return out
+                if el.get("geometry"):
+                    el["geometry"] = move(el["geometry"])
+                for member in el.get("members", []):
+                    if member.get("geometry"):
+                        member["geometry"] = move(member["geometry"])
 
     def build_ground(self):
         canvas = self.canvas = Canvas(C_FIELD)
@@ -1063,21 +1295,35 @@ class Town:
         for pts in squares:
             canvas.fill(pts, C_SQUARE)
         for pts, width in roads:
-            canvas.line(pts, width, C_ROAD)
+            canvas.road(pts, width, C_ROAD)
             self.add_segments(pts)
         for pts, width in streets:
-            canvas.line(pts, width, C_STREET)
+            canvas.road(pts, width, C_STREET)
             self.add_segments(pts)
         # Kept, to be drawn again over the yards of the outer town's houses.
         self.ways = [(pts, width, C_ROAD) for pts, width in roads] + [(pts, width, C_STREET) for pts, width in streets]
         self.count("streets", len(streets))
         self.count("country roads", len(roads))
 
+        # Where roads meet, wheels cut the corners.
+        arms = {}
+        for pts, width, colour in self.ways:
+            for i, p in enumerate(pts):
+                key = (round(p[0] * 2), round(p[1] * 2))
+                at, count, wide, kind = arms.get(key, (p, 0, 99.0, C_ROAD))
+                arms[key] = (at, count + (1 if i in (0, len(pts) - 1) else 2), min(wide, width), C_STREET if colour == C_STREET else kind)
+        self.corners = [(at, wide * 0.85, colour) for at, count, wide, colour in arms.values() if count >= 3]
+        self.paint_corners()
+
         for el in osm.elements:
             tags = el.get("tags", {})
             if el["type"] == "way" and tags.get("railway") in ("rail", "narrow_gauge") and not tags.get("service") and not tags.get("tunnel"):
                 canvas.line(Osm.line(el), 3.5, C_RAIL)
                 self.ways.append((Osm.line(el), 3.5, C_RAIL))
+
+    def paint_corners(self):
+        for at, r, colour in self.corners:
+            self.canvas.fill([(at[0] + r * math.cos(t * math.pi / 6), at[1] + r * math.sin(t * math.pi / 6)) for t in range(12)], colour)
 
     def paint_water(self):
         for poly, _ in self.water:
@@ -1138,6 +1384,66 @@ class Town:
 
     def label(self, pt, z, title, subtitle, reach):
         self.labels.append({"location": self.ue(pt[0], pt[1], z), "title": title, "subtitle": subtitle, "range": int(reach * 100)})
+
+    def off_the_road(self, poly, clear=4.0):
+        """The outline moved so that all of it is `clear` metres from the middle of every road, or None where it cannot."""
+        for _ in range(6):
+            worst = None
+            for p in every(poly + poly[:1], 3.0):
+                road = self.nearest_road(p, clear + 4.0)
+                if road and road[0] < clear and (worst is None or road[0] < worst[0]):
+                    worst = (road[0], road[1])
+            if not worst:
+                return poly
+            c = centroid(poly)
+            away = (c[0] - worst[1][0], c[1] - worst[1][1])
+            d = math.hypot(*away)
+            if d < 0.5:
+                return None
+            by = clear - worst[0] + 0.5
+            poly = [(p[0] + away[0] / d * by, p[1] + away[1] / d * by) for p in poly]
+        return None
+
+    def apart(self, candidates):
+        """Houses of the outer town that the bending pushed into a neighbour are moved clear of it, or left out."""
+        grid, out = {}, []
+        def cells(poly):
+            for n in range(int(min(p[0] for p in poly) // 50), int(max(p[0] for p in poly) // 50) + 1):
+                for e in range(int(min(p[1] for p in poly) // 50), int(max(p[1] for p in poly) // 50) + 1):
+                    yield n, e
+        def shrunk(poly):       # houses may stand wall to wall
+            c = centroid(poly)
+            return [(c[0] + (p[0] - c[0]) * 0.94, c[1] + (p[1] - c[1]) * 0.94) for p in poly]
+        def hit(poly):
+            small = every(shrunk(poly + poly[:1]), 2.0)
+            for key in set(cells(poly)):
+                for other, other_small in grid.get(key, ()):
+                    if any(inside(p, other) for p in small) or any(inside(p, poly) for p in other_small):
+                        return other
+            return None
+        # What does not move comes first, then the largest houses.
+        for key, poly, c, size, mark in sorted(candidates, key=lambda h: (not (h[4] or self.in_town(h[2])), -h[3])):
+            if not mark and not self.in_town(c):
+                other = hit(poly)
+                for _ in range(8):
+                    if not other:
+                        break
+                    o = centroid(other)
+                    away = (c[0] - o[0], c[1] - o[1])
+                    d = math.hypot(*away) or 1.0
+                    poly = self.off_the_road([(p[0] + away[0] / d * 1.5, p[1] + away[1] / d * 1.5) for p in poly])
+                    if not poly:
+                        break
+                    c = centroid(poly)
+                    other = hit(poly)
+                if not poly or other or self.in_town(c):
+                    self.count("houses left out of a neighbour")
+                    continue
+            entry = (poly, every(shrunk(poly + poly[:1]), 2.0))
+            for cell in set(cells(poly)):
+                grid.setdefault(cell, []).append(entry)
+            out.append((key, poly, c, size, mark))
+        return out
 
     def door_side(self, rect, index):
         """Which wall the door goes in: the one that faces the nearest street and has nothing built in front of it.
@@ -1258,6 +1564,12 @@ class Town:
                     # The outer town: houses of a house's size, fewer and fewer towards the fields.
                     if not 30.0 <= abs(area2(poly)) / 2.0 <= ERA["outerTown"]["largestHouse"] or not self.in_outer(c, key):
                         continue
+                if not self.in_town(c):
+                    poly = self.off_the_road(poly)
+                    if not poly:
+                        self.count("houses left out of the road")
+                        continue
+                    c = centroid(poly)
                 n0, n1, e0, e1 = self.castle_ground
                 if n0 <= c[0] <= n1 and e0 <= c[1] <= e1:
                     self.count("houses left out of the castle's grounds")
@@ -1266,6 +1578,7 @@ class Town:
                     self.count("houses left out of parks")
                     continue
             candidates.append((key, poly, c, abs(area2(poly)) / 2.0, mark))
+        candidates = self.apart(candidates)
         missing = set(landmarks) - {c[0] for c in candidates}
         for key in sorted(missing):
             print(f"  landmark not in the map data: {key} {landmarks[key]['title']}")
@@ -1281,7 +1594,8 @@ class Town:
                     self.canvas.fill(rect.corners(6.0), C_TOWN)
                 self.count("houses of the outer town")
         for pts, width, colour in self.ways:
-            self.canvas.line(pts, width, colour)
+            self.canvas.road(pts, width, colour)
+        self.paint_corners()
 
         # Houses that could be walked into: plain rectangles of a house's size with a free wall towards a street.
         open_houses = {}
@@ -1415,8 +1729,15 @@ class Town:
             side = (-axis[1], axis[0])
             road = self.nearest_road(at, 600.0)
             if road:        # a track from the farm to the road
-                self.canvas.line([at, road[1]], 3.5, C_ROAD)
-                self.add_segments([at, road[1]])
+                dn, de = road[1][0] - at[0], road[1][1] - at[1]
+                sway = (0.09 if seed % 2 else -0.09, 0.05 if seed % 3 else -0.05)       # to one side, and back and forth
+                track = []
+                for i in range(17):
+                    t = i / 16.0
+                    off = sway[0] * math.sin(math.pi * t) + sway[1] * math.sin(math.tau * t)
+                    track.append((at[0] + dn * t - de * off, at[1] + de * t + dn * off))
+                self.canvas.road(track, 3.5, C_ROAD)
+                self.add_segments(track)
             mesh = self.tile(at)
             yard = [(at[0] + axis[0] * p + side[0] * q, at[1] + axis[1] * p + side[1] * q) for p, q in ((-30, -24), (30, -24), (30, 24), (-30, 24))]
             self.canvas.fill(yard, C_TOWN)
@@ -1582,6 +1903,8 @@ class Town:
 def main():
     town = Town()
     town.build_terrain()
+    town.undo_motor_traffic()
+    town.bend_outer_town()
     town.build_ground()
     town.build_castle()
     town.build_buildings()

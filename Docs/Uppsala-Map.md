@@ -24,10 +24,10 @@ Scripts\CreateUppsalaGreybox.bat                  after it, also with the editor
 
 | | |
 |---|---|
-| Terrain | A landscape, 2 m between points, from a 30 m satellite terrain model with roofs and trees filtered out. Castle hill, the ridge and the river valley are there; small rises are not. |
+| Terrain | A landscape, 2.5 m between points, from a 30 m satellite terrain model with roofs and trees filtered out. Castle hill, the ridge and the river valley are there; small rises are not. See "How true the terrain is". |
 | River | Fyrisån in its bed of today, at three levels with the two weirs between them. A water surface without collision. |
 | Ground | One picture of the whole map on the landscape: streets, squares, yards, parks, graveyards, fields, forest, railway. |
-| Streets | Today's streets inside the town of 1880 (the grid is from 1643), and outside it only the old roads out of town. |
+| Streets | Inside the town of 1880 today's streets, which are the straight grid of 1643. Outside it dirt roads: the streets of today bent into tracks (see "Not as it was"). |
 | Bridges | Haglunds bro, Jernbron, Dombron, Nybron, Västgötaspången, Islandsbron. Later bridges are left out. |
 | Landmarks | 35 buildings that stood then and stand now (cathedral, castle, Gustavianum, University Hall, Carolina Rediviva, the station of 1866, student nations...), each on its real outline, plus the asylum at Ulleråker and the Akademiska hospital as plain blocks. |
 | Houses | About 670, on the outlines of today's buildings inside the town of 1880. 157 can be entered; 26 of those are locked. |
@@ -45,10 +45,22 @@ What the town of the 1880s was is in `Scripts/Uppsala/uppsala_1880.json`: its ou
 - **Castle Gyllencreutz** is invented, and stands at the western edge of the old town, north of the old cemetery, about 700 m from the cathedral.
 - South of the Sävja's mouth the map data has the Fyris only as a line: it is drawn 30 m wide there.
 
-- **Ordinary houses are today's outlines**, so the blocks in the middle are too few and too large. A town of that time had some 2,000 small houses round yards.
+- **Roads.** The straight streets and square crossings of the centre are right: the town was laid out so in 1643, and its main streets ran on as straight country roads. The outer town is today's suburbs, so its roads and the houses along them are bent together by one soft field of shifts (`bend_outer_town`, `outerTown.bend`); dead-straight stretches over 150 m went from 37% of its roads to 1%, square corners from 55% to 28%. Roundabouts and second carriageways are undone (`undo_motor_traffic`), and all roads have worn edges and cut corners.
+- **Ordinary houses are not those of the 1870s.** They stand on today's outlines: 697 in the old town, half of them over 420 m² and a third over 600 m², 269 of them so large or crooked that they have a flat roof. Then the blocks were yards: a house or two of one or two storeys to the street, many of them wooden, with sheds and stables behind. Their storeys here are chance (up to three near the centre). The landmarks are the real buildings.
 - **The trades' names** are invented, apart from those marked "(real)", and none stands where it stood. The Freemasons' lodge is a guess that there was one.
 - **The terrain is coarse.** Lantmäteriet's height data would be far better; it needs an account.
 - **River levels** (4.6, 2.6 and 0.7 m) are approximate.
+
+## How true the terrain is
+
+Checked on 24 December 2026 against a second model (EU-DEM) and the few real heights found. The shape is right: hills, ridge, valley and river lie where they should, at true scale. The heights are estimates.
+
+The terrain model sees roofs and treetops, so it reads too high, and not equally everywhere. `sourceError` in `uppsala_1880.json` says what is taken off: 3 m on open land (Ärna airfield and Lake Mälaren), 7 m in built-up parts (the central station, 7 m above the sea), 6 m more in woods (fitted over the map). Before that day 6.9 m was taken off everywhere, which left the hills and the open land 3 to 5 m too low.
+
+- The town rests on one real height, the station's. Others would show whether 7 m is right elsewhere.
+- Castle hill is some 43 m high here, and probably some metres too high: part of the castle's own building is in it.
+- The model does not know the river. Its levels are given (`riverLevels`), and the ground within 150 m is eased down to it (`BANK_M`, `BANK_SLOPE`, `BANK_RISE`).
+- It is today's ground, not that of the 1880s.
 
 ## In the game
 
