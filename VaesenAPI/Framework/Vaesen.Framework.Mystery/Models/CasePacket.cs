@@ -333,6 +333,13 @@ public sealed class CaseFact
     [JsonProperty("pointsTo")]
     public string PointsTo { get; set; } = FactPointsTo.Neutral;
 
+    /// <summary>
+    /// Anyone who stands in the right place sees or hears it, with no roll, trust or key (a dam, a stopped wheel, mist
+    /// on the water): nobody can keep it back (KB-092f). False in a case written before this was asked.
+    /// </summary>
+    [JsonProperty("visible")]
+    public bool Visible { get; set; }
+
     /// <summary>A giveaway tell: identifies the creature on sight.</summary>
     [JsonProperty("giveaway")]
     public bool Giveaway { get; set; }
@@ -777,6 +784,14 @@ public sealed class CastLie
 
     [JsonProperty("story")]
     public string Story { get; set; } = "";
+
+    /// <summary>
+    /// The other facts the story admits or takes for granted: "I paid for every plank myself" admits the planks. None
+    /// of them may be one the same person keeps back (KB-092g).
+    /// </summary>
+    [IdsOf(IdKinds.Fact)]
+    [JsonProperty("restsOn")]
+    public List<string> RestsOn { get; set; } = [];
 }
 
 /// <summary>

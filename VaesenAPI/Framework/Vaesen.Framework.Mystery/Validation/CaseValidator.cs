@@ -555,6 +555,13 @@ public sealed partial class CaseValidator : ICoherenceValidator
                 }
             }
 
+            // A giveaway is gated when identity is the puzzle, and what anyone can see cannot be.
+            foreach (var fact in packet.Facts.Where(f => f.Visible && f.Giveaway && packet.Truth.Focus == CaseFocus.What))
+            {
+                Error(IssueCodes.Giveaway, $"fact:{fact.Id}", $"{fact.Id} is a giveaway tell that anyone can see, in a case whose puzzle is the creature's identity.",
+                    "Set visible to false if it is seen only by chance or by looking for it, or state a sign that does not name the creature.");
+            }
+
             if (!LoadBearing.Any(f => f.Kind == FactKinds.Identity && f.PointsTo == FactPointsTo.TrueAnswer))
             {
                 Error(IssueCodes.Schema, "facts", "No load-bearing identity fact points to the true answer, so the truth cannot be assembled.");
@@ -722,7 +729,10 @@ public sealed partial class CaseValidator : ICoherenceValidator
                 }
 
                 CheckCovers(member);
+                CheckLies(member);
             }
+
+            CheckVisible();
 
             // Trust is had by being pleasant for long enough, so it never opens a load-bearing fact alone (KB-092a).
             foreach (var channel in packet.Channels.Where(c => Knowledge.Disclosure.TrustAlone(c) && packet.FindFact(c.FactId) is { LoadBearing: true }))
@@ -799,6 +809,57 @@ public sealed partial class CaseValidator : ICoherenceValidator
             else
             {
                 Error(IssueCodes.FairPlay, at, text, fix);
+            }
+        }
+
+        /// <summary>
+        /// A cover story does not lean on something its teller keeps back (KB-092g): "I paid for every plank myself",
+        /// from a man who will not speak of the weir, tells of the weir each time he says it.
+        /// </summary>
+        private void CheckLies(CastMember member)
+        {
+            var at = $"cast:{member.CharacterId}";
+            foreach (var lie in member.Lies)
+            {
+                if (packet.FindFact(lie.About) is { Visible: true } seen)
+                {
+                    Error(IssueCodes.FairPlay, at, $"{member.Name} lies about {seen.Id}, which anyone who goes there can see.",
+                        $"Drop the lie, and have {member.Name} lie about what cannot be seen (why it is there, who did it, what it does) if a fact says so.");
+                }
+
+                foreach (var id in lie.RestsOn.Where(id => id != lie.About).Distinct(StringComparer.Ordinal))
+                {
+                    Fact(id, at);
+                    if (packet.FindFact(id) is { } fact && Knowledge.Disclosure.KeepsBack(packet, member, fact))
+                    {
+                        Error(IssueCodes.FairPlay, at, $"{member.Name}'s lie about {lie.About} admits {fact.Id}, which {member.Name} keeps back.",
+                            $"Give {member.Name} a story about {lie.About} that holds without {fact.Id}, and correct its restsOn.");
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// A visible fact can be seen by going there (KB-092f). Marked visible but found only by a roll, a trust or a
+        /// key, it would be a secret to the players and to nobody else.
+        /// </summary>
+        private void CheckVisible()
+        {
+            var opening = Knowledge.Disclosure.OpeningFacts(packet);
+            foreach (var fact in packet.Facts.Where(f => f.Visible && !opening.Contains(f.Id)))
+            {
+                var channels = packet.Channels.Where(c => c.FactId == fact.Id).ToList();
+                if (channels.Exists(c => Knowledge.Disclosure.InPlainSight(c, opening)))
+                {
+                    continue;
+                }
+
+                var gated = channels.Find(c => c.Kind is ChannelKinds.Trace);
+                Error(IssueCodes.FairPlay, gated is null ? "channels" : $"channel:{gated.Id}",
+                    $"{fact.Id} is visible to anyone who goes there, but no channel lets the players simply see it.",
+                    gated is null
+                        ? $"Add a trace for {fact.Id} at the place where it is, asking for nothing but a time of day if it needs one."
+                        : $"Take every condition but a time or a place off {gated.Id}.");
             }
         }
 

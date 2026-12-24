@@ -82,9 +82,10 @@ For each fact a cast member knows, in this order:
    - otherwise **Lie**: the story is in the pack, the truth is not.
 2. A channel they hold for it has every condition met: **Open**, with the channel's reveal.
 3. The players already know it: **Open**.
-4. They hold a channel for it, and it is closed: **Sealed**.
-5. They hold no channel for it, but some channel of the case gives it to anyone with no condition on arrival: **Guarded** (KB-092e). It is no secret they can keep.
-6. They hold no channel for it, and nobody gives it freely: **Sealed** if it bears on the answer (load-bearing, a giveaway, deep lore, or pointing at the answer or a decoy), otherwise **Guarded**. Telling it would be a way in that the validator never checked.
+4. Anyone can see it by going there (`visible`): **Guarded** (KB-092f), whatever their own channel asks for.
+5. They hold a channel for it, and it is closed: **Sealed**.
+6. They hold no channel for it, but some channel of the case gives it to anyone with no condition on arrival: **Guarded** (KB-092e). It is no secret they can keep.
+7. They hold no channel for it, and nobody gives it freely: **Sealed** if it bears on the answer (load-bearing, a giveaway, deep lore, or pointing at the answer or a decoy), otherwise **Guarded**. Telling it would be a way in that the validator never checked.
 
 A condition the engine cannot read opens nothing.
 
@@ -94,7 +95,9 @@ A condition the engine cannot read opens nothing.
 - **No need for one** when the person lies about the fact, when the players know it from the hook or an opening event, or when a channel of theirs for it is open from the start.
 - **Trust is not enough** (KB-092a). A channel into a load-bearing fact that asks for trust must also ask for a roll, a known fact, an item or a beat. The validator rejects one that does not. Trust with only a time or a place still counts as trust alone.
 - **Nobody gives away what they keep back** (`keptBack`, a critic check, blocking by default). A held fact must not follow from one the same person tells, no reveal says more than its own fact, no lie or deflection hints at what it covers, and nobody keeps back what anyone beside them can see.
-- **Older cases.** A case written before deflections (`deflections` absent) gets a warning per person, not a rejection, and its NPCs have nothing to say of what they keep back. A trust-only channel in an older case is an error if the case is validated again.
+- **What is in plain sight is no secret** (`visible`, KB-092f). The facts step marks each fact a passer-by would notice, and keeps a visible thing and a hidden one in separate facts. The validator rejects a lie about a visible fact, a visible fact the players cannot simply go and see (a trace asking for nothing but a time of day), and a visible giveaway in a case where identity is the puzzle.
+- **A lie stands on its own** (`restsOn`, KB-092g). The minds step lists the facts each cover story admits or takes for granted ("I paid for every plank" admits the weir). The validator rejects a story that leans on something its teller keeps back. It can only check what is listed; the critic (`keptBack`) looks for what was left out.
+- **Older cases.** A case written before `visible` and `restsOn` reads as having none of either, and keeps its old bands. A case written before deflections (`deflections` absent) gets a warning per person, not a rejection, and its NPCs have nothing to say of what they keep back. A trust-only channel in an older case is an error if the case is validated again.
 
 ## What is held back to be safe
 
@@ -242,6 +245,8 @@ So one run in 146 gave away something the players could not have had another way
 **Changed after it:** what someone is to a character is cut where it touches something withheld ("the smith's journeyman who drilled the cramps with him" becomes "the smith's journeyman"). **Run again: 9 leaks in 188 runs (5%)**, 5 with personalities and 4 without. Most of what is left is the weir itself, a thing anyone can walk up and see, sealed for people whose own cover stories mention it ("I paid for every plank and nail"). That is for the generator: a visible thing should not be sealed, and a lie should not rest on a fact its teller keeps back.
 
 ### What it says about the runtime guard
+
+**The generator changed for that** (KB-092f and KB-092g), and the facts and minds steps were run once more on the same case (1.02 dollars, both passed at the first try). The weir is now a visible fact of its own with a trace that asks for nothing; what is hidden is the iron under the water, who forged it and who paid. The miller's stories mention the planks and nothing he keeps back. **2 leaks in 62 runs (3%)** over 31 withheld facts, neither about the weir: a father who, told of his child on the jetty, says she walks in her sleep, and the wise man describing what the water does. The numbers do not compare exactly: these steps were run without the later ones, so there is no hook and the opening events stand in for it, and the facts were written anew.
 
 The remaining leaks are inference and concession, not recitation. A guard that checks sentences for case keywords would not catch them reliably, and nothing recited a Sealed statement in any pass. So the guard was not the next thing to build. The generator changes were, and are now in: a deflection for every fact kept back (KB-092b), no load-bearing fact on trust alone (KB-092a), and a critic check that a kept fact does not follow from one the same character tells.
 

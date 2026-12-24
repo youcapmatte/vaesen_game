@@ -473,7 +473,7 @@ public sealed class PipelineTests
         {
             var facts = sample.Facts.Select(f => new FactDraft
             {
-                Id = f.Id, Statement = f.Statement, LoadBearing = f.LoadBearing, Kind = f.Kind, PointsTo = f.PointsTo, LoreIds = f.LoreIds,
+                Id = f.Id, Statement = f.Statement, LoadBearing = f.LoadBearing, Kind = f.Kind, PointsTo = f.PointsTo, Visible = f.Visible, LoreIds = f.LoreIds,
             }).ToList();
             if (instruction.Contains("# Patch", StringComparison.Ordinal))
             {

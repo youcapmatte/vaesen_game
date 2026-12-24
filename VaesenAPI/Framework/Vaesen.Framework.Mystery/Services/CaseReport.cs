@@ -88,6 +88,11 @@ public static class CaseReport
                 flags.Insert(0, "LOAD-BEARING");
             }
 
+            if (f.Visible)
+            {
+                flags.Add("visible");
+            }
+
             if (f.Giveaway)
             {
                 flags.Add("giveaway");
@@ -127,7 +132,7 @@ public static class CaseReport
 
             foreach (var lie in c.Lies)
             {
-                s.AppendLine(inv, $"  - lies about {lie.About}: {lie.Story}");
+                s.AppendLine(inv, $"  - lies about {lie.About}: {lie.Story}{(lie.RestsOn.Count > 0 ? $" (admits {Ids(lie.RestsOn)})" : "")}");
             }
 
             foreach (var belief in c.Thinks)

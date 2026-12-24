@@ -229,6 +229,10 @@ public sealed class FactDraft
     [JsonProperty("pointsTo")]
     public string PointsTo { get; set; } = FactPointsTo.Neutral;
 
+    /// <summary>Anyone standing in the right place sees or hears it (see <see cref="CaseFact.Visible"/>).</summary>
+    [JsonProperty("visible")]
+    public bool Visible { get; set; }
+
     [JsonProperty("loreIds")]
     public List<string> LoreIds { get; set; } = [];
 }

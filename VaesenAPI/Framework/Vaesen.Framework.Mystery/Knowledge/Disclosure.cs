@@ -134,6 +134,12 @@ public static class Disclosure
             return new BandDecision(fact.Id, Bands.Open, "the players already know it");
         }
 
+        // What anyone can walk up and see is no secret, whatever this person's own channel asks for (KB-092f).
+        if (fact.Visible)
+        {
+            return new BandDecision(fact.Id, Bands.Guarded, "anyone who goes there can see it");
+        }
+
         if (held.Count > 0)
         {
             return new BandDecision(fact.Id, Bands.Sealed, "closed: " + string.Join("; ", held.Select(c => $"{c.Id} needs {string.Join(", ", Unmet(c.Access, state))}")), held[0].Id);
@@ -189,6 +195,25 @@ public static class Disclosure
         && channel.Access.Requires.TrueForAll(q => AccessRequirement.Parse(q) is { } r
             && (r is { Kind: AccessRequirement.Trust, Threshold: <= 0 } || (r.Kind == AccessRequirement.KnowsFact && opening.Contains(r.Value))));
 
+    /// <summary>
+    /// A way to see a visible fact by going there (KB-092f): a trace or an event that asks for nothing but being in the
+    /// right place at the right time.
+    /// </summary>
+    public static bool InPlainSight(CaseChannel channel, HashSet<string> opening) =>
+        channel.Kind is ChannelKinds.Trace or ChannelKinds.Event
+        && channel.Access.Item is not { Length: > 0 }
+        && channel.Access.Requires.TrueForAll(q => AccessRequirement.Parse(q) is { } r
+            && (r.Kind is AccessRequirement.Time or AccessRequirement.Place
+                || r is { Kind: AccessRequirement.Trust, Threshold: <= 0 }
+                || (r.Kind == AccessRequirement.KnowsFact && opening.Contains(r.Value))));
+
+    /// <summary>
+    /// Whether this person keeps the fact back on arrival: they lie about it, or it can be Sealed for them.
+    /// </summary>
+    public static bool KeepsBack(CasePacket packet, CastMember member, CaseFact fact) =>
+        !OpeningFacts(packet).Contains(fact.Id)
+        && (member.Lies.Exists(l => l.About == fact.Id) || (member.Knows.Exists(k => k.FactId == fact.Id) && MayBeSealed(packet, member, fact)));
+
     /// <summary>A channel for the fact, from anyone or anything, that is free from the start (KB-092e).</summary>
     public static CaseChannel? FreeChannel(CasePacket packet, string factId)
     {
@@ -198,13 +223,13 @@ public static class Disclosure
 
     /// <summary>
     /// Whether this person can be asked about the fact while having nothing to say of it (KB-092b): there is a state of
-    /// play in which it is Sealed. Not so when they lie about it, when the players know it from the start, when a
+    /// play in which it is Sealed. Not so when anyone can see it, when they lie about it, when the players know it from the start, when a
     /// channel of theirs for it is open from the start, or when they hold none and someone else gives it freely.
     /// </summary>
     public static bool MayBeSealed(CasePacket packet, CastMember member, CaseFact fact)
     {
         var opening = OpeningFacts(packet);
-        if (opening.Contains(fact.Id) || member.Lies.Exists(l => l.About == fact.Id))
+        if (fact.Visible || opening.Contains(fact.Id) || member.Lies.Exists(l => l.About == fact.Id))
         {
             return false;
         }

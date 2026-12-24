@@ -652,6 +652,7 @@ public sealed class FactsStep(IMysteryModel model, ICoherenceValidator validator
             ["redHerringDensity"] = draft.Brief.RedHerringDensity,
             ["decoyRule"] = PromptBuilder.DecoyRule(draft.Brief.RedHerringDensity),
             ["seasonRule"] = PromptBuilder.SeasonRule(draft.Brief),
+            ["visibleRule"] = draft.Brief.Focus == CaseFocus.What ? " Identity is the puzzle here, so no giveaway fact is visible." : "",
         });
 
     protected override List<CoherenceIssue> Apply(MysteryDraft draft, CasePacket packet, FactsOutput output)
@@ -664,6 +665,7 @@ public sealed class FactsStep(IMysteryModel model, ICoherenceValidator validator
             LoadBearing = f.LoadBearing,
             Kind = f.Kind,
             PointsTo = f.PointsTo,
+            Visible = f.Visible,
             LoreIds = f.LoreIds,
         }).ToList();
         Derived.LoreFlags(packet.Facts, draft.Vaesen);

@@ -232,6 +232,73 @@ public sealed class KnowledgeTests
         Assert.True(Disclosure.MayBeSealed(packet, packet.FindCast(Maid)!, fact));
     }
 
+    private static List<CoherenceIssue> Problems(CasePacket packet) =>
+        new Validation.CaseValidator().Validate(packet, ValidatorTests.ContextFor(packet)).Where(i => i.IsError).ToList();
+
+    [Fact]
+    public void What_anyone_can_see_is_no_secret()
+    {
+        // f14 is Sealed for the miller on arrival, behind a channel of his own.
+        var packet = ValidatorTests.SampleCase();
+        var miller = packet.FindCast(Miller)!;
+        var fact = packet.FindFact("f14")!;
+        Assert.Equal(Bands.Sealed, Band(Compile(Miller, packet: packet), "f14"));
+
+        fact.Visible = true;
+
+        Assert.Equal(Bands.Guarded, Band(Compile(Miller, packet: packet), "f14"));
+        Assert.False(Disclosure.MayBeSealed(packet, miller, fact));
+        Assert.False(Disclosure.KeepsBack(packet, miller, fact));
+
+        // And he cannot lie about it: anyone can go and look.
+        miller.Lies.Add(new CastLie { About = "f14", Story = "There is nothing there." });
+        Assert.Contains(Problems(packet), i => i.Location == "cast:" + Miller && i.Explanation.Contains("lies about f14", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void What_anyone_can_see_can_be_seen_by_going_there()
+    {
+        List<CoherenceIssue> Check(params CaseChannel[] channels)
+        {
+            var packet = ValidatorTests.SampleCase();
+            packet.FindFact("f14")!.Visible = true;
+            packet.Channels.RemoveAll(c => c.FactId == "f14");
+            packet.Channels.AddRange(channels);
+            return Problems(packet).Where(i => i.Explanation.Contains("f14 is visible", StringComparison.Ordinal)).ToList();
+        }
+
+        static CaseChannel Trace(params string[] requires) =>
+            new() { Id = "c90", FactId = "f14", Kind = ChannelKinds.Trace, PlaceId = "mill", Reveal = "It is there.", Access = new ChannelAccess { Requires = [.. requires] } };
+
+        Assert.Equal("channels", Assert.Single(Check()).Location);
+        // The weir of the fifth case: in the open at the mill pond, and found only by a roll.
+        Assert.Equal("channel:c90", Assert.Single(Check(Trace("roll:inspection"))).Location);
+        Assert.Empty(Check(Trace()));
+        Assert.Empty(Check(Trace("time:evening")));
+    }
+
+    [Fact]
+    public void A_lie_does_not_admit_what_its_teller_keeps_back()
+    {
+        // The miller lies about one fact and keeps f14 back.
+        List<CoherenceIssue> Check(Action<CasePacket, CastLie> change)
+        {
+            var packet = ValidatorTests.SampleCase();
+            change(packet, packet.FindCast(Miller)!.Lies[0]);
+            return Problems(packet).Where(i => i.Location == "cast:" + Miller).ToList();
+        }
+
+        Assert.Contains(Check((_, lie) => lie.RestsOn = ["f14"]), i => i.Explanation.Contains("admits f14", StringComparison.Ordinal));
+        Assert.Contains(Check((_, lie) => lie.RestsOn = ["f999"]), i => i.Code == IssueCodes.UnknownReference);
+        // What the hook states, what he tells anyone, and what anyone can see may be in his story.
+        Assert.Empty(Check((_, lie) => lie.RestsOn = ["f1", "f5"]));
+        Assert.DoesNotContain(Check((p, lie) =>
+        {
+            p.FindFact("f14")!.Visible = true;
+            lie.RestsOn = ["f14"];
+        }), i => i.Explanation.Contains("admits", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void Whoever_brings_the_case_to_the_Society_has_the_hook_to_tell_and_nobody_else_does()
     {
