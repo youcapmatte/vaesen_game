@@ -63,6 +63,8 @@ Everything is optional. `fixed` pins a trait or facet to a value. `about` is for
 | `light` | The small model | A place's residents, background people |
 | `full` | The creative model | The people a mystery turns on, a Society's core cast |
 
+Measured on 2026-12-24: $0.03-0.04 and 15 seconds for one person on Opus, and $0.003 and 31 seconds for nine on Haiku.
+
 If the model does not answer, the person keeps the ready-made words and `detail` says `basic`. It never fails a mystery.
 
 ## Presets
@@ -80,7 +82,7 @@ To add one, add its id and definition in `PersonalityPresets.cs`. The generator'
 
 ## Secrets
 
-A personality says how someone talks, never what they may tell; the disclosure rules decide that, and the prompt says so. The model that writes the words is given a person's part, wants and fears, but not their secrets. As a second guard, a line that shares two or more telling words with something the character may have to keep back is left out of the prompt, with a warning in the pack.
+A personality says how someone talks, never what they may tell; the disclosure rules decide that, and the prompt says so. The model that writes the words is given a person's part, wants and fears, but not their secrets. It is also told to invent no deaths, accidents or disappearances in anyone's past, which players would take for clues; an exception that does so anyway is replaced by a ready-made one. Only the creative model words exceptions; the small model wrote them as plain contradictions, so `light` people have ready-made ones. As a second guard, a line that shares two or more telling words with something the character may have to keep back is left out of the prompt, with a warning in the pack.
 
 ## Not done
 

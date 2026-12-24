@@ -68,7 +68,7 @@ public interface IPersonalityService
         IReadOnlyList<PersonalityRequest> requests, List<GenerationLogEntry>? log = null, int caseAttempt = 0, CancellationToken cancellationToken = default);
 }
 
-public sealed class PersonalityService(
+public sealed partial class PersonalityService(
     IContentStore content, IMysteryModel model, IOptions<MysteryOptions> options, ILogger<PersonalityService> logger) : IPersonalityService
 {
     public const string StepName = "personality";
@@ -187,7 +187,7 @@ public sealed class PersonalityService(
             foreach (var words in answer.Value.People)
             {
                 var asked = left.Find(p => p.Id == words.Id);
-                if (asked is not null && Complete(words, sheets[words.Id]))
+                if (asked is not null && Complete(words, sheets[words.Id], detail))
                 {
                     Apply(sheets[words.Id], words, detail);
                     left.Remove(asked);
@@ -204,6 +204,11 @@ public sealed class PersonalityService(
         }
     }
 
+    [System.Text.RegularExpressions.GeneratedRegex(
+        @"\b(died|dies|dead|death|killed|murder\w*|drown\w*|buried|burial|funeral|grave\w*|vanish\w*|disappear\w*|perish\w*|corpse|ghost\w*|haunt\w*|cursed?|(was|were|been) lost|lost (a|your|his|her|their) (father|mother|brother|sister|son|daughter|child|wife|husband))\b",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex Tragedy();
+
     private static object Describe(PersonalityRequest p, PersonalitySheet sheet) => new
     {
         id = p.Id,
@@ -216,16 +221,22 @@ public sealed class PersonalityService(
         about = Or(p.About),
         kind = sheet.Presets.Count == 0 ? null : sheet.Presets.Select(id => PersonalityPresets.Find(id)!.Description),
         habits = sheet.Habits.Count == 0 ? null : sheet.Habits,
-        scores = sheet.Facets,
-        exceptionFacet = sheet.Exception?.Facet,
+        // In words as well as numbers: from bare scores the small model wrote a lively talker as slow and quiet.
+        nature = Facets.All.Where(f => sheet.Facets[f.Id] != 3).ToDictionary(f => $"{f.Id} {sheet.Facets[f.Id]}", f => f.Phrase(sheet.Facets[f.Id])),
+        // Only the large model words its own: the small one wrote it as a plain contradiction.
+        exception = p.Detail != PersonalityDetails.Full || sheet.Exception is null || Facets.Find(sheet.Exception.Facet) is not { } turned ? null : new
+        {
+            usually = turned.Phrase(sheet.Facets[turned.Id]),
+            butInOneSituation = turned.Phrase(sheet.Facets[turned.Id] >= 4 ? 2 : 4),
+        },
     };
 
     private static string? Or(string text) => string.IsNullOrWhiteSpace(text) ? null : text;
 
-    private static bool Complete(PersonalityWordsDraft w, PersonalitySheet sheet) =>
+    private static bool Complete(PersonalityWordsDraft w, PersonalitySheet sheet, string detail) =>
         new[] { w.Temperament, w.UnderPressure, w.WinsOver, w.ShutsDown, w.Speech, w.Lying }.All(t => !string.IsNullOrWhiteSpace(t))
         && w.Quirks.Exists(q => !string.IsNullOrWhiteSpace(q))
-        && (sheet.Exception is null || !string.IsNullOrWhiteSpace(w.ExceptionText));
+        && (detail != PersonalityDetails.Full || sheet.Exception is null || !string.IsNullOrWhiteSpace(w.ExceptionText));
 
     private static void Apply(PersonalitySheet sheet, PersonalityWordsDraft w, string detail)
     {
@@ -237,7 +248,8 @@ public sealed class PersonalityService(
         sheet.Lying = w.Lying.Trim();
         sheet.Quirks = w.Quirks.Where(q => !string.IsNullOrWhiteSpace(q)).Select(q => q.Trim()).Take(3).ToList();
         sheet.SampleLines = w.SampleLines.Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => l.Trim()).Take(3).ToList();
-        if (sheet.Exception is not null)
+        // A tragedy made up in passing is a false clue; the ready-made exception of the same facet stays then.
+        if (detail == PersonalityDetails.Full && sheet.Exception is not null && !Tragedy().IsMatch(w.ExceptionText!))
         {
             sheet.Exception.Text = w.ExceptionText!.Trim();
         }

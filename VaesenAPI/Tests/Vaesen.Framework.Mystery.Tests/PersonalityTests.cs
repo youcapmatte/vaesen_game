@@ -209,6 +209,21 @@ public sealed class PersonalityTests
     }
 
     [Fact]
+    public async Task A_tragedy_a_model_makes_up_does_not_become_a_false_clue()
+    {
+        var seed = Enumerable.Range(0, 100).First(i => Roll(i).Exception is not null);
+        var ready = Roll(seed).Exception!.Text;
+        async Task<string> Text(string answer, string detail = PersonalityDetails.Full) =>
+            (await Service(new WordModel { Exception = answer }).CreateAsync(new PersonalityRequest { Seed = seed, Detail = detail })).Result!.Exception!.Text;
+
+        Assert.Equal(ready, await Text("You are careless near the mill race: your brother was lost in the race years ago."));
+        Assert.Equal(ready, await Text("Only at a funeral supper, since your mother was buried."));
+        Assert.Equal("Except about soup: you know how it should taste.", await Text("Except about soup: you know how it should taste."));
+        // The small model does not word exceptions at all.
+        Assert.Equal(ready, await Text("Except about soup: you know how it should taste.", PersonalityDetails.Light));
+    }
+
+    [Fact]
     public void The_prompt_carries_the_nature_and_never_a_line_that_gives_the_case_away()
     {
         var pack = ContentTests.LoadPack();
@@ -319,6 +334,8 @@ public sealed class PersonalityTests
 
         public string? ForgetsOnce { get; set; }
 
+        public string? Exception { get; init; }
+
         public Task<ResultBase<ModelReply<T>>> GenerateAsync<T>(ModelRequest request, CancellationToken cancellationToken = default) where T : class
         {
             Requests.Add(request);
@@ -329,6 +346,7 @@ public sealed class PersonalityTests
             }
 
             var words = Words(request.Instruction);
+            words.People.ForEach(p => p.ExceptionText = Exception ?? p.ExceptionText);
             words.People.RemoveAll(p => p.Id == ForgetsOnce);
             ForgetsOnce = null;
             return Task.FromResult(ret.Ok(new ModelReply<T> { Value = (T)(object)words, Model = request.Model }));
