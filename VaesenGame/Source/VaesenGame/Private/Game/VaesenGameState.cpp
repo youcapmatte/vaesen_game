@@ -15,6 +15,10 @@ static TAutoConsoleVariable<float> CVarVaesenHour(
 	TEXT("Vaesen.World.Hour"), -1.0f,
 	TEXT("On the server: the time of day in the maps everyone shares, 0..24, held there for testing. Below 0: the time in the server's region."), ECVF_Cheat);
 
+static TAutoConsoleVariable<bool> CVarVaesenHourPasses(
+	TEXT("Vaesen.World.HourPasses"), false,
+	TEXT("On the server: the hour told with Vaesen.World.Hour runs on from there instead of being held."), ECVF_Cheat);
+
 void AVaesenGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
@@ -58,7 +62,13 @@ void AVaesenGameState::SetTimeOfDay(const FDateTime& Utc)
 	FDateTime Local = VaesenServerRegion::LocalTime(ServerRegion, Utc);
 	if (const float Told = CVarVaesenHour.GetValueOnGameThread(); Told >= 0.0f)
 	{
-		Local = Local.GetDate() + FTimespan::FromHours(FMath::Fmod(Told, 24.0f));
+		if (Told != ToldHour)
+		{
+			ToldHour = Told;
+			ToldAt = GetWorld()->GetTimeSeconds();
+		}
+		const double Since = CVarVaesenHourPasses.GetValueOnGameThread() ? (GetWorld()->GetTimeSeconds() - ToldAt) / 3600.0 : 0.0;
+		Local = Local.GetDate() + FTimespan::FromHours(FMath::Fmod(Told + Since, 24.0));
 	}
 	Clock->SetRealTime(Local);
 }

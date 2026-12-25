@@ -311,7 +311,7 @@ void UVaesenNpcSubsystem::SampleGaze()
 	TArray<const AVaesenBaseCharacter*> Npcs;
 	for (TActorIterator<AVaesenBaseCharacter> It(World); It; ++It)
 	{
-		if (It->IsNpc())
+		if (It->IsNpc() && !It->IsBystander())
 		{
 			Npcs.Add(*It);
 		}
@@ -399,7 +399,7 @@ void UVaesenNpcSubsystem::SendReport()
 	for (TActorIterator<AVaesenBaseCharacter> It(World); It; ++It)
 	{
 		const AVaesenBaseCharacter* const Npc = *It;
-		if (!Npc->IsNpc())
+		if (!Npc->IsNpc() || Npc->IsBystander())
 		{
 			continue;
 		}

@@ -29,6 +29,12 @@ void UVaesenInteractorComponent::TickComponent(float DeltaTime, ELevelTick TickT
 	{
 		return;
 	}
+	if (Character->IsNpc())
+	{
+		// The server controls it "locally", but it looks for nothing to use.
+		SetComponentTickEnabled(false);
+		return;
+	}
 
 	if (Character->IsLocallyControlled())
 	{

@@ -41,6 +41,10 @@ private:
 	UPROPERTY(Replicated)
 	double WeatherStart = 0.0;
 
+	/** Testing: the hour told with Vaesen.World.Hour, and when it was, for one that runs on. */
+	float ToldHour = -1.0f;
+	double ToldAt = 0.0;
+
 	/** For a mystery's map on a server without GameLift, so without a session name: another weather every time. */
 	FGuid OwnWeather;
 	FTimerHandle TimeTimer;

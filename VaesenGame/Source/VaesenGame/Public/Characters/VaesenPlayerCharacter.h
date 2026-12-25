@@ -382,6 +382,17 @@ private:
 	TWeakObjectPtr<AActor> MetaHuman;
 
 	void HandleMetaHumanReady(AActor* InMetaHuman);
+
+	/**
+	 * Where it is drawn: has one of the town's people cost no more than it must (Docs/Character-Creator.md, 6.2). The
+	 * face rig only close by, coarser meshes, and fewer steps to its animation far off or out of sight.
+	 */
+	void TendBystander();
+	float TendBystanderAt = 0.0f;
+	/** Closer than this to the camera it has its face rig (cm). */
+	static constexpr float BystanderNear = 600.0f;
+	/** Closer than this it is animated every frame (cm). */
+	static constexpr float BystanderSmooth = 1500.0f;
 	/** First person: the owner's camera doesn't draw the MetaHuman's head and its grooms (they keep their shadow). */
 	void ApplyMetaHumanHeadView();
 

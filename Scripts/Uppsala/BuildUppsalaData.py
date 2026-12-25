@@ -11,6 +11,7 @@ Reads (fetch them first with FetchUppsalaData.py):
 Writes to VaesenGame/Data/Uppsala/build/:
     height.r16       landscape heights, 2017 x 2017, 2 m apart
     ground.bgra      what the ground is (street, yard, field, park...), 4096 x 4096
+    streets.json     the middles of the streets, for town_ways.py
     mesh_*.vmsh      the buildings, one mesh per 252 m square, and the water, bridges and door
     town.json        where every mesh, door, label, light, start and travel point goes
     preview.png      the town from above, to look at without the editor
@@ -2262,6 +2263,9 @@ class Town:
             json.dump(town, f, ensure_ascii=False, separators=(",", ":"))
 
         self.places.write(OUT, DATA, os.path.join(ROOT, "Docs", "Uppsala-Places.md"))
+        # The middles of the streets, for the ways people walk (town_ways.py): metres north and east, and how wide.
+        with open(os.path.join(OUT, "streets.json"), "w", encoding="utf-8") as f:
+            json.dump([{"width": width, "line": [[round(n, 2), round(e, 2)] for n, e in pts]} for pts, width, colour in self.ways if colour != C_RAIL], f, separators=(",", ":"))
 
         for poly, colour in self.preview:
             self.canvas.fill(poly, colour)

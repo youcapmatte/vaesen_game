@@ -1,0 +1,44 @@
+{
+  "note": "The people of Uppsala in the 1880s: which quarter they are made for, what they are called and how their days go. Read by town_ways.py and town_people.py. A judgement of what was usual, not taken from sources.",
+  "quarter": {"round": "Stora torget", "metres": 300, "squareMetres": 24, "also": ["uppsala-domkyrka"]},
+  "seed": 1880,
+  "firstNames": {
+    "male": ["Johan", "Karl", "Anders", "Erik", "Per", "Lars", "Olof", "Gustaf", "August", "Nils", "Fredrik", "Vilhelm", "Oskar", "Frans", "Jonas", "Mats", "Jan", "Adolf", "Axel", "Emil", "Viktor", "Otto", "Ludvig", "Alfred", "Hjalmar", "Albert", "Knut", "Edvard", "Israel", "Elias"],
+    "female": ["Anna", "Maria", "Kristina", "Johanna", "Sofia", "Karolina", "Brita", "Margareta", "Katarina", "Emma", "Augusta", "Matilda", "Lovisa", "Hedvig", "Charlotta", "Ida", "Hilda", "Amalia", "Elisabet", "Karin", "Stina", "Ulrika", "Josefina", "Vilhelmina", "Klara", "Alma", "Selma", "Elin", "Beata", "Greta"]
+  },
+  "surnames": {
+    "common": ["Andersson", "Eriksson", "Jansson", "Persson", "Larsson", "Olsson", "Karlsson", "Johansson", "Nilsson", "Pettersson", "Gustafsson", "Matsson", "Jonsson", "Lindström", "Söderberg", "Sundin", "Öman", "Hedlund", "Åkerblom", "Norling", "Rask", "Modig", "Ek", "Lund", "Berggren"],
+    "artisan": ["Lindgren", "Bergström", "Sandberg", "Wallin", "Hellström", "Nordström", "Holmberg", "Sjöström", "Åkerlund", "Engström", "Dahlgren", "Strömberg", "Malmgren", "Wikman", "Sedvall", "Hallberg", "Forsell", "Blomqvist", "Grönlund", "Lundin"],
+    "learned": ["Afzelius", "Hagelin", "Rydin", "Almgren", "Celander", "Tibell", "Norblad", "Lagerlöf", "Aulin", "Schönbeck", "Ekmark", "Wadner", "Sellén", "Thorelius", "Arrhusius", "Boëthin", "Kjellmark", "Fristedt"]
+  },
+  "ranks": {
+    "learned": ["rector", "professor", "curator", "librarian", "teacher", "head teacher", "vicar", "curate", "chapter secretary", "clergyman", "apothecary", "physician", "photographer"],
+    "burgher": ["mayor", "town clerk", "bank director", "hotel keeper", "bookseller", "grocer", "dealer", "draper", "innkeeper", "restaurateur"],
+    "artisan": ["master", "baker", "butcher", "tailor", "confectioner", "tavern keeper", "smith", "cashier", "clerk", "organist", "sexton", "dispenser", "shop assistant", "journeyman", "journeyman baker", "caretaker", "waiter", "cook"]
+  },
+  "women": ["shop girl", "seamstress", "waitress", "maid", "serving maid", "chambermaid", "housekeeper", "nursemaid", "matron", "landlady", "midwife", "milk seller", "washerwoman", "laundress", "nurse"],
+  "eitherSex": ["cook"],
+  "livesIn": ["maid", "serving maid", "chambermaid", "housekeeper", "apprentice", "journeyman baker", "shop girl", "journeyman", "stable hand"],
+  "ages": {"apprentice": [16, 19], "shop girl": [17, 26], "maid": [17, 32], "serving maid": [18, 34], "chambermaid": [18, 38], "waitress": [18, 30], "journeyman": [21, 38], "journeyman baker": [20, 36], "stable hand": [17, 40], "shop assistant": [18, 34], "clerk": [22, 55], "professor": [42, 68], "mayor": [48, 66], "bank director": [44, 66], "student": [19, 27], "old": [64, 82], "": [27, 60]},
+  "others": [
+    {"role": "day labourer", "sex": "male", "share": 6, "day": "away", "hours": [6, 18]},
+    {"role": "railway worker", "sex": "male", "share": 3, "day": "away", "hours": [6, 18]},
+    {"role": "brewery hand", "sex": "male", "share": 3, "day": "away", "hours": [6, 18]},
+    {"role": "carter", "sex": "male", "share": 3, "day": "carrying", "hours": [6, 18]},
+    {"role": "town porter", "sex": "male", "share": 3, "day": "carrying", "hours": [7, 19]},
+    {"role": "market seller", "sex": "female", "share": 5, "day": "market", "hours": [7, 14]},
+    {"role": "washerwoman", "sex": "female", "share": 4, "day": "away", "hours": [6, 17]},
+    {"role": "seamstress working at home", "sex": "female", "share": 4, "day": "home", "hours": [8, 18]},
+    {"role": "student", "sex": "male", "share": 7, "day": "student", "hours": [9, 15], "alone": true},
+    {"role": "widow", "sex": "female", "share": 4, "day": "home", "hours": [9, 16], "age": "old", "alone": true},
+    {"role": "old soldier", "sex": "male", "share": 2, "day": "idle", "hours": [9, 17], "age": "old", "alone": true}
+  ],
+  "errands": {"bakery": 5, "grocer": 4, "square": 6, "dealer": 1, "apothecary": 1, "tailor": 1, "milliner": 1, "bookseller": 1, "bank": 1, "confectioner": 1},
+  "evenings": {
+    "worker": {"tavern": 5, "inn": 3},
+    "burgher": {"hotel": 4, "confectioner": 3, "inn": 1},
+    "learned": {"confectioner": 3, "hotel": 3, "nation": 2},
+    "student": {"nation": 7, "tavern": 2, "confectioner": 2},
+    "women": {"confectioner": 1}
+  }
+}

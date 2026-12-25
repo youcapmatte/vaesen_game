@@ -21,6 +21,7 @@
 #include "Camera/CameraComponent.h"
 #include "Characters/VaesenCharacterMovementComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/LODSyncComponent.h"
 #include "Animation/AnimSequence.h"
 #include "GameFramework/GameStateBase.h"
 #include "Riding/VaesenHorse.h"
@@ -55,6 +56,10 @@
 
 namespace VaesenPlayerCharacter
 {
+	TAutoConsoleVariable<bool> CVarTendBystanders(
+		TEXT("Vaesen.Residents.Spare"), true,
+		TEXT("Where they are drawn, the town's people do with less detail and animation far off and out of sight. False, for those who come from then on: as costly as players, to compare."), ECVF_Cheat);
+
 	TAutoConsoleVariable<int32> CVarTestAppearance(
 		TEXT("vaesen.TestAppearance"), 0,
 		TEXT("Player characters without a character ID (editor play) get a generated MetaHuman look from this seed. 0: off (the mannequin)."),
@@ -388,6 +393,16 @@ void AVaesenPlayerCharacter::Tick(float DeltaSeconds)
 		}
 	}
 
+	if (IsNpc())
+	{
+		// On the server it is controlled "locally", but nobody looks through its camera.
+		CameraBoom->SetComponentTickEnabled(false);
+		if (IsBystander() && GetNetMode() != NM_DedicatedServer && VaesenPlayerCharacter::CVarTendBystanders.GetValueOnGameThread())
+		{
+			TendBystander();
+		}
+		return;
+	}
 	if (!IsLocallyControlled())
 	{
 		return;
@@ -862,6 +877,64 @@ void AVaesenPlayerCharacter::HandleMetaHumanReady(AActor* InMetaHuman)
 		}
 	}
 	ApplyMetaHumanHeadView();
+	if (IsBystander() && VaesenPlayerCharacter::CVarTendBystanders.GetValueOnGameThread())
+	{
+		// At once: it begins at its finest, with every hair drawn by itself.
+		TendBystanderAt = 0.0f;
+		TendBystander();
+	}
+}
+
+void AVaesenPlayerCharacter::TendBystander()
+{
+	const float Now = GetWorld()->GetTimeSeconds();
+	AActor* const Shown = MetaHuman.Get();
+	USkeletalMeshComponent* const Body = MetaHumanBody.Get();
+	if (!Shown || !Body || Now < TendBystanderAt)
+	{
+		return;
+	}
+	TendBystanderAt = Now + 0.1f;
+
+	const APlayerController* const Player = GetWorld()->GetFirstPlayerController();
+	const float Distance = Player && Player->PlayerCameraManager ? (float)FVector::Dist(Player->PlayerCameraManager->GetCameraLocation(), GetActorLocation()) : 0.0f;
+	const bool bSeen = Body->GetLastRenderTimeOnScreen() > Now - 0.4f;
+	const bool bNear = Distance < BystanderNear;
+
+	// How often it moves its limbs: each frame close by, less often far off, hardly at all where nobody sees it, and
+	// less for one that stands still. It still goes along its way as smoothly as ever.
+	const bool bStill = GetVelocity().IsNearlyZero(5.0f);
+	const float Interval = !bSeen ? 0.25f
+		: Distance < (bStill ? BystanderNear : BystanderSmooth) ? 0.0f
+		: Distance < 2.0f * BystanderSmooth ? (bStill ? 1.0f / 15.0f : 1.0f / 30.0f) : (bStill ? 1.0f / 8.0f : 1.0f / 15.0f);
+	TInlineComponentArray<USkeletalMeshComponent*> Meshes(Shown);
+	Meshes.Add(GetMesh());
+	for (USkeletalMeshComponent* const Part : Meshes)
+	{
+		if (Part->GetComponentTickInterval() != Interval)
+		{
+			Part->SetComponentTickIntervalAndCooldown(Interval);
+		}
+		if (Part != GetMesh() && Part->GetDisablePostProcessBlueprint() == bNear)
+		{
+			// The face rig and the body's correctives.
+			Part->SetDisablePostProcessBlueprint(!bNear);
+		}
+	}
+	// Every lock of hair is drawn by itself, lashes and down too: what is too small to be seen is not drawn, and hair
+	// throws its own shadow close by only.
+	TInlineComponentArray<UGroomComponent*> Grooms(Shown);
+	for (UGroomComponent* const Groom : Grooms)
+	{
+		const FString Name = Groom->GetName();
+		const float Until = Name == TEXT("Eyelashes") || Name == TEXT("Fuzz") ? BystanderNear : Name == TEXT("Eyebrows") ? BystanderSmooth : Name == TEXT("Hair") ? MAX_flt : 2.0f * BystanderSmooth;
+		Groom->SetVisibility(Distance < Until);
+		Groom->SetCastShadow(bNear);
+	}
+	if (ULODSyncComponent* const Detail = Shown->FindComponentByClass<ULODSyncComponent>())
+	{
+		Detail->MinLOD = bNear ? 1 : 2;
+	}
 }
 
 void AVaesenPlayerCharacter::ApplyMetaHumanHeadView()

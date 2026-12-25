@@ -20,6 +20,7 @@
 #include "Misc/Paths.h"
 #include "RHI.h"
 #include "RHIStats.h"
+#include "RenderCore.h"
 #include "UnrealClient.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogVaesenLookTest, Log, All);
@@ -40,6 +41,8 @@ namespace VaesenLookTest
 		TArray<FLook> Looks;
 		TArray<double> Gpu;
 		TArray<double> Whole;
+		TArray<double> Game;
+		TArray<double> Render;
 		TWeakObjectPtr<ACameraActor> Camera;
 		float Wait = 20.0f;		// for the world to load, before the first
 		float Settle = 8.0f;	// at each place, for light, textures and grass
@@ -110,6 +113,8 @@ namespace VaesenLookTest
 		{
 			Run.Gpu.Add(FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0)));
 			Run.Whole.Add(DeltaTime * 1000.0);
+			Run.Game.Add(FPlatformTime::ToMilliseconds(GGameThreadTime));
+			Run.Render.Add(FPlatformTime::ToMilliseconds(GRenderThreadTime));
 			return true;
 		}
 		else if (!Run.bShot)
@@ -121,8 +126,8 @@ namespace VaesenLookTest
 			const IConsoleVariable* const Percentage = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"));
 			const float Drawn = Percentage ? Percentage->GetFloat() : 0.0f;		// 0: what the engine chooses for the size
 			const double Gpu = Middle(Run.Gpu), GpuSlow = Middle(Run.Gpu, 0.95), Whole = Middle(Run.Whole), WholeSlow = Middle(Run.Whole, 0.95);
-			UE_LOG(LogVaesenLookTest, Display, TEXT("LOOK %s at %d x %d, %.0f%% drawn: graphics %.1f ms (slowest twentieth %.1f), frame %.1f ms (%.1f), %d frames, textures %lld MB of %lld"),
-				*Run.Looks[Run.At].Name, Size.X, Size.Y, Drawn, Gpu, GpuSlow, Whole, WholeSlow, Run.Whole.Num(), Textures.StreamingMemorySize / 1048576, Textures.TexturePoolSize / 1048576);
+			UE_LOG(LogVaesenLookTest, Display, TEXT("LOOK %s at %d x %d, %.0f%% drawn: graphics %.1f ms (slowest twentieth %.1f), frame %.1f ms (%.1f), game %.1f ms, drawing %.1f ms, %d frames, textures %lld MB of %lld"),
+				*Run.Looks[Run.At].Name, Size.X, Size.Y, Drawn, Gpu, GpuSlow, Whole, WholeSlow, Middle(Run.Game), Middle(Run.Render), Run.Whole.Num(), Textures.StreamingMemorySize / 1048576, Textures.TexturePoolSize / 1048576);
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Look") / Run.Looks[Run.At].Name + TEXT(".png"), false, false);
 			Run.bShot = true;
 			return true;
@@ -148,6 +153,8 @@ namespace VaesenLookTest
 		Run.bShot = false;
 		Run.Gpu.Reset();
 		Run.Whole.Reset();
+		Run.Game.Reset();
+		Run.Render.Reset();
 		return true;
 	}
 }

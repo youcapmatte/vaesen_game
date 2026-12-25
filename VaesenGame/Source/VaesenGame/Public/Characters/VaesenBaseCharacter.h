@@ -72,6 +72,13 @@ public:
 	void SetNpcId(const FString& InNpcId);
 
 	/**
+	 * An NPC that does not talk: one of the town's people going about their day (UVaesenResidentSubsystem). The NPC
+	 * director is not told of it. Set before the NPC's id. It takes up a little less room, to get through any door.
+	 */
+	bool IsBystander() const { return bBystander; }
+	void SetBystander(bool bInBystander) { bBystander = bInBystander; }
+
+	/**
 	 * Whoever this NPC attends to: it looks at them (UVaesenNpcAnimInstance, Docs/NPC-Movement.md). Set by the server
 	 * from what the director says, replicated; null for nobody.
 	 */
@@ -175,6 +182,9 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, ReplicatedUsing = OnRep_NpcId, Category = "NPC")
 	FString NpcId;
+
+	UPROPERTY(Replicated)
+	bool bBystander = false;
 
 	UFUNCTION()
 	void OnRep_NpcId() { BecomeNpc(); }

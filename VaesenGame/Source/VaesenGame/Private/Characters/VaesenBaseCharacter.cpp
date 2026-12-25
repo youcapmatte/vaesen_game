@@ -25,6 +25,7 @@ void AVaesenBaseCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>&
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AVaesenBaseCharacter, NpcId);
+	DOREPLIFETIME(AVaesenBaseCharacter, bBystander);
 	DOREPLIFETIME(AVaesenBaseCharacter, LookTarget);
 }
 
@@ -42,6 +43,10 @@ void AVaesenBaseCharacter::BecomeNpc()
 		return;
 	}
 
+	if (bBystander)
+	{
+		GetCapsuleComponent()->SetCapsuleRadius(34.0f);
+	}
 	bUseControllerRotationYaw = false;
 	Movement->bOrientRotationToMovement = true;
 	Movement->RotationRate = FRotator(0.0f, 200.0f, 0.0f);

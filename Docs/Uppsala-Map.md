@@ -37,6 +37,7 @@ Scripts\CreateUppsalaGreybox.bat                  after it, also with the editor
 | Houses | On the outlines of today's buildings. Every one in the old town that is large enough, rectangular and by a street can be entered, and a few in the outer town: 469 in all. |
 | Trades | 193 inns, taverns, smiths, shops, offices and institutions, each in a house that can be entered, with its name over the door. |
 | Farms | 10 around the town, each a house and a barn that can be entered, and a shed. |
+| People | 209 round Stora torget, each with a home and a week of their own. See "The people". |
 | Places | 527 that can be entered, with rooms and furniture, all of them in a register. See "The places". |
 | Chimneys and smoke | 668 chimneys; 369 of them smoke, and so do the castle's. All the smoke is one mesh of ribbons that its material (`M_UppsalaSmoke`) turns to the eye, sways and fades: no particles, nothing on the server. |
 | Birds | 18 flocks (about 530 birds) over the churches, Castle Gyllencreutz, the town and the fields. One mesh; its material (`M_UppsalaBirds`) flies each flock in a circle and beats the wings. |
@@ -58,7 +59,61 @@ An `id` is made of the name, and an ordinary house's name of its street and a nu
 
 **The light indoors** is a lamp for every seven metres or so of a house (`AVaesenFlameLight`, `bIndoors`): by day it stands in for the daylight the painted windows do not let in, by night it is dimmer and warmer. The outer walls stop it, and it is out beyond some 40 m. After changing them, run `BuildUppsalaData.py` and `Scripts\RemakeLamps.bat`: half a minute, against twenty for the whole map.
 
-Only ground floors have rooms. Nothing in the game reads the register yet: there are no people in the town, no marks in the map for their behaviour to find (`place:<id>`), and no ways to walk between places.
+Only ground floors have rooms. The people round Stora torget live by the register (see "The people"); the rest of the town is still empty. There are no marks in the map for a mystery's NPCs to find (`place:<id>`).
+
+## The people
+
+209 grown people live round Stora torget, in 113 homes; 104 of them work in one of the quarter's places. The cathedral, just outside the quarter, is reckoned in because they go there on Sundays. They are listed in [Uppsala-Residents.md](Uppsala-Residents.md). All are invented, and so are their days: what is in `residents_1880.json` is judgement, not from sources.
+
+**Making them**, in this order, all without the editor and without rebuilding the map:
+
+```
+python -I Scripts\Uppsala\BuildUppsalaData.py      the town and its streets
+python -I Scripts\Uppsala\town_ways.py             where one can walk (about 45 s)
+python -I Scripts\Uppsala\town_people.py           who lives where, and everybody's week (about 16 s)
+python -I Scripts\Uppsala\GivePersonalities.py     a personality for each, from the mystery engine's CaseLab, without a language model
+python -I Scripts\Uppsala\town_people.py           again: sociability and drinking decide the evenings
+```
+
+- **What there is to choose from** is in `Scripts/Uppsala/residents_1880.json`: the quarter, names, ranks, trades, who lives in, errands, evenings.
+- **What the game reads** is `VaesenGame/Content/Vaesen/Data/Uppsala/ways.json` and `residents.json`, staged as loose data (`DirectoriesToAlwaysStageAsUFS`). The personalities are in `VaesenGame/Data/Uppsala/personalities.json`; the game does not read those yet.
+- `GivePersonalities.py` needs CaseLab, which is on branch `feature/npc-personality` until that is merged.
+- `town_people.py --check` only checks: nobody in two places, no spot taken twice, nobody at work before the doors open.
+
+**In the game** (`UVaesenResidentSubsystem`, server only, settings in `DefaultGame.ini` under `[/Script/VaesenGame.VaesenResidentSubsystem]`):
+
+- Everybody is always somewhere by the clock: at a spot, or so far along the way to the next. Reckoning all 209 takes under 2 ms, once.
+- Only those near a player have a body: within 65 m out of doors, 22 m indoors, at most `MaxBodies` (24). A body appears and goes out of sight where it can, walks the way itself, keeps to the right, and opens, unlocks, shuts and locks the doors it passes. One that gets stuck for some seconds is moved to its next point, and the log says where.
+- Those asleep, and those gone out of the quarter, have no body.
+- They look at a player who comes close. They are bystanders (`AVaesenBaseCharacter::IsBystander`): the NPC director is not told of them and they do not talk.
+- Where they are drawn they do with less far off (`AVaesenPlayerCharacter::TendBystander`): fewer animation steps, less detail, no hair shadows, no face rig. This is needed, not a nicety. With `Vaesen.Residents.Spare 0`, six people indoors took the graphics card from 13 to 195 ms a frame on an RTX 2080; the likely cause is the strand hair filling its memory.
+
+**To test**, in the server's console (not in Shipping):
+
+| Command | |
+|---|---|
+| `Vaesen.Residents.List [text]` | Who is where, for everybody with that text in their name, trade or whereabouts |
+| `Vaesen.Residents.Test all [part] [parts] [quit]` | Walks somebody from the street into every room of every place |
+| `Vaesen.Residents.Watch <minutes> [quit]` | The player stands on the square; then says how everybody got on |
+| `Vaesen.Residents.Blind 1` or `2` | Breaks the doors, or the finding of ways, to see that the test notices |
+| `Vaesen.Residents.Weekday 0-6`, `.Bodies N`, `.Spare 0` | Monday is 0; the most bodies; no savings in drawing |
+| `Vaesen.World.HourPasses 1` | An hour told with `Vaesen.World.Hour` runs on from there |
+
+**Tested on 25 December 2026**: all 769 rooms of the 35 places walked to from the street, none failed and nobody helped on; with the doors broken, 39 of 39 were stuck in the one place tried. Watched for eight minutes on a Wednesday morning and at the end of the service on a Sunday: nobody got stuck.
+
+**Measured** the same day at 2560 x 1440 (52% drawn), RTX 2080, uncooked editor build with the server in the same process. Milliseconds a frame, one or a few runs of some seconds each:
+
+| | With people | Without |
+|---|---|---|
+| Stora torget, Wednesday 9:24, about 9 bodies | 15.4-16.6 | 12.2-13.4 |
+| In the cathedral during the service, 24 bodies | 21 | 12 |
+| Outside as the service ends, 24 walking at once | 18-26 | 15 |
+
+What is left out:
+
+- They stand where they would sit or lie: there are no such animations. They wear the MetaHuman's underwear until there are published clothes for them.
+- There are no children.
+- Four of the quarter's 39 places have no way in: `fiskhandel-vid-fyristorg`, `akademikvarnen`, `kvarnbron-1`, and `norrlands-nation`, whose door opens on a closed yard (a fault in the layout of the places). A few back rooms are also cut off: the chamber of Apoteket Kronan, the workshop side of Apoteket Lejonet, and a kitchen and chamber at Tobakshandel Wahlström.
 
 ## Not as it was
 
@@ -247,13 +302,15 @@ What to find to replace the stand-ins is in [Uppsala-Assets.md](Uppsala-Assets.m
 ## Not built yet
 
 - The landscape is one actor. It can be split for streaming in the editor (Landscape mode > Manage).
-- NPCs, fences, street furniture, weathervanes.
+- People outside the quarter round Stora torget, and talking with those in it.
+- Fences, street furniture, weathervanes.
 - The inns' voices, the organ and Näcken's fiddle are silent until there are recordings (`tavern`, `organ`, `fiddle`).
 - Snow only falls: it does not lie.
 
 ## Not verified
 
-- The rooms have been looked at in pictures from the editor (`PHOTO_VIEWS=room` and `front`, `Scripts/Editor/PhotographLevel.py`), and `CheckPlaces.py` and the layout's own test say that every room can be walked to. Nobody has walked through them in play, seen them by night, or measured what they and their 2,427 lamps cost to draw.
+- The rooms have been looked at in pictures from the editor (`PHOTO_VIEWS=room` and `front`, `Scripts/Editor/PhotographLevel.py`), and `CheckPlaces.py` and the layout's own test say that every room can be walked to. Those round Stora torget have been walked through in the game by the residents' test. No player has walked through them, seen them by night, or measured what the 2,427 lamps cost to draw.
+- The residents have only run in the uncooked editor build with the server in the same process: not in a packaged game (which must find their data files), not on a server of its own with clients joined, not with several players. They have not been played with.
 - The castle's hill, the path, the gate and the road have been walked by the test above, also with a packaged Windows client on a packaged Linux server; nobody has played it.
 - Every material that moves or lights something (`look_material` in `CreateUppsalaGreybox.py`: smoke, flocks, sway, windows, lamps, mist, rain, snow) is built by script and has never been seen (shaders compile when the map is first opened, and may then report errors): expect to tune speeds, sizes and brightness.
 - The ambience, bells, train, steamboat, lamps and weather compile but have never run. The stand-in sounds have not been heard in the game.
