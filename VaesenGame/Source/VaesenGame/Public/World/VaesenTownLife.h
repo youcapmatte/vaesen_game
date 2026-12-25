@@ -317,7 +317,7 @@ protected:
 
 /**
  * A light with a flame in it: a lamp indoors, a lantern over an inn's door, a smith's forge. It flickers, and is
- * brighter by night than by day. No shadows.
+ * brighter by night than by day. No shadows, but for one that lights a house (bIndoors).
  */
 UCLASS()
 class VAESENGAME_API AVaesenFlameLight : public AActor
@@ -328,7 +328,9 @@ public:
 	AVaesenFlameLight();
 
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void OnConstruction(const FTransform& Transform) override;
 
+	/** Without a unit: 625 to a candela. */
 	UPROPERTY(EditAnywhere, Category = "Flame")
 	float Intensity = 250.0f;
 
@@ -339,6 +341,11 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Flame")
 	bool bForge = false;
 
+	/** Lights a house: by day it is the daylight that the painted windows do not let in. Its light stops at the walls, and
+	 *  it is out when seen from afar. */
+	UPROPERTY(EditAnywhere, Category = "Flame")
+	bool bIndoors = false;
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -346,6 +353,9 @@ protected:
 	TObjectPtr<UPointLightComponent> Light;
 
 private:
+	/** Makes the light as the properties say; in the editor too, so that a map looks as it is played. */
+	void Kindle();
+
 	TWeakObjectPtr<AVaesenTownAmbience> Ambience;
 	float Own = 0.0f;
 };

@@ -206,6 +206,7 @@
       {
         "osm": "w769941546",
         "title": "Uppsala domkyrka",
+        "kind": "church",
         "subtitle": "Cathedral",
         "height": 27,
         "style": "cathedral",
@@ -214,6 +215,7 @@
       {
         "osm": "w24433739",
         "title": "Uppsala slott",
+        "kind": "governor",
         "subtitle": "Castle, seat of the county governor",
         "height": 20,
         "range": 600
@@ -221,6 +223,7 @@
       {
         "osm": "w32119036",
         "title": "Gustavianum",
+        "kind": "university_building",
         "subtitle": "University building with the anatomical theatre",
         "height": 14,
         "style": "cupola",
@@ -229,6 +232,7 @@
       {
         "osm": "w25063663",
         "title": "Universitetshuset",
+        "kind": "university_hall",
         "subtitle": "University Hall (new in 1887)",
         "height": 18,
         "range": 400
@@ -236,6 +240,7 @@
       {
         "osm": "w27652301",
         "title": "Carolina Rediviva",
+        "kind": "library",
         "subtitle": "University library",
         "height": 18,
         "range": 400
@@ -243,6 +248,7 @@
       {
         "osm": "w24921860",
         "title": "Helga Trefaldighets kyrka",
+        "kind": "church",
         "subtitle": "Holy Trinity Church",
         "height": 12,
         "style": "church",
@@ -251,6 +257,7 @@
       {
         "osm": "w47126707",
         "title": "Dekanhuset",
+        "kind": "parsonage",
         "subtitle": "Deanery",
         "height": 10,
         "range": 150
@@ -258,6 +265,7 @@
       {
         "osm": "w91933419",
         "title": "Ärkebiskopsgården",
+        "kind": "parsonage",
         "subtitle": "Archbishop's residence",
         "height": 11,
         "range": 200
@@ -265,6 +273,7 @@
       {
         "osm": "w32244289",
         "title": "Skytteanum",
+        "kind": "professor_home",
         "subtitle": "The Skyttean professor's house",
         "height": 9,
         "range": 150
@@ -272,6 +281,7 @@
       {
         "osm": "r11226072",
         "title": "Rådhuset",
+        "kind": "town_hall",
         "subtitle": "Town Hall",
         "height": 13,
         "range": 300
@@ -279,6 +289,7 @@
       {
         "osm": "w55897474",
         "title": "Upsala Centralstation",
+        "kind": "station",
         "subtitle": "Railway station (1866)",
         "height": 10,
         "range": 400
@@ -286,6 +297,7 @@
       {
         "osm": "w27652398",
         "title": "Observatoriet",
+        "kind": "observatory",
         "subtitle": "Astronomical observatory",
         "height": 9,
         "style": "cupola",
@@ -294,6 +306,7 @@
       {
         "osm": "w209647699",
         "title": "Linnés hus",
+        "kind": "museum_house",
         "subtitle": "Linnaeus' house and garden",
         "height": 7,
         "range": 150
@@ -301,6 +314,7 @@
       {
         "osm": "w32199258",
         "title": "Linneanum",
+        "kind": "university_building",
         "subtitle": "Orangery of the Botanical Garden",
         "height": 10,
         "range": 250
@@ -308,6 +322,7 @@
       {
         "osm": "w32244335",
         "title": "Akademikvarnen",
+        "kind": "mill",
         "subtitle": "The Academy Mill",
         "height": 12,
         "range": 200
@@ -315,6 +330,7 @@
       {
         "osm": "w674305244",
         "title": "Oxenstiernska huset",
+        "kind": "university_building",
         "subtitle": "Old academic hospital, now lecture rooms",
         "height": 9,
         "range": 120
@@ -322,6 +338,7 @@
       {
         "osm": "w47125281",
         "title": "Konsistoriehuset",
+        "kind": "university_building",
         "subtitle": "The university's Consistory House",
         "height": 9,
         "range": 120
@@ -329,6 +346,7 @@
       {
         "osm": "w32244270",
         "title": "Ekermanska huset",
+        "kind": "professor_home",
         "subtitle": "Professor's house",
         "height": 8,
         "range": 100
@@ -336,6 +354,7 @@
       {
         "osm": "w437365503",
         "title": "Schefferska huset",
+        "kind": "university_building",
         "subtitle": "Royal Society of Sciences",
         "height": 8,
         "range": 120
@@ -343,6 +362,7 @@
       {
         "osm": "w47125282",
         "title": "Domtrapphuset",
+        "kind": "chapter_house",
         "subtitle": "The cathedral stair house",
         "height": 8,
         "range": 100
@@ -350,6 +370,7 @@
       {
         "osm": "w674299913",
         "title": "Ecclesiasticum",
+        "kind": "chapter_house",
         "subtitle": "Cathedral chapter house",
         "height": 9,
         "range": 100
@@ -357,6 +378,7 @@
       {
         "osm": "w86326283",
         "title": "Geijersgården",
+        "kind": "professor_home",
         "subtitle": "The poet Geijer's house",
         "height": 6,
         "range": 100
@@ -364,6 +386,7 @@
       {
         "osm": "w86326285",
         "title": "Ihregården",
+        "kind": "professor_home",
         "subtitle": "Professor's house",
         "height": 6,
         "range": 100
@@ -371,6 +394,7 @@
       {
         "osm": "w152809292",
         "title": "Backmanska huset",
+        "kind": "burgher_home",
         "subtitle": "Town house",
         "height": 7,
         "range": 80
@@ -378,6 +402,7 @@
       {
         "osm": "w85736036",
         "title": "Olympen",
+        "kind": "worker_tenement",
         "subtitle": "Tenement of ill repute",
         "height": 8,
         "range": 100
@@ -385,6 +410,7 @@
       {
         "osm": "w436726949",
         "title": "Flustret",
+        "kind": "restaurant",
         "subtitle": "Pleasure pavilion and restaurant",
         "height": 8,
         "range": 200
@@ -392,6 +418,7 @@
       {
         "osm": "w159585300",
         "title": "Hotel Gillet",
+        "kind": "hotel",
         "subtitle": "Hotel",
         "height": 12,
         "range": 150
@@ -399,6 +426,7 @@
       {
         "osm": "r2815632",
         "title": "Stadshotellet",
+        "kind": "hotel",
         "subtitle": "The City Hotel",
         "height": 12,
         "range": 150
@@ -406,6 +434,7 @@
       {
         "osm": "w86201599",
         "title": "Fjellstedtska skolan",
+        "kind": "school",
         "subtitle": "School for future clergymen",
         "height": 10,
         "range": 150
@@ -413,6 +442,7 @@
       {
         "osm": "w32058414",
         "title": "Gravkapellet",
+        "kind": "church",
         "subtitle": "Cemetery chapel",
         "height": 6,
         "style": "church",
@@ -421,6 +451,7 @@
       {
         "osm": "w33707454",
         "title": "Västgöta nation",
+        "kind": "nation",
         "subtitle": "Student nation",
         "height": 8,
         "range": 100
@@ -428,6 +459,7 @@
       {
         "osm": "w33708053",
         "title": "Stockholms nation",
+        "kind": "nation",
         "subtitle": "Student nation",
         "height": 10,
         "range": 100
@@ -435,6 +467,7 @@
       {
         "osm": "w33707959",
         "title": "Gästrike-Hälsinge nation",
+        "kind": "nation",
         "subtitle": "Student nation",
         "height": 10,
         "range": 100
@@ -442,6 +475,7 @@
       {
         "osm": "w33707897",
         "title": "Östgöta nation",
+        "kind": "nation",
         "subtitle": "Student nation",
         "height": 11,
         "range": 100
@@ -449,6 +483,7 @@
       {
         "osm": "w33707712",
         "title": "Norrlands nation",
+        "kind": "nation",
         "subtitle": "Student nation",
         "height": 12,
         "range": 100
@@ -460,6 +495,8 @@
     "buildings": [
       {
         "title": "Upsala hospital",
+        "enter": true,
+        "kind": "hospital",
         "subtitle": "The asylum at Ulleråker",
         "at": [
           59.8345,
@@ -515,6 +552,7 @@
       },
       {
         "title": "Asylum gatehouse",
+        "kind": "watch_post",
         "subtitle": "Porter's lodge",
         "at": [
           59.8353,
@@ -532,6 +570,8 @@
       },
       {
         "title": "Akademiska sjukhuset",
+        "enter": true,
+        "kind": "hospital",
         "subtitle": "University hospital (1867)",
         "at": [
           59.8502,
@@ -761,6 +801,7 @@
     "list": [
       {
         "title": "Värdshuset Gyllene Lejonet",
+        "kind": "inn",
         "subtitle": "Inn",
         "near": [
           59.8589,
@@ -769,6 +810,7 @@
       },
       {
         "title": "Gästgivaregården",
+        "kind": "inn",
         "subtitle": "Coaching inn",
         "near": [
           59.8603,
@@ -777,6 +819,7 @@
       },
       {
         "title": "Värdshuset Svanen",
+        "kind": "inn",
         "subtitle": "Inn",
         "near": [
           59.8535,
@@ -785,6 +828,7 @@
       },
       {
         "title": "Hotel Phoenix",
+        "kind": "hotel",
         "subtitle": "Hotel and restaurant",
         "near": [
           59.8578,
@@ -793,6 +837,7 @@
       },
       {
         "title": "Värdshuset Tre Liljor",
+        "kind": "inn",
         "subtitle": "Inn",
         "near": [
           59.8632,
@@ -801,6 +846,7 @@
       },
       {
         "title": "Krogen Tre Kronor",
+        "kind": "tavern",
         "subtitle": "Tavern",
         "near": [
           59.8594,
@@ -809,6 +855,7 @@
       },
       {
         "title": "Ölstugan Tunnan",
+        "kind": "tavern",
         "subtitle": "Beer house",
         "near": [
           59.8562,
@@ -817,6 +864,7 @@
       },
       {
         "title": "Källaren Dufvan",
+        "kind": "tavern",
         "subtitle": "Cellar tavern",
         "near": [
           59.8581,
@@ -825,6 +873,7 @@
       },
       {
         "title": "Schweizeriet",
+        "kind": "confectioner",
         "subtitle": "Café and punsch room",
         "near": [
           59.8571,
@@ -833,6 +882,7 @@
       },
       {
         "title": "Krogen Ankaret",
+        "kind": "tavern",
         "subtitle": "Harbour tavern",
         "near": [
           59.8522,
@@ -841,6 +891,7 @@
       },
       {
         "title": "Ölstugan Bläckhornet",
+        "kind": "tavern",
         "subtitle": "Students' beer house",
         "near": [
           59.8563,
@@ -849,6 +900,7 @@
       },
       {
         "title": "Krogen Sista Styvern",
+        "kind": "tavern",
         "subtitle": "Tavern",
         "near": [
           59.8618,
@@ -857,6 +909,7 @@
       },
       {
         "title": "Krogen Vaksala Tull",
+        "kind": "tavern",
         "subtitle": "Tavern at the toll gate",
         "near": [
           59.8598,
@@ -865,6 +918,7 @@
       },
       {
         "title": "Smedjan vid Svartbäcken",
+        "kind": "smithy",
         "subtitle": "Blacksmith",
         "near": [
           59.864,
@@ -873,6 +927,7 @@
       },
       {
         "title": "Hovslagare Lindqvist",
+        "kind": "smithy",
         "subtitle": "Farrier",
         "near": [
           59.8609,
@@ -881,6 +936,7 @@
       },
       {
         "title": "Kopparslagare Berg",
+        "kind": "metalworker",
         "subtitle": "Coppersmith",
         "near": [
           59.86,
@@ -889,6 +945,7 @@
       },
       {
         "title": "Klensmed Öhman",
+        "kind": "metalworker",
         "subtitle": "Locksmith",
         "near": [
           59.8568,
@@ -897,6 +954,7 @@
       },
       {
         "title": "Smedjan vid Hamnen",
+        "kind": "smithy",
         "subtitle": "Blacksmith",
         "near": [
           59.8528,
@@ -905,6 +963,7 @@
       },
       {
         "title": "Kryddkrämare Ekholm",
+        "kind": "grocer",
         "subtitle": "Grocer",
         "near": [
           59.8585,
@@ -913,6 +972,7 @@
       },
       {
         "title": "Handelsbod Sandberg",
+        "kind": "general_store",
         "subtitle": "General store",
         "near": [
           59.861,
@@ -921,6 +981,7 @@
       },
       {
         "title": "Diversehandel Åkerlund",
+        "kind": "general_store",
         "subtitle": "General store",
         "near": [
           59.8557,
@@ -929,6 +990,7 @@
       },
       {
         "title": "Kolonialvaror Hedlund",
+        "kind": "grocer",
         "subtitle": "Colonial goods",
         "near": [
           59.8612,
@@ -937,6 +999,7 @@
       },
       {
         "title": "Handelsbod Nordin",
+        "kind": "general_store",
         "subtitle": "General store",
         "near": [
           59.8628,
@@ -945,6 +1008,7 @@
       },
       {
         "title": "Järnhandel Forsberg",
+        "kind": "dealer",
         "subtitle": "Ironmonger",
         "near": [
           59.8592,
@@ -953,6 +1017,7 @@
       },
       {
         "title": "Akademiska bokhandeln",
+        "kind": "bookseller",
         "subtitle": "Bookseller (real)",
         "near": [
           59.858,
@@ -961,6 +1026,7 @@
       },
       {
         "title": "Antikvariat Minerva",
+        "kind": "bookseller",
         "subtitle": "Antiquarian bookshop",
         "near": [
           59.8567,
@@ -969,6 +1035,7 @@
       },
       {
         "title": "Apoteket Kronan",
+        "kind": "apothecary",
         "subtitle": "Apothecary (real)",
         "near": [
           59.8601,
@@ -977,6 +1044,7 @@
       },
       {
         "title": "Apoteket Lejonet",
+        "kind": "apothecary",
         "subtitle": "Apothecary",
         "near": [
           59.8575,
@@ -985,6 +1053,7 @@
       },
       {
         "title": "Tobakshandel Wahlström",
+        "kind": "dealer",
         "subtitle": "Tobacconist",
         "near": [
           59.8583,
@@ -993,6 +1062,7 @@
       },
       {
         "title": "Urmakare Sjöberg",
+        "kind": "fine_craft",
         "subtitle": "Watchmaker",
         "near": [
           59.859,
@@ -1001,6 +1071,7 @@
       },
       {
         "title": "Skräddare Blom",
+        "kind": "tailor",
         "subtitle": "Tailor",
         "near": [
           59.8573,
@@ -1009,6 +1080,7 @@
       },
       {
         "title": "Skomakare Persson",
+        "kind": "shoemaker",
         "subtitle": "Shoemaker",
         "near": [
           59.8605,
@@ -1017,6 +1089,7 @@
       },
       {
         "title": "Hattmakare Lundgren",
+        "kind": "milliner",
         "subtitle": "Hatter",
         "near": [
           59.8579,
@@ -1025,6 +1098,7 @@
       },
       {
         "title": "Bageri Österberg",
+        "kind": "bakery",
         "subtitle": "Bakery",
         "near": [
           59.8596,
@@ -1033,6 +1107,7 @@
       },
       {
         "title": "Bageri Wikström",
+        "kind": "bakery",
         "subtitle": "Bakery",
         "near": [
           59.8565,
@@ -1041,6 +1116,7 @@
       },
       {
         "title": "Bageri Fjärdingen",
+        "kind": "bakery",
         "subtitle": "Bakery",
         "near": [
           59.856,
@@ -1049,6 +1125,7 @@
       },
       {
         "title": "Slaktare Johansson",
+        "kind": "butcher",
         "subtitle": "Butcher",
         "near": [
           59.8607,
@@ -1057,6 +1134,7 @@
       },
       {
         "title": "Fiskhandel vid Fyristorg",
+        "kind": "fishmonger",
         "subtitle": "Fishmonger",
         "near": [
           59.8586,
@@ -1065,6 +1143,7 @@
       },
       {
         "title": "Henri Osti, fotograf",
+        "kind": "photographer",
         "subtitle": "Photographer's studio (real)",
         "near": [
           59.8576,
@@ -1073,6 +1152,7 @@
       },
       {
         "title": "Almqvist & Wiksells boktryckeri",
+        "kind": "printer",
         "subtitle": "Printing house (real)",
         "near": [
           59.86,
@@ -1081,6 +1161,7 @@
       },
       {
         "title": "Tidningen Upsala",
+        "kind": "newspaper",
         "subtitle": "Newspaper office (real)",
         "near": [
           59.8593,
@@ -1089,6 +1170,7 @@
       },
       {
         "title": "Pantbanken",
+        "kind": "pawnbroker",
         "subtitle": "Pawnbroker",
         "near": [
           59.8615,
@@ -1097,6 +1179,7 @@
       },
       {
         "title": "Likkistmakare Dahl",
+        "kind": "undertaker",
         "subtitle": "Coffin maker and undertaker",
         "near": [
           59.862,
@@ -1105,6 +1188,7 @@
       },
       {
         "title": "Vagnmakare Holm",
+        "kind": "coachbuilder",
         "subtitle": "Coachbuilder",
         "near": [
           59.8612,
@@ -1113,6 +1197,7 @@
       },
       {
         "title": "Hyrkuskverket",
+        "kind": "livery",
         "subtitle": "Livery stable: carriages for hire",
         "near": [
           59.8582,
@@ -1121,6 +1206,7 @@
       },
       {
         "title": "Garveriet",
+        "kind": "tannery",
         "subtitle": "Tannery",
         "near": [
           59.8648,
@@ -1129,6 +1215,7 @@
       },
       {
         "title": "Upsala Bayerska Bryggeri",
+        "kind": "brewery",
         "subtitle": "Brewery (real)",
         "near": [
           59.8625,
@@ -1137,6 +1224,7 @@
       },
       {
         "title": "Brännvinsbränneriet",
+        "kind": "distillery",
         "subtitle": "Distillery",
         "near": [
           59.8545,
@@ -1145,6 +1233,7 @@
       },
       {
         "title": "Upsala Sparbank",
+        "kind": "bank",
         "subtitle": "Savings bank (real)",
         "near": [
           59.8584,
@@ -1153,6 +1242,7 @@
       },
       {
         "title": "Uplands Enskilda Bank",
+        "kind": "bank",
         "subtitle": "Bank (real)",
         "near": [
           59.8588,
@@ -1162,6 +1252,7 @@
       },
       {
         "title": "Postkontoret",
+        "kind": "post_office",
         "subtitle": "Post office",
         "near": [
           59.8577,
@@ -1170,6 +1261,7 @@
       },
       {
         "title": "Telegrafstationen",
+        "kind": "telegraph_office",
         "subtitle": "Telegraph office",
         "near": [
           59.858,
@@ -1178,6 +1270,7 @@
       },
       {
         "title": "Poliskammaren",
+        "kind": "police",
         "subtitle": "Police station",
         "near": [
           59.8592,
@@ -1186,6 +1279,7 @@
       },
       {
         "title": "Brandstationen",
+        "kind": "fire_station",
         "subtitle": "Fire station",
         "near": [
           59.86,
@@ -1194,6 +1288,7 @@
       },
       {
         "title": "Cellfängelset",
+        "kind": "gaol",
         "subtitle": "County gaol (real)",
         "near": [
           59.8622,
@@ -1203,6 +1298,7 @@
       },
       {
         "title": "Fattighuset",
+        "kind": "poorhouse",
         "subtitle": "Poorhouse",
         "near": [
           59.8642,
@@ -1211,6 +1307,7 @@
       },
       {
         "title": "Badhuset",
+        "kind": "bathhouse",
         "subtitle": "Bathhouse",
         "near": [
           59.8548,
@@ -1219,6 +1316,7 @@
       },
       {
         "title": "Frimurarelogen",
+        "kind": "lodge",
         "subtitle": "Freemasons' lodge",
         "near": [
           59.857,
@@ -1228,6 +1326,7 @@
       },
       {
         "title": "Godtemplarlogen",
+        "kind": "lodge",
         "subtitle": "Good Templars' temperance lodge",
         "near": [
           59.863,
@@ -1236,6 +1335,7 @@
       },
       {
         "title": "Upsala Teater",
+        "kind": "theatre",
         "subtitle": "Theatre (real)",
         "near": [
           59.8552,
@@ -1244,6 +1344,7 @@
       },
       {
         "title": "Gasverket",
+        "kind": "factory",
         "subtitle": "Gasworks (real)",
         "near": [
           59.854,
@@ -1253,6 +1354,7 @@
       },
       {
         "title": "Upsala Ångqvarn",
+        "kind": "mill",
         "subtitle": "Steam mill (real)",
         "near": [
           59.8515,
@@ -1261,6 +1363,7 @@
       },
       {
         "title": "Hamnmagasinet",
+        "kind": "warehouse",
         "subtitle": "Harbour warehouse",
         "near": [
           59.8525,
@@ -1269,6 +1372,7 @@
       },
       {
         "title": "Tullhuset",
+        "kind": "customs",
         "subtitle": "Customs house",
         "near": [
           59.8532,
@@ -1277,6 +1381,7 @@
       },
       {
         "title": "Katedralskolan",
+        "kind": "school",
         "subtitle": "Grammar school (real)",
         "near": [
           59.8636,
@@ -1285,6 +1390,7 @@
       },
       {
         "title": "Prins Gustafs folkskola",
+        "kind": "school",
         "subtitle": "Elementary school (real)",
         "near": [
           59.8615,
@@ -1293,6 +1399,7 @@
       },
       {
         "title": "Barnmorskan",
+        "kind": "midwife",
         "subtitle": "Midwife",
         "near": [
           59.8622,
@@ -1301,6 +1408,7 @@
       },
       {
         "title": "Doktor Hallin",
+        "kind": "doctor",
         "subtitle": "Physician's practice",
         "near": [
           59.857,
@@ -1309,6 +1417,7 @@
       },
       {
         "title": "Advokat Rosén",
+        "kind": "office",
         "subtitle": "Lawyer's office",
         "near": [
           59.8586,
@@ -1317,6 +1426,7 @@
       },
       {
         "title": "Auktionskammaren",
+        "kind": "auction_house",
         "subtitle": "Auction house",
         "near": [
           59.8598,
@@ -1325,6 +1435,7 @@
       },
       {
         "title": "Sockerbageriet",
+        "kind": "confectioner",
         "subtitle": "Confectioner",
         "near": [
           59.8575,
@@ -1333,6 +1444,7 @@
       },
       {
         "title": "Ljusstöperiet",
+        "kind": "workshop",
         "subtitle": "Chandler",
         "near": [
           59.8635,
@@ -1341,6 +1453,7 @@
       },
       {
         "title": "Repslagare Ek",
+        "kind": "ropemaker",
         "subtitle": "Ropemaker",
         "near": [
           59.8518,
@@ -1349,6 +1462,7 @@
       },
       {
         "title": "Instrumentmakare Rose",
+        "kind": "fine_craft",
         "subtitle": "Scientific instrument maker",
         "near": [
           59.8566,
@@ -1357,6 +1471,7 @@
       },
       {
         "title": "Studenthärbärget",
+        "kind": "student_house",
         "subtitle": "Students' lodging house",
         "near": [
           59.8552,
@@ -1365,6 +1480,7 @@
       },
       {
         "title": "Nattvaktens kur",
+        "kind": "watch_post",
         "subtitle": "Night watchman's post",
         "near": [
           59.8588,
@@ -1373,6 +1489,7 @@
       },
       {
         "title": "Missionshuset",
+        "kind": "chapel",
         "subtitle": "Mission hall",
         "near": [
           59.8617,
@@ -1381,6 +1498,7 @@
       },
       {
         "title": "Stadsläkaren",
+        "kind": "doctor",
         "subtitle": "Town physician",
         "near": [
           59.8602,
@@ -1389,6 +1507,7 @@
       },
       {
         "title": "Sotaren",
+        "kind": "workshop",
         "subtitle": "Chimney sweep",
         "near": [
           59.8638,
@@ -1397,14 +1516,130 @@
       },
       {
         "title": "Vedgården",
+        "kind": "timber_yard",
         "subtitle": "Firewood yard",
         "near": [
           59.8538,
           17.647
         ]
-      }
+      },
+      {"title": "Sadelmakare Hedberg", "kind": "saddler", "subtitle": "Saddler", "near": [59.8594, 17.6420]},
+      {"title": "Sadelmakare Rydin", "kind": "saddler", "subtitle": "Saddler", "near": [59.8603, 17.6495]},
+      {"title": "Tunnbindare Ström", "kind": "workshop", "subtitle": "Cooper", "near": [59.8534, 17.6447]},
+      {"title": "Tunnbindare Vall", "kind": "workshop", "subtitle": "Cooper", "near": [59.8628, 17.6418]},
+      {"title": "Snickare Ekman", "kind": "joiner", "subtitle": "Joiner", "near": [59.8616, 17.6400]},
+      {"title": "Snickare Norling", "kind": "joiner", "subtitle": "Joiner", "near": [59.8548, 17.6448]},
+      {"title": "Svarvare Lind", "kind": "joiner", "subtitle": "Turner", "near": [59.8566, 17.6442]},
+      {"title": "Kakelugnsmakare Åhman", "kind": "workshop", "subtitle": "Maker of tile stoves", "near": [59.8629, 17.6361]},
+      {"title": "Krukmakare Fahlgren", "kind": "workshop", "subtitle": "Potter", "near": [59.8640, 17.6410]},
+      {"title": "Målarmästare Björk", "kind": "workshop", "subtitle": "House painter", "near": [59.8598, 17.6413]},
+      {"title": "Glasmästare Hallström", "kind": "workshop", "subtitle": "Glazier", "near": [59.8570, 17.6418]},
+      {"title": "Murmästare Sundell", "kind": "workshop", "subtitle": "Master mason", "near": [59.8609, 17.6425]},
+      {"title": "Timmerman Jansson", "kind": "workshop", "subtitle": "Carpenter", "near": [59.8645, 17.6390]},
+      {"title": "Stenhuggare Molin", "kind": "workshop", "subtitle": "Stonemason", "near": [59.8553, 17.6275]},
+      {"title": "Borstbindare Falk", "kind": "workshop", "subtitle": "Brush maker", "near": [59.8612, 17.6440]},
+      {"title": "Korgmakare Lööf", "kind": "workshop", "subtitle": "Basket maker", "near": [59.8633, 17.6432]},
+      {"title": "Kammakare Nyberg", "kind": "workshop", "subtitle": "Comb maker", "near": [59.8588, 17.6428]},
+      {"title": "Tapetserare Wester", "kind": "workshop", "subtitle": "Upholsterer", "near": [59.8581, 17.6385]},
+      {"title": "Såpsjudare Högberg", "kind": "workshop", "subtitle": "Soap boiler", "near": [59.8644, 17.6375]},
+      {"title": "Segelmakare Öberg", "kind": "workshop", "subtitle": "Sailmaker", "near": [59.8527, 17.6436]},
+      {"title": "Bokbindare Lagerström", "kind": "bookbinder", "subtitle": "Bookbinder", "near": [59.8584, 17.6328]},
+      {"title": "Bokbindare Hök", "kind": "bookbinder", "subtitle": "Bookbinder", "near": [59.8606, 17.6358]},
+      {"title": "Guldsmed Hagströmer", "kind": "fine_craft", "subtitle": "Goldsmith", "near": [59.8584, 17.6377]},
+      {"title": "Gravör Ahlin", "kind": "fine_craft", "subtitle": "Engraver", "near": [59.8574, 17.6366]},
+      {"title": "Optiker Lyth", "kind": "fine_craft", "subtitle": "Spectacle maker", "near": [59.8590, 17.6393]},
+      {"title": "Bleckslagare Norén", "kind": "metalworker", "subtitle": "Tinsmith", "near": [59.8611, 17.6385]},
+      {"title": "Gelbgjutare Rask", "kind": "metalworker", "subtitle": "Brass founder", "near": [59.8622, 17.6410]},
+      {"title": "Bössmakare Stålhammar", "kind": "metalworker", "subtitle": "Gunsmith", "near": [59.8597, 17.6390]},
+      {"title": "Smedjan vid Vaksala torg", "kind": "smithy", "subtitle": "Blacksmith and farrier", "near": [59.8606, 17.6480]},
+      {"title": "Hjulmakare Dahlin", "kind": "coachbuilder", "subtitle": "Wheelwright", "near": [59.8618, 17.6466]},
+      {"title": "Färgare Winblad", "kind": "dyer", "subtitle": "Dyer", "near": [59.8617, 17.6349]},
+      {"title": "Väveriet vid Svartbäcken", "kind": "weaver", "subtitle": "Weaving mill", "near": [59.8648, 17.6365]},
+      {"title": "Handskmakare Brandt", "kind": "milliner", "subtitle": "Glover", "near": [59.8580, 17.6396]},
+      {"title": "Körsnär Bergmark", "kind": "milliner", "subtitle": "Furrier", "near": [59.8588, 17.6386]},
+      {"title": "Modisten fröken Ahl", "kind": "milliner", "subtitle": "Milliner", "near": [59.8577, 17.6384]},
+      {"title": "Sömmerskan mamsell Lund", "kind": "seamstress", "subtitle": "Seamstress", "near": [59.8600, 17.6424]},
+      {"title": "Sömmerskan änkan Berggren", "kind": "seamstress", "subtitle": "Seamstress", "near": [59.8567, 17.6433]},
+      {"title": "Skräddare Zetterlund", "kind": "tailor", "subtitle": "Tailor to the students", "near": [59.8590, 17.6335]},
+      {"title": "Skräddare Kihlberg", "kind": "tailor", "subtitle": "Tailor", "near": [59.8608, 17.6410]},
+      {"title": "Skomakare Alm", "kind": "shoemaker", "subtitle": "Shoemaker", "near": [59.8560, 17.6315]},
+      {"title": "Skomakare Hultgren", "kind": "shoemaker", "subtitle": "Shoemaker", "near": [59.8635, 17.6398]},
+      {"title": "Skomakare Wall", "kind": "shoemaker", "subtitle": "Shoemaker", "near": [59.8557, 17.6455]},
+      {"title": "Barberare Fägerskiöld", "kind": "barber", "subtitle": "Barber", "near": [59.8586, 17.6397]},
+      {"title": "Barberare Lindgren", "kind": "barber", "subtitle": "Barber and barber-surgeon", "near": [59.8580, 17.6345]},
+      {"title": "Bageri Svartbäcken", "kind": "bakery", "subtitle": "Bakery", "near": [59.8630, 17.6376]},
+      {"title": "Bageri Vaksala", "kind": "bakery", "subtitle": "Bakery", "near": [59.8604, 17.6462]},
+      {"title": "Slaktare Edling", "kind": "butcher", "subtitle": "Butcher", "near": [59.8592, 17.6408]},
+      {"title": "Slaktare Molander", "kind": "butcher", "subtitle": "Butcher", "near": [59.8626, 17.6388]},
+      {"title": "Charkuteri Wennberg", "kind": "butcher", "subtitle": "Pork butcher and sausage maker", "near": [59.8576, 17.6392]},
+      {"title": "Fiskrökeriet", "kind": "fishmonger", "subtitle": "Smoked fish and herring", "near": [59.8531, 17.6438]},
+      {"title": "Mjölkboden på Svartbäcken", "kind": "dairy", "subtitle": "Milk shop", "near": [59.8624, 17.6370]},
+      {"title": "Mjölkboden i Fjärdingen", "kind": "dairy", "subtitle": "Milk shop", "near": [59.8569, 17.6308]},
+      {"title": "Mjölkboden vid torget", "kind": "dairy", "subtitle": "Milk shop", "near": [59.8595, 17.6428]},
+      {"title": "Ofvandahls konditori", "kind": "confectioner", "subtitle": "Confectioner (real)", "near": [59.8600, 17.6315]},
+      {"title": "Güntherska konditoriet", "kind": "confectioner", "subtitle": "Confectioner (real)", "near": [59.8592, 17.6372]},
+      {"title": "Vinhandel Kjellström", "kind": "grocer", "subtitle": "Wine merchant", "near": [59.8583, 17.6388]},
+      {"title": "Mjöl- och spannmålshandel Broman", "kind": "grocer", "subtitle": "Flour and grain", "near": [59.8600, 17.6472]},
+      {"title": "Kaffe- och tehandel Sellin", "kind": "grocer", "subtitle": "Coffee and tea", "near": [59.8589, 17.6404]},
+      {"title": "Hökare Pettersson", "kind": "grocer", "subtitle": "Provisions", "near": [59.8640, 17.6400]},
+      {"title": "Hökare Ringström", "kind": "grocer", "subtitle": "Provisions", "near": [59.8554, 17.6303]},
+      {"title": "Handelsbod Vaksalagatan", "kind": "general_store", "subtitle": "General store", "near": [59.8600, 17.6450]},
+      {"title": "Handelsbod Kungsängen", "kind": "general_store", "subtitle": "General store", "near": [59.8541, 17.6455]},
+      {"title": "Klädståndet", "kind": "general_store", "subtitle": "Second-hand clothes", "near": [59.8614, 17.6432]},
+      {"title": "Klädeshandel Ramström", "kind": "draper", "subtitle": "Draper", "near": [59.8587, 17.6379]},
+      {"title": "Garn- och bandhandel Olin", "kind": "draper", "subtitle": "Yarn and ribbons", "near": [59.8594, 17.6399]},
+      {"title": "Glas- och porslinshandel Hagelin", "kind": "dealer", "subtitle": "Glass and china", "near": [59.8585, 17.6393]},
+      {"title": "Pappershandel Norstedt", "kind": "dealer", "subtitle": "Stationer", "near": [59.8582, 17.6370]},
+      {"title": "Musikhandel Rehn", "kind": "dealer", "subtitle": "Music and instruments", "near": [59.8578, 17.6377]},
+      {"title": "Fröhandel Lilja", "kind": "dealer", "subtitle": "Seeds and plants", "near": [59.8602, 17.6398]},
+      {"title": "Läderhandel Quist", "kind": "dealer", "subtitle": "Leather", "near": [59.8606, 17.6417]},
+      {"title": "Lamp- och oljehandel Borg", "kind": "dealer", "subtitle": "Lamps and oil", "near": [59.8579, 17.6412]},
+      {"title": "Möbelmagasinet", "kind": "furniture_store", "subtitle": "Furniture shop", "near": [59.8590, 17.6418]},
+      {"title": "Lånbiblioteket", "kind": "lending_library", "subtitle": "Lending library", "near": [59.8575, 17.6358]},
+      {"title": "Spisningen vid Hamnen", "kind": "eating_house", "subtitle": "Eating house", "near": [59.8529, 17.6446]},
+      {"title": "Studentspisningen", "kind": "eating_house", "subtitle": "Students' eating house", "near": [59.8583, 17.6318]},
+      {"title": "Matstället vid Vaksala torg", "kind": "eating_house", "subtitle": "Eating house", "near": [59.8602, 17.6484]},
+      {"title": "Ångköket", "kind": "soup_kitchen", "subtitle": "Soup kitchen", "near": [59.8620, 17.6428]},
+      {"title": "Rum för resande", "kind": "lodging_house", "subtitle": "Rooms for travellers", "near": [59.8580, 17.6458]},
+      {"title": "Nattherberget", "kind": "lodging_house", "subtitle": "Night shelter", "near": [59.8545, 17.6462]},
+      {"title": "Tvätterskorna vid ån", "kind": "laundry", "subtitle": "Laundry", "near": [59.8644, 17.6350]},
+      {"title": "Strykinrättningen", "kind": "laundry", "subtitle": "Laundry and ironing", "near": [59.8562, 17.6437]},
+      {"title": "Åkare Bergström", "kind": "haulier", "subtitle": "Haulier", "near": [59.8596, 17.6480]},
+      {"title": "Åkare Lundin", "kind": "haulier", "subtitle": "Haulier", "near": [59.8621, 17.6455]},
+      {"title": "Stadsbudskontoret", "kind": "messenger_office", "subtitle": "Town porters' office", "near": [59.8588, 17.6410]},
+      {"title": "Mekaniska verkstaden", "kind": "factory", "subtitle": "Engineering works", "near": [59.8545, 17.6470]},
+      {"title": "Tobaksfabriken", "kind": "factory", "subtitle": "Tobacco factory", "near": [59.8625, 17.6445]},
+      {"title": "Kakelfabriken", "kind": "factory", "subtitle": "Tile stove factory", "near": [59.8650, 17.6390]},
+      {"title": "Mineralvattenfabriken", "kind": "factory", "subtitle": "Mineral water", "near": [59.8615, 17.6476]},
+      {"title": "Lantmäterikontoret", "kind": "office", "subtitle": "Land surveyor", "near": [59.8593, 17.6362]},
+      {"title": "Kronofogdekontoret", "kind": "office", "subtitle": "Bailiff and tax office", "near": [59.8596, 17.6368]},
+      {"title": "Brandförsäkringskontoret", "kind": "office", "subtitle": "Fire insurance", "near": [59.8586, 17.6402]},
+      {"title": "Kommissionär Falkman", "kind": "office", "subtitle": "Agent and copyist", "near": [59.8604, 17.6430]},
+      {"title": "Tandläkare Wiberg", "kind": "doctor", "subtitle": "Dentist", "near": [59.8583, 17.6381]},
+      {"title": "Hästläkaren", "kind": "doctor", "subtitle": "Horse doctor", "near": [59.8607, 17.6500]},
+      {"title": "Barnmorskan på Svartbäcken", "kind": "midwife", "subtitle": "Midwife", "near": [59.8637, 17.6408]},
+      {"title": "Koppsätterskan", "kind": "midwife", "subtitle": "Cupping woman", "near": [59.8558, 17.6446]},
+      {"title": "Folkskolan i Svartbäcken", "kind": "school", "subtitle": "Elementary school", "near": [59.8642, 17.6385]},
+      {"title": "Folkskolan vid Vaksala", "kind": "school", "subtitle": "Elementary school", "near": [59.8612, 17.6490]},
+      {"title": "Folkskoleseminariet", "kind": "school", "subtitle": "Teachers' college (real)", "near": [59.8610, 17.6345]},
+      {"title": "Flickskolan", "kind": "school", "subtitle": "Girls' school", "near": [59.8594, 17.6345]},
+      {"title": "Småbarnsskolan", "kind": "infant_school", "subtitle": "Infant school", "near": [59.8618, 17.6420]},
+      {"title": "Barnkrubban", "kind": "infant_school", "subtitle": "Crèche", "near": [59.8550, 17.6458]},
+      {"title": "Barnhemmet", "kind": "orphanage", "subtitle": "Orphanage", "near": [59.8632, 17.6350]},
+      {"title": "Baptistkapellet", "kind": "chapel", "subtitle": "Baptist chapel", "near": [59.8600, 17.6438]},
+      {"title": "Metodistkapellet", "kind": "chapel", "subtitle": "Methodist chapel", "near": [59.8570, 17.6428]},
+      {"title": "Komministergården", "kind": "parsonage", "subtitle": "The curate's house", "near": [59.8588, 17.6322]},
+      {"title": "Klockargården", "kind": "parsonage", "subtitle": "The sexton's house", "near": [59.8595, 17.6325]},
+      {"title": "Arbetareföreningen", "kind": "lodge", "subtitle": "Workers' association", "near": [59.8613, 17.6452]},
+      {"title": "Uplands nation", "kind": "nation", "subtitle": "Student nation", "near": [59.8591, 17.6310]},
+      {"title": "Göteborgs nation", "kind": "nation", "subtitle": "Student nation", "near": [59.8565, 17.6322]},
+      {"title": "Smålands nation", "kind": "nation", "subtitle": "Student nation", "near": [59.8572, 17.6312]},
+      {"title": "Södermanlands-Nerikes nation", "kind": "nation", "subtitle": "Student nation", "near": [59.8597, 17.6330]},
+      {"title": "Vaktkontoret", "kind": "police", "subtitle": "Town watch and lock-up", "near": [59.8587, 17.6370]}
     ]
   },
+  "laterStreets": {"note": "Streets of today's map that are later than the 1880s, or named so: no address is given on them. By judgement, not looked up.", "names": ["Olof Palmes plats", "Hjalmar Brantingsgatan", "Dag Hammarskjölds väg", "Ingmar Bergmans gata", "Betty Petterssons gata", "Ebba Boströms gata", "Hildur Ottelinsgatan", "Orphei Drängars plats", "Hamnesplanaden", "Samaritergränd", "Stationsgatan", "Sjukhusvägen", "Akademigatan", "Övre slottsgatan", "Norra Parkvägen", "von Kraemers allé", "Seminariegatan", "Rackarbergsgatan", "Kung Jans port", "Frodegatan", "Fålhagsleden", "Studentvägen", "Höganäsgatan", "Lindgatan"]},
+  "quarters": {"note": "Parts of the town, for saying where a place is. Approximate middles.", "list": [{"title": "Fjärdingen", "at": [59.857, 17.632]}, {"title": "Svartbäcken", "at": [59.8635, 17.638]}, {"title": "Dragarbrunn", "at": [59.8608, 17.641]}, {"title": "Kungsängstull", "at": [59.8545, 17.6455]}]},
   "weirs": [
     [
       59.85916,

@@ -851,6 +851,21 @@ def place_plants(town):
             let_light_through(made)
 
 
+def place_lamps(town):
+    """The light in every house that can be entered, a forge in every smithy, and a lantern over the door of every inn."""
+    flame_class = unreal.load_class(None, "/Script/VaesenGame.VaesenFlameLight")
+    for entry in town["lights"]:
+        lamp = spawn(flame_class, entry["location"], folder="Lamps", label="Lamp")
+        lamp.set_editor_property("indoors", True)
+        lamp.set_editor_property("intensity", float(entry["intensity"]))
+        lamp.set_editor_property("radius", float(entry["radius"]))
+    for entry in town["flames"]:
+        flame = spawn(flame_class, entry["location"], folder="Lamps", label="Forge" if entry["forge"] else "Lantern")
+        flame.set_editor_property("intensity", 9000.0 if entry["forge"] else 2500.0)
+        flame.set_editor_property("radius", 800.0 if entry["forge"] else 550.0)
+        flame.set_editor_property("forge", entry["forge"])
+
+
 def build():
     town_file = os.path.join(DATA, "town.json")
     if not os.path.exists(town_file):
@@ -917,6 +932,12 @@ def build():
         actor.set_editor_property("is_spatially_loaded", False)
         if not entry["collide"]:
             component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+        if entry.get("near"):
+            # What is inside the houses: seen only through a door, so neither loaded nor drawn from afar.
+            actor.set_editor_property("is_spatially_loaded", True)
+            actor.set_folder_path("Uppsala/Rooms")
+            component.set_editor_property("ld_max_draw_distance", 20000.0)
+            component.set_cast_shadow(False)
         if entry["name"] == "beyond":
             component.set_cast_shadow(False)
         if entry.get("hidden"):
@@ -951,17 +972,7 @@ def build():
         label.set_editor_property("range", float(entry["range"]))
 
     # ------------------------------------------------------------------ A lamp in every house that can be entered
-    flame_class = unreal.load_class(None, "/Script/VaesenGame.VaesenFlameLight")
-    for entry in town["lights"]:
-        lamp = spawn(flame_class, entry["location"], folder="Lamps", label="Lamp")
-        lamp.set_editor_property("intensity", 250.0)
-        lamp.set_editor_property("radius", float(entry["radius"]))
-    # A forge in every smithy, and a lantern over the door of every inn.
-    for entry in town["flames"]:
-        flame = spawn(flame_class, entry["location"], folder="Lamps", label="Forge" if entry["forge"] else "Lantern")
-        flame.set_editor_property("intensity", 1100.0 if entry["forge"] else 350.0)
-        flame.set_editor_property("radius", 800.0 if entry["forge"] else 550.0)
-        flame.set_editor_property("forge", entry["forge"])
+    place_lamps(town)
 
     # ------------------------------------------------------------------ The hour, the weather and what is heard
     ambience = spawn(unreal.load_class(None, "/Script/VaesenGame.VaesenTownAmbience"), (0, 0, 0), folder="Life", label="Ambience")
@@ -1096,6 +1107,28 @@ def remake_plants():
     unreal.log("GREYBOX remade the plants")
 
 
+def remake_lamps():
+    """The lamps in the houses, the forges and the lanterns; the rest of the map stays as it is."""
+    if not level_editor.load_level(MAP):
+        raise RuntimeError(f"Could not load {MAP}")
+    ours = ("Lamp", "Forge", "Lantern")
+    def those():         # not the castle's own lamps
+        return [desc for desc in all_descs() if str(desc.get_editor_property("label")).startswith(ours) and "/L_Uppsala/" in str(desc.get_editor_property("actor_package"))]
+    unreal.WorldPartitionBlueprintLibrary.load_actors([desc.get_editor_property("guid") for desc in those()])
+    with open(os.path.join(DATA, "town.json"), encoding="utf-8") as file:
+        town = json.load(file)
+    for actor in actors.get_all_level_actors():
+        if actor.get_actor_label().startswith(ours) and TAG in [str(tag) for tag in actor.tags]:
+            actors.destroy_actor(actor)
+    level_editor.save_current_level()
+    left = those()
+    if left:
+        raise RuntimeError(f"{len(left)} of the old lamps are still in the map")
+    place_lamps(town)
+    unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
+    unreal.log(f"GREYBOX remade {len(town['lights'])} lamps")
+
+
 def all_descs():
     found = unreal.WorldPartitionBlueprintLibrary.get_actor_descs()
     return (found[1] if isinstance(found, tuple) else found) or []
@@ -1109,5 +1142,7 @@ elif os.environ.get("UPPSALA_ONLY") == "water":
     remake_water()
 elif os.environ.get("UPPSALA_ONLY") == "plants":
     remake_plants()
+elif os.environ.get("UPPSALA_ONLY") == "lamps":
+    remake_lamps()
 else:
     build()

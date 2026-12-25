@@ -33,17 +33,37 @@ Scripts\CreateUppsalaGreybox.bat                  after it, also with the editor
 | Ground | Fieldstone in the streets, squared setts on the squares, earth on roads and yards, grass in parks and fields. Where each goes and in what colour comes from two pictures of the whole map. See "The ground". |
 | Streets | Inside the town of 1880 today's streets, which are the straight grid of 1643. Outside it dirt roads: the streets of today bent into tracks (see "Not as it was"). |
 | Bridges | Haglunds bro, Jernbron, Dombron, Nybron, Västgötaspången, Islandsbron. Later bridges are left out. |
-| Landmarks | 35 buildings that stood then and stand now (cathedral, castle, Gustavianum, University Hall, Carolina Rediviva, the station of 1866, student nations...), each on its real outline, plus the asylum at Ulleråker and the Akademiska hospital as plain blocks. |
-| Houses | About 670, on the outlines of today's buildings inside the town of 1880. 157 can be entered; 26 of those are locked. |
-| Trades | 80 inns, taverns, smiths, shops, offices and institutions, each in a house that can be entered, with its name over the door. |
-| Farms | 10 around the town, each a house that can be entered, a barn and a shed. |
+| Landmarks | 35 buildings that stood then and stand now (cathedral, castle, Gustavianum, University Hall, Carolina Rediviva, the station of 1866, student nations...), each on its real outline, plus the asylum at Ulleråker and the Akademiska hospital as plain blocks. All can be entered. |
+| Houses | On the outlines of today's buildings. Every one in the old town that is large enough, rectangular and by a street can be entered, and a few in the outer town: 469 in all. |
+| Trades | 193 inns, taverns, smiths, shops, offices and institutions, each in a house that can be entered, with its name over the door. |
+| Farms | 10 around the town, each a house and a barn that can be entered, and a shed. |
+| Places | 527 that can be entered, with rooms and furniture, all of them in a register. See "The places". |
 | Chimneys and smoke | 668 chimneys; 369 of them smoke, and so do the castle's. All the smoke is one mesh of ribbons that its material (`M_UppsalaSmoke`) turns to the eye, sways and fades: no particles, nothing on the server. |
 | Birds | 18 flocks (about 530 birds) over the churches, Castle Gyllencreutz, the town and the fields. One mesh; its material (`M_UppsalaBirds`) flies each flock in a circle and beats the wings. |
 | Castle Gyllencreutz | In the south-eastern part of the old town, between the river and the railway, gate to the south: the level `L_Gyllencreutz`, put into the town. See "The castle in the town". |
 
 What the town of the 1880s was is in `Scripts/Uppsala/uppsala_1880.json`: its outline, the landmarks, the bridges, the trades, the farms, where the castle stands. Change it there and build again.
 
+## The places
+
+Every building that can be entered is a place of a kind (bakery, police office, professor's home, workers' tenement: 95 kinds) with its rooms and their furniture. `Scripts/Uppsala/town_places.py` lays them out when the town is built.
+
+- **What there is to choose from** is in `Scripts/Uppsala/places_1880.json`: the kinds (who owns it, who works there, the hours, the rooms), the rooms (what stands in each) and what share of the ordinary houses in each part of the town are which sort of home. Which trade is which kind is in `uppsala_1880.json`. The shapes of the furniture are in `furniture.py`: coloured blocks until there are models.
+- **The register** is `VaesenGame/Data/Uppsala/places.json`, in git, one place a line: `id`, `kind`, `name`, `street`, `near`, `door`, `outside` (where one stands before the door), `yaw` (the way the front faces), `locked`, `hours` (from, to), `posts` (who works there and how many), `homes` (which rooms make a household's home, how many it sleeps) and `rooms`. A room has the room it is entered from, and `spots`: where somebody works, sits or sleeps, at which thing, facing which way. Positions are centimetres in `L_Uppsala`. `tag`s are the mystery engine's own words.
+- **To read it**: [Uppsala-Places.md](Uppsala-Places.md), made at the same time, lists every trade with its street and counts the homes.
+- **Each piece of furniture** and where it stands is in `Data/Uppsala/build/things.json` (not in git), for models to take the blocks' place.
+- **To check it**: `python -I Scripts\Uppsala\CheckPlaces.py`. **To look at one from above** without the editor: `python -I Scripts\Uppsala\DrawPlace.py out.png bageri-osterberg`.
+
+An `id` is made of the name, and an ordinary house's name of its street and a number: they stay the same as long as the trades and the map data do. Adding a trade can take a house that was a home, and number its neighbours anew.
+
+**The light indoors** is a lamp for every seven metres or so of a house (`AVaesenFlameLight`, `bIndoors`): by day it stands in for the daylight the painted windows do not let in, by night it is dimmer and warmer. The outer walls stop it, and it is out beyond some 40 m. After changing them, run `BuildUppsalaData.py` and `Scripts\RemakeLamps.bat`: half a minute, against twenty for the whole map.
+
+Only ground floors have rooms. Nothing in the game reads the register yet: there are no people in the town, no marks in the map for their behaviour to find (`place:<id>`), and no ways to walk between places.
+
 ## Not as it was
+
+- **What is where indoors is made up.** The rooms, their furniture, the opening hours and how many work in a place are a judgement of what was usual, not taken from sources. Many houses are too large, being today's: a shop has several tenants' homes behind it because of it.
+- **Addresses.** Streets have today's names; those plainly named later are left out by judgement (`laterStreets`), others may have slipped through. House numbers are invented.
 
 - **The town is bigger than it was.** The Uppsala of the 1880s ended at `townBoundary` (about 0.8 km from Stora torget). On Mattias's wish (2026-12-07) an outer town stands beyond it: today's houses and streets, houses of a house's size only, every one out to 1,250 m from the centre and thinning to none at 2,050 m (`outerTown` in `uppsala_1880.json`). Its streets are dirt roads. The map grew from 4 to 5.04 km a side for it (the same 2017 landscape points, 2.5 m apart).
 - **Castle Gyllencreutz** is invented. It stands inside the town but off its middle, about 630 m from Stora torget and 2-3 minutes on foot (before 24 December 2026 it stood west of the town, more than 5 minutes away). Today's streets end at a lane round its fence (`end_roads_at`), and 61 small houses that are on no map fill the bare ground in the quarter round it (`small_houses`, `quarterMeters`).
@@ -233,6 +253,7 @@ What to find to replace the stand-ins is in [Uppsala-Assets.md](Uppsala-Assets.m
 
 ## Not verified
 
+- The rooms have been looked at in pictures from the editor (`PHOTO_VIEWS=room` and `front`, `Scripts/Editor/PhotographLevel.py`), and `CheckPlaces.py` and the layout's own test say that every room can be walked to. Nobody has walked through them in play, seen them by night, or measured what they and their 2,427 lamps cost to draw.
 - The castle's hill, the path, the gate and the road have been walked by the test above, also with a packaged Windows client on a packaged Linux server; nobody has played it.
 - Every material that moves or lights something (`look_material` in `CreateUppsalaGreybox.py`: smoke, flocks, sway, windows, lamps, mist, rain, snow) is built by script and has never been seen (shaders compile when the map is first opened, and may then report errors): expect to tune speeds, sizes and brightness.
 - The ambience, bells, train, steamboat, lamps and weather compile but have never run. The stand-in sounds have not been heard in the game.

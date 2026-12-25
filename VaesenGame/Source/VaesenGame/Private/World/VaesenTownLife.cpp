@@ -783,12 +783,27 @@ AVaesenFlameLight::AVaesenFlameLight()
 	Light->SetCastShadows(false);
 }
 
+void AVaesenFlameLight::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	Kindle();
+}
+
+void AVaesenFlameLight::Kindle()
+{
+	Light->SetIntensity(Intensity);
+	Light->SetAttenuationRadius(Radius);
+	Light->SetLightColor(bForge ? FLinearColor(1.0f, 0.45f, 0.16f) : bIndoors ? FLinearColor(1.0f, 0.93f, 0.82f) : FLinearColor(1.0f, 0.72f, 0.42f));
+	Light->SetCastShadows(bIndoors);
+	Light->MaxDrawDistance = bIndoors ? FMath::Max(4000.0f, Radius * 3.0f) : 0.0f;
+	Light->MaxDistanceFadeRange = 800.0f;
+	Light->MarkRenderStateDirty();
+}
+
 void AVaesenFlameLight::BeginPlay()
 {
 	Super::BeginPlay();
-	Light->SetIntensity(Intensity);
-	Light->SetAttenuationRadius(Radius);
-	Light->SetLightColor(bForge ? FLinearColor(1.0f, 0.45f, 0.16f) : FLinearColor(1.0f, 0.72f, 0.42f));
+	Kindle();
 	if (GetNetMode() == NM_DedicatedServer)
 	{
 		SetActorTickEnabled(false);
@@ -802,9 +817,26 @@ void AVaesenFlameLight::BeginPlay()
 void AVaesenFlameLight::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (bIndoors)
+	{
+		// There is one in every other room of the town: those that are out look only now and then whether somebody comes.
+		FVector Eye;
+		const bool bNear = VaesenTownLife::Eye(GetWorld(), Eye) && FVector::DistSquared(Eye, GetActorLocation()) < FMath::Square(Light->MaxDrawDistance);
+		SetActorTickInterval(bNear ? 0.05f : 0.5f);
+		if (!bNear)
+		{
+			return;
+		}
+	}
 	const float Time = static_cast<float>(GetWorld()->GetTimeSeconds()) + Own;
 	const float Flicker = 0.5f * FMath::Sin(Time * 9.1f) + 0.3f * FMath::Sin(Time * 17.3f + 1.3f) + 0.2f * FMath::Sin(Time * 31.7f + 0.4f);
 	const float Night = Ambience.IsValid() ? Ambience->GetState().Night : 1.0f;
+	if (bIndoors)
+	{
+		Light->SetLightColor(FMath::Lerp(FLinearColor(1.0f, 0.93f, 0.82f), FLinearColor(1.0f, 0.72f, 0.42f), Night));
+		Light->SetIntensity(Intensity * FMath::Lerp(1.0f, 0.4f * (1.0f + Flicker * 0.1f), Night));
+		return;
+	}
 	// By day a flame is lost in the daylight.
 	Light->SetIntensity(Intensity * (1.0f + Flicker * (bForge ? 0.35f : 0.1f)) * FMath::Lerp(bForge ? 0.6f : 0.3f, 1.0f, Night));
 }

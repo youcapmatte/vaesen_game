@@ -6,6 +6,7 @@ sitting at it. Run with the editor's window up (it needs a viewport to draw):
 The pictures go to VaesenGame/Saved/Photos/<map>_<n>_<name>.png, and done.txt beside them when the last is taken. The
 editor is left open. PHOTO_VIEWS=ground takes only the views whose names begin so. In a World Partition map everything is loaded first.
 """
+import json
 import os
 import time
 
@@ -54,6 +55,19 @@ VIEWS = {
         ("castle_from_air", (-14000, -14000, 9000), 45.0, -25.0),
     ],
 }
+
+# Inside places of Uppsala's register (Data/Uppsala/places.json): from the door, at the height of the eyes. PHOTO_VIEWS=room
+ROOMS = ["bageri-osterberg", "slaktare-johansson", "poliskammaren", "krogen-tre-kronor", "hovslagare-lindqvist", "uppsala-domkyrka", "radhuset", "katedralskolan", "asgrand-2"]
+REGISTER = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Data", "Uppsala", "places.json")
+if os.path.exists(REGISTER):
+    with open(REGISTER, encoding="utf-8") as register:
+        for place in json.load(register)["places"]:
+            if place["id"] in ROOMS:
+                x, y, z = place["door"]
+                turn = unreal.MathLibrary.degrees_to_radians(place["yaw"] + 180.0)
+                ahead = unreal.MathLibrary.cos(turn), unreal.MathLibrary.sin(turn)
+                VIEWS["L_Uppsala"].append((f"room_{place['id']}", (x + ahead[0] * 40, y + ahead[1] * 40, z + 165), place["yaw"] + 180.0, -10.0))
+                VIEWS["L_Uppsala"].append((f"front_{place['id']}", (x - ahead[0] * 900, y - ahead[1] * 900, z + 170), place["yaw"] + 180.0, 0.0))
 
 WARM_UP = float(os.environ.get("PHOTO_WARM_UP", "150"))      # seconds for meshes and shaders before the first picture
 BETWEEN = 10.0       # seconds the camera looks at a view before its picture is kept

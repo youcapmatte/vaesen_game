@@ -297,6 +297,8 @@ class Life:
                 # A quarter are never lit; the rest go dark one by one through the evening.
                 late = 0 if dice.random() < 0.25 else dice.randint(40, 255)
                 c = (26, 30, 36, late)
+                if storey == 0 and any(math.hypot(a[0] + ax[0] * at - o[0], a[1] + ax[1] * at - o[1]) < 1.4 for o in self.T.places.openings):
+                    continue        # a landmark's door
                 p = (a[0] + ax[0] * (at - 0.45) + out[0] * 0.04, a[1] + ax[1] * (at - 0.45) + out[1] * 0.04)
                 q = (a[0] + ax[0] * (at + 0.45) + out[0] * 0.04, a[1] + ax[1] * (at + 0.45) + out[1] * 0.04)
                 self.quad(mesh, ((p[0], p[1], low), c), ((q[0], q[1], low), c), ((q[0], q[1], low + 1.35), c), ((p[0], p[1], low + 1.35), c), (out[0], out[1], 0))

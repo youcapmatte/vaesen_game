@@ -603,6 +603,7 @@ class Mesh:
         self.name, self.origin, self.collide, self.hidden = name, origin, collide, False
         self.look = None        # the name of one of the town's looks (smoke, birds, sway...): shown with that material instead of the grey-box one
         self.place = True       # False: only made into a mesh, for something else to use
+        self.near = False       # True: what is inside houses, let go of from afar
         self.data = bytearray()
         self.count = 0
 
@@ -683,9 +684,12 @@ class Mesh:
         for i in range(1, len(ring) - 1):
             self.tri(ring[0], ring[i], ring[i + 1], tuple(mid[k] - tip[k] for k in range(3)), colour)
 
-    def extrude(self, poly, z0, z1, side, top_colour):
+    def extrude(self, poly, z0, z1, side, top_colour, skip=None):
+        """A block of any outline. skip: a wall left out, for one with a door in it."""
         sign = 1.0 if area2(poly) > 0 else -1.0
         for i in range(len(poly)):
+            if i == skip:
+                continue
             a, b = poly[i], poly[(i + 1) % len(poly)]
             out = ((b[1] - a[1]) * sign, -(b[0] - a[0]) * sign, 0)
             self.quad((a[0], a[1], z0), (b[0], b[1], z0), (b[0], b[1], z1), (a[0], a[1], z1), out, side)
@@ -725,6 +729,11 @@ class Town:
         self.footgrid = {}
         self.preview = []         # (polygon, colour)
         self.stats = {}
+        # What each house is and what is in it (town_places.py).
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import town_places
+        self.kinds = town_places.KINDS
+        self.places = town_places.Places(self, sys.modules[__name__])
 
     def count(self, what, by=1):
         self.stats[what] = self.stats.get(what, 0) + by
@@ -1733,7 +1742,7 @@ class Town:
             out.append((key, poly, c, size, mark))
         return out
 
-    def door_side(self, rect, index):
+    def door_side(self, rect, index, reach=45.0):
         """Which wall the door goes in: the one that faces the nearest street and has nothing built in front of it.
         Returns (side, floor height, height of the ground outside) or None."""
         sample = [rect.at(p * rect.L, q * rect.W) for p in (-1, 0, 1) for q in (-1, 0, 1)]
@@ -1753,14 +1762,14 @@ class Town:
             ground = self.terrain.at(*front)
             if floor - ground > 0.85:
                 continue
-            road = self.nearest_road(door, 45.0)
+            road = self.nearest_road(door, reach)
             if not road:
                 continue
             if best is None or road[0] < best[0]:
                 best = (road[0], side, floor, ground)
         return best[1:] if best else None
 
-    def shell(self, mesh, rect, height, door, wall_colour, roof_colour, title=None, locked=False, trade=None):
+    def shell(self, mesh, rect, height, door, wall_colour, roof_colour, title=None, locked=False, trade=None, chimney=True):
         """A house that can be walked into: walls with a doorway, a floor, a ceiling, a roof, a door and a light."""
         side, floor, ground = door
         L, W, t = rect.L, rect.W, WALL_T
@@ -1789,28 +1798,32 @@ class Town:
         mesh.box(rect, -L + t, L - t, -W + t, W - t, floor + ROOM_H, floor + ROOM_H + 0.2, C_INSIDE, with_bottom=True)
         rise = min(4.0, rect.W * 0.7)
         mesh.gable(rect, top, rise, roof_colour, wall_colour)
-        self.chimney(mesh, rect.at(L * (0.45 if stable(rect.c) % 2 else -0.45), 0.0), top + rise, rect.c)
+        if chimney:
+            self.chimney(mesh, rect.at(L * (0.45 if stable(rect.c) % 2 else -0.45), 0.0), top + rise, rect.c)
 
         normal = (rect.b, (-rect.b[0], -rect.b[1]), rect.a, (-rect.a[0], -rect.a[1]))[side]
         along = rect.a if side < 2 else rect.b
         depth = W if side < 2 else L
         middle = (rect.c[0] + normal[0] * (depth - t / 2), rect.c[1] + normal[1] * (depth - t / 2))
-        hinge = (middle[0] - along[0] * half_door, middle[1] - along[1] * half_door)
         self.walls.append((rect, floor, top, True))
         self.fronts.append((middle, normal, floor, title or "", trade))
-        turned = (-along[1], along[0])          # the door's direction after a quarter turn of positive yaw
-        swing = 1 if turned[0] * -normal[0] + turned[1] * -normal[1] > 0 else -1
-        self.doors.append({"location": self.ue(hinge[0], hinge[1], floor), "yaw": round(self.bearing(along), 2), "swing": swing,
-                           "locked": bool(locked), "name": title or ""})
+        self.hang_door(middle, along, normal, floor, title, locked)
         if floor - ground > 0.3:        # a step up to the door
             out = (rect.c[0] + normal[0] * (depth + 0.5), rect.c[1] + normal[1] * (depth + 0.5))
             step = Rect(out, along, 0.9, 0.5)
             mesh.box(step, -step.L, step.L, -step.W, step.W, base, floor - (floor - ground) / 2, C_BRIDGE)
-        self.lights.append({"location": self.ue(rect.c[0], rect.c[1], floor + ROOM_H - 0.4), "radius": int((max(L, W) + 2.0) * 130)})
+        return middle, floor
+
+    def hang_door(self, middle, along, normal, floor, title, locked):
+        """A door in the middle of a doorway, opening inwards."""
+        hinge = (middle[0] - along[0] * DOOR_W / 2, middle[1] - along[1] * DOOR_W / 2)
+        turned = (-along[1], along[0])          # the door's direction after a quarter turn of positive yaw
+        swing = 1 if turned[0] * -normal[0] + turned[1] * -normal[1] > 0 else -1
+        self.doors.append({"location": self.ue(hinge[0], hinge[1], floor), "yaw": round(self.bearing(along), 2), "swing": swing,
+                           "locked": bool(locked), "name": title or ""})
         self.count("doors")
         if locked:
             self.count("locked doors")
-        return middle, floor
 
     def block(self, mesh, rect, height, wall_colour, roof_colour, roof=True, chimney=True):
         low, high = self.terrain.over(rect.corners())
@@ -1899,11 +1912,12 @@ class Town:
             if door:
                 open_houses[key] = (rect, door)
 
-        # The trades take the nearest such house each.
+        # The trades take the nearest such house each that is large enough for them.
         trades = {}
         for trade in ERA["establishments"]["list"]:
             at = project(*trade["near"])
-            free = [(math.hypot(r.c[0] - at[0], r.c[1] - at[1]), k) for k, (r, _) in open_houses.items() if k not in trades]
+            free = [(math.hypot(r.c[0] - at[0], r.c[1] - at[1]), k) for k, (r, _) in open_houses.items()
+                    if k not in trades and r.area >= self.kinds[trade["kind"]].get("least", 60.0)]
             if not free or min(free)[0] > 400.0:
                 print(f"  no house found for {trade['title']}")
                 continue
@@ -1922,20 +1936,24 @@ class Town:
                 storeys = 2 if seed % 100 < 40 else 1
             height = storeys * 3.0 + 0.5
             if mark:
-                self.landmark(mesh, poly, c, mark)
+                self.landmark(mesh, poly, c, mark, index, key)
                 self.preview.append((poly, (176, 40, 40)))
                 self.count("landmarks")
                 continue
             trade = trades.get(key)
             old = self.in_town(c)
-            chosen = key in open_houses and (trade or (seed >> 8) % 100 < (34 if old else 7))
+            chosen = key in open_houses and (trade or old or (seed >> 8) % 100 < 7)
             if chosen:
                 rect, door = open_houses[key]
                 locked = trade.get("locked", False) if trade else (seed >> 16) % 100 < 35
                 middle, floor = self.shell(mesh, rect, height, door, C_WALL_SHOP if trade else C_WALL_ENTER, C_ROOF,
                                            trade["title"] if trade else "", locked, trade)
+                normal = self.fronts[-1][1]
                 if trade:
                     self.label(middle, floor + 3.4, trade["title"], trade["subtitle"], 70)
+                    self.places.house(rect, door, middle, normal, trade["kind"], trade["title"], trade["subtitle"], key, key, locked)
+                else:
+                    self.places.house(rect, door, middle, normal, self.places.home_kind(c, rect.area, key), "", "", key, key, locked, given=False)
                 self.preview.append((rect.corners(), (214, 140, 40) if trade else (150, 96, 44)))
                 self.count("houses that can be entered")
                 continue
@@ -1952,10 +1970,13 @@ class Town:
                 self.preview.append((poly, (70, 66, 62)))
             self.count("houses")
 
-    def landmark(self, mesh, poly, c, mark):
+    def landmark(self, mesh, poly, c, mark, index, key):
         low, high = self.terrain.over(poly)
         top = high + mark["height"]
-        mesh.extrude(poly, low - 1.0, top, C_WALL_LANDMARK, C_ROOF_LANDMARK)
+        if self.places.landmark(mesh, poly, index, mark, top, key, C_WALL_LANDMARK, C_ROOF_LANDMARK):
+            self.count("landmarks that can be entered")
+        else:
+            mesh.extrude(poly, low - 1.0, top, C_WALL_LANDMARK, C_ROOF_LANDMARK)
         rect = bounding_rect(poly)
         style = mark.get("style")
         peak = top
@@ -1996,10 +2017,11 @@ class Town:
                 continue
             mesh = self.tile(rect.c)
             index = self.register(rect.corners())
-            door = self.door_side(rect, index) if item.get("enter") else None
+            door = self.door_side(rect, index, 600.0) if item.get("enter") else None
             if door:
                 middle, floor = self.shell(mesh, rect, item["height"], door, C_WALL_ENTER, C_ROOF, item.get("title", ""))
                 top = floor + item["height"]
+                self.places.house(rect, door, middle, self.fronts[-1][1], item["kind"], item["title"], item["subtitle"], "placed", item["title"], False)
             else:
                 top = self.block(mesh, rect, item["height"], C_WALL_LANDMARK, C_ROOF_LANDMARK)
             if item.get("label"):
@@ -2038,12 +2060,19 @@ class Town:
                 self.register(rect.corners())
             door = self.door_side(house, len(self.footprints) - 3)
             if door:
-                middle, floor = self.shell(mesh, house, 4.0, door, C_WALL_ENTER, C_ROOF, farm["title"], (seed >> 8) % 100 < 30)
+                locked = (seed >> 8) % 100 < 30
+                middle, floor = self.shell(mesh, house, 4.0, door, C_WALL_ENTER, C_ROOF, farm["title"], locked)
+                self.places.house(house, door, middle, self.fronts[-1][1], "farmhouse", farm["title"], "Farmhouse", "farm", farm["title"], locked)
                 self.preview.append((house.corners(), (150, 96, 44)))
             else:
                 self.block(mesh, house, 4.0, C_WALL_WOOD, C_ROOF)
                 self.preview.append((house.corners(), (70, 66, 62)))
-            self.block(mesh, barn, 5.0, C_WALL_WOOD, C_ROOF, chimney=False)
+            door = self.door_side(barn, len(self.footprints) - 2)
+            if door:
+                middle, floor = self.shell(mesh, barn, 5.0, door, C_WALL_WOOD, C_ROOF, "", chimney=False)
+                self.places.house(barn, door, middle, self.fronts[-1][1], "farm_barn", farm["title"] + ", ladugården", "Barn and cowshed", "farm", farm["title"] + " barn", False)
+            else:
+                self.block(mesh, barn, 5.0, C_WALL_WOOD, C_ROOF, chimney=False)
             self.block(mesh, shed, 3.0, C_WALL_WOOD, C_ROOF, chimney=False)
             self.preview.append((barn.corners(), (70, 66, 62)))
             self.preview.append((shed.corners(), (70, 66, 62)))
@@ -2201,11 +2230,11 @@ class Town:
                    [(0, -0.03, DOOR_H - 0.02), (DOOR_W - 0.04, -0.03, DOOR_H - 0.02), (DOOR_W - 0.04, 0.03, DOOR_H - 0.02), (0, 0.03, DOOR_H - 0.02)],
                    C_DOOR, with_bottom=True)
         meshes = []
-        for mesh in list(self.tiles.values()) + self.extra_meshes + [self.smoke, self.birds, door]:
+        for mesh in list(self.tiles.values()) + self.extra_meshes + list(self.places.squares.values()) + [self.smoke, self.birds, door]:
             if mesh.count == 0:
                 continue
             mesh.write(OUT)
-            meshes.append({"name": mesh.name, "file": f"mesh_{mesh.name}.vmsh", "collide": mesh.collide, "place": mesh.name != "door" and mesh.place, "hidden": mesh.hidden, "look": mesh.look,
+            meshes.append({"name": mesh.name, "file": f"mesh_{mesh.name}.vmsh", "collide": mesh.collide, "place": mesh.name != "door" and mesh.place, "hidden": mesh.hidden, "look": mesh.look, "near": mesh.near,
                            "location": self.ue(mesh.origin[0], mesh.origin[1], 0.0), "triangles": mesh.count // 3})
         # The heights, with the top of the castle's hill opened.
         at, level = self.hub["at"], self.hub["level"]
@@ -2232,6 +2261,8 @@ class Town:
         with open(os.path.join(OUT, "town.json"), "w", encoding="utf-8") as f:
             json.dump(town, f, ensure_ascii=False, separators=(",", ":"))
 
+        self.places.write(OUT, DATA, os.path.join(ROOT, "Docs", "Uppsala-Places.md"))
+
         for poly, colour in self.preview:
             self.canvas.fill(poly, colour)
         for label in self.labels:
@@ -2248,6 +2279,7 @@ class Town:
 
 
 def main():
+    os.makedirs(OUT, exist_ok=True)
     town = Town()
     town.build_terrain()
     town.undo_motor_traffic()
