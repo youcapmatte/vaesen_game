@@ -54,10 +54,14 @@ ROOM_H = 3.0
 # Colours (r, g, b).
 C_FIELD = (150, 152, 96)
 C_MEADOW = (118, 142, 84)
-C_FOREST = (62, 88, 58)
+C_STUBBLE = (166, 146, 90)
+C_RYE = (108, 136, 72)          # sown in September, a hand high by now
+C_PLOUGHED = (86, 68, 50)
+C_FIELDS = (C_FIELD, C_STUBBLE, C_RYE, C_PLOUGHED)
+C_FOREST = (100, 98, 64)
 C_TOWN = (146, 132, 108)
 C_PARK = (96, 128, 78)
-C_CEMETERY = (84, 108, 76)
+C_CEMETERY = (92, 122, 76)
 C_STREET = (112, 110, 106)
 C_SQUARE = (128, 124, 116)
 C_ROAD = (134, 112, 82)
@@ -433,6 +437,7 @@ class Osm:
 # ---------------------------------------------------------------- terrain
 
 ROOF_REACH = 4        # points of the terrain model (9.6 m apart): takes off what is narrower than some 80 m
+FLOW = 1024           # pixels a side of the map of which way the water runs
 BANK_M = 150.0        # how far from the river its banks reach
 BANK_SLOPE = 0.06     # how steep they are at most
 BANK_RISE = 2.0       # and how high above the water they may begin: the bridges must clear it
@@ -529,8 +534,8 @@ class Terrain:
 # left of 1 is grass. Where two meet, the material lets the higher grains and stones of either show through.
 MADE_OF = {
     C_STREET: (1.0, 0.0, 0.0), C_SQUARE: (0.0, 1.0, 0.0), C_ROAD: (0.0, 0.0, 1.0), C_TOWN: (0.0, 0.0, 0.72), C_RAIL: (0.0, 0.0, 1.0),
-    C_WATER: (0.0, 0.0, 1.0), C_FIELD: (0.0, 0.0, 0.35), C_FOREST: (0.0, 0.0, 0.45), C_CEMETERY: (0.0, 0.0, 0.12), C_PARK: (0.0, 0.0, 0.0),
-    C_MEADOW: (0.0, 0.0, 0.0),
+    C_WATER: (0.0, 0.0, 1.0), C_FIELD: (0.0, 0.0, 0.15), C_FOREST: (0.0, 0.0, 0.45), C_CEMETERY: (0.0, 0.0, 0.05), C_PARK: (0.0, 0.0, 0.0),
+    C_MEADOW: (0.0, 0.0, 0.0), C_STUBBLE: (0.0, 0.0, 0.4), C_RYE: (0.0, 0.0, 0.2), C_PLOUGHED: (0.0, 0.0, 1.0),
 }
 
 
@@ -1063,15 +1068,126 @@ class Town:
                             if not mask[other + x + dx] and row[x + dx] < quay:
                                 row[x + dx] = quay
 
-        mesh = Mesh("water", collide=False)
-        for poly, is_river in self.water:
-            if is_river:
-                zs = [levels[reach(p[0])] for p in poly]
+        self.shape_shores(mask, river)
+
+    def shape_shores(self, mask, river):
+        """
+        The ground at the water's edge, and the water. The landscape has a corner every two metres, which would make a shore
+        of steps: so each corner near the edge is given the height that lets the slope cross the water right at the edge.
+        """
+        rows, levels, reach = self.terrain.rows, self.levels, self.reach
+        ponds = self.ponds = [(poly, self.terrain.over(poly)[0] + 1.0 - 0.3) for poly, is_river in self.water if not is_river]
+        boxes = [(poly, min(p[0] for p in poly), max(p[0] for p in poly), min(p[1] for p in poly), max(p[1] for p in poly)) for poly, _ in self.water]
+        def wet(n, e):
+            return any(n0 <= n <= n1 and e0 <= e <= e1 and inside((n, e), poly) for poly, n0, n1, e0, e1 in boxes)
+        edge = {}               # vertex -> (metres to the edge, the pond's level or None for the river)
+        around = 5.0
+        for index, (poly, is_river) in enumerate(self.water):
+            level = None if is_river else next(z for shape, z in ponds if shape is poly)
+            for a, b in zip(poly, poly[1:] + poly[:1]):
+                length = math.hypot(b[0] - a[0], b[1] - a[1])
+                if length < 0.01:
+                    continue
+                along = ((b[0] - a[0]) / length, (b[1] - a[1]) / length)
+                pieces = max(1, int(length / 2.5))
+                for k in range(pieces):
+                    at, wide = length * k / pieces, length / pieces
+                    p = (a[0] + along[0] * at, a[1] + along[1] * at)
+                    mid = (p[0] + along[0] * wide / 2, p[1] + along[1] * wide / 2)
+                    # Where two pieces of the river meet there is no shore.
+                    if not self.in_map(mid) or (wet(mid[0] - along[1] * 0.3, mid[1] + along[0] * 0.3) and wet(mid[0] + along[1] * 0.3, mid[1] - along[0] * 0.3)):
+                        continue
+                    for y in range(max(0, int((mid[0] - around + HALF) / GRID_M)), min(GRID, int((mid[0] + around + HALF) / GRID_M) + 2)):
+                        n = -HALF + y * GRID_M - p[0]
+                        for x in range(max(0, int((mid[1] - around + HALF) / GRID_M)), min(GRID, int((mid[1] + around + HALF) / GRID_M) + 2)):
+                            e = -HALF + x * GRID_M - p[1]
+                            t = min(max(n * along[0] + e * along[1], 0.0), wide)
+                            far = math.hypot(n - along[0] * t, e - along[1] * t)
+                            if far < edge.get(y * GRID + x, (around,))[0]:
+                                edge[y * GRID + x] = (far, level)
+        surface = {}            # vertex -> the level of the water that is there, or would be if it reached under the bank
+        for k in range(GRID * GRID):
+            if mask[k] and river[k]:
+                surface[k] = levels[reach(-HALF + (k // GRID) * GRID_M)]
+        for poly, level in ponds:
+            def emit(y, a, b, level=level):
+                for x in range(a, b):
+                    surface.setdefault(y * GRID + x, level)
+            self.terrain.cells(poly, emit)
+        for k, (far, level) in edge.items():
+            y, x = divmod(k, GRID)
+            z = levels[reach(-HALF + y * GRID_M)] if level is None else level
+            if mask[k]:
+                rows[y][x] = max(rows[y][x], z + 0.06 - 0.75 * far)
             else:
-                zs = [self.terrain.over(poly)[0] + 1.0 - 0.3] * len(poly)
-            for i, j, k in triangulate(poly):
-                mesh.tri((poly[i][0], poly[i][1], zs[i]), (poly[j][0], poly[j][1], zs[j]), (poly[k][0], poly[k][1], zs[k]), (0, 0, 1), C_WATER)
+                rows[y][x] = min(rows[y][x], z + 0.06 + 0.9 * far)
+                if far < 2.4:
+                    surface.setdefault(k, z)
+
+        # The water lies flat, a strip a row, and falls at the weirs. Red in its corners: how much it is falling.
+        mesh = Mesh("water", collide=False)
+        mesh.look = "water"
+        self.looks["water"] = {"type": "water", "flow": "flow.bgra", "size": FLOW}
+        strips = {}
+        for k in surface:
+            y, x = divmod(k, GRID)
+            for cy, cx in ((y, x), (y - 1, x), (y, x - 1), (y - 1, x - 1)):
+                if 0 <= cy < GRID - 1 and 0 <= cx < GRID - 1:
+                    z = surface[k]
+                    cells = strips.setdefault(cy, {})
+                    cells[cx] = max(cells.get(cx, z), z) if cx in cells else z
+        still, falling = (0, 0, 0), (255, 0, 0)
+        for y, cells in strips.items():
+            n0, n1 = -HALF + y * GRID_M, -HALF + (y + 1) * GRID_M
+            xs = sorted(cells)
+            start = 0
+            for i in range(1, len(xs) + 1):
+                if i < len(xs) and xs[i] == xs[i - 1] + 1 and cells[xs[i]] == cells[xs[start]]:
+                    continue
+                z, e0, e1 = cells[xs[start]], -HALF + xs[start] * GRID_M, -HALF + (xs[i - 1] + 1) * GRID_M
+                mesh.quad((n0 - 0.02, e0, z), (n1, e0, z), (n1, e1, z), (n0 - 0.02, e1, z), (0, 0, 1), still)
+                start = i
+            below = strips.get(y - 1, {})
+            for x in xs:
+                if x in below and below[x] < cells[x] - 0.5:
+                    e0, e1 = -HALF + x * GRID_M, -HALF + (x + 1) * GRID_M
+                    mesh.quad((n0, e0, cells[x]), (n0, e1, cells[x]), (n0 - 0.9, e1, below[x] - 0.1), (n0 - 0.9, e0, below[x] - 0.1), (-1, 0, 0.5), falling)
         self.extra_meshes.append(mesh)
+
+    def write_flow(self, path):
+        """Which way the water runs, for its material: red north, green east (half: still), blue the froth below the weirs."""
+        near = {}
+        step = SIZE / FLOW
+        for el in self.osm.elements:        # the map data draws every river the way it runs
+            tags = el.get("tags", {})
+            if el["type"] != "way" or tags.get("waterway") != "river" or tags.get("tunnel"):
+                continue
+            pts = Osm.line(el)
+            for a, b in zip(pts, pts[1:]):
+                length = math.hypot(b[0] - a[0], b[1] - a[1])
+                if length < 0.1:
+                    continue
+                along = ((b[0] - a[0]) / length, (b[1] - a[1]) / length)
+                for ni in range(max(0, int((min(a[0], b[0]) - 50 + HALF) / step)), min(FLOW, int((max(a[0], b[0]) + 50 + HALF) / step) + 1)):
+                    n = -HALF + (ni + 0.5) * step
+                    for ei in range(max(0, int((min(a[1], b[1]) - 50 + HALF) / step)), min(FLOW, int((max(a[1], b[1]) + 50 + HALF) / step) + 1)):
+                        e = -HALF + (ei + 0.5) * step
+                        t = min(max((n - a[0]) * along[0] + (e - a[1]) * along[1], 0.0), length)
+                        far = math.hypot(n - a[0] - along[0] * t, e - a[1] - along[1] * t)
+                        if far < near.get((ei, ni), (50.0,))[0]:
+                            near[(ei, ni)] = (far, along)
+        out = bytearray(bytes((0, 128, 128, 255)) * (FLOW * FLOW))
+        weirs = [project(*w) for w in ERA["weirs"]]
+        for (ei, ni), (_, along) in near.items():
+            n, e = -HALF + (ni + 0.5) * step, -HALF + (ei + 0.5) * step
+            froth = 0.0
+            for w in weirs:
+                if abs(e - w[1]) < 60.0 and -34.0 < n - w[0] < 2.0:
+                    froth = max(froth, 1.0 - max(0.0, w[0] - n) / 34.0)
+            k = (ei * FLOW + ni) * 4
+            out[k:k + 3] = bytes((round(255 * froth), round(127.5 + 127.5 * along[1]), round(127.5 + 127.5 * along[0])))
+        with open(path, "wb") as f:
+            f.write(out)
 
     # ---- ground, streets and bridges
 
@@ -1254,6 +1370,7 @@ class Town:
     def build_ground(self):
         canvas = self.canvas = Canvas(C_FIELD)
         osm = self.osm
+        self.paint_fields()
 
         for el in osm.elements:
             tags = el.get("tags", {})
@@ -1337,6 +1454,114 @@ class Town:
             if el["type"] == "way" and tags.get("railway") in ("rail", "narrow_gauge") and not tags.get("service") and not tags.get("tunnel"):
                 canvas.line(Osm.line(el), 3.5, C_RAIL)
                 self.ways.append((Osm.line(el), 3.5, C_RAIL))
+
+    def paint_fields(self):
+        """
+        The plain as the land reforms left it: villages' land in blocks, each block in strips that run its own way, with an open
+        ditch full of grass between them. At the end of October some is stubble, some ploughed, some green with rye, the rest ley.
+        Here and there an islet of rock that no plough goes over, with a few trees (self.islets).
+        """
+        dice, every = random.Random(1757), 420.0            # the year of the first of the reforms
+        def cut(poly, at, way):
+            """What of a polygon lies ahead of a line."""
+            out = []
+            for a, b in zip(poly, poly[1:] + poly[:1]):
+                da, db = ((p[0] - at[0]) * way[0] + (p[1] - at[1]) * way[1] for p in (a, b))
+                if da >= 0:
+                    out.append(a)
+                if (da >= 0) != (db >= 0):
+                    t = da / (da - db)
+                    out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+            return out
+        count = int(HALF // every) + 2
+        sites = {(i, j): ((i + dice.uniform(-0.36, 0.36)) * every, (j + dice.uniform(-0.36, 0.36)) * every) for i in range(-count, count + 1) for j in range(-count, count + 1)}
+        self.islets, ditches = [], []
+        for (i, j), site in sites.items():
+            block = [(site[0] + n, site[1] + e) for n, e in ((-900, -900), (900, -900), (900, 900), (-900, 900))]
+            for di in range(-2, 3):
+                for dj in range(-2, 3):
+                    other = sites.get((i + di, j + dj))
+                    if other and other != site and block:
+                        block = cut(block, ((site[0] + other[0]) / 2, (site[1] + other[1]) / 2), (site[0] - other[0], site[1] - other[1]))
+            if len(block) < 3:
+                continue
+            a = dice.uniform(0.0, math.pi)
+            across = (-math.sin(a), math.cos(a))
+            reach = [(p[0] - site[0]) * across[0] + (p[1] - site[1]) * across[1] for p in block]
+            at, end, before = min(reach), max(reach), None
+            while at < end:
+                wide = dice.uniform(38.0, 95.0)
+                if end - at - wide < 25.0:
+                    wide = end - at
+                near, far = ((site[0] + across[0] * d, site[1] + across[1] * d) for d in (at, at + wide))
+                strip = cut(block, near, across)
+                strip = cut(strip, far, (-across[0], -across[1])) if strip else strip
+                at += wide
+                if len(strip) < 3:
+                    continue
+                colour = dice.choice([c for c in (C_FIELD, C_FIELD, C_STUBBLE, C_STUBBLE, C_RYE, C_PLOUGHED) if c != before])
+                before = colour
+                self.canvas.fill(strip, colour)
+                ditches.append(strip)
+            if dice.random() < 0.6:
+                n, e, r = site[0] + dice.uniform(-120, 120), site[1] + dice.uniform(-120, 120), dice.uniform(8.0, 19.0)
+                ring = [(n + r * k * math.cos(t * math.pi / 7), e + r * k * 0.75 * math.sin(t * math.pi / 7)) for t in range(14) for k in (dice.uniform(0.75, 1.25),)]
+                if self.in_map((n, e), 40) and not inside((n, e), self.boundary) and not self.in_outer((n, e)):
+                    self.islets.append(ring)
+        for strip in ditches:
+            self.canvas.line(strip + strip[:1], 2.6, C_MEADOW)
+        # Among the houses of the outer town nobody ploughs: there it is grass, to a wavering line outside them.
+        reach = [1330.0 + 45.0 * math.sin(k * 0.55) + 35.0 * math.sin(k * 1.31 + 1.0) for k in range(80)]
+        self.canvas.fill([(self.centre[0] + r * math.cos(k * math.pi / 40), self.centre[1] + r * math.sin(k * math.pi / 40)) for k, r in enumerate(reach)], C_FIELD)
+        for ring in self.islets:
+            self.canvas.fill(ring, C_FOREST)
+        self.count("strips of field", sum(any(self.in_map(p) for p in strip) for strip in ditches))
+        self.count("islets in the fields", len(self.islets))
+
+    def build_beyond(self):
+        """
+        The plain goes on to wooded ridges some ten kilometres off: only to be seen, or the world would end in a dark band. The sky
+        is dark to about half a degree above the level, so they stand higher than those round Uppsala do.
+        """
+        mesh, dice = Mesh("beyond", collide=False), random.Random(1643)
+        def swell(n, e, long):
+            return (math.sin(n / long + 1.1) + math.sin(e / (long * 0.83) + 0.4) + math.sin((n + e) / (long * 0.61) + 2.2)) / 3.0
+        steps, side = (0.985, 1.004, 1.05, 1.12, 1.22, 1.36, 1.55, 1.8, 2.05, 2.3, 2.55, 2.8, 3.05, 3.3), 56
+        around = []
+        for (n0, e0), (n1, e1) in zip(((-1, -1), (1, -1), (1, 1), (-1, 1)), ((1, -1), (1, 1), (-1, 1), (-1, -1))):
+            around += [(n0 + (n1 - n0) * k / side, e0 + (e1 - e0) * k / side) for k in range(side)]
+        rings, wooded = [], []
+        for number, step in enumerate(steps):
+            ring, woods = [], []
+            for n, e in around:
+                # Round further out, so that the corners do not show against the sky.
+                away = math.hypot(n, e)
+                pull = 1.0 + (1.25 / away - 1.0) * smooth((step - 1.0) / 1.5)
+                p = (n * step * pull * HALF, e * step * pull * HALF)
+                edge = self.terrain.at(min(max(p[0], -HALF), HALF), min(max(p[1], -HALF), HALF))
+                far = smooth((step - 1.0) / 2.2)
+                z = edge * (1 - far) + (18.0 + 14.0 * swell(p[0], p[1], 1900.0) + 82.0 * smooth((step - 1.7) / 1.5) * (0.95 + 0.35 * swell(p[0], p[1], 1150.0)) + 26.0 * swell(p[0], p[1], 310.0) * smooth((step - 1.5) / 1.0)) * far - (2.5 if number == 0 else 0.6 if number == 1 else 0.0)
+                ring.append((p[0], p[1], z))
+                woods.append(number > 2 and (swell(p[0] + 700.0, p[1], 640.0) > 0.42 - 0.2 * (step - 1.0) or number >= len(steps) - 3))
+            rings.append(ring)
+            wooded.append(woods)
+        many = len(around)
+        for k in range(len(steps) - 1):
+            for i in range(many):
+                j = (i + 1) % many
+                a, b, c, d = rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]
+                wood = wooded[k + 1][i]
+                colour = tuple(int(c * dice.uniform(0.92, 1.05)) for c in ((112, 106, 74) if wood else dice.choice(C_FIELDS)))
+                if wood:
+                    # A wood stands up out of the plain, its tops uneven.
+                    low = (a, b)
+                    a, b, c, d = ((p[0], p[1], p[2] + 11.0 + 5.0 * swell(p[0] * 9.0, p[1] * 7.0, 500.0)) for p in (a, b, c, d))
+                    inward = (-(a[0] + b[0]) / 2, -(a[1] + b[1]) / 2, 0.0)
+                    mesh.tri(low[0], low[1], b, inward, colour)
+                    mesh.tri(low[0], b, a, inward, colour)
+                mesh.tri(a, b, c, (0, 0, 1), colour)
+                mesh.tri(a, c, d, (0, 0, 1), colour)
+        self.extra_meshes.append(mesh)
 
     def paint_corners(self):
         for at, r, colour in self.corners:
@@ -1929,7 +2154,7 @@ class Town:
         ring = [(n0, e0), (n1, e0), (n1, e1), (n0, e1), (n0, e0)]
         self.ways.append((ring, 5.0, C_STREET))
         self.add_segments(ring)
-        self.register(fence)
+        self.castle_yard = self.register(fence)
         self.canvas.fill(fence, C_PARK)
         self.preview.append((fence, (120, 60, 140)))
         gate = world(south, 0.0)
@@ -1969,6 +2194,7 @@ class Town:
         self.canvas.write_engine(os.path.join(OUT, "ground.bgra"))
         self.canvas.made_of().write_engine(os.path.join(OUT, "ground_made_of.bgra"))
         self.write_noise(os.path.join(OUT, "smoke_noise.bgra"))
+        self.write_flow(os.path.join(OUT, "flow.bgra"))
 
         door = Mesh("door")
         door.solid([(0, -0.03, 0.02), (DOOR_W - 0.04, -0.03, 0.02), (DOOR_W - 0.04, 0.03, 0.02), (0, 0.03, 0.02)],
@@ -1997,11 +2223,11 @@ class Town:
         town = {
             "hub": hub,
             "sizeCm": SIZE * 100, "height": {"file": "height.r16", "size": GRID, "spacingCm": GRID_M * 100},
-            "ground": {"file": "ground.bgra", "size": TEX, "madeOf": "ground_made_of.bgra", "streetsRun": self.streets_run()},
+            "ground": {"file": "ground.bgra", "size": TEX, "madeOf": "ground_made_of.bgra", "plants": {"a": "plants_a.bgra", "b": "plants_b.bgra"}, "streetsRun": self.streets_run()},
             "noise": {"file": "smoke_noise.bgra", "size": NOISE}, "looks": self.looks,
             "lamps": self.lamps, "sounds": self.sounds, "movers": self.movers, "spinners": self.spinners, "flames": self.flames,
             "meshes": meshes, "doorMesh": "door", "doors": self.doors, "labels": self.labels, "lights": self.lights,
-            "trees": self.trees, "carriageStands": self.stands, "animals": self.animals,
+            "trees": self.trees, "plants": self.plants, "carriageStands": self.stands, "animals": self.animals,
         }
         with open(os.path.join(OUT, "town.json"), "w", encoding="utf-8") as f:
             json.dump(town, f, ensure_ascii=False, separators=(",", ":"))
@@ -2035,6 +2261,7 @@ def main():
     town.build_life()
     town.build_animals()
     town.paint_water()
+    town.build_beyond()
     town.build_bridges()
     # Everything else that makes the town look lived in (town_life.py).
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

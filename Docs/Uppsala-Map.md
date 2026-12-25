@@ -8,8 +8,10 @@ Until 17 December 2026 the castle and the town were two maps on two servers, the
 
 ```
 python -I Scripts\Uppsala\FetchUppsalaData.py     once: fetches the map data (about 18 MB, not kept in git)
-Scripts\Uppsala\MakeGroundSurfaces.ps1             once: the ground's surfaces, from two Fab packs (not kept in git)
+Scripts\Uppsala\MakeGroundSurfaces.ps1             once: the ground's surfaces, from two Fab packs and one of our own (not kept in git)
 Scripts\Uppsala\CopyTrees.ps1                      once: the trees, from one of the same packs (not kept in git either)
+Scripts\Uppsala\CopyPlants.ps1                     once: grass, flowers, bushes, reeds and most trees, from five packs (not kept in git either)
+Scripts\Uppsala\CopyWater.ps1                      once: the ripples and froth of the water, from another (nor this)
 Scripts\BuildEditor.bat
 Scripts\CreateGyllencreutzGreybox.bat             with the editor closed: the castle's level
 Scripts\CreateUppsalaGreybox.bat                  after it, also with the editor closed: the town, with the castle put into it
@@ -27,7 +29,7 @@ Scripts\CreateUppsalaGreybox.bat                  after it, also with the editor
 | | |
 |---|---|
 | Terrain | A landscape, 2.5 m between points, from a 30 m satellite terrain model with roofs and trees filtered out. Castle hill, the ridge and the river valley are there; small rises are not. See "How true the terrain is". |
-| River | Fyrisån in its bed of today, at three levels with the two weirs between them. A water surface without collision. |
+| River | Fyrisån in its bed of today, at three levels with the two weirs between them, running south. Nothing stops a player from walking into it. See "The water". |
 | Ground | Fieldstone in the streets, squared setts on the squares, earth on roads and yards, grass in parks and fields. Where each goes and in what colour comes from two pictures of the whole map. See "The ground". |
 | Streets | Inside the town of 1880 today's streets, which are the straight grid of 1643. Outside it dirt roads: the streets of today bent into tracks (see "Not as it was"). |
 | Bridges | Haglunds bro, Jernbron, Dombron, Nybron, Västgötaspången, Islandsbron. Later bridges are left out. |
@@ -76,22 +78,89 @@ After changing a colour, `MADE_OF` or the material, run `BuildUppsalaData.py` (i
 
 **The surfaces are not in git.** The repository is public, and the packs' licence lets the game use them, not the repository hand them on. A checkout without them has holes in its ground: before packaging from a new worktree run `MakeGroundSurfaces.ps1` and `RemakeGround.bat`, or copy `Content/Vaesen/Maps/Uppsala/Surfaces` from one that has them. A town built without them gets the painted picture alone, and the log says so.
 
-Cost, measured on 24 December 2026 by drawing one view at 1920 x 1080 with the old ground and the new in turn (RTX 2080): 8.6 ms against 8.5 ms, which is within what the measurement wavers.
+The surfaces cost no more than a painted ground: one view drawn with each in turn on 24 December 2026 differed by 0.1 ms, within what the measurement wavers.
 
 Still missing: kerbs, gutters and wheel tracks; ground that is wet from rain or white from snow; grass that stands up. The path from the castle's gate is still a plain grey-box slab, as it belongs to the castle's level.
 
+## The plain and what lies beyond
+
+- **Fields.** `paint_fields` lays the country out in blocks and strips, as after the land reforms, with a grassy ditch between strips: ley, stubble, winter rye and ploughed clay. Each is a colour of its own (`C_FIELDS`), which also says what grows. Within some 1,300 m of the centre, among the houses, it is grass only. The strips are drawn by lot, not after old maps.
+- **Islets** of rock with a few trees stand in some of the fields (`islets`); the rock itself is not there yet.
+- **Beyond the map** a mesh without collision, `beyond`, carries the plain on to wooded ridges ten kilometres off (`build_beyond`). It is only to be looked at. Without it the world ended in a dark blue band.
+
 ## The trees
 
-4,171 trees stand where `build_trees` in `town_life.py` puts them: in woods, parks, graveyards and yards. Each is a conifer or a broadleaf tree, and `trees` in `uppsala_1880.json` says which models a kind may have and how high they are; a tree gets the one nearest its own height. Now there are two, both from European Alleys: a pine and a broadleaf tree. To add one, put its mesh there, let `CopyTrees.ps1` fetch it, and build the map again. A kind with no model on the computer that builds stays a grey-box shape.
+11,718 trees stand where `town_life.py` puts them: in woods (`wood`: pine and spruce, birch and aspen at the edges and in glades), parks, graveyards and yards, and along the river (`trees_by_the_river`). Each is a conifer or a broadleaf tree, and `trees` in `uppsala_1880.json` says which models a kind may have and how high they are. A tree gets one by lot among those that suit its height. The broadleaf trees are six poplars from Meadow - Environment Set, whose pale bark passes for birch and aspen; the conifers are four firs from Environment Set and European Alleys' pine. (The Scots pine of the Kite demo was tried: from afar it is a black slab.) A model marked `"spare"` is used only when none of the others is on the computer.
 
-- All trees of a model are one actor (`PlaceMany`) and stop nobody. What players walk into is a thin post inside the trunk, in the houses' meshes.
-- `tree_mesh` in `CreateUppsalaGreybox.py` mends the pack's models for seeing them from afar: from about 60 m a tree is a flat picture, which as sold thins out until the tree is hardly there.
-- They cost 4.8 ms a frame in the densest park, measured by hiding and showing them in the editor (24 December 2026; RTX 2080, 1920 x 1080). Before the mending, and with the broadleaf trees only, it was 3.3 ms.
-- Nanite was tried on those same broadleaf trees as sold: 5.2 ms against 3.3 ms, and thinner from afar.
-- The mended far trees are fuller than the near ones, dark, and show a lit strip where their two planes cross. A pack with better far versions would cure it.
-- **They are not in git**, for the same reason as the ground's surfaces, but the map asks for them: before packaging from another checkout run `CopyTrees.ps1` and build the map, or copy `Content/EuropeanAlleys` from one that has them.
+- All trees of a model are one actor (`PlaceMany`) and stop nobody. What players walk into is a thin post inside the trunk, in the houses' meshes: when trees move, those must be built again (`CreateUppsalaGreybox.bat`).
+- **Autumn is in the packs' own materials.** `turn_with_the_year` puts a node called LateOctober into them, which gives every tree and bush a colour of its own between yellow-green and russet. It changes the copies in this project, and is done again on every build.
+- The poplars' picture of leaves is never streamed (`never_stream`): the far models do not tell the engine how sharp a picture they need, and blurred, each spray of leaves is a slab.
+- Nanite was tried on the earlier broadleaf trees: dearer, and thinner from afar.
+- **They are not in git**, for the same reason as the ground's surfaces, but the map asks for them: before packaging from another checkout run the copy scripts under "Building it" and build the map, or copy `EuropeanAlleys`, `KiteDemo`, `MegascansMeadowPack`, `Meadow_Environment_Set`, `Environment_Set` and `WaterMaterials` in `Content` from one that has them.
 
-Still missing: birch, spruce, lime and elm; autumn colours, which the grey-box trees had; bare trees for winter; avenues.
+- The firs keep their own far card, a picture on one plane, which makes a wood affordable. The pack's materials have the same names as the meadow's, so `evergreen` keeps autumn off them.
+- A material that is not marked for instances is drawn in plain grey in the game, and only the log says so. `plant_mesh` marks them.
+
+Still missing: lime and elm; bare trees for winter; avenues.
+
+## What grows
+
+`town_plants.py` works out where; `GROWS` in `CreateUppsalaGreybox.py` says what, how much and how large. It is the end of October: the grass is half straw, a few flowers are left, and leaves lie under the trees.
+
+- **Grass, weeds, ferns, flowers, fallen leaves** are grown by the engine round whoever looks (landscape grass), out to 25 to 120 m, and never on a server. Two pictures of the whole map (`plants_a`, `plants_b`) say how thickly each of six kinds stands: meadow, lawn, wood, wayside, field, leaves. The last dozen metres to the river are meadow, whatever lies behind.
+- Grass takes after the colour of the ground it stands on, by the same LateOctober node as the trees: a lawn stays green, the rest is straw.
+- **The ground under it is drawn as matted grass** (`MakeMattedGrass.py`, ours). Seen along the ground, tufts close up; seen face on, as on a slope, what is between them shows, and it used to be bare soil.
+- **11,486 bushes, 38,453 clumps of reeds, 2,106 young spruces and 572 saplings** stand in the map itself, in squares of 500 m. By the river they stand thickest where there are no houses (`quay` in `town_plants.py`).
+- Each square is loaded by the size saved with it. Until 25 December 2026 that size was nothing, at the middle of the map, so no bush or reed was ever loaded in the game away from the castle. `PlaceMany` now works it out, and refuses to go on without one.
+- The models are from Megascans Meadow Pack, Open World Demo Collection (Kite), European Alleys and Meadow - Environment Set. `plant_mesh` mends them: cut-out pictures that keep their fullness far away, and no crossed cards from afar.
+- `Scripts\RemakePlants.bat` changes only this and the trees, in half a minute. The game grows only what was saved with the landscape (`learn_grass`), so changing the material alone is not enough.
+- The noise that thins the grass is read as a colour: its middle value is 0.13, not 0.4. `let_grow` allows for it.
+- Judge it in the game with `Vaesen.Look.Test` (below), once its shaders are ready: until then grass is grey chequers.
+
+- The engine's light from the sky takes a crown for a solid lump, which made the woods pitch dark. `let_light_through` leaves trees and plants out of it.
+
+Still to do: the lawns are thin where they meet a street, the graveyard's lawn is blotchy, the reeds are really tall grass, and deep shade in the woods is still very dark.
+
+## The water
+
+`shape_shores` in `BuildUppsalaData.py` lays the surface flat at each level, lets it fall at the two weirs, and gives the ground at its edge the slope that makes a smooth shore between points 2.5 m apart. `water_material` in `CreateUppsalaGreybox.py` is its look: Unreal's single layer water, brown and clear for about a knee's depth, with ripples that run the way the river does (`flow.bgra`, from the direction the map data draws it), wind and rain on top from the town's weather, froth below the weirs. The ponds only have the wind's ripples.
+
+- `Scripts\RemakeWater.bat` changes only the look.
+- The ripples come from **"Water Materials" by tharlevfx (CC BY): the game's credits must name it.** Without the pack the water is built flat and still.
+
+Still to do: the weirs are only falling water, with no timber or stone behind it, and the town's quays are bare earth banks.
+
+### How fast it is
+
+`Vaesen.Look.Test <file> [wait] [settle]` in the console (not in Shipping) looks from the places in a file, one on a line (`name x y z pitch yaw | commands`), writes a picture of each to `Saved/Look` and says in the log how long the graphics card and the whole frame took, and at what size. Run it with `t.MaxFPS 0` and `r.VSync 0`.
+
+Measured on 25 December 2026 (RTX 2080, i7-9700K, the game alone, nobody else in it, 2560 x 1440, high, 52% drawn and scaled up; 60 frames a second allow 16.7 ms):
+
+| From | Graphics card | Its slowest twentieth | Whole frame |
+|---|---|---|---|
+| In a wood on the ridge | 14.8 ms | 17.4 ms | 16.0 ms |
+| In a wood in the south-west | 14.7 ms | 16.6 ms | 15.2 ms |
+| Stubble | 12.7 ms | 15.5 ms | 13.7 ms |
+| Winter rye | 12.7 ms | 14.4 ms | 14.3 ms |
+| Ley | 12.7 ms | 15.3 ms | 13.9 ms |
+| Meadow | 15.0 ms | 18.0 ms | 15.9 ms |
+| A country road | 11.0 ms | 12.6 ms | 13.5 ms |
+| A park | 13.8 ms | 18.1 ms | 15.3 ms |
+| A lawn | 14.4 ms | 16.2 ms | 14.9 ms |
+| The graveyard | 14.8 ms | 16.8 ms | 15.4 ms |
+| A yard in town | 10.6 ms | 12.5 ms | 13.3 ms |
+| By a bridge in town | 11.7 ms | 16.1 ms | 13.5 ms |
+| A paved square | 8.4 ms | 10.1 ms | 12.7 ms |
+| Beside the castle | 9.9 ms | 11.6 ms | 13.7 ms |
+| The river bank | 13.2 ms | 16.5 ms | 14.6 ms |
+
+The slowest twentieth of whole frames took 18 to 52 ms: single frames are late. Another Unreal program was at work on the computer in between and may have had a part in that; the river bank had 19 to 27 ms when nothing else ran.
+
+From the castle's door and tower the graphics card needed 8 to 12 ms, but whole frames took 12 to 19 ms: there the processor is what holds it back. The walk test, with the server on the same computer, passed at 17 to 29 ms a frame outdoors, also the processor's time (its window was 500 lines high). None of this has been measured in a packaged game, which spends less on the processor.
+
+Earlier figures here (17 to 19 ms at 1920 x 1080) were wrong: the game had drawn a much smaller window. Always read the size in the log.
+
+`UVaesenGraphicsSubsystem` chooses the quality the first time the game starts on a computer: it lets the engine measure the graphics card, and sets the level and how much of each frame is drawn before it is scaled up. An RTX 2080 gets high and 52% at 1440 lines; without it the game would start at epic, at 30 ms by the river. It chooses once (`Choice` in `[Vaesen.Graphics]` of `GameUserSettings.ini`); after that the settings are the player's. What other cards get is reckoned from the RTX 2080's figures and has not been tried.
 
 ## In the game
 
@@ -136,7 +205,7 @@ All of it is the same for every player, and none of it costs the server anything
 
 - **The hour.** Bells strike it (the cathedral, the parish churches); the Gunilla bell is rung at 6 and 21. 410 gas lamps light at dusk, with moths round them. 53,505 windows light of an evening and go dark one by one through the night. Chimneys smoke most at breakfast and at supper. Mist lies on the river at dawn. The jackdaws draw in to their towers at dusk, and bats come out.
 - **Trades.** Smithies ring with hammering by day and glow with the forge; inns have a lantern over the door, voices inside of an evening and horses tied up outside; the cathedral's organ is heard at service hours.
-- **Things that move.** A train comes through the station every 11 minutes and stops a minute; a steamboat comes up to the harbour and goes back; the mill's wheel turns; boats rock at their moorings; flags, washing, shop signs and 4,171 trees move with the wind.
+- **Things that move.** A train comes through the station every 11 minutes and stops a minute; a steamboat comes up to the harbour and goes back; the mill's wheel turns; boats rock at their moorings; flags, washing, shop signs and the trees move with the wind.
 - **Animals.** Cats, dogs and hens in the yards, pigeons on the squares, rats on the quays, ducks and swans on the river, horses, cattle and sheep at pasture (`AVaesenAnimal`).
 - **Weather.** Rain (snow with `bWinter`), fog and wind come and go, the same for everyone. The server sends one number for it (`AVaesenGameState::GetWeatherTime`). The guild's world goes by real time (UTC), so every guild has the same weather, also after a restart. A map a mystery is played in (one with a line in `Cases`, `DefaultGame.ini`) has its own, from the name of its game session. `Vaesen.Weather.Falling 1` in the console makes it rain on your own machine, `-1` gives the weather back.
 - **Roofs.** Rain and snow are sheets round the camera, so they know nothing of houses. While either falls the ambience traces down on to every 25 cm square within 16 m of the camera and keeps the heights in a small texture; their materials leave out what is below. It works for anything that does not move and blocks Visibility. `Scripts/RemakeWeather.bat` makes just those two materials again.

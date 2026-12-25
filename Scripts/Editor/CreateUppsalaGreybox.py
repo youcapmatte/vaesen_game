@@ -36,7 +36,8 @@ def new_material(name):
     path = f"{ASSETS}/{name}"
     if unreal.EditorAssetLibrary.does_asset_exist(path):
         made = unreal.load_asset(path)
-        editing.delete_all_material_expressions(made)
+        while editing.get_num_material_expressions(made) > 0:       # each time it misses every second one
+            editing.delete_all_material_expressions(made)
         return made
     return unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, ASSETS, unreal.Material, unreal.MaterialFactoryNew())
 
@@ -121,6 +122,20 @@ class Graph:
     def vector(self, x, y, z):
         return self.node("Constant3Vector", constant=unreal.LinearColor(x, y, z, 1.0))
 
+    def custom(self, name, code, joined, more):
+        """Some HLSL: joined says what its inputs are (name: (node, output)), more what it gives besides its result (name: how many numbers)."""
+        def entry(kind, **values):
+            made = kind()
+            for key, value in values.items():
+                made.set_editor_property(key, value)
+            return made
+        kinds = {1: unreal.CustomMaterialOutputType.CMOT_FLOAT1, 3: unreal.CustomMaterialOutputType.CMOT_FLOAT3}
+        made = self.node("Custom", description=name, code=code, output_type=kinds[1], inputs=[entry(unreal.CustomInput, input_name=key) for key in joined],
+                         additional_outputs=[entry(unreal.CustomOutput, output_name=key, output_type=kinds[count]) for key, count in more.items()])
+        for key, (source, output) in joined.items():
+            self.join(source, made, key, output)
+        return made
+
     def to(self, source, what, output=""):
         if not editing.connect_material_property(source, output, what):
             raise RuntimeError(f"Could not join {source.get_name()} to the material")
@@ -130,6 +145,86 @@ class Graph:
 ROOFS_CM = 3200.0
 
 TOLD = ["Night", "Late", "Smoke", "Mist", "Roost", "Uncanny", "Rain", "Snow", "Wind"]
+
+
+# The river's skin, twice half a round apart, so that it can run for ever without being drawn out of shape: each picture of
+# ripples is carried downstream, fades away, and starts again upstream while the other is at its clearest.
+WATER_CODE = """
+float2 run = Flow.rg * 2 - 1;
+float pace = saturate(length(run) * 1.3);
+float2 at = Where.xy;
+float2 ripple = 0;
+float foam = 0;
+for (int i = 0; i < 2; i++)
+{
+    float round = frac(Clock * 0.22 + i * 0.5);
+    float clear = 1 - abs(round * 2 - 1);
+    float2 moved = at - run * (round - 0.5) * 420 + i * float2(137, 311);
+    ripple += (Texture2DSample(Ripples, RipplesSampler, moved / 1370).xy * 2 - 1) * clear * pace;
+    ripple += (Texture2DSample(Ripples, RipplesSampler, moved.yx / 530 + 0.37).yx * 2 - 1) * clear * pace * 0.45;
+    foam += Texture2DSample(Foam, FoamSampler, moved / 610).r * clear;
+}
+// The wind draws its own ripples over it, on the ponds too, here and there more than elsewhere.
+float2 blown = (Texture2DSample(Waves, WavesSampler, at / 2300 + Clock * float2(0.006, 0.012)).xy + Texture2DSample(Waves, WavesSampler, at / 1490 - Clock * float2(0.010, 0.004) + 0.5).xy) - 1;
+float gusts = 0.4 + 1.2 * saturate(Texture2DSample(Foam, FoamSampler, at / 9100 + Clock * 0.004).r * 1.6);
+// Rain pricks it full.
+float2 pricked = Texture2DSample(Waves, WavesSampler, at / 47 + frac(Clock * float2(3.1, 2.3))).xy * 2 - 1;
+// Far away the ripples are smaller than what can be seen: there they only blur what the water mirrors.
+float near = exp(-Away / 5500);
+float2 lean = ripple * (0.03 + 0.17 * near) + blown * gusts * (0.10 + 0.25 * Wind) * (0.2 + 0.8 * near) + pricked * Rain * 0.35 * near;
+// Froth below where it falls, torn to pieces on its way from there; and the fall itself, a veil in strands.
+float froth = saturate(Flow.b * 1.9 - (1 - foam) * 1.5) * saturate(Flow.b * 4);
+float across = at.x * 0.35 + at.y;
+float strands = Texture2DSample(Foam, FoamSampler, float2(across / 870, Where.z / 1500 + Clock * 0.45)).r * 0.6 + Texture2DSample(Foam, FoamSampler, float2(across / 230 + 0.3, Where.z / 900 + Clock * 0.7)).r * 0.6;
+froth = lerp(froth, saturate(0.3 + strands), Fall);
+White = froth;
+Rough = lerp(lerp(0.17, 0.06, near), 0.7, froth);
+lean *= 1 + froth;
+Skin = normalize(float3(lean, 1));
+return froth;
+"""
+
+
+def water_material(g, look):
+    """River and ponds: brown water that can be looked into where it is shallow, running the way the map says (Scripts/Uppsala/
+    BuildUppsalaData.py: write_flow). Its ripples come from a pack (CopyWater.ps1): without it the water is flat and still."""
+    made, folder = g.material, "/Game/WaterMaterials/Textures"
+    made.set_editor_property("two_sided", False)
+    made.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_SINGLE_LAYER_WATER)
+    made.set_editor_property("tangent_space_normal", False)
+    flow = unreal.VaesenGreyboxLibrary.create_texture_from_file(os.path.join(DATA, look["flow"]), f"{ASSETS}/T_UppsalaFlow", look["size"], False)
+    if flow is None:
+        raise RuntimeError("Could not make the map of which way the water runs (see the log)")
+    flow.set_editor_property("srgb", False)
+    flow.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_BC7)
+    if not unreal.EditorAssetLibrary.save_loaded_asset(flow):
+        raise RuntimeError("Could not save T_UppsalaFlow")
+    # What the water takes and scatters of the light on a centimetre: peat and clay, a man's knee deep to see.
+    volume = g.node("SingleLayerWaterMaterialOutput")
+    g.join(g.vector(0.00075, 0.00085, 0.00055), volume, "ScatteringCoefficients")
+    g.join(g.vector(0.0085, 0.0088, 0.0135), volume, "AbsorptionCoefficients")
+    g.join(g.node("Constant", r=0.2), volume, "PhaseG")
+    g.to(g.node("Constant", r=0.255), unreal.MaterialProperty.MP_SPECULAR)
+    pictures = [unreal.load_asset(f"{folder}/{name}") if unreal.EditorAssetLibrary.does_asset_exist(f"{folder}/{name}") else None
+                for name in ("T_River_Waves01_Normals", "T_Lake_Waves01_Normals", "T_Ocean_Foam")]
+    if None in pictures:
+        unreal.log_warning("GREYBOX no ripples for the water, so it lies still: run Scripts/Uppsala/CopyWater.ps1 and build again")
+        g.to(g.vector(0.0, 0.0, 1.0), unreal.MaterialProperty.MP_NORMAL)
+        g.to(g.node("Constant", r=0.08), unreal.MaterialProperty.MP_ROUGHNESS)
+        return
+    size_cm = look["sizeCm"]
+    at = g.plus(g.times(g.part(g.where(), "rg"), 1.0 / size_cm), 0.5)
+    corner = g.node("VertexColor")
+    def picture(what, normal):
+        return g.node("TextureObject", texture=what, sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL if normal else unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+    joined = {"Where": (g.where(), ""), "Clock": (g.node("Time"), ""), "Away": (g.node("PixelDepth"), ""), "Fall": (corner, "R"), "Wind": (g.told("Wind"), ""), "Rain": (g.told("Rain"), ""),
+              "Flow": (g.join(at, g.node("TextureSample", texture=flow, sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR), "UVs"), "RGB"),
+              "Ripples": (picture(pictures[0], True), ""), "Waves": (picture(pictures[1], True), ""), "Foam": (picture(pictures[2], False), "")}
+    code = g.custom("Water", WATER_CODE, joined, {"White": 1, "Rough": 1, "Skin": 3})
+    g.to(code, unreal.MaterialProperty.MP_NORMAL, "Skin")
+    g.to(code, unreal.MaterialProperty.MP_ROUGHNESS, "Rough")
+    g.to(g.vector(0.55, 0.56, 0.52), unreal.MaterialProperty.MP_BASE_COLOR)
+    g.to(code, unreal.MaterialProperty.MP_OPACITY, "White")
 
 
 def look_material(name, look, collection, noise):
@@ -243,6 +338,9 @@ def look_material(name, look, collection, noise):
         g.to(g.times(falling, g.times(g.told("Rain" if rain else "Snow"), 0.5 if rain else 0.9)), opacity)
         g.to(g.vector(0.7, 0.75, 0.8) if rain else g.vector(0.95, 0.95, 0.95), base)
 
+    elif kind == "water":
+        water_material(g, look)
+
     else:
         raise RuntimeError(f"No look of the kind {kind}")
     editing.recompile_material(made)
@@ -291,7 +389,7 @@ def painted_ground_material(picture, size_cm):
 
 # How the colours of the map's picture and of a surface go together, for each surface: how much of its colour is the
 # picture's (the rest is its own), and how light the picture's colour is made, as it was painted to be told apart from the air.
-TINTED = {"fieldstone": (0.55, 0.9), "setts": (0.55, 0.75), "earth": (0.85, 0.75), "grass": (0.9, 0.65)}
+TINTED = {"fieldstone": (0.55, 0.9), "setts": (0.55, 0.75), "earth": (0.85, 0.75), "grass": (0.97, 0.56)}
 
 GROUND_CODE = """
 // Earth and grass are each laid twice, the second time turned and larger, in patches: so nothing in them comes back in rows.
@@ -326,17 +424,239 @@ return dot(much, float4(N0.z, N1.z, N2.z, N3.z));
 """
 
 
+MEADOW, KITE, ALLEYS = "/Game/MegascansMeadowPack", "/Game/KiteDemo/Environments/Foliage", "/Game/EuropeanAlleys/Meshes"
+
+
+def megascans(name, *variants):
+    return [f"{MEADOW}/{name}/Var{v}/{name}_Var{v}_LOD0" for v in variants or (1, 2, 3)]
+
+
+def meadow(*names):
+    return [f"/Game/Meadow_Environment_Set/Environment/Foliage/Meshes/SM_{name}" for name in names]
+
+
+# What grows as grass does, round whoever looks. Each kind has its channel in the maps of Scripts/Uppsala/town_plants.py.
+# A row: the models that share it, how many of them on 100 square metres, the least and the greatest size, how far off
+# they are last drawn (m). Late October: the grass has browned, a few yarrows are left, and the leaves are down.
+GROWS = {
+    "Meadow": ("a", "R", [
+        (meadow("grass_meadow_06"), 280, 0.6, 1.1, 120), (meadow("grass_meadow_05"), 420, 0.8, 1.35, 70), (meadow("grass_meadow_07"), 60, 0.7, 1.15, 80),
+        (meadow("grass_meadow_01", "grass_meadow_03"), 34, 0.7, 1.2, 90), (meadow("grass_meadow_02", "grass_meadow_08"), 12, 0.6, 1.0, 100),
+        (meadow("dead_grass_01", "dead_grass_02"), 26, 0.5, 0.9, 50), (megascans("Grass_01"), 200, 0.8, 1.4, 30), (megascans("Weed_04", 1), 8, 0.7, 1.1, 40),
+        ([f"{KITE}/Flowers/Yarrow/SM_Yarrow", f"{KITE}/Flowers/Yarrow/SM_Yarrow3"], 4, 0.7, 1.1, 40)]),
+    "Lawn": ("a", "G", [
+        (meadow("grass_meadow_05"), 1100, 0.32, 0.55, 60), (megascans("Grass_01"), 700, 0.32, 0.58, 30), (megascans("Grass_03", 2, 3), 260, 0.6, 0.9, 26),
+        (meadow("grass_clover_01"), 20, 0.5, 0.9, 35), (megascans("Clovers_01"), 20, 0.6, 1.0, 30),
+        (megascans("Weed_01", 1), 6, 0.7, 1.2, 25), (megascans("Dandelion_01"), 4, 0.6, 0.9, 25)]),
+    "Wood": ("a", "B", [
+        ([f"{KITE}/Ferns/SM_Fern_01", f"{KITE}/Ferns/SM_Fern_02", f"{KITE}/Ferns/SM_Fern_03"], 7, 0.45, 0.85, 80),
+        ([f"{KITE}/BogMyrtleBush_01/BogMyrtleBush_01"], 45, 0.3, 0.55, 50), ([f"{KITE}/Flowers/Heather/SM_Heather_Mesh_Clumps2"], 14, 0.4, 0.75, 60),
+        (meadow("grass_meadow_05"), 60, 0.6, 1.1, 60), (megascans("Grass_02"), 120, 0.7, 1.3, 40), ([f"{ALLEYS}/SM_FoliageA", f"{ALLEYS}/SM_FoliageC"], 14, 0.6, 1.0, 45)]),
+    "Wayside": ("b", "R", [
+        (meadow("grass_meadow_06"), 90, 0.6, 1.1, 70), (meadow("grass_meadow_03", "grass_meadow_04"), 30, 0.6, 1.0, 70), (meadow("dead_grass_03"), 25, 0.7, 1.2, 45),
+        (megascans("Grass_02"), 120, 0.7, 1.4, 35), (megascans("Weed_03", 1), 24, 0.7, 1.3, 40),
+        (megascans("Weed_04", 1), 20, 0.7, 1.2, 40), ([f"{ALLEYS}/SM_FoliageB", f"{ALLEYS}/SM_FoliageD"], 12, 0.7, 1.2, 45)]),
+    "Field": ("b", "G", [
+        (megascans("Grass_01"), 420, 0.7, 1.2, 52), (meadow("grass_meadow_05"), 110, 0.45, 0.8, 85), (megascans("Weed_01", 1), 6, 0.8, 1.3, 25)]),
+    "Leaves": ("b", "B", [
+        (meadow("poplar_leaves_01", "poplar_leaves_02"), 260, 0.8, 1.5, 40),
+        (megascans("Leaf_Pile_01"), 16, 0.6, 1.1, 45), (megascans("Leaf_Pile_02"), 16, 0.6, 1.1, 45), (megascans("Leaf_Pile_03"), 12, 0.6, 1.1, 45)]),
+}
+
+
+# The packs' plants are as green as in June. At the end of October each tree is somewhere of its own between yellow-green and
+# russet (the engine gives each a number of its own), and grass takes after the ground it stands on, half of it straw.
+# Only what is green turns, so bark and flowers stay as they are.
+LEAVES_CODE = """
+float light = dot(C, float3(0.3, 0.6, 0.1));
+float green = saturate((C.g * 1.04 - max(C.r, C.b)) / max(C.g, 0.001) * 6);
+float where = sin(At.x * 0.011) * sin(At.y * 0.013) * sin(At.z * 0.009);
+float turned = saturate(Random + 0.16 * where) * 3.999;
+const float3 Turned[5] = { float3(1.05, 1.08, 0.22), float3(1.62, 1.12, 0.12), float3(1.75, 0.92, 0.09), float3(1.55, 0.66, 0.10), float3(1.05, 0.72, 0.30) };
+int from = int(turned);
+return lerp(C, light * lerp(Turned[from], Turned[from + 1], frac(turned)), green);
+"""
+GRASS_CODE = """
+float light = dot(C, float3(0.3, 0.6, 0.1));
+float green = saturate((C.g * 1.04 - max(C.r, C.b)) / max(C.g, 0.001) * 6);
+// The ground's own colour: a lawn is cut and stays green, everything else has withered. In the water stand reeds, all straw.
+float land = saturate((Under.g - Under.b * 1.1) * 40);
+float lawn = land * smoothstep(1.52, 1.72, Under.g / max(Under.r, 0.001));
+float3 straw = light * float3(1.22, 0.98, 0.52);
+C = lerp(C, straw, green * (0.45 + 0.5 * frac(Random * 7.3)) * (1 - 0.75 * lawn));
+// The packs' tall kinds are nearly black at the root, which from afar is all that is seen of them.
+C = C * (0.045 + light * 0.75) / max(light, 0.004);
+float3 near = lerp(dot(Under, float3(0.3, 0.6, 0.1)), Under, 0.75) * lerp(0.42, 0.6, lawn);
+return lerp(C, near * clamp((0.045 + light * 0.75) / 0.11, 0.5, 2.0), lerp(0.55, 0.75, lawn) * land);
+"""
+TURNS = {"M_leaves": LEAVES_CODE, "M_Leaves_LOD": LEAVES_CODE, "M_Cross": LEAVES_CODE, "M_Bush": LEAVES_CODE,
+         "M_Grass_Material": GRASS_CODE, "Megascans_Master_Material": GRASS_CODE}
+
+
+def turn_with_the_year(material, size_cm):
+    """Late October for a pack's own material, between its colours and what they go to. Done over again if the code has changed."""
+    code = TURNS.get(material.get_name())
+    if code is None:
+        return
+    g, colour, through = Graph(material), unreal.MaterialProperty.MP_BASE_COLOR, unreal.MaterialProperty.MP_SUBSURFACE_COLOR
+    changed = False
+    for what in (colour, through):
+        before = editing.get_material_property_input_node(material, what)
+        if before is None:
+            raise RuntimeError(f"{material.get_name()} has no colour of its own to turn")
+        if isinstance(before, unreal.MaterialExpressionCustom) and before.get_editor_property("description") == "LateOctober":
+            if before.get_editor_property("code") != code:
+                before.set_editor_property("code", code)
+                changed = True
+            continue
+        joined = {"C": (before, editing.get_material_property_input_node_output_name(material, what)), "Random": (g.node("PerInstanceRandom"), ""), "At": (g.where(), "")}
+        if code is GRASS_CODE:
+            place = g.plus(g.times(g.part(g.where(), "rg"), 1.0 / size_cm), 0.5)
+            joined["Under"] = (g.join(place, g.node("TextureSample", texture=unreal.load_asset(f"{ASSETS}/T_UppsalaGround"), sampler_source=unreal.SamplerSourceMode.SSM_CLAMP_WORLD_GROUP_SETTINGS), "UVs"), "RGB")
+        turned = g.custom("LateOctober", code, joined, {})
+        turned.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+        g.to(turned, what)
+        changed = True
+    if changed:
+        editing.recompile_material(material)
+        if not unreal.EditorAssetLibrary.save_loaded_asset(material):
+            raise RuntimeError(f"Could not save {material.get_path_name()}")
+        unreal.log(f"GREYBOX {material.get_name()} has turned with the year")
+
+
+MENDED, TURNED = set(), set()
+MAP_CM = 0.0         # how wide the map is, once town.json has been read
+
+
+def evergreen(path):
+    """Whether it is out of the pack of firs, whose materials have the same names as the meadow's."""
+    return path.startswith("/Game/Environment_Set/")
+
+
+def plant_mesh(path):
+    """
+    A plant out of a pack, made to be seen from afar and by the thousand: its cut-out picture covers as much in its small copies
+    as in the large one (or thin stems fade and leave bits hanging in the air), and its pictures are no larger than it needs.
+    """
+    mesh = unreal.load_asset(path)
+    if mesh is None:
+        raise RuntimeError(f"{path} is missing: run Scripts/Uppsala/CopyPlants.ps1, then build again")
+    # The firs' own far card is good, and there are thousands of them.
+    if "/Leaf_Pile" not in path and not evergreen(path) and unreal.VaesenGreyboxLibrary.drop_last_cards(mesh, 16) and not unreal.EditorAssetLibrary.save_loaded_asset(mesh):
+        raise RuntimeError(f"Could not save {path}")
+    registry = unreal.AssetRegistryHelpers.get_asset_registry()
+    for slot in mesh.get_editor_property("static_materials"):
+        material = slot.material_interface
+        if material is None or material.get_path_name() in MENDED or not material.get_path_name().startswith("/Game/"):
+            continue
+        MENDED.add(material.get_path_name())
+        base = material.get_base_material()
+        if base.get_path_name() not in TURNED and not evergreen(base.get_path_name()):
+            TURNED.add(base.get_path_name())
+            turn_with_the_year(base, MAP_CM)
+        # A material that was never meant for one drawing of many is shown in plain grey by the game.
+        if not base.get_editor_property("used_with_instanced_static_meshes"):
+            base.set_editor_property("used_with_instanced_static_meshes", True)
+            editing.recompile_material(base)
+            if not unreal.EditorAssetLibrary.save_loaded_asset(base):
+                raise RuntimeError(f"Could not save {base.get_path_name()}")
+        cut = material.get_base_material().get_editor_property("opacity_mask_clip_value")
+        for name in registry.get_dependencies(material.get_package().get_name(), unreal.AssetRegistryDependencyOptions()) or []:
+            texture = unreal.load_asset(str(name)) if str(name).startswith("/Game/") else None
+            if not isinstance(texture, unreal.Texture2D) or str(name) in MENDED:
+                continue
+            MENDED.add(str(name))
+            said = texture.get_name()
+            by_itself = said.endswith("_Opacity")
+            in_alpha = said.endswith(("_D", "Atlas_Tex", "Billboards_Tex", "Foliage_BC", "_BC_M"))
+            most = 2048 if by_itself or in_alpha or said.endswith("_Albedo") else 1024
+            covers = by_itself or in_alpha
+            # An earlier version turned the pictures themselves, which made the stems pink: the materials do it now.
+            late = {"adjust_hue": 0.0, "adjust_saturation": 1.0, "adjust_brightness": 1.0} if most == 2048 and not by_itself else {}
+            # The far models of the trees tell the engine nothing of how sharp a picture they need: blurred, each spray of leaves is a slab.
+            sharp = said == "T_Poplar_leaves_BC_M"
+            if (texture.get_editor_property("max_texture_size") == most and texture.get_editor_property("never_stream") == sharp and texture.get_editor_property("do_scale_mips_for_alpha_coverage") == covers
+                    and all(abs(texture.get_editor_property(key) - value) < 0.001 for key, value in late.items())):
+                continue
+            for key, value in late.items():
+                texture.set_editor_property(key, value)
+            texture.set_editor_property("max_texture_size", most)
+            texture.set_editor_property("never_stream", sharp)
+            texture.set_editor_property("do_scale_mips_for_alpha_coverage", covers)
+            if covers:
+                texture.set_editor_property("alpha_coverage_thresholds", unreal.Vector4(cut if by_itself else 0.0, 0.0, 0.0, 0.0 if by_itself else cut))
+            if not unreal.EditorAssetLibrary.save_loaded_asset(texture):
+                raise RuntimeError(f"Could not save {name}")
+    return mesh
+
+
+def grass_type(name, rows):
+    """One kind of growth, for the engine to grow. None if its models are not on this computer."""
+    path = f"{ASSETS}/Plants/GT_{name}"
+    made = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else \
+        unreal.AssetToolsHelpers.get_asset_tools().create_asset(f"GT_{name}", f"{ASSETS}/Plants", unreal.LandscapeGrassType, None)
+    varieties = []
+    for models, density, small, great, gone in rows:
+        there = [model for model in models if unreal.EditorAssetLibrary.does_asset_exist(model)]
+        for model in there:
+            one = unreal.GrassVariety()
+            for key, value in {
+                "grass_mesh": plant_mesh(model), "grass_density": unreal.PerPlatformFloat(density / len(there)),
+                "use_grid": True, "placement_jitter": 1.0, "start_cull_distance": unreal.PerPlatformInt(int(gone * 65)), "end_cull_distance": unreal.PerPlatformInt(gone * 100),
+                "scaling": unreal.GrassScaling.UNIFORM, "scale_x": unreal.FloatInterval(small, great), "random_rotation": True, "align_to_surface": True,
+                # Shadows of grass cost more than the grass. The leaves lie flat.
+                "cast_dynamic_shadow": False, "cast_contact_shadow": name != "Leaves", "affect_distance_field_lighting": False,
+                "instance_world_position_offset_disable_distance": 2500,
+            }.items():
+                one.set_editor_property(key, value)
+            varieties.append(one)
+    made.set_editor_property("grass_varieties", varieties)
+    if not unreal.EditorAssetLibrary.save_loaded_asset(made):
+        raise RuntimeError(f"Could not save {path}")
+    return made if varieties else None
+
+
+def let_grow(g, maps, aside, flat, noise_at):
+    """The ground tells the engine what grows where (maps: "a" and "b", sampled), in patches."""
+    kinds = {name: grass_type(name, rows) for name, (_, _, rows) in GROWS.items()}
+    if None in kinds.values():
+        unreal.log_warning("GREYBOX some plants are missing, so less grows: run Scripts/Uppsala/CopyPlants.ps1 and build again")
+    kinds = {name: made for name, made in kinds.items() if made}
+    if not kinds:
+        return
+    # Grass thins and thickens; what stands high does so more. The noise is read as a colour, so half of it is below 0.13:
+    # its root lies about 0.36, between 0.26 and 0.49 for the middle half.
+    patch = g.one("SquareRoot", (noise_at(2900.0), "R"))
+    amounts = {"Meadow": (1.2, 0.45), "Lawn": (0.7, 0.8), "Wood": (1.6, 0.35), "Wayside": (2.6, -0.4), "Field": (1.7, 0.25), "Leaves": (3.0, -0.6)}
+    inputs = []
+    for name, made in kinds.items():
+        one = unreal.GrassInput()
+        one.set_editor_property("name", name)
+        one.set_editor_property("grass_type", made)
+        inputs.append(one)
+    out = g.node("LandscapeGrassOutput", grass_types=inputs)
+    for name in kinds:
+        which, channel, _ = GROWS[name]
+        much, less = amounts[name]
+        thick = g.one("Saturate", g.plus(g.times(patch, much), less))
+        g.join(g.times((maps[which], channel), thick), out, name)
+
+
 def ground_material(town):
     """
     The landscape's look close by: fieldstone, setts, earth and grass, each where the map says, in the colours of the map's
     picture. They come from Scripts/Uppsala/MakeGroundSurfaces.ps1 and are not in git; without them the ground is the picture alone.
     """
+    global MAP_CM
     library, ground, size_cm = unreal.VaesenGreyboxLibrary, town["ground"], town["sizeCm"]
+    MAP_CM = size_cm
     def texture(file, name, size, tile=False, colour=True):
         made = library.create_texture_from_file(file, f"{ASSETS}/{name}", size, tile)
         if made is None:
             raise RuntimeError(f"Could not make {name} (see the log)")
         made.set_editor_property("srgb", colour)
+        # What grows is read off its maps once, when a piece of ground comes near: a blurred copy would put grass on the streets.
+        made.set_editor_property("never_stream", name.startswith("T_UppsalaPlants"))
         if tile or not colour:
             made.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_BC7)
         if not unreal.EditorAssetLibrary.save_loaded_asset(made):
@@ -370,6 +690,9 @@ def ground_material(town):
     joined = {"Painted": (sample(picture, at, tile=False), "RGB"), "Made": (sample(made_of, at, colour=False, tile=False), "RGB"),
               "Blots": (sample(noise, g.times(flat, 1.0 / 5300.0)), "R"), "Patches": (g.part(aside, "r"), ""),
               "Away": (g.node("PixelDepth"), "")}
+    plants = {name: sample(texture(os.path.join(DATA, file), f"T_UppsalaPlants{name.upper()}", ground["size"], colour=False), at, colour=False, tile=False)
+              for name, file in ground["plants"].items()}
+    let_grow(g, plants, aside, flat, lambda every: sample(noise, g.times(flat, 1.0 / every)))
     lights, tints = [], []
     for i, name in enumerate(("fieldstone", "setts", "earth", "grass")):
         told = surfaces[name]
@@ -413,6 +736,8 @@ def tree_mesh(path):
     copies, for the distance, the alpha is averaged away until the tree is hardly there: here it is made to cover as much in
     them all. (Nanite was tried instead: dearer, and thinner still.)
     """
+    if "/Meadow_Environment_Set/" in path or evergreen(path):
+        return plant_mesh(path)
     mesh = unreal.load_asset(path)
     if mesh is None:
         raise RuntimeError(f"{path} is missing: run Scripts/Uppsala/CopyTrees.ps1, then build again")
@@ -481,6 +806,51 @@ def build_light():
     exposure.set_editor_property("settings", settings)
 
 
+def let_light_through(placed):
+    """To the engine's light from the sky a crown is a solid lump, and a wood would be pitch dark: it leaves them out. The sun's shadows stay."""
+    many = placed.get_component_by_class(unreal.HierarchicalInstancedStaticMeshComponent)
+    many.set_editor_property("affect_distance_field_lighting", False)
+    many.set_editor_property("affect_dynamic_indirect_lighting", False)
+
+
+def place_trees(town):
+    """The trees that have a model, each where the map says; never let go of, for they are seen across the town."""
+    library = unreal.VaesenGreyboxLibrary
+    for path, places in town["trees"].items():
+        mesh = tree_mesh(path)
+        # They sink a little, so that no root ends in the air on a slope.
+        trees = library.place_many(unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world(), mesh, [
+            unreal.Transform(unreal.Vector(x, y, z - 8.0), unreal.Rotator(roll=0.0, pitch=0.0, yaw=yaw), unreal.Vector(size, size, size)) for x, y, z, yaw, size in places], 6000)
+        if trees is None:
+            raise RuntimeError(f"Could not place {path} (see the log)")
+        trees.tags = [TAG]
+        trees.set_folder_path("Uppsala/Trees")
+        trees.set_actor_label(f"Trees {mesh.get_name()}")
+        let_light_through(trees)
+        trees.set_editor_property("is_spatially_loaded", False)
+
+
+def place_plants(town):
+    """The bushes and the reeds, each where the map says; seen as far as they can be told from the ground."""
+    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    for path, places in town["plants"].items():
+        # In squares of half a kilometre, so that those far off are let go of at once.
+        squares = {}
+        for place in places:
+            squares.setdefault((int(place[0] // 50000), int(place[1] // 50000)), []).append(place)
+        mesh, reed = plant_mesh(path), "rass" in path
+        for (north, east), some in squares.items():
+            made = unreal.VaesenGreyboxLibrary.place_many(world, mesh, [
+                unreal.Transform(unreal.Vector(x, y, z), unreal.Rotator(roll=0.0, pitch=0.0, yaw=yaw), unreal.Vector(size, size, size)) for x, y, z, yaw, size in some],
+                4000, 15000 if reed else 20000)
+            if made is None:
+                raise RuntimeError(f"Could not place {path} (see the log)")
+            made.tags = [TAG]
+            made.set_folder_path("Uppsala/Plants")
+            made.set_actor_label(f"Plants {mesh.get_name()} {north} {east}")
+            let_light_through(made)
+
+
 def build():
     town_file = os.path.join(DATA, "town.json")
     if not os.path.exists(town_file):
@@ -506,6 +876,7 @@ def build():
         raise RuntimeError("Could not make the town's parameter collection or its noise texture (see the log)")
     unreal.EditorAssetLibrary.save_loaded_asset(collection)
     looks = {None: greybox}
+    town["looks"].get("water", {})["sizeCm"] = town["sizeCm"]
     for name, look in town["looks"].items():
         looks[name] = look_material(name, look, collection, noise)
     sounds = {}
@@ -527,6 +898,7 @@ def build():
     ground.tags = [TAG]
     ground.set_folder_path("Uppsala/Ground")
     ground.set_actor_label("Ground")
+    unreal.log(f"GREYBOX {unreal.VaesenLandscapeLibrary.learn_grass(ground)} pieces of the ground grow something")
 
     # ------------------------------------------------------------------ Houses, bridges, water
     meshes = {}
@@ -545,6 +917,8 @@ def build():
         actor.set_editor_property("is_spatially_loaded", False)
         if not entry["collide"]:
             component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+        if entry["name"] == "beyond":
+            component.set_cast_shadow(False)
         if entry.get("hidden"):
             actor.set_actor_hidden_in_game(True)
         if entry.get("look"):
@@ -555,17 +929,8 @@ def build():
                 component.set_cast_shadow(False)
 
     # ------------------------------------------------------------------ Trees that have a model
-    for path, places in town["trees"].items():
-        mesh = tree_mesh(path)
-        # They sink a little, so that no root ends in the air on a slope.
-        trees = library.place_many(unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world(), mesh, [
-            unreal.Transform(unreal.Vector(x, y, z - 8.0), unreal.Rotator(roll=0.0, pitch=0.0, yaw=yaw), unreal.Vector(size, size, size)) for x, y, z, yaw, size in places], 6000)
-        if trees is None:
-            raise RuntimeError(f"Could not place {path} (see the log)")
-        trees.tags = [TAG]
-        trees.set_folder_path("Uppsala/Trees")
-        trees.set_actor_label(f"Trees {mesh.get_name()}")
-        trees.set_editor_property("is_spatially_loaded", False)
+    place_trees(town)
+    place_plants(town)
 
     # ------------------------------------------------------------------ Doors
     door_class = unreal.load_class(None, "/Script/VaesenGame.VaesenDoor")
@@ -692,9 +1057,57 @@ def remake_ground():
     unreal.log("GREYBOX remade the ground")
 
 
+def remake_water():
+    """Only the water's material, in place."""
+    with open(os.path.join(DATA, "town.json"), encoding="utf-8") as file:
+        town = json.load(file)
+    look = dict(town["looks"]["water"], sizeCm=town["sizeCm"])
+    if not unreal.EditorAssetLibrary.save_loaded_asset(look_material("water", look, unreal.load_asset(f"{ASSETS}/MPC_UppsalaTown"), None)):
+        raise RuntimeError("Could not save the water's material")
+    unreal.log("GREYBOX remade the water")
+
+
+def remake_plants():
+    """The ground's material with what grows as grass, and the trees, bushes and reeds in the map; the rest of the map stays as it is."""
+    remake_ground()
+    if not level_editor.load_level(MAP):
+        raise RuntimeError(f"Could not load {MAP}")
+    unreal.WorldPartitionBlueprintLibrary.load_actors([desc.get_editor_property("guid") for desc in all_descs() if str(desc.get_editor_property("label")).startswith(("Plants ", "Trees ", "Ground"))])
+    ground = [actor for actor in actors.get_all_level_actors() if isinstance(actor, unreal.LandscapeProxy)]
+    if not ground or any(unreal.VaesenLandscapeLibrary.learn_grass(piece) == 0 for piece in ground):
+        raise RuntimeError("The ground of the map does not grow anything")
+    for actor in actors.get_all_level_actors():
+        if actor.get_actor_label().startswith(("Plants ", "Trees ")) and TAG in [str(tag) for tag in actor.tags]:
+            actors.destroy_actor(actor)
+    level_editor.save_current_level()       # the files of those that went go only with this
+    left = [desc for desc in all_descs() if str(desc.get_editor_property("label")).startswith(("Plants ", "Trees "))]
+    if left:
+        raise RuntimeError(f"{len(left)} of the old plants are still in the map")
+    with open(os.path.join(DATA, "town.json"), encoding="utf-8") as file:
+        town = json.load(file)
+    place_trees(town)
+    place_plants(town)
+    # The land beyond the map, whose woods and fields go with these.
+    entry, path = next(entry for entry in town["meshes"] if entry["name"] == "beyond"), f"{ASSETS}/Meshes/SM_Uppsala_beyond"
+    look = unreal.load_asset(path).get_material(0)
+    if unreal.VaesenGreyboxLibrary.create_static_mesh_from_file(os.path.join(DATA, entry["file"]), path, look, entry["collide"]) is None:
+        raise RuntimeError("Could not make the land beyond the map (see the log)")
+    unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
+    unreal.log("GREYBOX remade the plants")
+
+
+def all_descs():
+    found = unreal.WorldPartitionBlueprintLibrary.get_actor_descs()
+    return (found[1] if isinstance(found, tuple) else found) or []
+
+
 if os.environ.get("UPPSALA_ONLY") == "weather":
     remake_weather()
 elif os.environ.get("UPPSALA_ONLY") == "ground":
     remake_ground()
+elif os.environ.get("UPPSALA_ONLY") == "water":
+    remake_water()
+elif os.environ.get("UPPSALA_ONLY") == "plants":
+    remake_plants()
 else:
     build()

@@ -99,3 +99,10 @@ __pycache__/
 VaesenGame/Content/Characters/UEFN_Mannequin/
 VaesenGame/Content/Characters/UE5_Mannequins/
 /VaesenGame/build-*.log
+
+# Packs from Fab (plants, water): see Scripts/Uppsala/CopyPlants.ps1 and CopyWater.ps1
+VaesenGame/Content/KiteDemo/
+VaesenGame/Content/MegascansMeadowPack/
+VaesenGame/Content/Meadow_Environment_Set/
+VaesenGame/Content/Environment_Set/
+VaesenGame/Content/WaterMaterials/

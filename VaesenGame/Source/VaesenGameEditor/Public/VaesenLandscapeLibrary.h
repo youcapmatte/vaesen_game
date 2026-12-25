@@ -5,6 +5,7 @@
 #include "VaesenLandscapeLibrary.generated.h"
 
 class ALandscape;
+class ALandscapeProxy;
 class UMaterialInterface;
 
 /**
@@ -29,4 +30,15 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Vaesen|Landscape")
 	static ALandscape* CreateLandscapeFromHeights(const FString& HeightFile, int32 Components, FVector Location, FVector Scale, UMaterialInterface* Material);
+
+	/**
+	 * Has a landscape take over from its material which grass grows on it. The game only grows what was saved with the
+	 * landscape, so do this, and save it, when its material's grass has changed. Returns how many of its pieces grow any.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Vaesen|Landscape")
+	static int32 LearnGrass(ALandscapeProxy* Landscape);
+
+	/** Has grass grow and textures sharpen as if somebody looked from there for some seconds, though no window shows it. */
+	UFUNCTION(BlueprintCallable, Category = "Vaesen|Landscape")
+	static void LookFrom(FVector Location, float Seconds);
 };

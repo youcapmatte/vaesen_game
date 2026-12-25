@@ -70,8 +70,16 @@ public:
 
 	/**
 	 * Puts one mesh in many places as a single actor that draws them together: a town's trees. They stop nobody. Beyond
-	 * StillFrom centimetres their materials no longer move them, as nobody would see it. Null if there is nothing to place.
+	 * StillFrom centimetres their materials no longer move them, as nobody would see it, and beyond GoneFrom (unless 0) they
+	 * are not drawn. Null if there is nothing to place.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Vaesen|Greybox")
-	static AActor* PlaceMany(UWorld* World, UStaticMesh* Mesh, const TArray<FTransform>& Places, int32 StillFrom);
+	static AActor* PlaceMany(UWorld* World, UStaticMesh* Mesh, const TArray<FTransform>& Places, int32 StillFrom, int32 GoneFrom = 0);
+
+	/**
+	 * Has a mesh never fall back on its last shape for far away when that is only a few crossed cards (no more triangles than
+	 * said), as the plants out of packs do. Returns whether it changed anything: save the mesh then.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Vaesen|Greybox")
+	static bool DropLastCards(UStaticMesh* Mesh, int32 Triangles);
 };

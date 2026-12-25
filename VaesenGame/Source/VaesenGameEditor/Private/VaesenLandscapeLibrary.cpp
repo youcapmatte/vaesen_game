@@ -1,9 +1,12 @@
 #include "VaesenLandscapeLibrary.h"
 
+#include "ContentStreaming.h"
 #include "Editor.h"
 #include "Landscape.h"
+#include "LandscapeComponent.h"
 #include "LandscapeInfo.h"
 #include "LandscapeProxy.h"
+#include "LandscapeSubsystem.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
 
@@ -61,4 +64,39 @@ ALandscape* UVaesenLandscapeLibrary::CreateLandscapeFromHeights(const FString& H
 	Landscape->RegisterAllComponents();
 	Landscape->MarkPackageDirty();
 	return Landscape;
+}
+
+int32 UVaesenLandscapeLibrary::LearnGrass(ALandscapeProxy* Landscape)
+{
+	int32 Growing = 0;
+	if (Landscape)
+	{
+		for (ULandscapeComponent* const Component : Landscape->LandscapeComponents)
+		{
+			if (Component)
+			{
+				Component->UpdateGrassTypes(/*bForceUpdate*/ true);
+				Growing += Component->MaterialHasGrass() ? 1 : 0;
+			}
+		}
+		Landscape->MarkPackageDirty();
+	}
+	return Growing;
+}
+
+void UVaesenLandscapeLibrary::LookFrom(FVector Location, float Seconds)
+{
+	IStreamingManager::Get().AddViewInformation(Location, 1600.0f, 1600.0f, 1.0f, /*bOverrideLocation*/ false, Seconds);
+
+	// An editor whose windows nobody sees hardly ticks its world, and grass grows only as the landscape ticks.
+	UWorld* const World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
+	if (ULandscapeSubsystem* const Landscapes = World ? World->GetSubsystem<ULandscapeSubsystem>() : nullptr)
+	{
+		IStreamingManager::Get().Tick(0.1f);
+		Landscapes->PrioritizeGrassCreation(true);
+		for (int32 Turn = 0; Turn < 12; ++Turn)
+		{
+			Landscapes->Tick(0.1f);
+		}
+	}
 }

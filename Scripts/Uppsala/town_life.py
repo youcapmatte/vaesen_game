@@ -18,6 +18,9 @@ import os
 import random
 import struct
 
+import town_plants
+from town_plants import there
+
 WIND = None     # set from the builder
 
 
@@ -108,7 +111,7 @@ class Life:
     # ---- trees
 
     def tree(self, pt, spruce):
-        T, dice = self.T, self.dice
+        T, B, dice = self.T, self.B, self.dice
         z = T.terrain.at(*pt)
         crowns = self.tile("crowns", "sway", pt)
         if spruce:
@@ -123,10 +126,11 @@ class Life:
         T.count("trees")
         models = self.models["conifer" if spruce else "broadleaf"]
         if models:
-            # The model whose own height is nearest. The post stays inside its trunk: it is what players walk into.
-            tall *= 1.35
-            path, height = min(models, key=lambda model: abs(model[1] - tall))
-            self.post(pt, z, 2.5, 0.1, (74, 58, 44))
+            # Any model whose own height is about right. The post stays inside its trunk, which may lean: it is what players walk into.
+            tall *= 1.5 if spruce else 1.7
+            near = [model for model in models if 0.72 < tall / model[1] < 1.3] or [min(models, key=lambda model: abs(model[1] - tall))]
+            path, height = near[B.stable(("tree", round(pt[0], 1), round(pt[1], 1))) % len(near)]
+            self.post(pt, z, 1.5, 0.07, (74, 58, 44))
             T.trees.setdefault(path, []).append(T.ue(pt[0], pt[1], z) + [round(math.degrees(turn) * 2.0, 1), round(tall / height, 3)])
             return
         self.post(pt, z, bole + 1.0, 0.16 if spruce else 0.22, (74, 58, 44))
@@ -146,16 +150,13 @@ class Life:
         T, B, dice = self.T, self.B, self.dice
         # Models that are on this computer; a kind without any stays a grey-box shape.
         content = os.path.join(B.ROOT, "VaesenGame", "Content")
-        self.models = {kind: [(model["mesh"], model["meters"]) for model in B.ERA["trees"][kind] if os.path.exists(os.path.join(content, model["mesh"].replace("/Game/", "", 1) + ".uasset"))]
-                       for kind in ("broadleaf", "conifer")}
-        T.trees = {}
+        self.models = {kind: [(model["mesh"], model["meters"]) for model in there(content, B.ERA["trees"][kind])] for kind in ("broadleaf", "conifer")}
+        T.trees, self.stems = {}, {}
         woods = []
         for el in T.osm.elements:
             tags = el.get("tags", {})
             if tags.get("landuse") == "forest" or tags.get("natural") == "wood":
                 woods += [ring for ring in B.Osm.rings(el)]
-        area = sum(abs(B.area2(ring)) / 2.0 for ring in woods)
-        every = max(90.0, area / 6500.0)        # square metres a tree: no more than some 6500 in the woods
         def scatter(ring, each, spruce_share, in_town):
             ns, es = [p[0] for p in ring], [p[1] for p in ring]
             for _ in range(int(abs(B.area2(ring)) / 2.0 / each)):
@@ -163,7 +164,9 @@ class Life:
                 if B.inside(pt, ring) and self.free(pt):
                     self.tree(pt, dice.random() < spruce_share)
         for ring in woods:
-            scatter(ring, every, 0.6, False)
+            self.wood(ring, 105.0)
+        for ring in T.islets:
+            self.wood(ring, 70.0)
         for ring, *_ in T.green:
             scatter(ring, 260.0, 0.08, True)
         # In the yards of the town, and along its edge.
@@ -177,6 +180,56 @@ class Life:
                     and not T.built_on((pt[0], pt[1] + 3)) and not T.built_on((pt[0], pt[1] - 3)):
                 self.tree(pt, False)
                 placed += 1
+        self.trees_by_the_river()
+
+    def wood(self, ring, each):
+        """
+        A wood of pine and spruce, with birch and aspen where there is light: at its edge and in spots of their own. The trees
+        keep a few metres from each other, but for the glades. each: square metres a tree.
+        """
+        T, B, dice = self.T, self.B, self.dice
+        ns, es = [p[0] for p in ring], [p[1] for p in ring]
+        low, high = (max(min(ns), -B.HALF), max(min(es), -B.HALF)), (min(max(ns), B.HALF), min(max(es), B.HALF))
+        if low[0] >= high[0] or low[1] >= high[1]:
+            return
+        for _ in range(int((high[0] - low[0]) * (high[1] - low[1]) / each * 1.7)):
+            pt = (dice.uniform(low[0], high[0]), dice.uniform(low[1], high[1]))
+            glade = math.sin(pt[0] * 0.031 + 0.7) + math.sin(pt[1] * 0.027 + 1.9) + 0.6 * math.sin((pt[0] + pt[1]) * 0.071)
+            if glade > 1.35 or not B.inside(pt, ring) or not self.free(pt):
+                continue
+            cell = (int(pt[0] // 5), int(pt[1] // 5))
+            if any(math.dist(pt, other) < 4.6 for i in (-1, 0, 1) for j in (-1, 0, 1) for other in self.stems.get((cell[0] + i, cell[1] + j), ())):
+                continue
+            self.stems.setdefault(cell, []).append(pt)
+            edge = any(not B.inside((pt[0] + 11.0 * math.cos(k * math.pi / 3), pt[1] + 11.0 * math.sin(k * math.pi / 3)), ring) for k in range(6))
+            self.tree(pt, dice.random() < (0.45 if edge or glade > 0.9 else 0.86))
+
+    def trees_by_the_river(self):
+        """A loose row on the river's open banks, in twos and threes with gaps for the light. Dice of its own, so that the rest of the town stays as it was."""
+        T, B, dice, kept = self.T, self.B, random.Random(1877), self.dice
+        self.dice = dice
+        for poly, is_river, *_ in self.water:
+            if not is_river:
+                continue
+            ahead = 0.0
+            for i in range(len(poly)):
+                a, b = poly[i], poly[(i + 1) % len(poly)]
+                length = math.hypot(b[0] - a[0], b[1] - a[1])
+                if length < 0.5:
+                    continue
+                along = ((b[0] - a[0]) / length, (b[1] - a[1]) / length)
+                out = (-along[1], along[0])
+                if B.inside(((a[0] + b[0]) / 2 + out[0] * 0.4, (a[1] + b[1]) / 2 + out[1] * 0.4), poly):
+                    out = (-out[0], -out[1])
+                while ahead < length:
+                    far = dice.uniform(3.0, 11.0)
+                    pt = (a[0] + along[0] * ahead + out[0] * far, a[1] + along[1] * ahead + out[1] * far)
+                    ahead += dice.choice((4.0, 5.5, 7.0, 16.0, 26.0))
+                    if all(self.free((pt[0] + dn, pt[1] + de)) for dn, de in ((0, 0), (2.5, 0), (-2.5, 0), (0, 2.5), (0, -2.5))) \
+                            and not any(T.built_on((pt[0] + 6.0 * math.cos(k * math.pi / 4), pt[1] + 6.0 * math.sin(k * math.pi / 4))) for k in range(8)):
+                        self.tree(pt, False)
+                ahead -= length
+        self.dice = kept
 
     # ---- street lamps
 
@@ -636,12 +689,12 @@ class Life:
             if herds >= 14:
                 break
             at = (dice.uniform(-B.HALF + 150, B.HALF - 150), dice.uniform(-B.HALF + 150, B.HALF - 150))
-            if T.in_town(at) or self.ground(at) not in (B.C_MEADOW, B.C_FIELD) or not self.free(at):
+            if T.in_town(at) or self.ground(at) not in (B.C_MEADOW, B.C_FIELD, B.C_STUBBLE) or not self.free(at):
                 continue
             kind = ("cow", "sheep", "cow", "sheep", "horse")[herds % 5]
             for index in range(dice.randint(4, 8)):
                 spot = (at[0] + dice.uniform(-22, 22), at[1] + dice.uniform(-22, 22))
-                if self.free(spot) and self.ground(spot) in (B.C_MEADOW, B.C_FIELD):
+                if self.free(spot) and self.ground(spot) in (B.C_MEADOW, B.C_FIELD, B.C_STUBBLE):
                     T.animal(kind, spot, (herds, index))
             herds += 1
 
@@ -703,6 +756,7 @@ class Life:
         self.build_animals()
         self.build_uncanny()
         self.build_weather()
+        town_plants.grow(T, B, self)
         T.extra_meshes += list(self.tiles.values()) + list(self.single.values())
 
 

@@ -1,5 +1,5 @@
-# Makes the four surfaces of Uppsala's ground (fieldstone, setts, earth, grass) from packs downloaded from Fab, and
-# writes them to VaesenGame\Data\Uppsala\surfaces, where CreateUppsalaGreybox.py picks them up. Run it once on a computer.
+# Makes the four surfaces of Uppsala's ground: fieldstone, setts and earth from packs downloaded from Fab, and grass, which
+# MakeMattedGrass.py draws. Writes them to VaesenGame\Data\Uppsala\surfaces, where CreateUppsalaGreybox.py picks them up. Run it once on a computer.
 #
 # The packs' licence lets the game use them, not this repository hand them on: neither what this writes nor the textures
 # made of it (Content\Vaesen\Maps\Uppsala\Surfaces) are in git. Download these with the Epic launcher first:
@@ -28,7 +28,7 @@ $cobble = $first.FullName -replace "_BaseColor\.jpg$", ""
 New-Item -ItemType Directory -Force "$work\Content\EuropeanAlleys\Textures", "$work\png", $out | Out-Null
 
 # A pack's textures are Unreal assets: a project of their own opens them and writes them out as pictures.
-$parts = foreach ($s in "CobblesA", "GroundDirt", "GroundGrass") { foreach ($m in "BC", "N", "R", "DP") { "${s}_$m" } }
+$parts = foreach ($s in "CobblesA", "GroundDirt") { foreach ($m in "BC", "N", "R", "DP") { "${s}_$m" } }
 if ($parts | Where-Object { -not (Test-Path "$work\png\$_.png") }) {
     foreach ($part in $parts) { Copy-Item "$alleys\T_$part.uasset" "$work\Content\EuropeanAlleys\Textures" }
     '{"FileVersion":3,"Plugins":[{"Name":"PythonScriptPlugin","Enabled":true}]}' | Set-Content "$work\Extract.uproject" -Encoding ascii
@@ -108,7 +108,6 @@ $surfaces = [ordered]@{
     fieldstone = @{ metres = 2.0; even = 0.4; files = "${cobble}_BaseColor.jpg", "${cobble}_Normal.jpg", "${cobble}_Roughness.jpg", "${cobble}_Displacement.jpg" }
     setts      = @{ metres = 2.0; even = 0.4; files = "$png\CobblesA_BC.png", "$png\CobblesA_N.png", "$png\CobblesA_R.png", "$png\CobblesA_DP.png" }
     earth      = @{ metres = 3.5; even = 0.8; files = "$png\GroundDirt_BC.png", "$png\GroundDirt_N.png", "$png\GroundDirt_R.png", "$png\GroundDirt_DP.png" }
-    grass      = @{ metres = 3.0; even = 0.8; files = "$png\GroundGrass_BC.png", "$png\GroundGrass_N.png", "$png\GroundGrass_R.png", "$png\GroundGrass_DP.png" }
 }
 $told = [ordered]@{}
 foreach ($name in $surfaces.Keys) {
@@ -118,4 +117,6 @@ foreach ($name in $surfaces.Keys) {
     "$name  light $($told[$name].light -join ' ')"
 }
 [IO.File]::WriteAllText("$out\surfaces.json", ($told | ConvertTo-Json -Depth 4))
+python "$PSScriptRoot\MakeMattedGrass.py"
+if ($LASTEXITCODE -ne 0) { throw "MakeMattedGrass.py failed" }
 "wrote $out"

@@ -19,6 +19,8 @@
 #include "PhysicsEngine/BodySetup.h"
 #include "StaticMeshAttributes.h"
 #include "UObject/Package.h"
+#include "StaticMeshResources.h"
+#include "StaticMeshCompiler.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogVaesenGreybox, Log, All);
 
@@ -287,7 +289,7 @@ AActor* UVaesenGreyboxLibrary::PlaceLevel(UWorld* World, const FString& LevelPat
 	return Placed;
 }
 
-AActor* UVaesenGreyboxLibrary::PlaceMany(UWorld* World, UStaticMesh* Mesh, const TArray<FTransform>& Places, int32 StillFrom)
+AActor* UVaesenGreyboxLibrary::PlaceMany(UWorld* World, UStaticMesh* Mesh, const TArray<FTransform>& Places, int32 StillFrom, int32 GoneFrom)
 {
 	AActor* const Placed = World && Mesh && Places.Num() > 0 ? World->SpawnActor<AActor>() : nullptr;
 	if (!Placed)
@@ -295,15 +297,48 @@ AActor* UVaesenGreyboxLibrary::PlaceMany(UWorld* World, UStaticMesh* Mesh, const
 		UE_LOG(LogVaesenGreybox, Error, TEXT("Nothing to place, or nowhere to place it."));
 		return nullptr;
 	}
+	FStaticMeshCompilingManager::Get().FinishCompilation({ Mesh });
 	UHierarchicalInstancedStaticMeshComponent* const Many = NewObject<UHierarchicalInstancedStaticMeshComponent>(Placed, TEXT("Many"), RF_Transactional);
 	Many->SetMobility(EComponentMobility::Static);
 	Many->SetStaticMesh(Mesh);
 	Many->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Many->WorldPositionOffsetDisableDistance = StillFrom;
+	Many->SetCullDistances(GoneFrom * 3 / 4, GoneFrom);
 	Placed->SetRootComponent(Many);
 	Placed->AddInstanceComponent(Many);
 	Many->RegisterComponent();
 	Many->AddInstances(Places, /*bShouldReturnIndices*/ false, /*bWorldSpace*/ true);
 	Many->BuildTreeIfOutdated(/*Async*/ false, /*ForceUpdate*/ true);
+	// The map lets go of what is far off by the size saved with it: without one, all of it would stand at the middle of the map, and never be seen.
+	Many->UpdateBounds();
+	if (Many->Bounds.SphereRadius < 1.0)
+	{
+		UE_LOG(LogVaesenGreybox, Error, TEXT("%s has no size where it was placed."), *Mesh->GetName());
+		World->DestroyActor(Placed);
+		return nullptr;
+	}
 	return Placed;
+}
+
+bool UVaesenGreyboxLibrary::DropLastCards(UStaticMesh* Mesh, int32 Triangles)
+{
+	// No thing in the game is ever so small on the screen.
+	constexpr float Never = 0.0001f;
+
+	const int32 Last = Mesh ? Mesh->GetNumLODs() - 1 : 0;
+	const FStaticMeshRenderData* const Drawn = Mesh ? Mesh->GetRenderData() : nullptr;
+	if (Last < 1 || !Drawn || !Mesh->IsSourceModelValid(Last) || Mesh->GetNumTriangles(Last) > Triangles || Mesh->GetSourceModel(Last).ScreenSize.Default == Never)
+	{
+		return false;
+	}
+	// What the engine had worked out by itself stays for the others.
+	for (int32 Index = 0; Index < Last; ++Index)
+	{
+		Mesh->GetSourceModel(Index).ScreenSize = FPerPlatformFloat(Drawn->ScreenSize[Index].Default);
+	}
+	Mesh->GetSourceModel(Last).ScreenSize = FPerPlatformFloat(Never);
+	Mesh->bAutoComputeLODScreenSize = false;
+	Mesh->PostEditChange();
+	Mesh->MarkPackageDirty();
+	return true;
 }

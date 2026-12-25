@@ -37,6 +37,14 @@ VIEWS = {
         ("ground_park_and_street", (10030, -24428, 2904), 97.0, -14.0),
         ("ground_forest_road", (-49519, 50788, 2061), 191.0, -14.0),
         ("ground_from_above", (41000, 26000, 11000), 45.0, -28.0),
+        # What grows: each view from the height of the eyes.
+        ("plants_wood", (52194, -63580, 3121), 43.0, -10.0),
+        ("plants_park", (10030, -24428, 2904), 97.0, -8.0),
+        ("water_from_the_bridge", (99000, -21500, 730), 137.0, -14.0),
+        ("water_weir", (54300, 10400, 420), -20.0, -8.0),
+        ("water_shore", (1500, 41900, 330), -40.0, -16.0),
+        ("plants_reeds", (1900, 42300, 420), -48.0, -12.0),
+        ("plants_field", (190262, 70975, 1195), 273.0, -8.0),
         ("ground_at_the_feet", (98135, -4608, 1498), 305.0, -55.0),
     ],
     "L_Gyllencreutz": [
@@ -94,6 +102,7 @@ def tick(_):
         capture.set_editor_property("post_process_blend_weight", 1.0)
         state["camera"] = camera
         if views:
+            look_from(views[0][1])
             camera.set_actor_location_and_rotation(unreal.Vector(*views[0][1]), unreal.Rotator(roll=0.0, pitch=views[0][3], yaw=views[0][2]), False, False)
         state["at"] = now + WARM_UP
         return
@@ -105,6 +114,8 @@ def tick(_):
         if camera is not None and now - state.get("drawn", 0.0) > 0.5:
             state["drawn"] = now
             camera.capture_component2d.capture_scene()
+            if views:
+                look_from(views[min(state["next"], len(views) - 1)][1])
         return
     if state["next"] >= len(views):
         unreal.get_editor_subsystem(unreal.EditorActorSubsystem).destroy_actor(camera)
@@ -123,6 +134,11 @@ def tick(_):
     camera.capture_component2d.capture_scene()
     unreal.RenderingLibrary.export_render_target(world, state["target"], OUT, f"{name}_{state['next'] + 1}_{label}.png")
     state["shot"], state["next"], state["at"] = False, state["next"] + 1, now + 1.0
+
+
+def look_from(place):
+    """The ground grows its grass where the engine thinks somebody looks from, and it does not count this camera."""
+    unreal.VaesenLandscapeLibrary.look_from(unreal.Vector(*place), 2.0)
 
 
 state["handle"] = unreal.register_slate_post_tick_callback(tick)
