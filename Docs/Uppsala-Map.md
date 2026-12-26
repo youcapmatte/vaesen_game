@@ -311,7 +311,16 @@ What to find to replace the stand-ins is in [Uppsala-Assets.md](Uppsala-Assets.m
 ## Not verified
 
 - The rooms have been looked at in pictures from the editor (`PHOTO_VIEWS=room` and `front`, `Scripts/Editor/PhotographLevel.py`), and `CheckPlaces.py` and the layout's own test say that every room can be walked to. Those round Stora torget have been walked through in the game by the residents' test. No player has walked through them, seen them by night, or measured what the 2,427 lamps cost to draw.
-- The residents have only run in the uncooked editor build with the server in the same process: not in a packaged game (which must find their data files), not on a server of its own with clients joined, not with several players. They have not been played with.
+- The residents have run in the packaged 0.11.0 (26 December 2026: Linux server in Docker, Development; one packaged Windows client joined; the 209 people of that release, not the later ten). The server finds their files. `Vaesen.Residents.Test all 0 6` on it: 6 places, 135 rooms walked to, nobody failed. The client sees them stand and walk on Stora torget. Not tried: several players at once, a whole day, a server on AWS, and nobody has played with them. Whether the walking looks smooth has only been judged from still pictures.
+
+  | On the packaged server | One processor core | Memory |
+  |---|---|---|
+  | nobody joined | 7% | 798 MB |
+  | one player, no residents | 9% | 771 MB |
+  | one player, 10 residents near | 11% | 796 MB |
+  | one player, 24 residents (the most; `IndoorRange` raised to get so many) | 24% | 832 MB |
+
+  The client drew the square with people about in 13–18 ms a frame at 2560x1440 (RTX 2080). They still wear only underclothes, and the green ring in a Development build is the interaction trace (`bDrawDebugTrace`), not theirs.
 - The castle's hill, the path, the gate and the road have been walked by the test above, also with a packaged Windows client on a packaged Linux server; nobody has played it.
 - Every material that moves or lights something (`look_material` in `CreateUppsalaGreybox.py`: smoke, flocks, sway, windows, lamps, mist, rain, snow) is built by script and has never been seen (shaders compile when the map is first opened, and may then report errors): expect to tune speeds, sizes and brightness.
 - The ambience, bells, train, steamboat, lamps and weather compile but have never run. The stand-in sounds have not been heard in the game.
