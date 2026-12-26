@@ -251,15 +251,16 @@ class Week:
         else:
             first = [s for s in its if Q.ways["spots"][s][3] not in SERVING]
         rest = [s for s in its if s not in first]
-        if role in ("waitress", "waiter", "serving maid", "maid", "porter", "caretaker", "sexton", "hotel keeper", "innkeeper") or len(first) + len(rest) < 2:
-            rest += Q.of(place, "visit")
+        # Where every bench and counter is taken, they are on the floor.
+        rest += Q.of(place, "visit")
         return first + rest
 
     def hours(self, one):
         """From when to when somebody works on an ordinary day."""
         place = self.Q.places[one["work"]] if one["work"] else None
         if not place:
-            return one.get("hours")
+            # A husband who came with his wife's post works like any other of his trade.
+            return one.get("hours") or next((o["hours"] for o in self.Q.book["others"] if o["role"] == one["role"]), None)
         if not place["hours"]:
             return 7, 19
         a, b = place["hours"]
@@ -463,8 +464,11 @@ class Week:
                 d.shuffle(some)
                 hour = a / 60.0
                 activity = "household" if women and 8 < hour < 19 else "meal" if any(m <= hour < m + 0.6 for m in (6, 7, 12, 18)) else "leisure"
-                if not go(a, b, activity, some):
-                    if not go(a, b, activity, [bed]):
+                if not go(a, b, activity, some) and not go(a, b, activity, [bed]):
+                    # No room at home: out, on the square or further off, sooner than back to bed.
+                    stand = [f"square/{i}" for i in d.sample(range(len(Q.ways["square"])), 10)]
+                    off = f"edge/{habit.randrange(len(Q.ways['edge']))}"
+                    if not go(at + Q.minutes(here, stand[0]), b, "walk", stand) and not go(at + Q.minutes(here, off), max(b, at + Q.minutes(here, off) + 10), "walk", [off]):
                         return
 
         at = up
@@ -495,6 +499,9 @@ class Week:
 
 
 # ---------------------------------------------------------------- output and checks
+
+ELSEWHERE = ("day labourer", "railway worker", "brewery hand", "carter", "town porter", "market seller", "washerwoman")
+
 
 def write(Q, people):
     keep = ("id", "name", "sex", "age", "role", "rank", "home", "work", "with", "seed", "week", "days")
@@ -531,6 +538,13 @@ def check(Q):
             continue
         for day, index in enumerate(p["week"]):
             some = p["days"][index]
+            spent = collections.Counter()
+            for i, (at, activity, _) in enumerate(some):
+                spent[activity] += (some[i + 1][0] if i + 1 < len(some) else DAY) - at
+            if spent["sleep"] > 12 * 60:
+                wrong.append(f"{p['id']} {p['role']} {WEEKDAYS[day]}: {spent['sleep'] / 60:.0f} hours in bed")
+            if day != SUNDAY and spent["work"] < 3 * 60 and (p.get("work") or p["role"] in ELSEWHERE):
+                wrong.append(f"{p['id']} {p['role']} {WEEKDAYS[day]}: works {spent['work']} minutes")
             if some[0][0] != 0 or some[0][1] != "sleep" or some[-1][1] != "sleep" or some[0][2] != some[-1][2]:
                 wrong.append(f"{p['id']} {WEEKDAYS[day]}: does not wake and go to bed in the same bed")
             for i, (at, activity, spot) in enumerate(some):

@@ -63,7 +63,7 @@ Only ground floors have rooms. The people round Stora torget live by the registe
 
 ## The people
 
-209 grown people live round Stora torget, in 113 homes; 104 of them work in one of the quarter's places. The cathedral, just outside the quarter, is reckoned in because they go there on Sundays. They are listed in [Uppsala-Residents.md](Uppsala-Residents.md). All are invented, and so are their days: what is in `residents_1880.json` is judgement, not from sources.
+209 grown people live round Stora torget, in 113 homes; 104 of them work in one of the quarter's places. The cathedral, just outside the quarter, is reckoned in because they go there on Sundays. They are listed in [Uppsala-Residents.md](Uppsala-Residents.md). [Uppsala-Occupations.md](Uppsala-Occupations.md) has them by what keeps them occupied, with every occupation the town has a post for (`list_occupations.py`, run last). All are invented, and so are their days: what is in `residents_1880.json` is judgement, not from sources.
 
 **Making them**, in this order, all without the editor and without rebuilding the map:
 
@@ -78,7 +78,7 @@ python -I Scripts\Uppsala\town_people.py           again: sociability and drinki
 - **What there is to choose from** is in `Scripts/Uppsala/residents_1880.json`: the quarter, names, ranks, trades, who lives in, errands, evenings.
 - **What the game reads** is `VaesenGame/Content/Vaesen/Data/Uppsala/ways.json` and `residents.json`, staged as loose data (`DirectoriesToAlwaysStageAsUFS`). The personalities are in `VaesenGame/Data/Uppsala/personalities.json`; the game does not read those yet.
 - `GivePersonalities.py` needs CaseLab, which is on branch `feature/npc-personality` until that is merged.
-- `town_people.py --check` only checks: nobody in two places, no spot taken twice, nobody at work before the doors open.
+- `town_people.py --check` only checks: nobody in two places, no spot taken twice, nobody at work before the doors open, nobody in bed for more than twelve hours, nobody with a trade who does not work at it.
 
 **In the game** (`UVaesenResidentSubsystem`, server only, settings in `DefaultGame.ini` under `[/Script/VaesenGame.VaesenResidentSubsystem]`):
 
