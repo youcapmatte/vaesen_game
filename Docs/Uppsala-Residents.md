@@ -2,7 +2,7 @@
 
 Made by `Scripts/Uppsala/town_people.py`: change `residents_1880.json`, not this page. How it works is in [Uppsala-Map.md](Uppsala-Map.md), "The people". All of them are invented.
 
-209 grown people in 113 homes; 104 of them work in one of the quarter's places.
+212 grown people in 116 homes; 104 of them work in one of the quarter's places.
 
 | Lives at | Name | Age | What | Works at |
 |---|---|---|---|---|
@@ -21,7 +21,7 @@ Made by `Scripts/Uppsala/town_people.py`: change `residents_1880.json`, not this
 | Bageri Wikström, Slottsgränd | Johan Åkerlund | 34 | journeyman baker | Bageri Wikström |
 | Bageri Wikström, Slottsgränd | Axel Sedvall | 29 | journeyman baker | Bageri Wikström |
 | Bageri Wikström, Slottsgränd | Matilda Modig | 19 | shop girl | Bageri Wikström |
-| Bageri Wikström, Slottsgränd | Augusta Berggren | 82 | widow |  |
+| Bageri Wikström, Slottsgränd | Augusta Berggren | 64 | beggar |  |
 | Bageri Wikström, Slottsgränd | Johanna Modig | 39 | seamstress working at home |  |
 | Bageri Wikström, Slottsgränd | Viktor Modig | 36 | day labourer |  |
 | Bageri Wikström, Slottsgränd | Selma Eriksson | 58 | seamstress working at home |  |
@@ -41,7 +41,7 @@ Made by `Scripts/Uppsala/town_people.py`: change `residents_1880.json`, not this
 | Bageri Österberg, Klostergatan | Augusta Persson | 30 | porter's wife |  |
 | Bageri Österberg, Klostergatan | Johan Lindström | 52 | carter |  |
 | Bageri Österberg, Klostergatan | Maria Lindström | 54 | carter's wife |  |
-| Bageri Österberg, Klostergatan | Jonas Berggren | 33 | brewery hand |  |
+| Bageri Österberg, Klostergatan | Jonas Berggren | 59 | rag and bone collector |  |
 | Bageri Österberg, Klostergatan | Klara Lindström | 39 | washerwoman |  |
 | Bageri Österberg, Klostergatan | Per Lindström | 39 | day labourer |  |
 | Bageri Österberg, Klostergatan | Frans Åkerblom | 50 | railway worker |  |
@@ -85,6 +85,7 @@ Made by `Scripts/Uppsala/town_people.py`: change `residents_1880.json`, not this
 | Hotel Gillet, Västra Ågatan | Vilhelmina Sjöström | 23 | hotel keeper's wife |  |
 | Hotel Gillet, Västra Ågatan | Margareta Rask | 21 | chambermaid | Hotel Gillet |
 | Hotel Gillet, Västra Ågatan | Amalia Jonsson | 27 | chambermaid | Hotel Gillet |
+| Hotel Gillet, Västra Ågatan | Sofia Rydin | 68 | colonel's widow |  |
 | Hotel Phoenix, Smedsgränd | Axel Grönlund | 30 | hotel keeper | Hotel Phoenix |
 | Hotel Phoenix, Smedsgränd | Sofia Grönlund | 31 | hotel keeper's wife |  |
 | Hotel Phoenix, Smedsgränd | Charlotta Matsson | 21 | chambermaid | Hotel Phoenix |
@@ -103,7 +104,7 @@ Made by `Scripts/Uppsala/town_people.py`: change `residents_1880.json`, not this
 | Kopparslagare Berg, Dragarbrunnsgatan | Alfred Hallberg | 37 | journeyman | Kopparslagare Berg |
 | Kopparslagare Berg, Dragarbrunnsgatan | Olof Johansson | 19 | apprentice | Kopparslagare Berg |
 | Kopparslagare Berg, Dragarbrunnsgatan | Emil Sedvall | 55 | mayor | Rådhuset |
-| Kopparslagare Berg, Dragarbrunnsgatan | Hilda Sedvall | 56 | mayor's wife |  |
+| Kopparslagare Berg, Dragarbrunnsgatan | Hilda Sedvall | 56 | rich housewife |  |
 | Kopparslagare Berg, Dragarbrunnsgatan | Otto Hellström | 57 | town clerk | Rådhuset |
 | Kopparslagare Berg, Dragarbrunnsgatan | Olof Wallin | 43 | cook | Värdshuset Gyllene Lejonet |
 | Kopparslagare Berg, Dragarbrunnsgatan | Kristina Wallin | 39 | cook's wife |  |
@@ -130,10 +131,10 @@ Made by `Scripts/Uppsala/town_people.py`: change `residents_1880.json`, not this
 | Källaren Dufvan, Drottninggatan | Hjalmar Blomqvist | 28 | waiter | Hotel Gillet |
 | Källaren Dufvan, Drottninggatan | Kristina Blomqvist | 27 | waiter's wife |  |
 | Olympen, Västra Ågatan | Alfred Dahlgren | 37 | cashier | Upsala Sparbank |
-| Olympen, Västra Ågatan | Erik Åkerblom | 49 | day labourer |  |
+| Olympen, Västra Ågatan | Erik Åkerblom | 45 | lamplighter |  |
 | Olympen, Västra Ågatan | Nils Norling | 52 | day labourer |  |
 | Olympen, Västra Ågatan | Maria Norling | 53 | day labourer's wife |  |
-| Olympen, Västra Ågatan | Edvard Johansson | 60 | carter |  |
+| Olympen, Västra Ågatan | Edvard Johansson | 47 | street preacher |  |
 | Olympen, Västra Ågatan | Axel Åkerblom | 57 | day labourer |  |
 | Olympen, Västra Ågatan | Sofia Åkerblom | 56 | day labourer's wife |  |
 | Olympen, Västra Ågatan | Gustaf Andersson | 78 | old soldier |  |
@@ -159,7 +160,7 @@ Made by `Scripts/Uppsala/town_people.py`: change `residents_1880.json`, not this
 | Skräddare Blom, Slottsgränd | August Wikman | 46 | caretaker | Västgöta nation |
 | Skräddare Blom, Slottsgränd | Josefina Jonsson | 40 | seamstress | Skräddare Blom |
 | Skräddare Blom, Slottsgränd | Otto Jonsson | 34 | day labourer |  |
-| Skräddare Blom, Slottsgränd | Oskar Larsson | 25 | student |  |
+| Skräddare Blom, Slottsgränd | Oskar Larsson | 39 | eternal student |  |
 | Skytteanum, Valvgatan | Karl Almgren | 65 | professor | Oxenstiernska huset |
 | Skytteanum, Valvgatan | Hedvig Almgren | 62 | professor's wife |  |
 | Skytteanum, Valvgatan | Charlotta Åkerblom | 40 | housekeeper | Skytteanum |
@@ -208,10 +209,12 @@ Made by `Scripts/Uppsala/town_people.py`: change `residents_1880.json`, not this
 | Urmakare Sjöberg, Klostergatan | Karl Jansson | 52 | day labourer |  |
 | Urmakare Sjöberg, Klostergatan | Augusta Olsson | 31 | seamstress working at home |  |
 | Urmakare Sjöberg, Klostergatan | Anders Olsson | 25 | day labourer |  |
-| Urmakare Sjöberg, Klostergatan | Mats Lund | 37 | brewery hand |  |
+| Urmakare Sjöberg, Klostergatan | Mats Lund | 28 | newspaper seller |  |
 | Urmakare Sjöberg, Klostergatan | Otto Olsson | 54 | brewery hand |  |
 | Värdshuset Gyllene Lejonet, Svartbäcksgatan | Mats Strömberg | 50 | innkeeper | Värdshuset Gyllene Lejonet |
 | Värdshuset Gyllene Lejonet, Svartbäcksgatan | Brita Berggren | 30 | maid | Värdshuset Gyllene Lejonet |
 | Värdshuset Gyllene Lejonet, Svartbäcksgatan | Elin Persson | 27 | maid | Värdshuset Gyllene Lejonet |
 | Värdshuset Gyllene Lejonet, Svartbäcksgatan | Elias Norling | 17 | stable hand | Värdshuset Gyllene Lejonet |
+| Värdshuset Gyllene Lejonet, Svartbäcksgatan | Frans Ek | 36 | gambler |  |
 | Västgöta nation, Västra Ågatan | Vilhelm Celander | 42 | curator | Västgöta nation |
+| The street | Oskar Eriksson | 51 | homeless drunk |  |

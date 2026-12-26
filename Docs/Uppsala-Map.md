@@ -63,7 +63,7 @@ Only ground floors have rooms. The people round Stora torget live by the registe
 
 ## The people
 
-209 grown people live round Stora torget, in 113 homes; 104 of them work in one of the quarter's places. The cathedral, just outside the quarter, is reckoned in because they go there on Sundays. They are listed in [Uppsala-Residents.md](Uppsala-Residents.md). [Uppsala-Occupations.md](Uppsala-Occupations.md) has them by what keeps them occupied, with every occupation the town has a post for (`list_occupations.py`, run last). All are invented, and so are their days: what is in `residents_1880.json` is judgement, not from sources.
+212 grown people live round Stora torget, in 113 homes, two hotel and inn rooms and one on the street; 104 of them work in one of the quarter's places. The cathedral, just outside the quarter, is reckoned in because they go there on Sundays. They are listed in [Uppsala-Residents.md](Uppsala-Residents.md). [Uppsala-Occupations.md](Uppsala-Occupations.md) has them by what keeps them occupied, with every occupation the town has a post for (`list_occupations.py`, run last). All are invented, and so are their days: what is in `residents_1880.json` is judgement, not from sources.
 
 **Making them**, in this order, all without the editor and without rebuilding the map:
 
@@ -78,6 +78,7 @@ python -I Scripts\Uppsala\town_people.py           again: sociability and drinki
 - **What there is to choose from** is in `Scripts/Uppsala/residents_1880.json`: the quarter, names, ranks, trades, who lives in, errands, evenings.
 - **What the game reads** is `VaesenGame/Content/Vaesen/Data/Uppsala/ways.json` and `residents.json`, staged as loose data (`DirectoriesToAlwaysStageAsUFS`). The personalities are in `VaesenGame/Data/Uppsala/personalities.json`; the game does not read those yet.
 - `GivePersonalities.py` needs CaseLab, which is on branch `feature/npc-personality` until that is merged.
+- **Days like nobody else's:** ten of them (homeless drunk, beggar, gambler, colonel's widow, rich housewife, eternal student, lamplighter, rag and bone collector, newspaper seller, street preacher) have a day of their own, written as steps under `characters` in `residents_1880.json`: from hour, to hour, what, where. Another one is another few lines there. They stand at the spots `street/<place>-1` and `-2` beside each door and `street/lamp-<n>` at each street lamp, which `town_ways.py` finds. The lamplighter's round is 26 of the quarter's 72 lamps; the lamps light by themselves.
 - `town_people.py --check` only checks: nobody in two places, no spot taken twice, nobody at work before the doors open, nobody in bed for more than twelve hours, nobody with a trade who does not work at it.
 
 **In the game** (`UVaesenResidentSubsystem`, server only, settings in `DefaultGame.ini` under `[/Script/VaesenGame.VaesenResidentSubsystem]`):

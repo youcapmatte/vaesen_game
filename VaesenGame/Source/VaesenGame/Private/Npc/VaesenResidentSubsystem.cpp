@@ -152,19 +152,19 @@ bool UVaesenResidentSubsystem::Load()
 			Indoors[B] = false;
 		}
 	}
-	for (const TPair<FString, TSharedPtr<FJsonValue>>& Place : Town->GetObjectField(TEXT("places"))->Values)
+	for (const auto& Place : Town->GetObjectField(TEXT("places"))->Values)
 	{
 		const TSharedPtr<FJsonObject> Of = Place.Value->AsObject();
 		FHouse& House = Houses.AddDefaulted_GetRef();
-		House.Id = Place.Key;
+		House.Id = FString(*Place.Key);
 		House.Outside = (int32)Of->GetNumberField(TEXT("outside"));
 		House.Door = VaesenResidents::ToVector(Of->GetArrayField(TEXT("door")));
 		HouseByOutside.Add(House.Outside, Houses.Num() - 1);
 	}
-	for (const TPair<FString, TSharedPtr<FJsonValue>>& Spot : Town->GetObjectField(TEXT("spots"))->Values)
+	for (const auto& Spot : Town->GetObjectField(TEXT("spots"))->Values)
 	{
 		const TArray<TSharedPtr<FJsonValue>>& Of = Spot.Value->AsArray();
-		Spots.Add(Spot.Key, { (int32)Of[0]->AsNumber(), (float)Of[1]->AsNumber() });
+		Spots.Add(FString(*Spot.Key), { (int32)Of[0]->AsNumber(), (float)Of[1]->AsNumber() });
 	}
 	const TArray<TSharedPtr<FJsonValue>>& Square = Town->GetArrayField(TEXT("square"));
 	FVector Middle = FVector::ZeroVector;

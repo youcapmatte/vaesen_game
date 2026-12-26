@@ -2,12 +2,27 @@
 
 Made by `Scripts/Uppsala/list_occupations.py`; do not edit by hand. An occupation here is whatever fills a person's days, paid or not.
 
-- **209 people round Stora torget**, with 76 different occupations (housewives counted as one).
+- **212 people round Stora torget**, with 86 different occupations (housewives counted as one).
 - **25 characters from the mysteries.**
 - **142 occupations the town has a post for**, 42 of which somebody has today.
-- **35 suggestions** that nobody has and nothing is made for yet.
+- **25 suggestions** that nobody has and nothing is made for yet.
 
 ## 1. The people round Stora torget
+
+### Days like nobody else's (10)
+
+| Name | Age | Occupation | What fills the days |
+|---|---|---|---|
+| Augusta Berggren | 64 | beggar | has a corner of her own on the square, the soup kitchen at noon, the hotels' doors in the afternoon |
+| Sofia Rydin | 68 | colonel's widow | lives at the hotel; airs herself twice a day, morning prayer, charity committee, and knows everything about everybody |
+| Oskar Larsson | 39 | eternal student | nineteen years at the nation without an exam; punsch, songs and debts; **drinks most days** |
+| Frans Ek | 36 | gambler | sleeps till noon, borrows at the hotels, pawns his watch, plays cards till closing |
+| Oskar Eriksson | 51 | homeless drunk | begs at church and bakery doors, drinks what it brings, thrown out at closing, sleeps in a barn at the edge of town; **drinks most days** |
+| Erik Åkerblom | 45 | lamplighter | puts the lamps out at dawn, sleeps, trims and polishes them, and lights them at dusk |
+| Mats Lund | 28 | newspaper seller | fetches the papers off the train at five and shouts them out until they are gone, morning and evening |
+| Jonas Berggren | 59 | rag and bone collector | goes from door to door with a sack and sells what is in it at dusk |
+| Hilda Sedvall | 56 | rich housewife | sees to the house, tries on hats, pays calls, coffee at the confectioner's, dinner at home on Thursdays |
+| Edvard Johansson | 47 | street preacher | speaks on the square at noon and outside the taverns in the afternoon, chapel in the evening |
 
 ### Crafts and workshops (25)
 
@@ -135,7 +150,7 @@ Made by `Scripts/Uppsala/list_occupations.py`; do not edit by hand. An occupatio
 | Otto Hellström | 57 | town clerk | works at Rådhuset, 9-16; evenings at Stadshotellet (1); church on Sunday |
 | Per Lagerlöf | 47 | vicar | works at Uppsala domkyrka, 7-18 |
 
-### University and students (12)
+### University and students (11)
 
 | Name | Age | Occupation | What fills the days |
 |---|---|---|---|
@@ -144,32 +159,27 @@ Made by `Scripts/Uppsala/list_occupations.py`; do not edit by hand. An occupatio
 | Anders Schönbeck | 53 | professor | lives and works at Oxenstiernska huset, 8-18; evenings at Stadshotellet (2); church on Sunday |
 | Karl Almgren | 65 | professor | works at Oxenstiernska huset, 8-18; evenings at Källaren Dufvan (4), Krogen Tre Kronor (2); church on Sunday; **drinks most days** |
 | Jonas Norling | 21 | student | reads at Oxenstiernska huset, 9-10:45; 3 errands a week, mostly to Skräddare Blom and Kryddkrämare Ekholm; evenings at Gästrike-Hälsinge nation (2), Källaren Dufvan (1); church on Sunday |
-| Knut Ek | 22 | student | reads at Oxenstiernska huset and Gästrike-Hälsinge nation, 10-13:30; 2 errands a week, mostly to Hattmakare Lundgren and Schweizeriet; evenings at Källaren Dufvan (2), Västgöta nation (2); church on Sunday |
+| Knut Ek | 22 | student | reads at Oxenstiernska huset and Västgöta nation, 10-13:30; 2 errands a week, mostly to Hattmakare Lundgren and Schweizeriet; evenings at Källaren Dufvan (2), Västgöta nation (2); church on Sunday |
 | Ludvig Pettersson | 20 | student | reads at Oxenstiernska huset and Gästrike-Hälsinge nation, 9-12:30; 2 errands a week, mostly to Hattmakare Lundgren and the square; evenings at Källaren Dufvan (5); church on Sunday; **drinks most days** |
 | Nils Lindström | 24 | student | reads at Oxenstiernska huset, 10-11:45; 3 errands a week, mostly to Schweizeriet and Bageri Österberg; evenings at Gästrike-Hälsinge nation (1), Västgöta nation (1); church on Sunday |
-| Nils Sundin | 19 | student | 2 errands a week, mostly to Apoteket Kronan and the square; evenings at Västgöta nation (1), Gästrike-Hälsinge nation (1); church on Sunday |
-| Oskar Larsson | 25 | student | reads at Oxenstiernska huset and Västgöta nation, 9-12:30; 2 errands a week, mostly to Kryddkrämare Ekholm and Skräddare Blom; evenings at Västgöta nation (3); church on Sunday |
+| Nils Sundin | 19 | student | reads at Oxenstiernska huset, 9-10:45; 2 errands a week, mostly to Apoteket Kronan and the square; evenings at Västgöta nation (1), Gästrike-Hälsinge nation (1); church on Sunday |
 | Oskar Öman | 21 | student | reads at Oxenstiernska huset and Västgöta nation, 10-13:30; 3 errands a week, mostly to Akademiska bokhandeln and Bageri Wikström; evenings at Västgöta nation (3), Källaren Dufvan (1); church on Sunday |
 | Viktor Ek | 25 | student | reads at Oxenstiernska huset and Västgöta nation, 10-13:30; 3 errands a week, mostly to the square and Kryddkrämare Ekholm |
 
-### Hard and heavy work (30)
+### Hard and heavy work (26)
 
 | Name | Age | Occupation | What fills the days |
 |---|---|---|---|
 | August Åkerblom | 52 | brewery hand | works outside the quarter, 5:45-17:45; evenings at Källaren Dufvan (2); church on Sunday |
-| Jonas Berggren | 33 | brewery hand | works outside the quarter, 5:45-17:45; evenings at Källaren Dufvan (4); church on Sunday; **drinks most days** |
-| Mats Lund | 37 | brewery hand | works outside the quarter, 6-18; evenings at Källaren Dufvan (4); church on Sunday; **drinks most days** |
 | Otto Olsson | 54 | brewery hand | works outside the quarter, 6-18; evenings at Värdshuset Gyllene Lejonet (1), Källaren Dufvan (1); church on Sunday |
-| Edvard Johansson | 60 | carter | carries goods between the square and the rest of the town, 6-17:45; evenings at Krogen Tre Kronor (1), Källaren Dufvan (1); church on Sunday; **drinks most days** |
 | Elias Karlsson | 32 | carter | carries goods between the square and the rest of the town, 6:15-17:30; evenings at Källaren Dufvan (1); church on Sunday |
 | Johan Lindström | 52 | carter | carries goods between the square and the rest of the town, 6-17; church on Sunday |
 | Knut Hedlund | 55 | carter | carries goods between the square and the rest of the town, 6-17:30; evenings at Värdshuset Gyllene Lejonet (1); church on Sunday |
-| Adolf Sedvall | 38 | day labourer | works outside the quarter, 6-17:45; evenings at Krogen Tre Kronor (2), Källaren Dufvan (2); church on Sunday; **drinks most days** |
+| Adolf Sedvall | 38 | day labourer | works outside the quarter, 6-17:45; evenings at Källaren Dufvan (2); church on Sunday; **drinks most days** |
 | Anders Olsson | 25 | day labourer | works outside the quarter, 6-18; evenings at Källaren Dufvan (1), Värdshuset Gyllene Lejonet (1); church on Sunday |
 | Axel Åkerblom | 57 | day labourer | works outside the quarter, 5:45-18; church on Sunday |
-| Axel Öman | 56 | day labourer | works outside the quarter, 5:45-18; evenings at Krogen Tre Kronor (1); church on Sunday |
+| Axel Öman | 56 | day labourer | works outside the quarter, 5:45-18; church on Sunday |
 | Edvard Jonsson | 57 | day labourer | works outside the quarter, 6-18; church on Sunday |
-| Erik Åkerblom | 49 | day labourer | works outside the quarter, 5:45-18:15; evenings at Värdshuset Gyllene Lejonet (1); church on Sunday |
 | Frans Norling | 29 | day labourer | works outside the quarter, 6-17:45; church on Sunday |
 | Jan Eriksson | 57 | day labourer | works outside the quarter, 6-18:15 |
 | Karl Jansson | 52 | day labourer | works outside the quarter, 6-17:45; evenings at Värdshuset Gyllene Lejonet (1); church on Sunday |
@@ -194,7 +204,7 @@ Made by `Scripts/Uppsala/list_occupations.py`; do not edit by hand. An occupatio
 | Charlotta Åkerblom | 40 | housekeeper in a professor's house | lives and works at Skytteanum, 7-19; church on Sunday |
 | Selma Persson | 31 | maid in a professor's house | lives and works at Skytteanum, 7-19; church on Sunday |
 
-### Housewives (55)
+### Housewives (54)
 
 | Name | Age | Occupation | What fills the days |
 |---|---|---|---|
@@ -217,7 +227,7 @@ Made by `Scripts/Uppsala/list_occupations.py`; do not edit by hand. An occupatio
 | Lovisa Engström | 26 | housewife, married to the cook at a hotel | keeps house; 13 errands a week, mostly to the square and Bageri Österberg; church on Sunday |
 | Kristina Wallin | 39 | housewife, married to the cook at an inn | keeps house; 13 errands a week, mostly to the square and Bageri Österberg; church on Sunday |
 | Sofia Hagelin | 50 | housewife, married to the curator of a student nation | keeps house; 14 errands a week, mostly to the square and Bageri Wikström; church on Sunday |
-| Emma Karlsson | 32 | housewife, married to the day labourer | keeps house; 13 errands a week, mostly to the square and Bageri Österberg; evenings at Schweizeriet (1); church on Sunday |
+| Emma Karlsson | 32 | housewife, married to the day labourer | keeps house; 14 errands a week, mostly to the square and Bageri Österberg; evenings at Schweizeriet (1); church on Sunday |
 | Maria Norling | 53 | housewife, married to the day labourer | keeps house; 10 errands a week, mostly to the square and Bageri Österberg |
 | Sofia Åkerblom | 56 | housewife, married to the day labourer | keeps house; 12 errands a week, mostly to the square and Bageri Österberg |
 | Emma Hellström | 30 | housewife, married to the dispenser | keeps house; 15 errands a week, mostly to the square and Bageri Wikström; church on Sunday |
@@ -233,8 +243,7 @@ Made by `Scripts/Uppsala/list_occupations.py`; do not edit by hand. An occupatio
 | Stina Dahlgren | 35 | housewife, married to the master spectacle maker | keeps house; 14 errands a week, mostly to the square and Bageri Österberg; church on Sunday |
 | Katarina Blomqvist | 56 | housewife, married to the master upholsterer | keeps house; 18 errands a week, mostly to Bageri Wikström and Kryddkrämare Ekholm; church on Sunday |
 | Karin Forsell | 57 | housewife, married to the master watchmaker | keeps house; 15 errands a week, mostly to Kryddkrämare Ekholm and the square; evenings at Schweizeriet (1); church on Sunday |
-| Hilda Sedvall | 56 | housewife, married to the mayor | keeps house; 15 errands a week, mostly to Kryddkrämare Ekholm and the square; evenings at Sockerbageriet (1); church on Sunday |
-| Vilhelmina Sedvall | 28 | housewife, married to the organist | keeps house; 13 errands a week, mostly to Kryddkrämare Ekholm and Skräddare Blom; church on Sunday |
+| Vilhelmina Sedvall | 28 | housewife, married to the organist | keeps house; 12 errands a week, mostly to Kryddkrämare Ekholm and Skräddare Blom; church on Sunday |
 | Karolina Boëthin | 40 | housewife, married to the photographer | keeps house; 15 errands a week, mostly to the square and Järnhandel Forsberg; church on Sunday |
 | Augusta Persson | 30 | housewife, married to the porter at a hotel | keeps house; 14 errands a week, mostly to Bageri Österberg and the square; church on Sunday |
 | Lovisa Åkerblom | 31 | housewife, married to the porter at a hotel | keeps house; 14 errands a week, mostly to Järnhandel Forsberg and the square; church on Sunday |
@@ -246,20 +255,19 @@ Made by `Scripts/Uppsala/list_occupations.py`; do not edit by hand. An occupatio
 | Augusta Grönlund | 40 | housewife, married to the tavern keeper | keeps house; 15 errands a week, mostly to the square and Akademiska bokhandeln |
 | Johanna Åkerlund | 30 | housewife, married to the tavern keeper | keeps house; 14 errands a week, mostly to the square and Kryddkrämare Ekholm |
 | Brita Lindgren | 30 | housewife, married to the tobacconist | keeps house; 14 errands a week, mostly to the square and Bageri Österberg; church on Sunday |
-| Amalia Söderberg | 54 | housewife, married to the town porter | keeps house; 10 errands a week, mostly to the square and Kryddkrämare Ekholm; church on Sunday |
+| Amalia Söderberg | 54 | housewife, married to the town porter | keeps house; 11 errands a week, mostly to Kryddkrämare Ekholm and the square; church on Sunday |
 | Ida Persson | 28 | housewife, married to the town porter | keeps house; 13 errands a week, mostly to the square and Bageri Wikström; church on Sunday |
 | Matilda Persson | 31 | housewife, married to the town porter | keeps house; 13 errands a week, mostly to Bageri Wikström and the square; church on Sunday |
 | Elisabet Engström | 56 | housewife, married to the waiter at a hotel | keeps house; 14 errands a week, mostly to Bageri Österberg and the square; church on Sunday |
-| Josefina Blomqvist | 52 | housewife, married to the waiter at a hotel | keeps house; 10 errands a week, mostly to the square and Kryddkrämare Ekholm |
+| Josefina Blomqvist | 52 | housewife, married to the waiter at a hotel | keeps house; 11 errands a week, mostly to the square and Kryddkrämare Ekholm |
 | Karin Engström | 36 | housewife, married to the waiter at a hotel | keeps house; 12 errands a week, mostly to Bageri Wikström and Akademiska bokhandeln; church on Sunday |
 | Kristina Blomqvist | 27 | housewife, married to the waiter at a hotel | keeps house; 16 errands a week, mostly to the square and Apoteket Kronan; church on Sunday |
 
-### No work (4)
+### No work (3)
 
 | Name | Age | Occupation | What fills the days |
 |---|---|---|---|
 | Gustaf Andersson | 78 | old soldier | sits about at home and on Stora torget all day; evenings at Källaren Dufvan (2), Värdshuset Gyllene Lejonet (1); church on Sunday |
-| Augusta Berggren | 82 | widow | keeps house; 10 errands a week, mostly to the square and Kryddkrämare Ekholm; church on Sunday |
 | Beata Matsson | 65 | widow | keeps house; 12 errands a week, mostly to Bageri Österberg and Schweizeriet; church on Sunday |
 | Hedvig Berggren | 79 | widow | keeps house; 13 errands a week, mostly to the square and Kryddkrämare Ekholm; church on Sunday |
 
@@ -464,11 +472,7 @@ Written by hand as ideas. Nobody has these, and most need routines of their own.
 
 | Occupation | What would fill the days |
 |---|---|
-| Homeless drunk | begs by the church in the morning, drinks what it brings, thrown out at closing, sleeps in a stable or the police cell |
-| Beggar | a fixed corner on market days, the soup kitchen at noon, the poorhouse in winter |
 | Pauper in the poorhouse | chops wood and picks oakum for their keep, let out on Sundays |
-| Gambler | sleeps till noon, borrows, plays cards in the back room, visits the pawnbroker |
-| Rag and bone collector | goes from yard to yard with a sack, sells to the dealer at dusk |
 | Petty thief | watches the market crowd by day, the pawnbroker's back door by night |
 | Released prisoner looking for work | asks at every workshop, is turned away, ends at the tavern |
 | Invalid | sits at the window all day and sees everything in the street |
@@ -478,11 +482,8 @@ Written by hand as ideas. Nobody has these, and most need routines of their own.
 
 | Occupation | What would fill the days |
 |---|---|
-| Rich housewife | orders the cook about, pays calls 1-3, tries on hats, coffee at the confectioner's, a dinner party on Thursdays |
 | Man of private means | reads the papers at the hotel, walks, writes letters to the editor |
 | Heir who spends it | up at noon, tailor, restaurant, theatre, cards |
-| Colonel's widow | chapel, charity committee, gossip, a lapdog walked twice a day |
-| Eternal student | fifteen years at the nation without an exam: punsch, songs, debts, avoids his tailor |
 | Marriageable daughter | piano, embroidery, walks with a chaperone, letters nobody may see |
 | Charity lady | the soup kitchen, the orphanage, and telling the poor how to live |
 
@@ -490,14 +491,11 @@ Written by hand as ideas. Nobody has these, and most need routines of their own.
 
 | Occupation | What would fill the days |
 |---|---|
-| Lamplighter | lights the gas lamps at dusk and puts them out at dawn, sleeps by day |
 | Chimney sweep | from roof to roof by the week, sees into every home |
 | Night-soil man | empties the privies after midnight, asleep when others eat |
 | Organ grinder | a new corner every hour, the tavern when it rains |
 | Pedlar | comes with the train, sells from door to door, sleeps at the lodging house |
 | Fortune teller | a booth on market days, private callers after dark |
-| Street preacher | speaks on the square at noon, chapel in the evening |
-| Newspaper seller | fetches the papers at five, shouts them out till they are gone |
 | Rat catcher | cellars and warehouses with a dog, paid by the tail |
 
 ### Learning, art and the uncanny

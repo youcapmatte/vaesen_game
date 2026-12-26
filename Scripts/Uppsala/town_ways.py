@@ -10,7 +10,7 @@ Writes VaesenGame/Content/Vaesen/Data/Uppsala/ways.json, which the game server r
     links   [node, node, room]: a straight walk between two nodes that nothing stands in; room is how far to either side of
             it is free (cm, at most 300), so that people need not all walk in one line. 0 indoors.
     places  id: {"outside": node, "door": [x, y, z], "locked": bool}
-    spots   "place/spot": [node, yaw, use, thing]
+    spots   "place/spot": [node, yaw, use, thing]; "street/<place>-1" and -2 are beside its door, "street/lamp-7" at a street lamp
     square  nodes on the open square, where people stand about
     edge    nodes where the quarter's streets go on into the rest of the town: who comes or goes there is out of sight
 """
@@ -567,12 +567,52 @@ def main():
                 node = ways.node(x, y, floor(x, y))
                 if onto_street((x, y), node, 2):
                     square.append(node)
+    # Where one stands in the street: beside every door, out of the way of who goes in, and at the lamps.
+    street = {}
+    joined = [(ways.nodes[a][:2], ways.nodes[b][:2]) for a, b in ways.links if math.dist(ways.nodes[a][:2], middle) < radius + 60.0]
+
+    def from_walks(p):
+        """How far a point is from where people walk."""
+        best = 9.0
+        for a, b in joined:
+            if min(a[0], b[0]) - 3 < p[0] < max(a[0], b[0]) + 3 and min(a[1], b[1]) - 3 < p[1] < max(a[1], b[1]) + 3:
+                u, v = b[0] - a[0], b[1] - a[1]
+                t = min(1.0, max(0.0, ((p[0] - a[0]) * u + (p[1] - a[1]) * v) / max(1e-6, u * u + v * v)))
+                best = min(best, math.dist(p, (a[0] + u * t, a[1] + v * t)))
+        return best
+
+    def stand(name, near, least, most, yaw, away):
+        """The free ground nearest to a point that is out of everybody's way."""
+        n, some = int(most / 0.5) + 1, []
+        for i in range(-n, n + 1):
+            for j in range(-n, n + 1):
+                p = near[0] + i * 0.5, near[1] + j * 0.5
+                if least <= math.dist(p, near) <= most and grid.free(*p) and all(math.dist(p, ways.nodes[s[0]][:2]) > 1.6 for s in street.values()):
+                    some.append((math.dist(p, near), p))
+        for _, p in sorted(some):
+            if from_walks(p) >= away:
+                node = ways.node(*p, floor(*p))
+                if onto_street(p, node, 2):
+                    street[name] = [node, round(yaw(p) % 360.0, 1), "stand", "lamp" if "/lamp-" in name else "door"]
+                    return
+    toward = lambda a, b: math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+    for place in mine:
+        if place["id"] in places:
+            out, door = [v / 100.0 for v in place["outside"][:2]], [v / 100.0 for v in place["door"][:2]]
+            for n in (1, 2):
+                stand(f"street/{place['id']}-{n}", out, 1.4, 6.0, lambda p: toward(door, out), 0.9)
+    for n, lamp in enumerate(town["lamps"]):
+        at = lamp[0] / 100.0, lamp[1] / 100.0
+        if math.dist(at, middle) < radius:
+            stand(f"street/lamp-{n}", at, 0.0, 3.0, lambda p: toward(p, at), 0.0)
+    spots.update(street)
+    print(f"  {len(street)} places to stand in the street")
     # Only what can be walked to from the square is kept.
     reached = ways.reached(next(iter(main_street)))
     for name in [n for n, p in places.items() if p["outside"] not in reached]:
         wrong.append(f"{name}: cut off")
         del places[name]
-    spots = {name: s for name, s in spots.items() if name.split("/")[0] in places and s[0] in reached}
+    spots = {name: s for name, s in spots.items() if (name.split("/")[0] in places or name.startswith("street/")) and s[0] in reached}
     square = [n for n in square if n in reached]
     # Where the streets go on: the furthest points of them, some way from each other.
     edge = []

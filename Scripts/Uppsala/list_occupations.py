@@ -23,6 +23,8 @@ PEOPLE = read("Content", "Vaesen", "Data", "Uppsala", "residents.json")["people"
 SHEETS = read("Data", "Uppsala", "personalities.json")
 PLACES = read("Data", "Uppsala", "places.json")
 PLACES = {p["id"]: p for p in (PLACES["places"] if isinstance(PLACES, dict) and "places" in PLACES else PLACES)}
+with open(os.path.join(ROOT, "Scripts", "Uppsala", "residents_1880.json"), encoding="utf-8") as f:
+    OWN = {role: c for role, c in json.load(f)["characters"].items() if role != "note"}
 BY_ID = {p["id"]: p for p in PEOPLE}
 
 TRADE = {"Goldsmith": "goldsmith", "Spectacle maker": "spectacle maker", "Watchmaker": "watchmaker", "Locksmith": "locksmith",
@@ -58,6 +60,7 @@ def occupation(person):
 
 
 GROUPS = [
+    ("Days like nobody else's", lambda o, p: p["role"] in OWN),
     ("Crafts and workshops", lambda o, p: any(t in o for t in TRADE.values()) or p["role"] in ("tailor", "seamstress", "photographer", "assistant", "seamstress working at home")),
     ("Food, drink and lodging", lambda o, p: p["role"] in ("baker", "journeyman baker", "shop girl", "confectioner", "tavern keeper", "serving maid", "hotel keeper", "innkeeper", "stable hand", "cook", "waiter", "waitress", "chambermaid", "porter") or "at an inn" in o),
     ("Shops and trade", lambda o, p: p["role"] in ("dealer", "shop assistant", "bookseller", "grocer", "apothecary", "dispenser", "market seller")),
@@ -82,6 +85,8 @@ def name_of(place_id):
 def busy(person):
     """A line on how the days really go, read off the timetable."""
     home = person["home"].split("/")[0]
+    if person["role"] in OWN:
+        return OWN[person["role"]]["about"] + ("; **drinks most days**" if "heavyDrinker" in SHEETS[person["id"]]["presets"] else "")
     out, visits, evenings, church = [], collections.Counter(), collections.Counter(), False
     weekday = person["days"][person["week"][2]]
     places = collections.Counter()
@@ -150,32 +155,22 @@ MYSTERIES = [
 
 IDEAS = [
     ("Poor and idle", [
-        ("Homeless drunk", "begs by the church in the morning, drinks what it brings, thrown out at closing, sleeps in a stable or the police cell"),
-        ("Beggar", "a fixed corner on market days, the soup kitchen at noon, the poorhouse in winter"),
         ("Pauper in the poorhouse", "chops wood and picks oakum for their keep, let out on Sundays"),
-        ("Gambler", "sleeps till noon, borrows, plays cards in the back room, visits the pawnbroker"),
-        ("Rag and bone collector", "goes from yard to yard with a sack, sells to the dealer at dusk"),
         ("Petty thief", "watches the market crowd by day, the pawnbroker's back door by night"),
         ("Released prisoner looking for work", "asks at every workshop, is turned away, ends at the tavern"),
         ("Invalid", "sits at the window all day and sees everything in the street"),
         ("Woman with too many children and no husband", "sews by the window, queues for soup, hides from the landlady")]),
     ("Rich and idle", [
-        ("Rich housewife", "orders the cook about, pays calls 1-3, tries on hats, coffee at the confectioner's, a dinner party on Thursdays"),
         ("Man of private means", "reads the papers at the hotel, walks, writes letters to the editor"),
         ("Heir who spends it", "up at noon, tailor, restaurant, theatre, cards"),
-        ("Colonel's widow", "chapel, charity committee, gossip, a lapdog walked twice a day"),
-        ("Eternal student", "fifteen years at the nation without an exam: punsch, songs, debts, avoids his tailor"),
         ("Marriageable daughter", "piano, embroidery, walks with a chaperone, letters nobody may see"),
         ("Charity lady", "the soup kitchen, the orphanage, and telling the poor how to live")]),
     ("On the streets", [
-        ("Lamplighter", "lights the gas lamps at dusk and puts them out at dawn, sleeps by day"),
         ("Chimney sweep", "from roof to roof by the week, sees into every home"),
         ("Night-soil man", "empties the privies after midnight, asleep when others eat"),
         ("Organ grinder", "a new corner every hour, the tavern when it rains"),
         ("Pedlar", "comes with the train, sells from door to door, sleeps at the lodging house"),
         ("Fortune teller", "a booth on market days, private callers after dark"),
-        ("Street preacher", "speaks on the square at noon, chapel in the evening"),
-        ("Newspaper seller", "fetches the papers at five, shouts them out till they are gone"),
         ("Rat catcher", "cellars and warehouses with a dog, paid by the tail")]),
     ("Learning, art and the uncanny", [
         ("Body snatcher for the anatomists", "helps at the hospital by day, the churchyard on moonless nights"),

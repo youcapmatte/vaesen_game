@@ -83,6 +83,16 @@ class Quarter:
             self.far[a] = far
         return self.far[a][b] / WALK
 
+    def beds_and_seats(self, home):
+        """What there is to sleep in, and to sit and work at, in a home, a rented room or the street."""
+        if home == "street":
+            return [f"edge/{len(self.ways['edge']) - 1}"], [f"square/{i}" for i in range(len(self.ways["square"]))]
+        place, name = home.split("/")
+        if name in [h["id"] for h in self.places[place]["homes"]]:
+            return self.of(place, "sleep", home=name), self.of(place, "sit", home=name) + self.of(place, "work", home=name)
+        its = {use: [s for s in self.of(place, use) if self.room.get(s, {}).get("id") == name] for use in ("sleep", "sit")}
+        return its["sleep"], its["sit"]
+
     def of(self, place, use=None, things=None, home=None):
         """The spots of a place: of the trade (home None) or of one of its homes."""
         if not self.sorted:
@@ -212,7 +222,32 @@ def make_people(Q):
         elif o["role"] == "student" and homes[home]["beds"] > 2:
             second = person(("mate", home), "student", home, None, "male", kind="student")
             second["hours"], second["rank"] = o["hours"], "student"
+    # And some whose days are like nobody else's.
+    for role, c in book["characters"].items():
+        if role == "note":
+            continue
+        d, where, was = dice(book["seed"], "character", role), c["in"], None
+        if where != "street" and where not in [p["kind"] for p in Q.places.values()]:
+            was = next((p for p in people if p["role"] == where and "steps" not in p and not p["work"] and (where.endswith("'s wife") or p["home"] not in shared(people, p))), None)
+            if not was:
+                raise SystemExit(f"{role}: no {where} to be instead of")
+            was["role"] = role
+        elif where == "street":
+            was = person(("character", role), role, "street", None, c["sex"])
+        else:
+            lodged = [p["home"] for p in people]
+            inn = min((p for p in Q.places.values() if p["kind"] == where), key=lambda p: p["id"])
+            rooms = [f"{inn['id']}/{r['id']}" for r in inn["rooms"] if r["kind"] == "guest_room"]
+            was = person(("character", role), role, next(r for r in rooms if r not in lodged), None, c["sex"], None, d.choice(book["surnames"][c.get("rank", "common")]))
+        if "age" in c:
+            was["age"] = d.randint(*c["age"])
+        was.update(kind="own", steps=c["steps"], up=c["up"], rank=c.get("rank", "common"))
     return people
+
+
+def shared(people, one):
+    """The homes somebody else lives in too."""
+    return {p["home"] for p in people if p is not one}
 
 
 # ---------------------------------------------------------------- how their days go
@@ -225,9 +260,10 @@ class Week:
             self.of_kind[p["kind"]].append(p)
         self.beds = collections.Counter()
         self.at_work, self.bed = {}, {}
+        # A rented room is its lodger's.
+        self.rented = {s for one in people if "/guest-room" in one["home"] for some in Q.beds_and_seats(one["home"]) for s in some}
         for one in people:
-            place, home = one["home"].split("/")
-            beds = Q.of(place, "sleep", home=home)
+            beds = Q.beds_and_seats(one["home"])[0]
             self.bed[one["id"]] = beds[self.beds[one["home"]] // 2 % len(beds)]
             self.beds[one["home"]] += 1
             if one["work"]:
@@ -247,7 +283,7 @@ class Week:
         elif role in ("clerk", "mayor", "town clerk", "bank director", "chapter secretary", "professor", "curator"):
             first = Q.of(place, "work", DESKS)
         elif role in ("chambermaid", "maid"):
-            first = [s for s in Q.of(place, "sit") if Q.room.get(s, {}).get("kind") == "guest_room"]
+            first = [s for s in Q.of(place, "sit") if Q.room.get(s, {}).get("kind") == "guest_room" and s not in self.rented]
         else:
             first = [s for s in its if Q.ways["spots"][s][3] not in SERVING]
         rest = [s for s in its if s not in first]
@@ -276,12 +312,15 @@ class Week:
             return False
         return bool(place["hours"]) and place["hours"][0] * 60 <= a and b <= place["hours"][1] * 60
 
+    def of_kind_any(self, kinds):
+        return self.Q.places.values() if kinds == "any" else [p for k in kinds.split() for p in self.of_kind[k]]
+
     def day(self, one, day):
         Q = self.Q
         d = dice(Q.book["seed"], one["id"], day)
-        home_place, home = one["home"].split("/")
+        home_place, home = (one["home"] + "/").split("/")[:2]
         bed = self.bed[one["id"]]
-        at_home = Q.of(home_place, "sit", home=home) + Q.of(home_place, "work", home=home)
+        at_home = Q.beds_and_seats(one["home"])[1]
         nature = self.nature.get(one["id"], {})
         sociable = nature.get("facets", {}).get("sociability", 3)
         drinks = "heavyDrinker" in nature.get("presets", []) or "drinks" in " ".join(nature.get("habits", []))
@@ -320,7 +359,71 @@ class Week:
         def away(a, b, activity):
             wants.append((a, b, activity, [f"edge/{habit.randrange(len(Q.ways['edge']))}"]))
 
+        def step(a, b, activity, where, more={}):
+            """One of the things somebody's own days are made of (characters in residents_1880.json)."""
+            if day not in more.get("days", range(7)) or d.random() > more.get("chance", 1.0):
+                return
+            a, b = a * 60 + (0 if where == "lamps" else jitter(5)), b * 60
+            how, _, rest = where.partition(" ")
+            its = [p for k in rest.split() for p in self.of_kind[k] if self.open(p, day, a, b) or p["hours"] == [0, 24] or k == "church"] if how != "home" else []
+            stay = more.get("stay", [35, 90])
+            if how == "lamps":
+                # The round goes from each to the next.
+                left, here, t = Q.of("street", "stand", {"lamp"}), self.bed[one["id"]], a
+                rounds = list(self.round) if hasattr(self, "round") else []
+                if not rounds:
+                    while left:
+                        here = min(left, key=lambda s: Q.minutes(here, s))
+                        left.remove(here)
+                        rounds.append(here)
+                    self.round = rounds
+                here = rounds[0]
+                for lamp in rounds:
+                    t += Q.minutes(here, lamp) if t > a else 0
+                    long = 3.2 if "stay" not in more else d.randint(*stay)
+                    if t + long > b:
+                        return
+                    wants.append((t, t + long, activity, [lamp]))
+                    here, t = lamp, t + long
+                return
+            while b - a > 5:
+                c = b if b - a < stay[1] + stay[0] * 0.5 else a + d.randint(*stay)
+                if how == "square":
+                    i = sum(map(ord, one["id"]))
+                    n = len(Q.ways["square"])
+                    spots = [f"square/{(i + k) % n}" for k in range(n)] if more.get("same") else [f"square/{k}" for k in d.sample(range(n), min(10, n))]
+                elif how == "edge":
+                    spots = [f"edge/{sum(map(ord, where + one['id'])) % len(Q.ways['edge'])}"]
+                elif how == "bed":
+                    spots = [bed]
+                elif how == "own":
+                    spots = d.sample(at_home, len(at_home))
+                elif how == "home":
+                    hosts = [p for p in self.people if p["role"] == rest]
+                    spots = [s for h in d.sample(hosts, len(hosts)) for s in Q.beds_and_seats(h["home"])[1]]
+                elif how == "door":
+                    doors = Q.of("street", "stand", {"door"})
+                    named = {f"street/{p['id']}-{n}" for p in self.of_kind_any(rest) for n in (1, 2)}
+                    spots = [s for s in doors if s in named]
+                    if more.get("same"):
+                        spots.sort()
+                    else:
+                        d.shuffle(spots)
+                else:           # sit or visit
+                    spots = []
+                    for p in d.sample(its, len(its)):
+                        some = [s for s in Q.of(p["id"], how) if Q.room.get(s, {}).get("kind") != "guest_room"]
+                        spots += d.sample(some, len(some))[:12]
+                if not spots:
+                    if how in ("sit", "visit") and all(self.of_kind[k] for k in rest.split()):
+                        return      # shut today
+                    raise SystemExit(f"{one['role']}: nowhere for {where}")
+                wants.append((a, c, activity, spots))
+                a = c + (2 if how in ("door", "square") else 0)
+
         work, kind = self.hours(one), one["kind"]
+        for some in one.get("steps", ()):
+            step(*some)
         works = bool(work) and (day != SUNDAY or (one["work"] and Q.places[one["work"]]["group"] in KEPT_OPEN))
         start, end = (work[0] * 60, work[1] * 60) if works else (0, 0)
         if works and one["work"]:
@@ -387,7 +490,7 @@ class Week:
         if kind == "home" and day != SUNDAY:
             for t in ((8 * 60 + 20 + d.randrange(100)), (10 * 60 + 30 + d.randrange(90)), (14 * 60 + d.randrange(150)))[:3 if d.random() < 0.4 else 2]:
                 errand(t, d.randint(7, 18))
-        if day == SUNDAY:
+        if day == SUNDAY and kind != "own":
             pews = [s for p in self.of_kind["church"] for s in Q.of(p["id"], "sit", {"pew"})]
             busy = works and start < 12 * 60
             if pews and not busy and habit.random() < 0.85:
@@ -405,7 +508,7 @@ class Week:
         chance = {"women": 0.06, "student": 0.5, "learned": 0.3, "burgher": 0.3, "worker": 0.28}[what] * (0.4 + 0.2 * sociable) * (1.4 if day in (5, SUNDAY) else 1.0)
         over = max((w[1] for w in wants), default=0)
         late = 0
-        if over < 21 * 60 and d.random() < (0.85 if drinks and not women else chance):
+        if kind != "own" and over < 21 * 60 and d.random() < (0.85 if drinks and not women else chance):
             a = max(over + 45, 19 * 60 + d.randrange(0, 75))
             b = min(a + d.randint(50, 150), 22 * 60 + 45)
             choice = {"tavern": 1} if drinks else Q.book["evenings"][what]
@@ -422,6 +525,8 @@ class Week:
         wants.sort(key=lambda w: w[0])
         first = wants[0][0] if wants else 9 * 60
         up = min(7 * 60 + habit.randrange(45), max(first - 60, 4 * 60)) if day != SUNDAY else min(8 * 60 + habit.randrange(40), max(first - 60, 4 * 60))
+        if kind == "own":
+            up = one["up"] * 60
         down = max(21 * 60 + 15 + habit.randrange(75), max((w[1] for w in wants), default=0) + 25)
         down = min(down, DAY - 10)
 
@@ -489,7 +594,7 @@ class Week:
         for one in self.people:
             one["days"], one["week"] = [], []
         # Those with a post choose their spots first.
-        order = sorted(self.people, key=lambda p: (not p["work"], p["kind"] != "market", p["id"]))
+        order = sorted(self.people, key=lambda p: (not p["work"], p["kind"] != "own", p["kind"] != "market", p["id"]))
         for day in range(7):
             for one in order:
                 made = self.day(one, day)
@@ -511,7 +616,8 @@ def write(Q, people):
         f.write("\n]}\n")
     by = collections.defaultdict(list)
     for p in people:
-        by[p["home"].split("/")[0]].append(p)
+        if p["home"] != "street":
+            by[p["home"].split("/")[0]].append(p)
     lines = ["# The people round Stora torget", "",
              "Made by `Scripts/Uppsala/town_people.py`: change `residents_1880.json`, not this page. How it works is in [Uppsala-Map.md](Uppsala-Map.md), \"The people\". All of them are invented.", "",
              f"{len(people)} grown people in {len({p['home'] for p in people})} homes; {sum(1 for p in people if p['work'])} of them work in one of the quarter's places.", "",
@@ -520,6 +626,7 @@ def write(Q, people):
         for p in by[place]:
             work = Q.places[p["work"]]["name"] if p.get("work") else ""
             lines.append(f"| {Q.places[place]['name']}, {Q.places[place]['street'] or Q.places[place]['near']} | {p['name']} | {p['age']} | {p['role']} | {work} |")
+    lines += [f"| The street | {p['name']} | {p['age']} | {p['role']} |  |" for p in people if p["home"] == "street"]
     with open(os.path.join(ROOT, "Docs", "Uppsala-Residents.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
 
@@ -530,8 +637,8 @@ def check(Q):
     wrong += [f"two people are named {n}" for n, c in collections.Counter(p["name"] for p in people).items() if c > 1]
     walks, out, there = [], collections.Counter(), collections.defaultdict(list)
     for p in people:
-        place, home = p["home"].split("/")
-        if place not in Q.places or home not in [h["id"] for h in Q.places[place]["homes"]]:
+        place, home = (p["home"] + "/").split("/")[:2]
+        if place != "street" and not home.startswith("guest-room") and (place not in Q.places or home not in [h["id"] for h in Q.places[place]["homes"]]):
             wrong.append(f"{p['id']}: no such home as {p['home']}")
         if len(p["week"]) != 7 or not all(0 <= d < len(p["days"]) for d in p["week"]):
             wrong.append(f"{p['id']}: their week does not add up")

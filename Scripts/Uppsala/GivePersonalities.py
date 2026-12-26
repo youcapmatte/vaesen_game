@@ -32,7 +32,10 @@ def main():
         people = json.load(f)["people"]
     # One man in ten drinks more than is good for him.
     asked = [(tool, i, min(MOST, len(people) - i)) for i in range(0, len(people), MOST)]
-    asked += [(tool, i, 1, "heavyDrinker") for i, p in enumerate(people) if p["sex"] == "male" and random.Random(SEED + i).random() < 0.1]
+    with open(os.path.join(ROOT, "Scripts", "Uppsala", "residents_1880.json"), encoding="utf-8") as f:
+        own = json.load(f)["characters"]
+    asked += [(tool, i, 1, "heavyDrinker") for i, p in enumerate(people) if p["sex"] == "male" and p["role"] not in own and random.Random(SEED + i).random() < 0.1]
+    asked += [(tool, i, 1, own[p["role"]]["presets"]) for i, p in enumerate(people) if "presets" in own.get(p["role"], ())]
     sheets = {}
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         for made in pool.map(lambda a: ask(*a), asked):         # in order: the drinkers last, over what they had
