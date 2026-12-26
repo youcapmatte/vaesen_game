@@ -176,6 +176,11 @@ private:
 	int32 Walked = 0;
 	TMap<FString, int32> Helped;
 
+	/** The server's frames since they were last told of. */
+	mutable int32 Frames = 0;
+	mutable double FramesTime = 0.0;
+	mutable double FrameLongest = 0.0;
+
 	struct FTest
 	{
 		TArray<int32> Houses;

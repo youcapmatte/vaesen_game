@@ -13,6 +13,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/App.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Npc/VaesenNpcSubsystem.h"
@@ -40,7 +41,8 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GVaesenResidentsCommand(
 	{
 		if (const UVaesenResidentSubsystem* const Residents = World ? World->GetSubsystem<UVaesenResidentSubsystem>() : nullptr)
 		{
-			Residents->Describe(FString::Join(Args, TEXT(" ")), Out);
+			// Asked by a player through ServerExec, it is still to stand in the server's own log.
+			Residents->Describe(FString::Join(Args, TEXT(" ")), World->GetNetMode() == NM_DedicatedServer ? static_cast<FOutputDevice&>(*GLog) : Out);
 		}
 	}));
 
@@ -925,6 +927,9 @@ void UVaesenResidentSubsystem::Tick(float DeltaTime)
 			Walk(One, *Body, DeltaTime);
 		}
 	}
+	++Frames;
+	FramesTime += FApp::GetDeltaTime();
+	FrameLongest = FMath::Max(FrameLongest, FApp::GetDeltaTime());
 	UntilChoice -= DeltaTime;
 	if (UntilChoice <= 0.0f)
 	{
@@ -959,6 +964,9 @@ void UVaesenResidentSubsystem::Describe(const FString& Filter, FOutputDevice& Ou
 		}
 	}
 	Out.Logf(TEXT("%d residents: %d on their way, %d with a body. %d journeys walked to their end."), Residents.Num(), OnTheWay, Bodies, Walked);
+	Out.Logf(TEXT("  %d frames since last told: %.1f ms each, the longest %.1f"), Frames, 1000.0 * FramesTime / FMath::Max(Frames, 1), 1000.0 * FrameLongest);
+	Frames = 0;
+	FramesTime = FrameLongest = 0.0;
 	for (const FOnlooker& Player : Onlookers)
 	{
 		int32 Near = 0, Seen = 0;
